@@ -12,6 +12,8 @@ import { CashSessionsController, PaymentsController } from './finance/finance.co
 import { FinanceService } from './finance/finance.service';
 import { FinancialPeriodsController } from './finance/financial-period.controller';
 import { FinancialPeriodService } from './finance/financial-period.service';
+import { ManualJournalsController } from './finance/manual-journal.controller';
+import { ManualJournalService } from './finance/manual-journal.service';
 import { InvoicesController, PaymentAllocationsController } from './finance/invoices.controller';
 import { InvoicesService } from './finance/invoices.service';
 import { LedgerService } from './finance/ledger.service';
@@ -43,8 +45,8 @@ import { MembershipPolicyCapabilitiesService } from './membership-policies/membe
 // The journal is written only through LedgerService (FinanceModule).
 
 @Module({
-  controllers: [CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, FinancialPeriodsController],
-  providers: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService],
+  controllers: [CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, FinancialPeriodsController, ManualJournalsController],
+  providers: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService, ManualJournalService],
   exports: [LedgerService, InvoicesService, FinanceService],
 })
 export class FinanceModule {}

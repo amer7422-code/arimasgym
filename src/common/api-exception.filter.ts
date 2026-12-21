@@ -1,4 +1,4 @@
-import { Catch, HttpException, HttpStatus } from '@nestjs/common';
+import { Catch, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { currentStore } from './request-context';
@@ -67,6 +67,8 @@ function errorCode(status: number, message: ErrorMessage): string {
 
 @Catch()
 export class ApiExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(ApiExceptionFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const request = http.getRequest<Request>();
@@ -90,6 +92,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
         ? payload.error
         : defaultError(status);
     const requestId = currentStore()?.requestId ?? request.header('x-request-id') ?? null;
+    if (status >= 500) {
+      const detail = exception instanceof Error ? exception.stack ?? exception.message : String(exception);
+      this.logger.error(`Unhandled ${request.method} ${request.path} requestId=${requestId ?? 'unknown'}: ${detail}`);
+    }
 
     const envelope: ErrorEnvelope = {
       statusCode: status,

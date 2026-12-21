@@ -15,6 +15,7 @@ describe('FinancialMonthEndFinalizationService', () => {
         { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'CLOSED', isAutomated: true },
       ]) },
       financialMonthEndFinalization: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'month-1', ...data })) },
+      financialMonthPeriod: { findUnique: jest.fn().mockResolvedValue({ status: 'CLOSED' }) },
       manualJournalDraft: { count: jest.fn().mockResolvedValue(0) },
     };
     const prisma = { financialPeriodSettings: { findMany: jest.fn().mockResolvedValue([{ branch }]) }, $transaction: jest.fn((fn: (client: unknown) => unknown) => fn(tx)) };

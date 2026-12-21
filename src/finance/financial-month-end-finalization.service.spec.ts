@@ -145,3 +145,49 @@ describe('FinancialMonthEndFinalizationService', () => {
     expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
   });
 });
+
+  it('stops chronological recovery at the first incomplete month after skipping an existing finalization marker', async () => {
+    const { service, tx, audit, calendarHistory } = setup();
+    const previousMarker = {
+      id: 'month-2026-01',
+      branchId: 'branch-1',
+      year: 2026,
+      month: 1,
+      status: 'CLOSED',
+      source: 'AUTO_MONTH_END_WORKER',
+    };
+    // January was already finalized before the outage. February is incomplete.
+    // March may be complete, but recovery must not jump over February to inspect it.
+    tx.financialMonthEndFinalization.findUnique
+      .mockResolvedValueOnce(previousMarker)
+      .mockResolvedValueOnce(null);
+    tx.financialPeriod.findMany.mockResolvedValueOnce([
+      {
+        id: 'feb-open',
+        startsOn: new Date('2026-02-05T00:00:00.000Z'),
+        endsOn: new Date('2026-02-05T00:00:00.000Z'),
+        status: 'OPEN',
+        isAutomated: true,
+      },
+    ]);
+    calendarHistory.expectedOperatingDates.mockResolvedValue(['2026-02-05']);
+
+    const result = await service.runOnce(new Date('2026-04-01T12:00:00.000Z'));
+
+    expect(result).toEqual({ branches: 1, finalized: 0, blocked: 1 });
+    // Existing January marker is skipped without creating a duplicate or audit event.
+    expect(tx.financialMonthEndFinalization.findUnique).toHaveBeenCalledTimes(2);
+    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
+    // February is the first blocker; March is never queried or finalized.
+    expect(tx.financialPeriod.findMany).toHaveBeenCalledTimes(1);
+    expect(tx.financialPeriod.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        branchId: 'branch-1',
+        startsOn: { lte: new Date('2026-02-28T00:00:00.000Z') },
+        endsOn: { gte: new Date('2026-02-01T00:00:00.000Z') },
+      },
+    }));
+    expect(calendarHistory.expectedOperatingDates).toHaveBeenCalledTimes(1);
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+

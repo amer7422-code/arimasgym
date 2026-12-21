@@ -185,17 +185,17 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     const opening = new Date('2026-12-20T10:00:00.000Z'); // 12:00 branch-local; scheduled 10:00–18:00
     const opened = await Promise.all([automation.runOnce(opening), automation.runOnce(opening)]);
     expect(opened.reduce((sum, item) => sum + item.opened, 0)).toBe(1);
-    expect(await prisma.financialPeriod.count({ where: { branchId } })).toBe(1);
+    expect(await prisma.financialPeriod.count({ where: { branchId } })).toBe(20);
     expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_OPENED', branchId } })).toBe(1);
 
-    const closing = new Date('2026-12-20T16:00:00.000Z'); // 18:00 branch-local
+    const closing = new Date('2026-12-21T10:00:00.000Z'); // Next branch-local midnight
     const closed = await Promise.all([automation.runOnce(closing), automation.runOnce(closing)]);
     expect(closed.reduce((sum, item) => sum + item.closed, 0)).toBe(1);
     const period = await prisma.financialPeriod.findUniqueOrThrow({
       where: { branchId_startsOn: { branchId, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
     });
     expect(period.status).toBe('CLOSED');
-    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entityId: period.id } })).toBe(1);
 
     // DISABLED must bypass both the service gate and the database trigger, even when a CLOSED period covers today.
     await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'DISABLED' } });

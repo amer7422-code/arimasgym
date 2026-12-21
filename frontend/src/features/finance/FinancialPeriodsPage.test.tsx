@@ -105,7 +105,7 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
     const reason = document.querySelector('[data-testid="reconciliation-reason"]') as HTMLTextAreaElement;
     act(() => {
       setValue(evidence, 'archive:2026-11:signed');
-      reason.value = 'Signed historical operating schedule';
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(reason, 'Signed historical operating schedule');
       reason.dispatchEvent(new Event('input', { bubbles: true }));
     });
     const preview = [...document.querySelectorAll('button')].find(button => button.textContent?.includes('Preview impact')) as HTMLButtonElement;

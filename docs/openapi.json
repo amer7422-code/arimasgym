@@ -36337,6 +36337,651 @@
         ],
         "x-branch-scope": "Required branchId is checked against the caller's branch scope"
       }
+    },
+    "/reports/monthly": {
+      "get": {
+        "operationId": "get_reports_monthly",
+        "summary": "Get monthly financial statistics by branch and transaction currency",
+        "tags": [
+          "Reports"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "report.view"
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "description": "Required calendar month in YYYY-MM format",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": false,
+            "description": "Optional branch UUID; omitted branch means all branches visible to caller",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "salesView",
+            "in": "query",
+            "required": false,
+            "description": "When both report.sales.own and report.sales.all are granted in every returned branch, select own or all subscription sales. Otherwise the server enforces the single granted mode or omits subscription-sales data.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "own",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live monthly statistics; ledger results, issued invoice sales, and payment collections are reported separately by currency. No period is closed or frozen.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid month or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Report branchId is checked against staff branch scope; omitted branch means all branches visible to caller"
+      }
+    },
+    "/finance/periods": {
+      "get": {
+        "operationId": "get_finance_periods",
+        "summary": "List financial periods visible to current staff",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "report.view"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": false,
+            "description": "Optional branch UUID; omitted means all branches visible to caller",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Financial period operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Financial period access is checked against the staff member's branch scope; create requires an accessible active branch."
+      },
+      "post": {
+        "operationId": "post_finance_periods",
+        "summary": "Create a non-overlapping financial period for an accessible branch",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "branch.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Financial period operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Financial period access is checked against the staff member's branch scope; create requires an accessible active branch.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFinancialPeriodDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/finance/periods/{id}/review": {
+      "post": {
+        "operationId": "post_finance_periods_id_review",
+        "summary": "Submit an open financial period for review",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "branch.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Financial period operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Financial period access is checked against the staff member's branch scope; create requires an accessible active branch.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodReasonDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/finance/periods/{id}/close": {
+      "post": {
+        "operationId": "post_finance_periods_id_close",
+        "summary": "Close a financial period with an audited reason",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "branch.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Financial period operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Financial period access is checked against the staff member's branch scope; create requires an accessible active branch.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodReasonDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/finance/periods/{id}/reopen": {
+      "post": {
+        "operationId": "post_finance_periods_id_reopen",
+        "summary": "Reopen the latest closed financial period in a branch with an audited reason",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "branch.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Financial period operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Financial period access is checked against the staff member's branch scope; create requires an accessible active branch.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodReasonDto"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -53147,6 +53792,212 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "MonthlyCurrencySummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revenue",
+          "expenses",
+          "net",
+          "payments",
+          "refunds",
+          "collectionsNet"
+        ],
+        "properties": {
+          "revenue": {
+            "type": "string",
+            "description": "Posted revenue journal amount in this currency"
+          },
+          "expenses": {
+            "type": "string",
+            "description": "Posted expense journal amount in this currency"
+          },
+          "net": {
+            "type": "string",
+            "description": "Revenue minus expenses"
+          },
+          "sales": {
+            "type": "string",
+            "description": "Issued subscription invoice-line sales total; omitted unless report.sales.own or report.sales.all is granted in this branch."
+          },
+          "salesCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Issued subscription sales count; omitted unless subscription sales are visible in this branch."
+          },
+          "payments": {
+            "type": "string",
+            "description": "Payments recorded during the month"
+          },
+          "refunds": {
+            "type": "string",
+            "description": "Refunds recorded during the month"
+          },
+          "collectionsNet": {
+            "type": "string",
+            "description": "Payments minus refunds"
+          }
+        }
+      },
+      "MonthlyReportBranch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branch",
+          "byCurrency"
+        ],
+        "properties": {
+          "branch": {
+            "$ref": "#/components/schemas/ReportSummaryBranchInfo"
+          },
+          "byCurrency": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MonthlyCurrencySummary"
+            }
+          },
+          "salesView": {
+            "type": "string",
+            "enum": [
+              "own",
+              "all"
+            ],
+            "description": "Effective permission-checked subscription sales view for this branch."
+          },
+          "salesBySeller": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlySalesSeller"
+            },
+            "description": "Subscription sales grouped by seller; omitted when neither sales visibility permission is held."
+          }
+        }
+      },
+      "MonthlyReportResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "month",
+          "branches",
+          "totalByCurrency"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyReportBranch"
+            }
+          },
+          "totalByCurrency": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MonthlyCurrencySummary"
+            }
+          },
+          "salesViewOptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "own",
+                "all"
+              ]
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Present only when both modes are granted in every returned branch."
+          }
+        }
+      },
+      "MonthlySalesSeller": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sellerId",
+          "sellerName",
+          "currency",
+          "sales",
+          "salesCount"
+        ],
+        "properties": {
+          "sellerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "sellerName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "sales": {
+            "type": "string"
+          },
+          "salesCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "CreateFinancialPeriodDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "name",
+          "startsOn",
+          "endsOn"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "pattern": "\\S"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        }
+      },
+      "PeriodReasonDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 500,
+            "pattern": "\\S"
           }
         }
       }

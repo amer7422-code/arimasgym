@@ -113,7 +113,7 @@ describe('OperatingCalendarRevisionService', () => {
       effectiveTo: null,
       timezone: 'Africa/Cairo',
       weeklyHours: [],
-      closures: [{ startsOn: '2025-01-02', endsOn: '2025-01-02' }],
+      closures: [{ startsOn: '2025-01-02', endsOn: '2025-01-02', reason: 'Documented closure' }],
     }]);
     await expect(service.expectedOperatingDates(
       tx as never,

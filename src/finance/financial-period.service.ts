@@ -129,8 +129,8 @@ export class FinancialPeriodService {
         }
       }
       if (dto.mode === 'AUTO_DAILY') {
-        const scheduledIntervals = await tx.branchOpeningHours.count({ where: { branchId } });
-        if (scheduledIntervals === 0) throw new BadRequestException('AUTO_DAILY requires explicit branch opening hours; an always-open schedule has no safe closing boundary');
+        // Financial calendar boundaries are independent of branch operating hours and closures.
+        // Keep the operating snapshot for its own history, but never use it as an activation gate.
         if (needsActivationDate) {
           if (!dto.effectiveFrom) throw new BadRequestException('effectiveFrom (YYYY-MM-DD) is required when enabling AUTO_DAILY');
           const effectiveDate = new Date(`${dto.effectiveFrom}T00:00:00.000Z`);

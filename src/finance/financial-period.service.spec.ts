@@ -11,7 +11,7 @@ function setup(status: string = 'OPEN') {
     $executeRaw: jest.fn().mockResolvedValue(1),
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'period-1' }]),
     branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1', isActive: true, timezone: 'Africa/Cairo' }) },
-    financialPeriodSettings: { findUnique: jest.fn().mockResolvedValue({ mode: 'MANUAL' }) },
+
     financialPeriod: {
       count: jest.fn().mockResolvedValue(0),
       findUniqueOrThrow: jest.fn().mockResolvedValue({ ...period, status }),

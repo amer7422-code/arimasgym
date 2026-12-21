@@ -47,6 +47,9 @@ export const PERMISSIONS = [
   'attendance.analytics.all_branches',
   'attendance.report.export',
   'report.view',
+  // FIN-REPORT-01: subscription sales visibility is independent from general report access.
+  'report.sales.own',
+  'report.sales.all',
   'import.run',
   'audit.read',
   // Store catalog (APP-007): one permission per action.
@@ -156,7 +159,6 @@ export const PERMISSIONS = [
   // organization-wide services are the owner's, a branch manager manages their own branch's services (PKG-02 D7).
   // Reception and managers record a use of an included service; managers reverse one (D9). The on/off switch and
   // the service form layout are the owner's.
-  // ACC-01C manual journal workflow; owner-only by default until role delegation is explicitly configured.
   'finance.journal.read',
   'finance.journal.create',
   'finance.journal.submit',
@@ -234,6 +236,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'attendance.analytics.all_branches': 'ORG',
   'attendance.report.export': 'BRANCH',
   'report.view': 'BRANCH',
+  'report.sales.own': 'BRANCH',
+  'report.sales.all': 'BRANCH',
   'import.run': 'BRANCH',
   'audit.read': 'BRANCH',
   'product.read': 'BRANCH',

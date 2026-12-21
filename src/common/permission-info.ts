@@ -102,6 +102,8 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'pos.cancel': { group: 'STORE', label: 'إلغاء بيع', description: 'إلغاء عملية بيع في نقطة البيع.' },
   'order.read': { group: 'STORE', label: 'عرض المبيعات', description: 'رؤية عمليات البيع السابقة.' },
   'report.view': { group: 'REPORTS', label: 'التقارير', description: 'فتح التقارير المالية والتشغيلية للفرع.' },
+  'report.sales.own': { group: 'REPORTS', label: 'عرض مبيعاتي الشخصية', description: 'عرض مبيعات الاشتراكات المسجلة باسم الموظف الحالي فقط، ضمن نطاق الفروع المصرح بها. لا تمنح صلاحية عرض مبيعات الموظفين الآخرين.' },
+  'report.sales.all': { group: 'REPORTS', label: 'عرض جميع مبيعات الاشتراكات', description: 'عرض مبيعات الاشتراكات المسجلة باسم جميع البائعين داخل الفروع المصرح بها. لا تمنح صلاحية الوصول إلى فروع خارج نطاق الموظف.' },
   'audit.read': { group: 'REPORTS', label: 'سجل التدقيق', description: 'رؤية من غيّر ماذا ومتى.' },
   'import.run': { group: 'REPORTS', label: 'استيراد البيانات', description: 'استيراد الأعضاء من ملف.' },
   'whatsapp.template.manage': { group: 'MARKETING', label: 'قوالب واتساب', description: 'إنشاء قوالب رسائل واتساب وتعديلها وأرشفتها لكل الفروع. لا ترسل أي رسالة بنفسها.' },

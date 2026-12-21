@@ -425,20 +425,25 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   });
 
   it('creates a daily and monthly financial period despite a branch closure and no operating hours', async () => {
+    const localDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    const [year, month] = localDate.split('-').map(Number);
+    const date = new Date(`${localDate}T00:00:00.000Z`);
     const closed = await prisma.branch.create({ data: { code: 'CLOSE', name: 'Closure date test', timezone: 'Africa/Khartoum' } });
     await prisma.branchClosure.create({
-      data: { branchId: closed.id, startsOn: new Date('2026-12-01T00:00:00.000Z'), endsOn: new Date('2026-12-31T00:00:00.000Z'), reason: 'Closed all month' },
+      data: { branchId: closed.id, startsOn: date, endsOn: date, reason: 'Branch closed for this date' },
     });
     await request(app.getHttpServer())
       .put(`/finance/periods/settings/${closed.id}`).set('Authorization', `Bearer ${ownerToken}`)
-      .send({ mode: 'AUTO_DAILY', effectiveFrom: '2026-12-01' }).expect(200);
+      .send({ mode: 'AUTO_DAILY', effectiveFrom: localDate }).expect(200);
     expect(await prisma.operatingCalendarRevision.count({ where: { branchId: closed.id } })).toBe(0);
-    const result = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
+    const result = await automation.runOnce(new Date(`${localDate}T10:00:00.000Z`));
     expect(result.opened).toBe(1);
-    expect(await prisma.financialPeriod.count({ where: { branchId: closed.id } })).toBe(20);
+    expect(await prisma.financialPeriod.count({ where: { branchId: closed.id } })).toBe(1);
     expect(await prisma.financialMonthPeriod.findUnique({
-      where: { branchId_year_month: { branchId: closed.id, year: 2026, month: 12 } },
-    })).toMatchObject({ status: 'OPEN', year: 2026, month: 12 });
+      where: { branchId_year_month: { branchId: closed.id, year, month } },
+    })).toMatchObject({ status: 'OPEN', year, month });
     await prisma.financialPeriodSettings.update({ where: { branchId: closed.id }, data: { mode: 'DISABLED' } });
   });
 

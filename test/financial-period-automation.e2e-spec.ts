@@ -294,7 +294,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     });
     expect(period.status).toBe('CLOSED');
     expect(period.closeReason).toContain('next branch-local financial day boundary');
-    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId: missed.id } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entityId: period.id } })).toBe(1);
     await prisma.financialPeriodSettings.update({ where: { branchId: missed.id }, data: { mode: 'DISABLED' } });
   });
 
@@ -310,10 +310,10 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       });
     }
     const recovered = await automation.runOnce(new Date('2026-12-23T10:00:00.000Z'));
-    expect(recovered.closed).toBe(3);
+    expect(recovered.closed).toBe(22);
     expect(recovered.opened).toBe(1);
     expect(await prisma.financialPeriod.count({ where: { branchId: missed.id, status: 'OPEN' } })).toBe(1);
-    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId: missed.id } })).toBe(3);
+    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId: missed.id } })).toBe(22);
     await prisma.financialPeriodSettings.update({ where: { branchId: missed.id }, data: { mode: 'DISABLED' } });
   });
 

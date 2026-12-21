@@ -14,7 +14,6 @@ function setup(mode: 'AUTO_DAILY' | 'MANUAL' | 'DISABLED', activePeriods: number
   const tx = {
     $executeRaw: jest.fn().mockResolvedValue(1),
     branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1', timezone: 'Africa/Cairo' }) },
-    branchOpeningHours: { count: jest.fn().mockResolvedValue(7) },
     financialPeriodSettings: {
       findUnique: jest.fn().mockResolvedValue({ branchId: 'branch-1', mode }),
       upsert: jest.fn().mockImplementation(async ({ create, update }) => ({ ...create, ...update })),
@@ -23,8 +22,7 @@ function setup(mode: 'AUTO_DAILY' | 'MANUAL' | 'DISABLED', activePeriods: number
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const prisma = { $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)) };
-  const calendarHistory = { appendCurrentSnapshot: jest.fn().mockResolvedValue({ id: 'revision-1' }) };
-  return { service: new FinancialPeriodService(prisma as never, audit as never, calendarHistory as never), tx, audit, calendarHistory };
+  return { service: new FinancialPeriodService(prisma as never, audit as never), tx, audit };
 }
 
 describe('financial period mode transitions', () => {
@@ -57,17 +55,13 @@ describe('financial period mode transitions', () => {
   });
 
 
-  it('requires and records an explicit activation date for legacy AUTO_DAILY settings without history', async () => {
-    const { service, tx, calendarHistory } = setup('AUTO_DAILY', 0, 0);
+  it('requires an explicit activation date without requiring operating-calendar evidence', async () => {
+    const { service, tx } = setup('AUTO_DAILY', 0, 0);
     await service.updateSettings(staff, 'branch-1', { mode: 'AUTO_DAILY', effectiveFrom: '2026-12-21' });
-    expect(calendarHistory.appendCurrentSnapshot).toHaveBeenCalledWith(
-      tx, 'branch-1', '2026-12-21', staff.userId, 'AUTO_DAILY_ACTIVATION',
-      'Initial verified operating calendar for AUTO_DAILY activation.',
-    );
     expect(tx.financialPeriodSettings.upsert).toHaveBeenCalled();
   });
 
-  it('allows a mode transition after all active and future periods are resolved', async () => {
+  it('allows AUTO_DAILY activation with no branch operating hours after periods are resolved', async () => {
     const { service, tx } = setup('MANUAL', 0, 0);
     await service.updateSettings(staff, 'branch-1', { mode: 'AUTO_DAILY', effectiveFrom: '2026-12-21' });
     expect(tx.financialPeriodSettings.upsert).toHaveBeenCalled();

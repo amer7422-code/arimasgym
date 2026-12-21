@@ -10,15 +10,18 @@ function setup(status: string = 'OPEN') {
   const tx = {
     $executeRaw: jest.fn().mockResolvedValue(1),
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'period-1' }]),
-    branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1', isActive: true }) },
+    branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1', isActive: true, timezone: 'Africa/Cairo' }) },
     financialPeriodSettings: { findUnique: jest.fn().mockResolvedValue({ mode: 'MANUAL' }) },
     financialPeriod: {
+      count: jest.fn().mockResolvedValue(0),
       findUniqueOrThrow: jest.fn().mockResolvedValue({ ...period, status }),
       findFirst: jest.fn().mockResolvedValue({ id: 'period-1' }),
       create: jest.fn().mockResolvedValue({ ...period, status: 'OPEN' }),
       update: jest.fn().mockResolvedValue({ ...period, status: 'CLOSED' }),
     },
     financialMonthEndFinalization: { findFirst: jest.fn().mockResolvedValue(null) },
+    financialPeriodSettings: { findUnique: jest.fn().mockResolvedValue({ mode: 'MANUAL' }), upsert: jest.fn().mockResolvedValue({ branchId: 'branch-1', mode: 'AUTO_DAILY' }) },
+    branchOpeningHours: { count: jest.fn().mockResolvedValue(0) },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const prisma = { $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)) };

@@ -85,7 +85,7 @@ export class FinancialPeriodAutomationService {
               data: {
                 status: 'CLOSED',
                 closedAt: boundary,
-                closeReason: 'Automatically closed at the next branch-local financial day boundary.',
+                closeReason: 'Automatic close at the next branch-local financial day boundary.',
               },
             });
             await this.audit.record({
@@ -116,7 +116,7 @@ export class FinancialPeriodAutomationService {
               ...(isPastDate ? {
                 status: 'CLOSED',
                 closedAt: boundary,
-                closeReason: 'Created by downtime recovery as a completed branch-local financial day.',
+                closeReason: 'Automatic close during downtime recovery at the next branch-local financial day boundary.',
               } : {}),
             },
           });

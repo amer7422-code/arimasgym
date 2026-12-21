@@ -165,7 +165,7 @@ export class ReportsService {
           where: {
             branchId: b.id,
             issueDate: { gte: new Date(`${from}T00:00:00.000Z`), lt: new Date(`${to}T00:00:00.000Z`) },
-            source: { in: ['SUBSCRIPTION_SALE', 'POS_SALE', 'SERVICE_BOOKING', 'SERVICE_SALE'] },
+            source: { not: 'OPENING_BALANCE' },
           },
           _sum: { total: true },
           _count: { _all: true },

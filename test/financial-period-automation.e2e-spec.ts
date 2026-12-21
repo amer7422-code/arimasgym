@@ -399,12 +399,15 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
 
     await request(app.getHttpServer()).put(`/branches/${changed.id}/hours`)
       .set('Authorization', `Bearer ${ownerToken}`)
-      .send({ intervals: [{ weekday: 1, opens: '10:00', closes: '18:00' }] }).expect(200);
-    const monday = await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
-    expect(monday.closed).toBe(1);
-    expect(monday.opened).toBe(1);
+      // The edit is effective from the next branch-local date (Tuesday, Dec 22).
+      .send({ intervals: [{ weekday: 2, opens: '10:00', closes: '18:00' }] }).expect(200);
+    const tuesday = await automation.runOnce(new Date('2026-12-22T10:00:00.000Z'));
+    expect(tuesday.closed).toBe(1);
+    expect(tuesday.opened).toBe(1);
     expect((await prisma.financialPeriod.findUniqueOrThrow({ where: { id: sunday.id } })).status).toBe('CLOSED');
     expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entityId: sunday.id } })).toBe(1);
+    const nextDayPeriod = await prisma.financialPeriod.findUniqueOrThrow({ where: { branchId_startsOn: { branchId: changed.id, startsOn: new Date('2026-12-22T00:00:00.000Z') } } });
+    expect(nextDayPeriod.isAutomated).toBe(true);
     await prisma.financialPeriodSettings.update({ where: { branchId: changed.id }, data: { mode: 'DISABLED' } });
   });
 

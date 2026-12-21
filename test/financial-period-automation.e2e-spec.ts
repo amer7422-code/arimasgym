@@ -341,7 +341,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     const unchanged = await prisma.financialPeriod.findUniqueOrThrow({ where: { id: period.id } });
     expect(unchanged.isAutomated).toBe(false);
     expect(unchanged.status).toBe('OPEN');
-    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId: manual.id } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entityId: period.id } })).toBe(0);
     await prisma.financialPeriodSettings.update({ where: { branchId: manual.id }, data: { mode: 'DISABLED' } });
   });
 

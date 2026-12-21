@@ -28,7 +28,7 @@ describe('FinancialMonthEndFinalizationService', () => {
     const { service } = setup();
     const result = await service.inspectMonth(staff, 'branch-1', 2026, 1);
     expect(result.eligible).toBe(false);
-    expect(result.expectedOperatingDateCount).toBe(31);
+    expect(result.expectedFinancialDateCount).toBe(31);
     expect(result.missingExpectedDates).toHaveLength(30);
     expect(result.reasons).toContain('MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD');
   });
@@ -36,7 +36,7 @@ describe('FinancialMonthEndFinalizationService', () => {
   it('includes February 29 in the financial calendar for leap years', async () => {
     const { service } = setup();
     const result = await service.inspectMonth(staff, 'branch-1', 2028, 2);
-    expect(result.expectedOperatingDateCount).toBe(29);
+    expect(result.expectedFinancialDateCount).toBe(29);
     expect(result.missingExpectedDates).toContain('2028-02-29');
   });
 

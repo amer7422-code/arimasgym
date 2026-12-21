@@ -429,10 +429,11 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit',
     }).format(new Date());
     const [year, month] = localDate.split('-').map(Number);
-    const date = new Date(`${localDate}T00:00:00.000Z`);
+    const monthStart = new Date(Date.UTC(year, month - 1, 1));
+    const monthEnd = new Date(Date.UTC(year, month, 0));
     const closed = await prisma.branch.create({ data: { code: 'CLOSE', name: 'Closure date test', timezone: 'Africa/Khartoum' } });
     await prisma.branchClosure.create({
-      data: { branchId: closed.id, startsOn: date, endsOn: date, reason: 'Branch closed for this date' },
+      data: { branchId: closed.id, startsOn: monthStart, endsOn: monthEnd, reason: 'Branch closed for the entire month' },
     });
     await request(app.getHttpServer())
       .put(`/finance/periods/settings/${closed.id}`).set('Authorization', `Bearer ${ownerToken}`)

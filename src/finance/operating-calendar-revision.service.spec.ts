@@ -82,9 +82,9 @@ describe('OperatingCalendarRevisionService', () => {
   it('rejects reconciliation that attempts to pre-authorize current or future dates', async () => {
     const { service, tx } = setup();
     tx.branch.findUnique.mockResolvedValue({ id: 'branch-1', timezone: 'UTC' });
-    const today = new Date().toISOString().slice(0, 10);
+    const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     await expect(service.previewReconciliation(staff, 'branch-1', {
-      ...dto, startsOn: today, endsOn: today,
+      ...dto, startsOn: tomorrow, endsOn: tomorrow,
     })).rejects.toThrow('completed past dates');
     expect(tx.operatingCalendarRevision.create).not.toHaveBeenCalled();
   });

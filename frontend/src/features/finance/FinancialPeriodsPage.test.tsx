@@ -47,6 +47,7 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
     mocks.useAutoRefresh.mockReset();
     mocks.apiRequest.mockImplementation((path: string, options?: { method?: string; body?: Record<string, unknown> }) => {
       if (path === '/finance/periods?branchId=branch-1') return Promise.resolve([period]);
+      if (path === '/finance/periods/calendar-history/branch-1') return Promise.resolve([{ id: 'calendar-1', effectiveFrom: '2026-12-01', effectiveTo: null, timezone: 'Africa/Cairo', source: 'AUTO_DAILY_ACTIVATION', reason: 'Initial verified calendar', evidenceReference: null, recordedAt: '2026-12-01T10:00:00.000Z', weeklyHours: [{ weekday: 0 }], closures: [] }]);
       if (path === '/finance/periods/settings/branch-1' && options?.method === 'PUT') {
         currentSettings = { ...currentSettings, mode: options.body?.mode as 'MANUAL' | 'AUTO_DAILY' | 'DISABLED', autoDailyEffectiveFrom: typeof options.body?.effectiveFrom === 'string' ? options.body.effectiveFrom : currentSettings.autoDailyEffectiveFrom };
         return Promise.resolve(currentSettings);
@@ -101,6 +102,9 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
     expect(document.body.textContent).toContain('ديسمبر 2026');
     expect(document.body.textContent).toContain('مفتوحة');
     expect(document.body.textContent).toContain('يدوي');
+    expect(document.body.textContent).toContain('سجل تقويم التشغيل التاريخي');
+    expect(document.body.textContent).toContain('Initial verified calendar');
+    expect(document.body.textContent).toContain('Africa/Cairo');
 
     const select = document.querySelector('select') as HTMLSelectElement;
     act(() => setValue(select, 'AUTO_DAILY'));

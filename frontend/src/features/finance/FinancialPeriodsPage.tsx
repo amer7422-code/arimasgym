@@ -20,6 +20,18 @@ type FinancialPeriod = {
   reopenedAt: string | null;
 };
 type PeriodSettings = { branchId: string; mode: PeriodMode; autoDailyEffectiveFrom: string | null; updatedAt: string | null };
+type OperatingCalendarRevision = {
+  id: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  timezone: string;
+  source: string;
+  reason: string;
+  evidenceReference: string | null;
+  recordedAt: string;
+  weeklyHours: Array<unknown>;
+  closures: Array<unknown>;
+};
 type MonthEndCompleteness = { branchId: string; year: number; month: number; eligible: boolean; alreadyFinalized: boolean; expectedOperatingDateCount: number | null; missingExpectedDates: string[]; nonClosedPeriodIds: string[]; pendingJournalDrafts: number; reasons: string[] };
 type ActionKind = 'review' | 'close' | 'reopen';
 type Props = {
@@ -50,6 +62,7 @@ export default function FinancialPeriodsPage({
   const [autoDailyEffectiveFrom, setAutoDailyEffectiveFrom] = useState(today);
   const [inspectionMonth, setInspectionMonth] = useState(today().slice(0, 7));
   const [completeness, setCompleteness] = useState<MonthEndCompleteness | null>(null);
+  const [calendarHistory, setCalendarHistory] = useState<OperatingCalendarRevision[]>([]);
   const [name, setName] = useState('');
   const [startsOn, setStartsOn] = useState(today);
   const [endsOn, setEndsOn] = useState(today);
@@ -101,6 +114,16 @@ export default function FinancialPeriodsPage({
     created: isArabic ? 'تم إنشاء الفترة المالية.' : 'Financial period created.',
     updated: isArabic ? 'تم تحديث حالة الفترة المالية.' : 'Financial period status updated.',
     completeness: isArabic ? 'فحص اكتمال الإقفال الشهري' : 'Month-end completeness check',
+    calendarHistory: isArabic ? 'سجل تقويم التشغيل التاريخي' : 'Operating calendar history',
+    noCalendarHistory: isArabic ? 'لا توجد نسخ تاريخية موثقة لتقويم التشغيل.' : 'No recorded operating calendar revisions yet.',
+    effective: isArabic ? 'فترة السريان' : 'Effective range',
+    ongoing: isArabic ? 'مستمر' : 'Ongoing',
+    timezone: isArabic ? 'المنطقة الزمنية' : 'Timezone',
+    source: isArabic ? 'المصدر' : 'Source',
+    intervals: isArabic ? 'فترات الدوام الأسبوعية' : 'Weekly intervals',
+    closures: isArabic ? 'الإغلاقات' : 'Closures',
+    evidence: isArabic ? 'مرجع الإثبات' : 'Evidence reference',
+    recorded: isArabic ? 'وقت التسجيل' : 'Recorded at',
     inspect: isArabic ? 'فحص الشهر' : 'Inspect month',
     eligible: isArabic ? 'الأدلة مكتملة لهذا الشهر.' : 'Evidence is complete for this month.',
     blocked: isArabic ? 'لا يمكن الإقفال بعد.' : 'Month-end finalization is blocked.',
@@ -124,13 +147,15 @@ export default function FinancialPeriodsPage({
     const version = quiet ? requestVersion.current : ++requestVersion.current;
     if (!quiet) { setLoading(true); setError(null); }
     try {
-      const [nextPeriods, nextSettings] = await Promise.all([
+      const [nextPeriods, nextSettings, nextCalendarHistory] = await Promise.all([
         apiRequest<FinancialPeriod[]>(`/finance/periods?branchId=${encodeURIComponent(branchId)}`),
         apiRequest<PeriodSettings>(`/finance/periods/settings/${encodeURIComponent(branchId)}`),
+        apiRequest<OperatingCalendarRevision[]>(`/finance/periods/calendar-history/${encodeURIComponent(branchId)}`),
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setPeriods(nextPeriods);
       setSettings(nextSettings);
+      setCalendarHistory(nextCalendarHistory);
       setModeDraft(nextSettings.mode);
       if (nextSettings.autoDailyEffectiveFrom) setAutoDailyEffectiveFrom(nextSettings.autoDailyEffectiveFrom.slice(0, 10));
     } catch (e) {
@@ -150,6 +175,7 @@ export default function FinancialPeriodsPage({
     setAutoDailyEffectiveFrom(today());
     setInspectionMonth(today().slice(0, 7));
     setCompleteness(null);
+    setCalendarHistory([]);
     setActionTarget(null);
     setReason('');
     void load();
@@ -269,6 +295,30 @@ export default function FinancialPeriodsPage({
           {completeness.missingExpectedDates.length > 0 && <div><p className="text-sm font-bold">{t.missingDays}</p><p className="mt-1 text-sm text-slate-600">{completeness.missingExpectedDates.map(date => dateText(date, isArabic)).join('، ')}</p></div>}
           {completeness.reasons.length > 0 && <ul className="list-disc space-y-1 ps-5 text-sm text-slate-600">{completeness.reasons.map(reasonCode => <li key={reasonCode}>{t.blockerLabels[reasonCode] ?? reasonCode}</li>)}</ul>}
         </div>}
+      </Panel>}
+
+
+      {!loading && <Panel>
+        <div className="mb-4 flex items-center gap-2"><CalendarDays className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.calendarHistory}</h2></div>
+        {calendarHistory.length === 0 ? <EmptyState>{t.noCalendarHistory}</EmptyState> : <ol className="space-y-3">
+          {calendarHistory.map((revision) => (
+            <li className="rounded-xl border border-slate-200 p-4" key={revision.id}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="font-bold text-slate-900">{t.effective}: {dateText(revision.effectiveFrom, isArabic)} — {revision.effectiveTo ? dateText(revision.effectiveTo, isArabic) : t.ongoing}</p>
+                  <p className="mt-1 text-xs text-slate-500">{t.source}: {revision.source} · {t.timezone}: {revision.timezone}</p>
+                  <p className="mt-2 text-sm text-slate-700">{revision.reason}</p>
+                  {revision.evidenceReference && <p className="mt-2 break-all text-xs text-slate-500">{t.evidence}: {revision.evidenceReference}</p>}
+                </div>
+                <div className="flex shrink-0 gap-2 text-xs text-slate-500">
+                  <span className="rounded-lg bg-slate-50 px-2 py-1">{t.intervals}: {revision.weeklyHours.length}</span>
+                  <span className="rounded-lg bg-slate-50 px-2 py-1">{t.closures}: {revision.closures.length}</span>
+                </div>
+              </div>
+              <p className="mt-2 text-xs text-slate-400">{t.recorded}: {dateText(revision.recordedAt, isArabic)}</p>
+            </li>
+          ))}
+        </ol>}
       </Panel>}
 
       {!loading && canCreate && settings.mode === 'MANUAL' && <Panel>

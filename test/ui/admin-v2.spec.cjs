@@ -1739,6 +1739,9 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
     const request = route.request();
     const url = new URL(request.url());
     queries.push({ path: url.pathname, query: url.searchParams.toString(), method: request.method() });
+    if (url.pathname === '/reports/monthly') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ month: '2026-12', branches: [], totalByCurrency: {} }) });
+    }
     if (url.pathname === '/reports/summary') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
         from: url.searchParams.get('from'), to: url.searchParams.get('to'), total: null,

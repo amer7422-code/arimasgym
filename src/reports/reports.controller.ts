@@ -6,7 +6,7 @@ import { assertBranch, branchFilter, type StaffContext } from '../auth/staff-sco
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow, PaginationDto } from '../common/pagination';
 import { ReportsService } from './reports.service';
-import type { DebtorReportRow, ExpiringSubscriptionReportRow, ReportSummaryResponse, TrialBalanceReportRow } from './reports.response';
+import type { DebtorReportRow, ExpiringSubscriptionReportRow, MonthlyReportResponse, ReportSummaryResponse, TrialBalanceReportRow } from './reports.response';
 import type { AuditLogPageResponse } from './audit.response';
 
 class SummaryQuery {
@@ -15,7 +15,7 @@ class SummaryQuery {
   @IsOptional() @IsUUID() branchId?: string;
 }
 
-class ExpiringQuery {
+class MonthlyQuery {\n  @Matches(/^\\d{4}-(0[1-9]|1[0-2])$/) month!: string;\n  @IsOptional() @IsUUID() branchId?: string;\n}\n\nclass ExpiringQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) days?: number;
   @IsOptional() @IsUUID() branchId?: string;
 }
@@ -40,7 +40,7 @@ export class ReportsController {
     return this.reports.summary(staff, q.from, q.to, q.branchId);
   }
 
-  @Get('expiring')
+  @Get('monthly')\n  monthly(@CurrentStaff() staff: StaffContext, @Query() q: MonthlyQuery): Promise<MonthlyReportResponse> {\n    return this.reports.monthly(staff, q.month, q.branchId);\n  }\n\n  @Get('expiring')
   expiring(@CurrentStaff() staff: StaffContext, @Query() q: ExpiringQuery): Promise<ExpiringSubscriptionReportRow[]> {
     return this.reports.expiring(staff, q.days ?? 7, q.branchId);
   }

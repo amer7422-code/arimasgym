@@ -154,6 +154,7 @@ export default function FinancialPeriodsPage({
     noCalendarHistory: isArabic ? 'لا توجد نسخ تاريخية موثقة لتقويم التشغيل.' : 'No recorded operating calendar revisions yet.',
     effective: isArabic ? 'فترة السريان' : 'Effective range',
     ongoing: isArabic ? 'مستمر' : 'Ongoing',
+    noEffectiveDates: isArabic ? 'تم استبدال هذه النسخة قبل بدء سريانها' : 'Superseded before becoming effective',
     timezone: isArabic ? 'المنطقة الزمنية' : 'Timezone',
     source: isArabic ? 'المصدر' : 'Source',
     intervals: isArabic ? 'فترات الدوام الأسبوعية' : 'Weekly intervals',
@@ -405,7 +406,7 @@ export default function FinancialPeriodsPage({
             <li className="rounded-xl border border-slate-200 p-4" key={revision.id}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-bold text-slate-900">{t.effective}: {dateText(revision.effectiveFrom, isArabic)} — {revision.effectiveTo ? dateText(inclusiveEndDate(revision.effectiveTo), isArabic) : t.ongoing}</p>
+                  <p className="font-bold text-slate-900">{t.effective}: {revision.effectiveTo && revision.effectiveTo.slice(0, 10) <= revision.effectiveFrom.slice(0, 10) ? t.noEffectiveDates : `${dateText(revision.effectiveFrom, isArabic)} — ${revision.effectiveTo ? dateText(inclusiveEndDate(revision.effectiveTo), isArabic) : t.ongoing}`}</p>
                   <p className="mt-1 text-xs text-slate-500">{t.source}: {revision.source} · {t.timezone}: {revision.timezone}</p>
                   <p className="mt-2 text-sm text-slate-700">{revision.reason}</p>
                   {revision.evidenceReference && <p className="mt-2 break-all text-xs text-slate-500">{t.evidence}: {revision.evidenceReference}</p>}

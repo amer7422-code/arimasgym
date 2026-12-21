@@ -5,13 +5,12 @@ import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-
 import { PrismaService } from '../prisma/prisma.service';
 import { toDbDate } from '../common/dates';
 import { localClock } from '../org/branch-schedule';
-import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 import type { FinancialPeriodResponse, FinancialPeriodSettingsResponse } from './financial-period.response';
 import type { CreateFinancialPeriodDto, PeriodReasonDto, UpdateFinancialPeriodSettingsDto } from './financial-period.dto';
 
 @Injectable()
 export class FinancialPeriodService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly calendarHistory: OperatingCalendarRevisionService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
   async list(staff: StaffContext, branchId?: string): Promise<FinancialPeriodResponse[]> {
     if (branchId) assertBranch(staff, branchId);
     const where: Prisma.FinancialPeriodWhereInput = { ...(branchId ? { branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }) };
@@ -128,16 +127,11 @@ export class FinancialPeriodService {
           throw new ConflictException('Resolve all current and future financial periods before enabling AUTO_DAILY');
         }
       }
-      if (dto.mode === 'AUTO_DAILY') {
-        const scheduledIntervals = await tx.branchOpeningHours.count({ where: { branchId } });
-        if (scheduledIntervals === 0) throw new BadRequestException('AUTO_DAILY requires explicit branch opening hours; an always-open schedule has no safe closing boundary');
-        if (needsActivationDate) {
+      if (dto.mode === 'AUTO_DAILY' && needsActivationDate) {
           if (!dto.effectiveFrom) throw new BadRequestException('effectiveFrom (YYYY-MM-DD) is required when enabling AUTO_DAILY');
           const effectiveDate = new Date(`${dto.effectiveFrom}T00:00:00.000Z`);
           if (Number.isNaN(effectiveDate.getTime()) || effectiveDate.toISOString().slice(0, 10) !== dto.effectiveFrom) throw new BadRequestException('effectiveFrom must be a valid calendar date');
           if (dto.effectiveFrom < localClock(branch.timezone).date) throw new BadRequestException('AUTO_DAILY cannot be activated retroactively; use audited historical reconciliation for past dates');
-          await this.calendarHistory.appendCurrentSnapshot(tx, branchId, dto.effectiveFrom, staff.userId, 'AUTO_DAILY_ACTIVATION', 'Initial verified operating calendar for AUTO_DAILY activation.');
-        }
       }
       const updated = await tx.financialPeriodSettings.upsert({
         where: { branchId },

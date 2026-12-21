@@ -1,6 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import { assertBranch, branchFilter, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
@@ -18,6 +18,7 @@ class SummaryQuery {
 class MonthlyQuery {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month!: string;
   @IsOptional() @IsUUID() branchId?: string;
+  @IsOptional() @IsIn(['own', 'all']) salesView?: 'own' | 'all';
 }
 
 class ExpiringQuery {
@@ -47,7 +48,7 @@ export class ReportsController {
 
   @Get('monthly')
   monthly(@CurrentStaff() staff: StaffContext, @Query() q: MonthlyQuery): Promise<MonthlyReportResponse> {
-    return this.reports.monthly(staff, q.month, q.branchId);
+    return this.reports.monthly(staff, q.month, q.branchId, q.salesView);
   }
 
   @Get('expiring')

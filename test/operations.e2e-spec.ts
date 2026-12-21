@@ -1173,7 +1173,7 @@ describe('gym operations (e2e)', () => {
       const switchedToOwn = await as(tok.manager).get(`/reports/monthly?month=${month}&salesView=own`).expect(200);
       const ownAfterGrant = switchedToOwn.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
       expect(ownAfterGrant.byCurrency.USD).toMatchObject({ sales: '0.00', salesCount: 0 });
-      expect(allSales.salesViewOptions).toEqual(['all', 'own']);
+      expect(allSales.body.salesViewOptions).toEqual(['all', 'own']);
 
       await as(tok.manager).get(`/reports/monthly?month=${month}&branchId=${ids.b2}`).expect(403);
       await as(tok.owner).get('/reports/monthly?month=2026-13').expect(400);

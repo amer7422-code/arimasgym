@@ -171,7 +171,7 @@ export default function FinancialPeriodsPage({
       AUTO_DAILY_NOT_ENABLED: isArabic ? 'التشغيل التلقائي غير مفعّل.' : 'Automatic daily mode is not enabled.',
       AUTO_DAILY_EFFECTIVE_DATE_MISSING: isArabic ? 'تاريخ بداية التشغيل التلقائي غير موثق.' : 'Automatic activation date is not recorded.',
       PARTIAL_ACTIVATION_MONTH: isArabic ? 'شهر التفعيل جزئي ولا يمكن إقفاله تلقائياً.' : 'The activation month is partial and cannot be finalized automatically.',
-      OPERATING_CALENDAR_COVERAGE_GAP: isArabic ? 'يوجد نقص في تغطية تاريخ تقويم التشغيل.' : 'Operating calendar history has a coverage gap.',
+      MONTH_FINANCIAL_PERIOD_NOT_CLOSED: isArabic ? 'الفترة المالية الشهرية لم تصل إلى حد الإغلاق التلقائي بعد.' : 'The monthly financial period has not reached its automatic close boundary yet.',
       MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD: isArabic ? 'يوجد يوم مالي دون فترة يومية آلية مغلقة واحدة بالضبط.' : 'A financial date lacks exactly one closed automated daily period.',
       NON_CLOSED_FINANCIAL_PERIOD: isArabic ? 'توجد فترات مالية مفتوحة أو قيد المراجعة.' : 'One or more financial periods are not closed.',
       PENDING_MANUAL_JOURNAL_DRAFTS: isArabic ? 'توجد قيود يدوية مرسلة أو معتمدة لم تُحسم.' : 'Submitted or approved manual journal drafts remain pending.',

@@ -66,8 +66,13 @@ export class BranchScheduleService {
     if (problem) throw new BadRequestException(problem);
 
     await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
       const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true } });
       if (!branch) throw new NotFoundException();
+      const periodSettings = await tx.financialPeriodSettings.findUnique({ where: { branchId }, select: { mode: true } });
+      if (periodSettings?.mode === 'AUTO_DAILY' && intervals.length === 0) {
+        throw new BadRequestException('AUTO_DAILY requires explicit branch opening hours; use DISABLED or MANUAL before clearing the schedule');
+      }
       const before = await tx.branchOpeningHours.findMany({ where: { branchId }, select: { weekday: true, openMinute: true, closeMinute: true } });
       await tx.branchOpeningHours.deleteMany({ where: { branchId } });
       if (intervals.length) await tx.branchOpeningHours.createMany({ data: intervals.map((i) => ({ ...i, branchId })) });
@@ -92,6 +97,7 @@ export class BranchScheduleService {
     const reason = dto.reason.trim();
     if (!reason) throw new BadRequestException('reason is required');
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
       const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true } });
       if (!branch) throw new NotFoundException();
       const closure = await tx.branchClosure.create({
@@ -110,6 +116,7 @@ export class BranchScheduleService {
   async removeClosure(staff: StaffContext, branchId: string, closureId: string): Promise<void> {
     assertBranch(staff, branchId);
     await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
       const closure = await tx.branchClosure.findFirst({ where: { id: closureId, branchId } });
       if (!closure) throw new NotFoundException();
       await tx.branchClosure.delete({ where: { id: closureId } });

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ZERO } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
@@ -53,6 +53,50 @@ export class LedgerService {
   constructor(private readonly prisma: PrismaService) {}
 
   async post(tx: Tx, entry: PostEntry): Promise<string> {
+    // Serialize every writer with period lifecycle transitions at branch scope.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${entry.branchId}, 71031))`;
+    const periodState = await tx.$queryRaw<{ timezone: string; mode: string; openCount: number; firstOpen: number | null; finalClose: number | null; isWithinHours: boolean; isClosed: boolean; localMinute: number; postingAt: Date }[]>`
+      WITH posting_clock AS (SELECT clock_timestamp() AS instant)
+      SELECT b.timezone, pc.instant AS "postingAt",
+        COALESCE(s.mode::text, 'MANUAL') AS mode,
+        (SELECT COUNT(*)::int FROM financial_periods p
+          WHERE p.branch_id = b.id
+            AND p.status = 'OPEN'
+            AND p.starts_on <= (pc.instant AT TIME ZONE b.timezone)::date
+            AND p.ends_on >= (pc.instant AT TIME ZONE b.timezone)::date) AS "openCount",
+        (SELECT MIN(h.open_minute)::int FROM branch_opening_hours h
+          WHERE h.branch_id = b.id AND h.weekday = EXTRACT(DOW FROM pc.instant AT TIME ZONE b.timezone)::int) AS "firstOpen",
+        (SELECT MAX(h.close_minute)::int FROM branch_opening_hours h
+          WHERE h.branch_id = b.id AND h.weekday = EXTRACT(DOW FROM pc.instant AT TIME ZONE b.timezone)::int) AS "finalClose",
+        EXISTS (SELECT 1 FROM branch_opening_hours h
+          WHERE h.branch_id = b.id
+            AND h.weekday = EXTRACT(DOW FROM pc.instant AT TIME ZONE b.timezone)::int
+            AND h.open_minute <= (EXTRACT(HOUR FROM pc.instant AT TIME ZONE b.timezone)::int * 60
+              + EXTRACT(MINUTE FROM pc.instant AT TIME ZONE b.timezone)::int)
+            AND (EXTRACT(HOUR FROM pc.instant AT TIME ZONE b.timezone)::int * 60
+              + EXTRACT(MINUTE FROM pc.instant AT TIME ZONE b.timezone)::int) < h.close_minute
+        ) AS "isWithinHours",
+        EXISTS (SELECT 1 FROM branch_closures c
+          WHERE c.branch_id = b.id
+            AND c.starts_on <= (pc.instant AT TIME ZONE b.timezone)::date
+            AND c.ends_on >= (pc.instant AT TIME ZONE b.timezone)::date) AS "isClosed",
+        (EXTRACT(HOUR FROM pc.instant AT TIME ZONE b.timezone)::int * 60
+          + EXTRACT(MINUTE FROM pc.instant AT TIME ZONE b.timezone)::int) AS "localMinute"
+      FROM branches b
+      CROSS JOIN posting_clock pc
+      LEFT JOIN financial_period_settings s ON s.branch_id = b.id
+      WHERE b.id = ${entry.branchId}::uuid
+    `;
+    if (!periodState.length) throw new BadRequestException('Unknown branch for ledger posting');
+    if (periodState[0].mode === 'AUTO_DAILY' && (
+      periodState[0].firstOpen === null || periodState[0].finalClose === null ||
+      periodState[0].isClosed || !periodState[0].isWithinHours
+    )) {
+      throw new ConflictException('Ledger posting is outside the branch AUTO_DAILY financial period hours');
+    }
+    if (periodState[0].mode !== 'DISABLED' && periodState[0].openCount !== 1) {
+      throw new ConflictException('Ledger posting requires exactly one OPEN financial period for the branch-local posting date');
+    }
     const accountCodes = [...new Set(entry.lines.map((line) => line.account))];
     const accounts = await tx.ledgerAccount.findMany({
       where: { code: { in: accountCodes } },
@@ -79,6 +123,7 @@ export class LedgerService {
         sourceId: entry.sourceId ?? null,
         memo: entry.memo ?? null,
         createdById: entry.createdById ?? null,
+        postedAt: periodState[0].postingAt,
         reversalOfId: entry.reversalOfId ?? null,
         lines: {
           create: entry.lines.map((l) => ({

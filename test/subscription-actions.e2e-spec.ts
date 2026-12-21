@@ -42,6 +42,8 @@ describe('subscription actions (e2e)', () => {
     ids.b2 = (await as(tok.owner).post('/branches', { code: 'ACT2', name: 'فرع آخر' }).expect(201)).body.id;
     const branch = await prisma.branch.findUniqueOrThrow({ where: { id: ids.b1 } });
     today = todayIn(branch.timezone);
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b1, name: 'Subscription action test period', startsOn: today, endsOn: today }).expect(201);
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b2, name: 'Subscription action test period', startsOn: today, endsOn: today }).expect(201);
     const rec = await staffWithToken(app, prisma, '+249961000002', [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
     tok.rec = rec.token;
     ids.rec = rec.userId;

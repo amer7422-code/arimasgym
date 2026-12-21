@@ -26,6 +26,7 @@ import PackagesPage from './features/packages/PackagesPage';
 import LeadsPage from './features/leads/LeadsPage';
 import CashPage from './features/cash/CashPage';
 import InvoicesPage from './features/invoices/InvoicesPage';
+import FinancialPeriodsPage from './features/finance/FinancialPeriodsPage';
 import AuditPage from './features/audit/AuditPage';
 import ReportsPage from './features/reports/ReportsPage';
 import ImportPage from './features/imports/ImportPage';
@@ -85,7 +86,7 @@ import {
 import { useColorIcons } from './shared/iconStylePreference';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'financialPeriods' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 // UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
@@ -105,6 +106,7 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   leads: '#/leads',
   cash: '#/finance/cash',
   invoices: '#/finance/invoices',
+  financialPeriods: '#/finance/periods',
   audit: '#/system/audit',
   reports: '#/reports',
   attendanceAnalytics: '#/attendance/analytics',
@@ -463,6 +465,7 @@ function DashboardShell() {
   const canOpenLeads = auth.hasPermission('lead.manage');
   const canOpenCash = auth.hasPermission('cash.session') || auth.hasPermission('payment.collect');
   const canOpenInvoices = auth.hasPermission('invoice.read');
+  const canOpenFinancialPeriods = auth.hasPermission('finance.period.read');
   const canOpenAudit = auth.hasPermission('audit.read');
   const canOpenReports = auth.hasPermission('report.view');
   const canOpenAttendanceAnalytics = auth.hasPermission('attendance.analytics.read');
@@ -538,6 +541,7 @@ function DashboardShell() {
   const showingLeads = activeSection === 'leads' && canOpenLeads;
   const showingCash = activeSection === 'cash' && canOpenCash;
   const showingInvoices = activeSection === 'invoices' && canOpenInvoices;
+  const showingFinancialPeriods = activeSection === 'financialPeriods' && canOpenFinancialPeriods;
   const showingAudit = activeSection === 'audit' && canOpenAudit;
   const showingReports = activeSection === 'reports' && canOpenReports;
   const showingAttendanceAnalytics = activeSection === 'attendanceAnalytics' && canOpenAttendanceAnalytics;
@@ -621,6 +625,7 @@ function DashboardShell() {
       items: [
         { id: 'cash', label: isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments', icon: 'cash', allowed: canOpenCash },
         { id: 'invoices', label: isArabic ? 'الفواتير' : 'Invoices', icon: 'invoices', allowed: canOpenInvoices },
+        { id: 'financialPeriods', label: isArabic ? 'الفترات المالية' : 'Financial periods', icon: 'cash', allowed: canOpenFinancialPeriods },
       ],
     },
     {
@@ -739,6 +744,7 @@ function DashboardShell() {
         leads: canOpenLeads,
         cash: canOpenCash,
         invoices: canOpenInvoices,
+        financialPeriods: canOpenFinancialPeriods,
         audit: canOpenAudit,
         reports: canOpenReports,
         attendanceAnalytics: canOpenAttendanceAnalytics,
@@ -791,7 +797,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenFinancialPeriods, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
 
   // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
   // when their role may open it. A link to any other screen is left alone.
@@ -882,6 +888,7 @@ function DashboardShell() {
       reception: 'operations',
       cash: 'finance',
       invoices: 'finance',
+      financialPeriods: 'finance',
       reports: 'insights',
       audit: 'system',
       administration: 'system',
@@ -1073,6 +1080,19 @@ function DashboardShell() {
             <CashPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingInvoices ? (
             <InvoicesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingFinancialPeriods ? (
+            <FinancialPeriodsPage
+              key={auth.branchId ?? 'no-branch'}
+              isArabic={isArabic}
+              branchId={auth.branchId ?? ''}
+              branchName={activeBranch?.name ?? ''}
+              currency={activeBranch?.currency ?? ''}
+              canManageSettings={auth.hasPermission('finance.period.settings.manage')}
+              canCreate={auth.hasPermission('finance.period.create')}
+              canReview={auth.hasPermission('finance.period.review')}
+              canClose={auth.hasPermission('finance.period.close')}
+              canReopen={auth.hasPermission('finance.period.reopen')}
+            />
           ) : showingAudit ? (
             <AuditPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingReports ? (

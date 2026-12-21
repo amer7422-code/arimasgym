@@ -173,6 +173,12 @@ enum FinancialPeriodStatus {
   CLOSED
 }
 
+enum FinancialPeriodMode {
+  AUTO_DAILY
+  MANUAL
+  DISABLED
+}
+
 enum ManualJournalDraftStatus {
   DRAFT
   SUBMITTED
@@ -256,6 +262,7 @@ model FinancialPeriod {
   reopenedById   String?               @map("reopened_by_id") @db.Uuid
   reopenReason   String?               @map("reopen_reason") @db.VarChar(500)
   createdById    String?               @map("created_by_id") @db.Uuid
+  isAutomated    Boolean               @default(false) @map("is_automated")
   createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -266,6 +273,60 @@ model FinancialPeriod {
   @@map("financial_periods")
 }
 
+model FinancialPeriodSettings {
+  branchId   String             @id @map("branch_id") @db.Uuid
+  mode       FinancialPeriodMode @default(MANUAL)
+  updatedById String?            @map("updated_by_id") @db.Uuid
+  createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@map("financial_period_settings")
+}
+
+model ManualJournalDraft {
+  id             String                    @id @default(uuid()) @db.Uuid
+  branchId       String                    @map("branch_id") @db.Uuid
+  currency       String                    @db.Char(3)
+  memo           String                    @db.VarChar(500)
+  status         ManualJournalDraftStatus  @default(DRAFT)
+  createdById    String                    @map("created_by_id") @db.Uuid
+  submittedById  String?                   @map("submitted_by_id") @db.Uuid
+  approvedById   String?                   @map("approved_by_id") @db.Uuid
+  rejectedById   String?                   @map("rejected_by_id") @db.Uuid
+  rejectionReason String?                  @map("rejection_reason") @db.VarChar(500)
+  postedById     String?                   @map("posted_by_id") @db.Uuid
+  postedEntryId  String?                   @unique @map("posted_entry_id") @db.Uuid
+  reversedEntryId String?                  @unique @map("reversed_entry_id") @db.Uuid
+  createdAt      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  submittedAt    DateTime?                 @map("submitted_at") @db.Timestamptz(6)
+  approvedAt     DateTime?                 @map("approved_at") @db.Timestamptz(6)
+  rejectedAt     DateTime?                 @map("rejected_at") @db.Timestamptz(6)
+  postedAt       DateTime?                 @map("posted_at") @db.Timestamptz(6)
+  branch         Branch                    @relation(fields: [branchId], references: [id], onDelete: Restrict, map: "manual_journal_drafts_branch_fkey")
+  lines          ManualJournalDraftLine[]
+  postedEntry    JournalEntry? @relation("ManualJournalPostedEntry", fields: [postedEntryId], references: [id], onDelete: Restrict, map: "manual_journal_drafts_posted_entry_fkey")
+  reversedEntry  JournalEntry? @relation("ManualJournalReversedEntry", fields: [reversedEntryId], references: [id], onDelete: Restrict, map: "manual_journal_drafts_reversed_entry_fkey")
+  @@index([branchId, status, createdAt], map: "manual_journal_drafts_branch_status_created_idx")
+  @@map("manual_journal_drafts")
+}
+
+model ManualJournalDraftLine {
+  id          String   @id @default(uuid()) @db.Uuid
+  draftId     String   @map("draft_id") @db.Uuid
+  accountCode String   @map("account_code")
+  memberId    String?  @map("member_id") @db.Uuid
+  debit       Decimal  @default(0) @db.Decimal(14, 2)
+  credit      Decimal  @default(0) @db.Decimal(14, 2)
+  description String?  @db.VarChar(250)
+  draft       ManualJournalDraft @relation(fields: [draftId], references: [id], onDelete: Cascade, map: "manual_journal_draft_lines_draft_fkey")
+  account     LedgerAccount @relation(fields: [accountCode], references: [code], onDelete: Restrict, map: "manual_journal_draft_lines_account_fkey")
+  member      Member? @relation(fields: [memberId], references: [id], onDelete: Restrict, map: "manual_journal_draft_lines_member_fkey")
+  @@index([draftId], map: "manual_journal_draft_lines_draft_idx")
+  @@map("manual_journal_draft_lines")
+}
 
 model Branch {
   id        String   @id @default(uuid()) @db.Uuid
@@ -291,6 +352,9 @@ model Branch {
   leads                              Lead[]
   cashSessions                       CashSession[]
   journalEntries                     JournalEntry[]
+  financialPeriods                   FinancialPeriod[]
+  financialPeriodSettings             FinancialPeriodSettings?
+  manualJournalDrafts                ManualJournalDraft[]
   counters                           BranchCounter[]
   invoices                           Invoice[]
   planPrices                         PlanBranchPrice[]
@@ -325,8 +389,6 @@ model Branch {
   serviceUses                        ServiceUse[]
 
   @@map("branches")
-  financialPeriods                   FinancialPeriod[]
-  manualJournalDrafts                ManualJournalDraft[]
 }
 
 // F-52 weekly opening hours, in branch-local minutes of the day. A branch with no rows is open at all times.
@@ -2999,48 +3061,4 @@ model ServiceSale {
   @@index([subscriptionId])
   @@index([branchId, createdAt])
   @@map("service_sales")
-}
-
-
-model ManualJournalDraft {
-  id             String                    @id @default(uuid()) @db.Uuid
-  branchId       String                    @map("branch_id") @db.Uuid
-  currency       String                    @db.Char(3)
-  memo           String                    @db.VarChar(500)
-  status         ManualJournalDraftStatus  @default(DRAFT)
-  createdById    String                    @map("created_by_id") @db.Uuid
-  submittedById  String?                   @map("submitted_by_id") @db.Uuid
-  approvedById   String?                   @map("approved_by_id") @db.Uuid
-  rejectedById   String?                   @map("rejected_by_id") @db.Uuid
-  rejectionReason String?                  @map("rejection_reason") @db.VarChar(500)
-  postedById     String?                   @map("posted_by_id") @db.Uuid
-  postedEntryId  String?                   @unique @map("posted_entry_id") @db.Uuid
-  reversedEntryId String?                  @unique @map("reversed_entry_id") @db.Uuid
-  createdAt      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  submittedAt    DateTime?                 @map("submitted_at") @db.Timestamptz(6)
-  approvedAt     DateTime?                 @map("approved_at") @db.Timestamptz(6)
-  rejectedAt     DateTime?                 @map("rejected_at") @db.Timestamptz(6)
-  postedAt       DateTime?                 @map("posted_at") @db.Timestamptz(6)
-  branch         Branch                    @relation(fields: [branchId], references: [id], onDelete: Restrict, map: "manual_journal_drafts_branch_fkey")
-  lines          ManualJournalDraftLine[]
-  postedEntry    JournalEntry? @relation("ManualJournalPostedEntry", fields: [postedEntryId], references: [id], onDelete: Restrict, map: "manual_journal_drafts_posted_entry_fkey")
-  reversedEntry  JournalEntry? @relation("ManualJournalReversedEntry", fields: [reversedEntryId], references: [id], onDelete: Restrict, map: "manual_journal_drafts_reversed_entry_fkey")
-  @@index([branchId, status, createdAt], map: "manual_journal_drafts_branch_status_created_idx")
-  @@map("manual_journal_drafts")
-}
-
-model ManualJournalDraftLine {
-  id          String   @id @default(uuid()) @db.Uuid
-  draftId     String   @map("draft_id") @db.Uuid
-  accountCode String   @map("account_code")
-  memberId    String?  @map("member_id") @db.Uuid
-  debit       Decimal  @default(0) @db.Decimal(14, 2)
-  credit      Decimal  @default(0) @db.Decimal(14, 2)
-  description String?  @db.VarChar(250)
-  draft       ManualJournalDraft @relation(fields: [draftId], references: [id], onDelete: Cascade, map: "manual_journal_draft_lines_draft_fkey")
-  account     LedgerAccount @relation(fields: [accountCode], references: [code], onDelete: Restrict, map: "manual_journal_draft_lines_account_fkey")
-  member      Member? @relation(fields: [memberId], references: [id], onDelete: Restrict, map: "manual_journal_draft_lines_member_fkey")
-  @@index([draftId], map: "manual_journal_draft_lines_draft_idx")
-  @@map("manual_journal_draft_lines")
 }

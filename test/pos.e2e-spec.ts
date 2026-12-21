@@ -38,6 +38,9 @@ describe('point of sale (e2e)', () => {
     tok.owner = owner.token;
     ids.a = (await as(tok.owner).post('/branches', { code: 'POSA', name: 'POS A' }).expect(201)).body.id;
     ids.b = (await as(tok.owner).post('/branches', { code: 'POSB', name: 'POS B' }).expect(201)).body.id;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await as(tok.owner).post('/finance/periods', { branchId: ids.a, name: 'POS test period', startsOn: localDate, endsOn: localDate }).expect(201);
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b, name: 'POS test period', startsOn: localDate, endsOn: localDate }).expect(201);
     tok.manager = (await staffWithToken(app, prisma, '+249900000952', [{ role: 'BRANCH_MANAGER', branchId: ids.a }])).token;
     tok.reception = (await staffWithToken(app, prisma, '+249900000953', [{ role: 'RECEPTIONIST', branchId: ids.a }])).token;
     tok.receptionB = (await staffWithToken(app, prisma, '+249900000956', [{ role: 'RECEPTIONIST', branchId: ids.b }])).token;

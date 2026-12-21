@@ -84,6 +84,9 @@ export class ManualJournalService {
 
   async post(staff: StaffContext, id: string) {
     return this.prisma.$transaction(async tx => {
+      const scope = await tx.manualJournalDraft.findUnique({ where: { id }, select: { branchId: true } });
+      if (!scope || !canAccessBranch(staff, scope.branchId)) throw new NotFoundException('Manual journal draft not found');
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scope.branchId}, 71031))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
       const draft = await tx.manualJournalDraft.findUnique({ where: { id }, include: { lines: true } });
       if (!draft || !canAccessBranch(staff, draft.branchId)) throw new NotFoundException('Manual journal draft not found');
@@ -100,6 +103,9 @@ export class ManualJournalService {
 
   async reverse(staff: StaffContext, id: string, dto: ReverseManualJournalDto) {
     return this.prisma.$transaction(async tx => {
+      const scope = await tx.manualJournalDraft.findUnique({ where: { id }, select: { branchId: true } });
+      if (!scope || !canAccessBranch(staff, scope.branchId)) throw new NotFoundException('Manual journal draft not found');
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scope.branchId}, 71031))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
       const draft = await tx.manualJournalDraft.findUnique({ where: { id } });
       if (!draft || !canAccessBranch(staff, draft.branchId)) throw new NotFoundException('Manual journal draft not found');

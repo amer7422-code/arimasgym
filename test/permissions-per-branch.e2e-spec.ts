@@ -29,6 +29,8 @@ describe('permissions are held per branch (e2e)', () => {
     tok.owner = owner.token;
     ids.b1 = (await as(tok.owner).post('/branches', { code: 'KRT1', name: 'Khartoum 1' }).expect(201)).body.id;
     ids.b2 = (await as(tok.owner).post('/branches', { code: 'OMD1', name: 'Omdurman 1' }).expect(201)).body.id;
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b1, name: 'Permission test period', startsOn: today, endsOn: today }).expect(201);
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b2, name: 'Permission test period', startsOn: today, endsOn: today }).expect(201);
     const mixed = await staffWithToken(app, prisma, '+249900000102', [
       { role: 'BRANCH_MANAGER', branchId: ids.b1 },
       { role: 'RECEPTIONIST', branchId: ids.b2 },
@@ -86,6 +88,16 @@ describe('permissions are held per branch (e2e)', () => {
     expect(full.body.price).toBe('15000.00');
     const discounted = await as(tok.mixed).post('/subscriptions', { memberId: ids.m1, planId: ids.plan, branchId: ids.b1, price: '10000.00' }, idem()).expect(201);
     expect(discounted.body.price).toBe('10000.00');
+  });
+
+  it('financial period controls are owner-only by default and remain branch-scoped', async () => {
+    await as(tok.mixed).get(`/finance/periods?branchId=${ids.b1}`).expect(403);
+    await as(tok.mixed).get(`/finance/periods/settings/${ids.b2}`).expect(403);
+    await as(tok.mixed).post('/finance/periods', {
+      branchId: ids.b1, name: 'Unauthorized period', startsOn: '2030-01-01', endsOn: '2030-01-01',
+    }).expect(403);
+    const ownerPeriods = await as(tok.owner).get(`/finance/periods?branchId=${ids.b1}`).expect(200);
+    expect(ownerPeriods.body).toHaveLength(1);
   });
 
   it('audit logs: only the branch where audit.read is held', async () => {

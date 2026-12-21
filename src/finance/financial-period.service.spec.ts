@@ -8,6 +8,7 @@ const period = { id: 'period-1', branchId: 'branch-1', status: 'OPEN', startsOn:
 
 function setup(status: string = 'OPEN') {
   const tx = {
+    $executeRaw: jest.fn().mockResolvedValue(1),
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'period-1' }]),
     financialPeriod: {
       findUniqueOrThrow: jest.fn().mockResolvedValue({ ...period, status }),
@@ -21,7 +22,7 @@ function setup(status: string = 'OPEN') {
 }
 
 describe('FinancialPeriodService', () => {
-  it('closes a branch period with actor, reason, audit and serializable isolation', async () => {
+  it('closes a branch period with actor, reason, audit and branch-lock serialization', async () => {
     const { service, tx, audit, prisma } = setup();
     await service.close(staff, 'period-1', { reason: 'Month-end review completed' });
     expect(tx.financialPeriod.update).toHaveBeenCalledWith(expect.objectContaining({
@@ -29,7 +30,7 @@ describe('FinancialPeriodService', () => {
       data: expect.objectContaining({ status: 'CLOSED', closedById: 'actor-1', closeReason: 'Month-end review completed' }),
     }));
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'FINANCIAL_PERIOD_CLOSED', branchId: 'branch-1' }), tx);
-    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   });
 
   it('rejects closing an already closed period', async () => {

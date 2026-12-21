@@ -39,6 +39,8 @@ describe('gym operations (e2e)', () => {
     const b2 = await as(tok.owner).post('/branches', { code: 'OMD1', name: 'أم درمان 1' }).expect(201);
     ids.b1 = b1.body.id;
     ids.b2 = b2.body.id;
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b1, name: 'Operations test period', startsOn: today, endsOn: today }).expect(201);
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b2, name: 'Operations test period', startsOn: today, endsOn: today }).expect(201);
     tok.manager = (await staffWithToken(app, prisma, '+249900000002', [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }])).token;
     tok.rec1 = (await staffWithToken(app, prisma, '+249900000003', [{ role: 'RECEPTIONIST', branchId: ids.b1 }])).token;
     tok.rec2 = (await staffWithToken(app, prisma, '+249900000004', [{ role: 'RECEPTIONIST', branchId: ids.b2 }])).token;
@@ -1222,6 +1224,7 @@ describe('gym operations (e2e)', () => {
     });
     it('keeps member balances, statements and debtor reports separate by currency', async () => {
       const usdBranch = await as(tok.owner).post('/branches', { code: 'USD1', name: 'USD branch', currency: 'USD' }).expect(201);
+      await as(tok.owner).post('/finance/periods', { branchId: usdBranch.body.id, name: 'USD test period', startsOn: today, endsOn: today }).expect(201);
       const usdPlan = await as(tok.owner).post('/plans', {
         branchId: usdBranch.body.id, name: 'USD monthly', durationDays: 30, price: '100.00', currency: 'USD', access: 'HOME_BRANCH',
       }).expect(201);

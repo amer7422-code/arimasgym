@@ -263,6 +263,13 @@ for (const [method, routePath, schemaName, status] of typedMembershipPolicyRespo
   if (!spec.components?.schemas?.[baseName]) errors.push(baseName + ': response schema is missing');
 }
 const typedFinanceResponses = [
+  ['get', '/finance/periods', 'FinancialPeriodResponse[]', '200'],
+  ['post', '/finance/periods', 'FinancialPeriodResponse', '201'],
+  ['get', '/finance/periods/settings/{branchId}', 'FinancialPeriodSettingsResponse', '200'],
+  ['put', '/finance/periods/settings/{branchId}', 'FinancialPeriodSettingsResponse', '200'],
+  ['post', '/finance/periods/{id}/review', 'FinancialPeriodResponse', '201'],
+  ['post', '/finance/periods/{id}/close', 'FinancialPeriodResponse', '201'],
+  ['post', '/finance/periods/{id}/reopen', 'FinancialPeriodResponse', '201'],
   ['get', '/cash-sessions', 'CashSessionPageResponse', '200'],
   ['post', '/cash-sessions/open', 'CashSessionResponse', '201'],
   ['post', '/cash-sessions/{id}/close', 'CashSessionResponse', '200'],
@@ -277,10 +284,13 @@ const typedFinanceResponses = [
 ];
 for (const [method, routePath, schemaName, status] of typedFinanceResponses) {
   const responseSchema = spec.paths?.[routePath]?.[method]?.responses?.[status]?.content?.['application/json']?.schema;
-  if (responseSchema?.$ref !== '#/components/schemas/' + schemaName) {
-    errors.push(method.toUpperCase() + ' ' + routePath + ': success response must reference ' + schemaName);
-  }
-  if (!spec.components?.schemas?.[schemaName]) errors.push(schemaName + ': response schema is missing');
+  const arrayResponse = schemaName.endsWith('[]');
+  const baseName = arrayResponse ? schemaName.slice(0, -2) : schemaName;
+  const matches = arrayResponse
+    ? responseSchema?.type === 'array' && responseSchema?.items?.$ref === '#/components/schemas/' + baseName
+    : responseSchema?.$ref === '#/components/schemas/' + baseName;
+  if (!matches) errors.push(method.toUpperCase() + ' ' + routePath + ': success response must match ' + schemaName);
+  if (!spec.components?.schemas?.[baseName]) errors.push(baseName + ': response schema is missing');
 }
 const typedReportResponses = {
   '/reports/expiring': 'ExpiringSubscriptionReportRow',

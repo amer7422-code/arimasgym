@@ -8,3 +8,7 @@ export class CreateFinancialPeriodDto {
 }
 export class PeriodReasonDto { @IsString() @Length(2, 500) @Matches(/\S/) reason!: string; }
 export class ListFinancialPeriodsDto { @IsOptional() @IsUUID() branchId?: string; }
+
+export class UpdateFinancialPeriodSettingsDto {
+  @IsString() @Matches(/^(AUTO_DAILY|MANUAL|DISABLED)$/) mode!: 'AUTO_DAILY' | 'MANUAL' | 'DISABLED';
+}

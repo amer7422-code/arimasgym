@@ -1,24 +1,32 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
-import { CreateFinancialPeriodDto, ListFinancialPeriodsDto, PeriodReasonDto } from './financial-period.dto';
+import { CreateFinancialPeriodDto, ListFinancialPeriodsDto, PeriodReasonDto, UpdateFinancialPeriodSettingsDto } from './financial-period.dto';
 import { FinancialPeriodService } from './financial-period.service';
 @Controller('finance/periods')
 export class FinancialPeriodsController {
   constructor(private readonly periods: FinancialPeriodService) {}
+  @Get('settings/:branchId')
+  @RequirePermission('finance.period.read', { scope: 'branch' })
+  getSettings(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string) { return this.periods.getSettings(staff, branchId); }
+
+  @Put('settings/:branchId')
+  @RequirePermission('finance.period.settings.manage', { scope: 'branch' })
+  updateSettings(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string, @Body() dto: UpdateFinancialPeriodSettingsDto) { return this.periods.updateSettings(staff, branchId, dto); }
+
   @Get()
-  @RequirePermission('report.view', { scope: 'branch' })
+  @RequirePermission('finance.period.read', { scope: 'branch' })
   list(@CurrentStaff() staff: StaffContext, @Query() query: ListFinancialPeriodsDto) { return this.periods.list(staff, query.branchId); }
   @Post()
-  @RequirePermission('branch.manage', { scope: 'org' })
+  @RequirePermission('finance.period.create', { scope: 'branch' })
   create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateFinancialPeriodDto) { return this.periods.create(staff, dto); }
   @Post(':id/review')
-  @RequirePermission('branch.manage', { scope: 'org' })
+  @RequirePermission('finance.period.review', { scope: 'branch' })
   review(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PeriodReasonDto) { return this.periods.review(staff, id, dto); }
   @Post(':id/close')
-  @RequirePermission('branch.manage', { scope: 'org' })
+  @RequirePermission('finance.period.close', { scope: 'branch' })
   close(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PeriodReasonDto) { return this.periods.close(staff, id, dto); }
   @Post(':id/reopen')
-  @RequirePermission('branch.manage', { scope: 'org' })
+  @RequirePermission('finance.period.reopen', { scope: 'branch' })
   reopen(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PeriodReasonDto) { return this.periods.reopen(staff, id, dto); }
 }

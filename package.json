@@ -25,7 +25,8 @@
     "test:e2e": "jest --config test/jest-e2e.json --runInBand",
     "test:ui": "playwright test",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "start:outbox-worker": "node dist/events/outbox-worker.js"
+    "start:outbox-worker": "node dist/events/outbox-worker.js",
+    "start:financial-period-worker": "node dist/finance/financial-period-worker.js"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",

@@ -7,7 +7,7 @@ import { hashPassword } from '../auth/password';
 import { loadStaffContext, settingsFor } from '../auth/staff-loader';
 import { hasPermission, narrowScopeToPermissions, resolveStaffContext, type StaffContext } from '../auth/staff-scope';
 import { TokensService } from '../auth/tokens.service';
-import { isValidTimeZone, todayIn } from '../common/dates';
+import { addDays, isValidTimeZone, todayIn } from '../common/dates';
 import type { Permission } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import type { NotificationPreferenceDto, NotificationPreferencesResponse } from '../notifications/notifications.dto';
@@ -152,7 +152,7 @@ export class OrgService {
       if (!before) throw new NotFoundException();
       const after = await tx.branch.update({ where: { id }, data: dto, select: BRANCH_SELECT });
       if (before.timezone !== after.timezone) {
-        await this.calendarHistory.appendCurrentSnapshot(tx, id, todayIn(after.timezone), actorId, 'BRANCH_TIMEZONE_UPDATED', 'Branch timezone updated through branch settings.');
+        await this.calendarHistory.appendCurrentSnapshot(tx, id, addDays(todayIn(after.timezone), 1), actorId, 'BRANCH_TIMEZONE_UPDATED', 'Branch timezone updated through branch settings.');
       }
       await this.audit.record({ action: 'BRANCH_UPDATED', entity: 'branch', entityId: id, branchId: id, data: { before, after } }, tx);
       const changedFieldNames = Object.keys(dto).filter((key) => before[key as keyof typeof before] !== after[key as keyof typeof after]);

@@ -130,7 +130,7 @@ export class ReportsService {
   // Monthly figures are a live read model over posted journal lines and payments.
   // They do not close, lock, or snapshot a financial period.
   async monthly(staff: StaffContext, month: string, branchId?: string): Promise<MonthlyReportResponse> {
-    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('month must use YYYY-MM');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('month must use YYYY-MM');
     const [year, monthNumber] = month.split('-').map(Number);
     const from = `${month}-01`;
     const toDate = new Date(Date.UTC(year!, monthNumber!, 1));
@@ -176,10 +176,12 @@ export class ReportsService {
       for (const currency of currencies) {
         const revenue = ledgerRows.filter((r) => r.currency === currency && r.type === 'REVENUE').reduce((s, r) => s.plus(r.amount), ZERO);
         const expenses = ledgerRows.filter((r) => r.currency === currency && r.type === 'EXPENSE').reduce((s, r) => s.plus(r.amount), ZERO);
-        const sales = invoiceRows.filter((r) => r.currency === currency).reduce((s, r) => s.plus(r._sum.total ?? ZERO), ZERO);\n        const salesCount = invoiceRows.filter((r) => r.currency === currency).reduce((s, r) => s + r._count._all, 0);\n        const payments = paymentRows.filter((r) => r.currency === currency && r.kind === 'PAYMENT').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
+        const sales = invoiceRows.filter((r) => r.currency === currency).reduce((s, r) => s.plus(r._sum.total ?? ZERO), ZERO);
+        const salesCount = invoiceRows.filter((r) => r.currency === currency).reduce((s, r) => s + r._count._all, 0);
+        const payments = paymentRows.filter((r) => r.currency === currency && r.kind === 'PAYMENT').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
         const refunds = paymentRows.filter((r) => r.currency === currency && r.kind === 'REFUND').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
         byCurrency[currency] = {
-          revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)),
+          revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)), sales: fmt(sales), salesCount,
           payments: fmt(payments), refunds: fmt(refunds), collectionsNet: fmt(payments.minus(refunds)),
         };
       }
@@ -191,10 +193,12 @@ export class ReportsService {
       const add = (a: string, b: string) => new Prisma.Decimal(a).plus(b);
       const revenue = add(current.revenue, value.revenue);
       const expenses = add(current.expenses, value.expenses);
-      const sales = add(current.sales, value.sales);\n      const salesCount = current.salesCount + value.salesCount;\n      const payments = add(current.payments, value.payments);
+      const sales = add(current.sales, value.sales);
+      const salesCount = current.salesCount + value.salesCount;
+      const payments = add(current.payments, value.payments);
       const refunds = add(current.refunds, value.refunds);
       totalByCurrency[currency] = {
-        revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)),
+        revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)), sales: fmt(sales), salesCount,
         payments: fmt(payments), refunds: fmt(refunds), collectionsNet: fmt(payments.minus(refunds)),
       };
     }

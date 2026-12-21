@@ -20,7 +20,7 @@ ACC-01F preserves immutable, effective-dated operating-calendar history for oper
 7. A transition to AUTO_DAILY requires an explicit, non-retroactive effective-from date only. It does not require opening hours, closure evidence, or an operating-calendar revision.
 8. No fabricated backfill. Legacy history can be introduced only through a separately authorized, audited reconciliation record with actor, reason, evidence reference, affected date range, and explicit confirmation. It must never infer historical hours/closures from today's configuration.
 
-8. Financial calendar records are independent from the operating calendar:
+9. Financial calendar records are independent from the operating calendar:
    - Create one daily financial period at every branch-local midnight, including holidays and fully closed branches; close the prior date at that boundary.
    - Create one separate monthly financial-period record at the first local midnight of each month; close the prior month at the next month's first local midnight.
    - Month-end finalization remains a separate completeness marker and requires the monthly period to be CLOSED.

@@ -43,6 +43,48 @@ describe('OperatingCalendarRevisionService', () => {
   }
 
 
+
+  it('preserves branch-local dates across spring and fall DST transitions and timezone revisions', async () => {
+    const { service, tx } = setup();
+    const sundayHours = [{ weekday: 0, openMinute: 60, closeMinute: 180 }];
+    tx.operatingCalendarRevision.findMany
+      .mockResolvedValueOnce([{
+        effectiveFrom: new Date('2026-03-01T00:00:00.000Z'),
+        effectiveTo: null,
+        timezone: 'America/New_York',
+        weeklyHours: sundayHours,
+        closures: [],
+      }])
+      .mockResolvedValueOnce([
+        {
+          effectiveFrom: new Date('2026-10-25T00:00:00.000Z'),
+          effectiveTo: new Date('2026-11-01T00:00:00.000Z'),
+          timezone: 'America/New_York',
+          weeklyHours: sundayHours,
+          closures: [],
+        },
+        {
+          effectiveFrom: new Date('2026-11-01T00:00:00.000Z'),
+          effectiveTo: null,
+          timezone: 'America/Chicago',
+          weeklyHours: sundayHours,
+          closures: [],
+        },
+      ]);
+    await expect(service.expectedOperatingDates(
+      tx as never,
+      'branch-1',
+      new Date('2026-03-07T00:00:00.000Z'),
+      new Date('2026-03-09T00:00:00.000Z'),
+    )).resolves.toEqual(['2026-03-08']);
+    await expect(service.expectedOperatingDates(
+      tx as never,
+      'branch-1',
+      new Date('2026-10-31T00:00:00.000Z'),
+      new Date('2026-11-02T00:00:00.000Z'),
+    )).resolves.toEqual(['2026-11-01']);
+  });
+
   it('treats an empty weekly schedule as always open when deriving historical operating dates', async () => {
     const { service, tx } = setup();
     tx.operatingCalendarRevision.findMany.mockResolvedValue([{

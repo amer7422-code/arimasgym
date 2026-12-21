@@ -5,7 +5,7 @@ import { addDays, fromDbDate, isDateString, localMidnightUtc, todayIn, toDbDate 
 import { fmt, ZERO } from '../common/money';
 import { ACCOUNTS } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
-import type { CurrencyCollectionSummary, DebtorReportRow, ExpiringSubscriptionReportRow, ReportSummaryBranch, ReportSummaryResponse, ReportSummaryTotal, TrialBalanceReportRow } from './reports.response';
+import type { CurrencyCollectionSummary, DebtorReportRow, ExpiringSubscriptionReportRow, MonthlyCurrencySummary, MonthlyReportBranch, MonthlyReportResponse, ReportSummaryBranch, ReportSummaryResponse, ReportSummaryTotal, TrialBalanceReportRow } from './reports.response';
 
 
 // Branch reports and the whole-gym report come from the same queries over the

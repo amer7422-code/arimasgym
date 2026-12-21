@@ -65,7 +65,9 @@ async function installApi(page, { permissions = ['report.view'], reportMode = 'e
       return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'Reports unavailable' }) });
     }
     const pathname = new URL(route.request().url()).pathname;
-    const payload = pathname.endsWith('/summary') ? emptyReports.summary : [];
+    const payload = pathname.endsWith('/summary') ? emptyReports.summary
+      : pathname.endsWith('/monthly') ? { month: '2026-12', branches: [], totalByCurrency: {} }
+      : [];
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
   });
 }

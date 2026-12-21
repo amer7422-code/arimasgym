@@ -1053,6 +1053,132 @@ describe('gym operations (e2e)', () => {
       await as(tok.manager).get(`/reports/summary?from=${today}&to=${today}&branchId=${ids.b2}`).expect(403);
     });
 
+    it('monthly statistics read revenue and expenses from posted ledger lines per currency', async () => {
+      await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'MONTHLY_REPORT_TEST',
+          postedAt: new Date('2025-02-15T12:00:00.000Z'),
+          lines: {
+            create: [
+              { accountCode: '1000', debit: new Prisma.Decimal('70.00') },
+              { accountCode: '4000', credit: new Prisma.Decimal('70.00') },
+            ],
+          },
+        },
+      });
+      await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'MONTHLY_REPORT_TEST',
+          postedAt: new Date('2025-02-15T12:00:00.000Z'),
+          lines: {
+            create: [
+              { accountCode: '5100', debit: new Prisma.Decimal('20.00') },
+              { accountCode: '1000', credit: new Prisma.Decimal('20.00') },
+            ],
+          },
+        },
+      });
+      const subscription = await prisma.subscription.findFirstOrThrow({ where: { memberId: ids.m1 } });
+      await prisma.subscription.update({ where: { id: subscription.id }, data: { sellerId: ids.owner } });
+      const subscriptionSaleEntry = await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'MONTHLY_SUBSCRIPTION_INVOICE_TEST',
+          postedAt: new Date('2025-02-15T12:00:00.000Z'),
+          lines: {
+            create: [
+              { accountCode: '1000', debit: new Prisma.Decimal('35.00') },
+              { accountCode: '4000', credit: new Prisma.Decimal('35.00') },
+            ],
+          },
+        },
+      });
+      await prisma.invoice.create({
+        data: {
+          invoiceNo: 'MONTHLY-SUBSCRIPTION-2025-02',
+          branchId: ids.b1,
+          memberId: ids.m1,
+          source: 'SUBSCRIPTION_SALE',
+          status: 'ISSUED',
+          issueDate: new Date('2025-02-15T00:00:00.000Z'),
+          dueDate: new Date('2025-02-15T00:00:00.000Z'),
+          currency: 'USD',
+          subtotal: new Prisma.Decimal('35.00'),
+          total: new Prisma.Decimal('35.00'),
+          journalEntryId: subscriptionSaleEntry.id,
+          lines: {
+            create: [{
+              lineNo: 1,
+              kind: 'SUBSCRIPTION',
+              description: 'Subscription monthly report test sale',
+              subscriptionId: subscription.id,
+              quantity: new Prisma.Decimal('1.000'),
+              unitPrice: new Prisma.Decimal('35.00'),
+              netAmount: new Prisma.Decimal('35.00'),
+              lineTotal: new Prisma.Decimal('35.00'),
+              revenueAccount: '4000',
+            }],
+          },
+        },
+      });
+      // Use an isolated historical month so earlier tests' posted entries cannot affect the expected totals.
+      const month = '2025-02';
+      const report = await as(tok.owner).get(`/reports/monthly?month=${month}`).expect(200);
+      const branch = report.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(branch.byCurrency.USD).toMatchObject({
+        revenue: '105.00', expenses: '20.00', net: '85.00', sales: '35.00', salesCount: 1,
+      });
+      expect(report.body.totalByCurrency.USD).toBeDefined();
+      const ownerOwnSales = await as(tok.owner).get(`/reports/monthly?month=${month}&salesView=own`).expect(200);
+      const ownerOwnBranch = ownerOwnSales.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(ownerOwnBranch.byCurrency.USD).toMatchObject({ sales: '35.00', salesCount: 1 });
+      expect(ownerOwnBranch.salesView).toBe('own');
+
+      // General report access never implies subscription-sales access.
+      const hidden = await as(tok.manager).get(`/reports/monthly?month=${month}`).expect(200);
+      const hiddenBranch = hidden.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(hiddenBranch.byCurrency.USD).not.toHaveProperty('sales');
+      expect(hiddenBranch).not.toHaveProperty('salesBySeller');
+
+      await prisma.rolePermissionSetting.create({
+        data: {
+          role: 'BRANCH_MANAGER', branchId: ids.b1, permission: 'report.sales.own',
+          granted: true, updatedById: ids.owner,
+        },
+      });
+      const ownOnly = await as(tok.manager).get(`/reports/monthly?month=${month}&salesView=all`).expect(200);
+      const ownBranch = ownOnly.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(ownBranch.salesView).toBe('own');
+      expect(ownBranch.byCurrency.USD).toMatchObject({ sales: '0.00', salesCount: 0 });
+      expect(ownBranch.salesBySeller).toEqual([]);
+
+      await prisma.rolePermissionSetting.create({
+        data: {
+          role: 'BRANCH_MANAGER', branchId: ids.b1, permission: 'report.sales.all',
+          granted: true, updatedById: ids.owner,
+        },
+      });
+      const allSales = await as(tok.manager).get(`/reports/monthly?month=${month}&salesView=all`).expect(200);
+      const allBranch = allSales.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(allBranch.salesView).toBe('all');
+      expect(allBranch.byCurrency.USD).toMatchObject({ sales: '35.00', salesCount: 1 });
+      expect(allBranch.salesBySeller).toEqual([
+        expect.objectContaining({ sellerId: ids.owner, sellerName: expect.any(String), currency: 'USD', sales: '35.00', salesCount: 1 }),
+      ]);
+      const switchedToOwn = await as(tok.manager).get(`/reports/monthly?month=${month}&salesView=own`).expect(200);
+      const ownAfterGrant = switchedToOwn.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(ownAfterGrant.byCurrency.USD).toMatchObject({ sales: '0.00', salesCount: 0 });
+      expect(allSales.body.salesViewOptions).toEqual(['all', 'own']);
+
+      await as(tok.manager).get(`/reports/monthly?month=${month}&branchId=${ids.b2}`).expect(403);
+      await as(tok.owner).get('/reports/monthly?month=2026-13').expect(400);
+    });
+
     it('import checks every row first and writes nothing on errors', async () => {
       const bad = 'full_name,phone,plan_name,start_date,end_date,opening_balance\nعلي,+249914000001,شهري,2026-12-01,2026-12-30,\nX,12345,,,,\n';
       const res = await as(tok.manager).post('/imports/members', { branchId: ids.b1, dryRun: false, csv: bad }).expect(200);

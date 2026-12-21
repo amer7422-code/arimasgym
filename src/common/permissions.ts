@@ -47,6 +47,9 @@ export const PERMISSIONS = [
   'attendance.analytics.all_branches',
   'attendance.report.export',
   'report.view',
+  // FIN-REPORT-01: subscription sales visibility is independent from general report access.
+  'report.sales.own',
+  'report.sales.all',
   'import.run',
   'audit.read',
   // Store catalog (APP-007): one permission per action.
@@ -220,6 +223,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'attendance.analytics.all_branches': 'ORG',
   'attendance.report.export': 'BRANCH',
   'report.view': 'BRANCH',
+  'report.sales.own': 'BRANCH',
+  'report.sales.all': 'BRANCH',
   'import.run': 'BRANCH',
   'audit.read': 'BRANCH',
   'product.read': 'BRANCH',

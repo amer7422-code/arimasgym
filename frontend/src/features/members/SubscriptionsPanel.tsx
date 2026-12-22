@@ -50,8 +50,21 @@ type Props = {
   canChangeSeller?: boolean;
   canActivate?: boolean;
   canBackdateFreeze?: boolean;
+  // SUB-FREEZE-01: subscription.freeze.override may freeze past the settings' count, last-days and minimum rules.
+  canOverrideFreeze?: boolean;
   isArabic: boolean;
   onChanged: () => Promise<void>;
+};
+
+// SUB-FREEZE-01: the freeze rules of the subscription settings (GET /subscriptions/freeze-rules).
+type FreezeRules = {
+  reasonMode: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  reasons: string[];
+  backdateReasonRequired: boolean;
+  minDaysEnabled: boolean;
+  minDays: number;
+  maxCount: number;
+  blockLastDays: number;
 };
 
 type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string };
@@ -101,6 +114,8 @@ export default function SubscriptionsPanel(props: Props) {
   const [freezeTarget, setFreezeTarget] = useState<string | null>(null);
   const [freezeReason, setFreezeReason] = useState('');
   const [freezeStart, setFreezeStart] = useState('');
+  const [freezeOverride, setFreezeOverride] = useState('');
+  const [freezeRules, setFreezeRules] = useState<FreezeRules | null>(null);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -121,6 +136,11 @@ export default function SubscriptionsPanel(props: Props) {
     cancel: isArabic ? 'إلغاء الاشتراك' : 'Cancel subscription',
     reason: isArabic ? 'السبب' : 'Reason',
     optionalReason: isArabic ? 'سبب التجميد (اختياري)' : 'Freeze reason (optional)',
+    requiredReason: isArabic ? 'سبب التجميد (مطلوب)' : 'Freeze reason (required)',
+    freezeOverride: isArabic ? 'سبب تجاوز قواعد التجميد (عند الحاجة)' : 'Reason to pass the freeze rules (if needed)',
+    ruleMin: (days: number) => (isArabic ? `أقل مدة تُحسب ${days} أيام` : `At least ${days} days are counted`),
+    ruleCount: (times: number) => (isArabic ? `حتى ${times} مرة لكل اشتراك` : `Up to ${times} times per subscription`),
+    ruleLast: (days: number) => (isArabic ? `لا تجميد في آخر ${days} أيام` : `No freeze in the last ${days} days`),
     freezeFrom: isArabic ? 'يبدأ التجميد من (لتجميد بأثر رجعي)' : 'Freeze starts on (for a past day)',
     freezeFromHint: isArabic ? 'اتركه فارغاً ليبدأ اليوم. يُسمح فقط بأيام لم يحضر فيها العضو، وفي حدود إعدادات الاشتراكات.' : 'Leave blank to start today. Only days the member did not come, within the subscription settings.',
     cancelReason: isArabic ? 'سبب الإلغاء (مطلوب)' : 'Cancellation reason (required)',
@@ -232,6 +252,17 @@ export default function SubscriptionsPanel(props: Props) {
     }
   }
 
+  // SUB-FREEZE-01: read the freeze rules once, when the freeze form first opens. Without them the form keeps its
+  // earlier shape (an optional reason) and the server still applies every rule.
+  function openFreeze(subscriptionId: string) {
+    setFreezeTarget(subscriptionId);
+    setFreezeReason('');
+    setFreezeStart('');
+    setFreezeOverride('');
+    setError(null);
+    if (!freezeRules) apiRequest<FreezeRules>('/subscriptions/freeze-rules').then(setFreezeRules).catch(() => undefined);
+  }
+
   async function freeze(subscriptionId: string) {
     if (actionNeedsRefresh) return;
     setBusy(true);
@@ -239,7 +270,11 @@ export default function SubscriptionsPanel(props: Props) {
     try {
       await apiRequest(`/subscriptions/${subscriptionId}/freeze`, {
         method: 'POST',
-        body: { ...(freezeReason.trim() ? { reason: freezeReason.trim() } : {}), ...(props.canBackdateFreeze && freezeStart ? { startDate: freezeStart } : {}) },
+        body: {
+          ...(freezeReason.trim() ? { reason: freezeReason.trim() } : {}),
+          ...(props.canBackdateFreeze && freezeStart ? { startDate: freezeStart } : {}),
+          ...(props.canOverrideFreeze && freezeOverride.trim() ? { overrideReason: freezeOverride.trim() } : {}),
+        },
       });
     } catch (actionError) {
       setError(messageOf(actionError, isArabic ? 'تعذر تجميد الاشتراك.' : 'Could not freeze subscription.'));
@@ -249,6 +284,7 @@ export default function SubscriptionsPanel(props: Props) {
     setFreezeTarget(null);
     setFreezeReason('');
     setFreezeStart('');
+    setFreezeOverride('');
     setActionNeedsRefresh(true);
     setNotice(words.actionDone);
     try {
@@ -385,7 +421,7 @@ export default function SubscriptionsPanel(props: Props) {
               <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {canFreeze && subscription.state === 'ACTIVE' && (
-                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => { setFreezeTarget(subscription.id); setFreezeReason(''); setFreezeStart(''); setError(null); }} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>
+                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => openFreeze(subscription.id)} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>
                 )}
                 {canFreeze && subscription.state === 'FROZEN' && (
                   <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => void unfreeze(subscription.id)} type="button"><PlayCircle className="me-1 inline h-4 w-4" />{words.unfreeze}</button>
@@ -412,8 +448,29 @@ export default function SubscriptionsPanel(props: Props) {
               )}
               {freezeTarget === subscription.id && (
                 <form className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); void freeze(subscription.id); }}>
-                  <label className="block space-y-1"><span className="text-xs font-bold">{words.optionalReason}</span><input className="form-control" maxLength={500} onChange={(event) => setFreezeReason(event.target.value)} value={freezeReason} /></label>
+                  {(() => {
+                    const reasonRequired = freezeRules?.reasonMode === 'REQUIRED' || (Boolean(freezeStart) && Boolean(freezeRules?.backdateReasonRequired));
+                    const reasonShown = reasonRequired || freezeRules?.reasonMode !== 'HIDDEN';
+                    const ruleLines = freezeRules ? [
+                      ...(freezeRules.minDaysEnabled ? [words.ruleMin(freezeRules.minDays)] : []),
+                      ...(freezeRules.maxCount > 0 ? [words.ruleCount(freezeRules.maxCount)] : []),
+                      ...(freezeRules.blockLastDays > 0 ? [words.ruleLast(freezeRules.blockLastDays)] : []),
+                    ] : [];
+                    return (
+                      <>
+                        {ruleLines.length > 0 && <p className="text-xs text-slate-500">{ruleLines.join(' · ')}</p>}
+                        {reasonShown && (
+                          <label className="block space-y-1">
+                            <span className="text-xs font-bold">{reasonRequired ? words.requiredReason : words.optionalReason}</span>
+                            <input className="form-control" list={`freeze-reasons-${subscription.id}`} maxLength={500} minLength={reasonRequired ? 2 : undefined} onChange={(event) => setFreezeReason(event.target.value)} required={reasonRequired} value={freezeReason} />
+                            <datalist id={`freeze-reasons-${subscription.id}`}>{(freezeRules?.reasons ?? []).map((item) => <option key={item} value={item} />)}</datalist>
+                          </label>
+                        )}
+                      </>
+                    );
+                  })()}
                   {props.canBackdateFreeze && <label className="block space-y-1"><span className="text-xs font-bold">{words.freezeFrom}</span><input className="form-control" max={new Date().toISOString().slice(0, 10)} onChange={(event) => setFreezeStart(event.target.value)} type="date" value={freezeStart} /><span className="block text-xs text-slate-500">{words.freezeFromHint}</span></label>}
+                  {props.canOverrideFreeze && <label className="block space-y-1"><span className="text-xs font-bold">{words.freezeOverride}</span><input className="form-control" maxLength={500} onChange={(event) => setFreezeOverride(event.target.value)} value={freezeOverride} /></label>}
                   <div className="flex gap-2"><button className="primary-button" disabled={busy || actionNeedsRefresh} type="submit">{words.confirmFreeze}</button><button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" onClick={() => setFreezeTarget(null)} type="button">{words.dismiss}</button></div>
                 </form>
               )}

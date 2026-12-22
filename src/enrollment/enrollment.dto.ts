@@ -154,4 +154,14 @@ export class UpdateSubscriptionSettingsDto {
   // MEM-ADD-005: { fields: { key: HIDDEN|OPTIONAL|REQUIRED }, buttons: { key: SHOWN|HIDDEN }, rules: { key: boolean } }.
   // Keys left out keep their default; the server refuses a key or value it does not know.
   @IsOptional() @IsObject() addMemberLayout?: Record<string, unknown>;
+  // SUB-FREEZE-01: the freeze section. 0 turns the count and last-days rules off.
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) freezeDefaultMaxDays?: number;
+  @IsOptional() @IsBoolean() freezeMinDaysEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(90) freezeMinDays?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(20) freezeMaxCount?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(60) freezeBlockLastDays?: number;
+  @IsOptional() @IsIn(['HIDDEN', 'OPTIONAL', 'REQUIRED']) freezeReasonMode?: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) freezeReasons?: string[];
+  @IsOptional() @IsBoolean() freezeBackdateReasonRequired?: boolean;
+  @IsOptional() @IsBoolean() freezeExhaustedAlert?: boolean;
 }

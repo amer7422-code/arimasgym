@@ -108,6 +108,8 @@ export class FreezeDto {
   @IsOptional() @IsString() @MaxLength(500) reason?: string;
   // MEM-ADD-003: a past start day needs subscription.freeze.backdate and stays within the settings limit.
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) startDate?: string;
+  // SUB-FREEZE-01: with subscription.freeze.override, freeze past the count, last-days and minimum rules.
+  @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }
 
 export class CancelDto {

@@ -5,6 +5,7 @@ import { RECEIVE_KIND_KEYS, type ReceiveKind } from './notification-kinds';
 export type NotificationKind =
   | 'subscriptions.expiring'
   | 'subscriptions.ended'
+  | 'subscriptions.freeze_used_up'
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
   | 'whatsapp.account_disconnected'

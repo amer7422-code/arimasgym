@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
@@ -13,6 +13,7 @@ import IconFrame from './ui/IconFrame';
 export type KnownNotificationKind =
   | 'subscriptions.expiring'
   | 'subscriptions.ended'
+  | 'subscriptions.freeze_used_up'
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
   | 'whatsapp.account_disconnected'
@@ -101,6 +102,7 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
 const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'subscriptions.expiring': Timer,
   'subscriptions.ended': TimerOff,
+  'subscriptions.freeze_used_up': Snowflake,
   'leads.follow_up_due': Bell,
   'cash.session_left_open': Wallet,
   'whatsapp.account_disconnected': WifiOff,
@@ -133,6 +135,10 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
         ...(item.memberId ? [{ id: 'member', label: isArabic ? 'عرض ملف العميل' : 'Open member', route: `#/members/${encodeURIComponent(item.memberId)}`, icon: UserRound }] : []),
         { id: 'renewals', label: isArabic ? 'قائمة التجديد' : 'Renewals list', route: '#/club/expiring', icon: Crown },
       ];
+    case 'subscriptions.freeze_used_up':
+      return item.memberId
+        ? [{ id: 'member', label: isArabic ? 'عرض ملف العميل' : 'Open member', route: `#/members/${encodeURIComponent(item.memberId)}`, icon: UserRound }]
+        : [];
     case 'leads.follow_up_due':
       return [{ id: 'leads', label: isArabic ? 'فتح العملاء المحتملين' : 'Open leads', route: '#/leads', icon: UserRoundCheck }];
     case 'cash.session_left_open':
@@ -217,6 +223,15 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: `${name}: انتهى الاشتراك ولم يُجدَّد`, body: `انتهى اشتراك «${plan}» في ${endDay}. يرجى التواصل لتجديد الاشتراك.`, time: `انتهى ${when}` }
         : { title: `${name}: subscription ended, not renewed`, body: `The «${plan}» subscription ended on ${endDay}. Please get in touch to renew it.`, time: `Ended ${when}` };
+    }
+    case 'subscriptions.freeze_used_up': {
+      const day = item.key.slice(-10);
+      const when = formatRelative(dayDiff(localDay(now), day), 'day', isArabic);
+      const name = item.memberName ?? (isArabic ? 'عميل' : 'A member');
+      const plan = item.planName ?? '';
+      return isArabic
+        ? { title: `${name}: انتهى رصيد التجميد`, body: `اشتراك «${plan}» ما زال مجمّداً، ونفدت أيام التجميد المتاحة له في ${day}. يرجى فك التجميد أو بيع أيام تجميد إضافية.`, time: `نفد ${when}` }
+        : { title: `${name}: freeze days used up`, body: `The «${plan}» subscription is still frozen and ran out of freeze days on ${day}. Please unfreeze it or sell extra freeze days.`, time: `Ran out ${when}` };
     }
     case 'leads.follow_up_due': {
       const n = item.count ?? 0;

@@ -15,7 +15,7 @@ import { discountFloor, fmtPercent, staffAtBranch, trainerAtBranch } from './sal
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
 import { grantReferralReward } from '../members/referrals';
 import { copyServiceBalances } from '../services/balances';
-import type { ExpiringSubscriptionsResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
+import type { ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 import type { CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
 
 // SRV-01: the services a package includes are shown with it.
@@ -174,7 +174,8 @@ export class SubscriptionsService {
             price: toMoney(dto.price),
             currency: dto.currency ?? 'SDG',
             access: dto.access,
-            maxFreezeDays: dto.maxFreezeDays ?? 30,
+            // SUB-FREEZE-01: a package created without a freeze limit starts with the one in the settings.
+            maxFreezeDays: dto.maxFreezeDays ?? (await this.freezeRuleRow(tx)).freezeDefaultMaxDays,
             maxDiscountPercent: dto.maxDiscountPercent === undefined || dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
             guardianRequired: dto.guardianRequired ?? false,
             guestPasses: dto.guestPasses ?? 0,
@@ -885,7 +886,8 @@ export class SubscriptionsService {
   }
 
   async freeze(staff: StaffContext, id: string, dto: FreezeDto = {}): Promise<SubscriptionResponse> {
-    const { reason } = dto;
+    const reason = dto.reason?.trim() || undefined;
+    const overrideReason = dto.overrideReason?.trim() || undefined;
     const { sub, tz } = await this.load(staff, id);
     const updated = await this.prisma.$transaction(async (tx) => {
       await this.lockMember(tx, sub.memberId);
@@ -912,6 +914,29 @@ export class SubscriptionsService {
         if (overlapping > 0) throw new ConflictException('An earlier freeze covers that day');
       }
 
+      // SUB-FREEZE-01: the freeze rules of the subscription settings. Each one is off until the owner sets it.
+      const rules = await this.freezeRules(tx);
+      if ((rules.reasonMode === 'REQUIRED' || (startDate !== today && rules.backdateReasonRequired)) && (!reason || reason.length < 2)) {
+        throw new BadRequestException('A freeze reason is required');
+      }
+      // subscription.freeze.override passes the count, last-days and minimum rules with a written reason.
+      const canOverride = hasPermission(staff, 'subscription.freeze.override', sub.member.homeBranchId);
+      const overridden: string[] = [];
+      const refuse = (rule: string, message: string) => {
+        if (canOverride && overrideReason) { overridden.push(rule); return; }
+        throw new ConflictException(canOverride ? `${message}. Write an override reason to freeze anyway` : message);
+      };
+      if (rules.maxCount > 0) {
+        const count = await tx.subscriptionFreeze.count({ where: { subscriptionId: id } });
+        if (count >= rules.maxCount) refuse('maxCount', `This subscription was frozen ${count} times, the most the settings allow`);
+      }
+      if (rules.blockLastDays > 0 && daysBetween(startDate, fromDbDate(current.endDate)) < rules.blockLastDays) {
+        refuse('blockLastDays', `A freeze cannot start in the last ${rules.blockLastDays} days of the subscription`);
+      }
+      if (rules.minDaysEnabled && current.maxFreezeDays - current.frozenDaysUsed < rules.minDays) {
+        refuse('minDays', `Fewer freeze days are left than the minimum freeze of ${rules.minDays} days`);
+      }
+
       // Freezing extends the current end date on unfreeze. Do not allow it to
       // move into a later subscription that has already been sold.
       const later = await tx.subscription.findFirst({
@@ -923,7 +948,7 @@ export class SubscriptionsService {
       const changed = await tx.subscription.updateMany({ where: { id, status: 'ACTIVE' }, data: { status: 'FROZEN' } });
       if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
       await tx.subscriptionFreeze.create({ data: { subscriptionId: id, startDate: toDbDate(startDate), reason, createdById: staff.userId } });
-      await this.audit.record({ action: 'SUBSCRIPTION_FROZEN', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { reason, ...(startDate !== today ? { startDate, backdated: true } : {}) } }, tx);
+      await this.audit.record({ action: 'SUBSCRIPTION_FROZEN', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { reason, ...(startDate !== today ? { startDate, backdated: true } : {}), ...(overridden.length > 0 ? { overriddenRules: overridden, overrideReason } : {}) } }, tx);
       await this.outbox.append(tx, {
         eventType: 'membership.subscription.frozen', aggregateType: 'subscription', aggregateId: id,
         branchId: current.soldAtBranchId,
@@ -944,7 +969,12 @@ export class SubscriptionsService {
       const today = todayIn(tz);
       const open = await tx.subscriptionFreeze.findFirst({ where: { subscriptionId: id, endDate: null }, orderBy: { createdAt: 'desc' } });
       const frozenDays = open ? Math.max(0, daysBetween(fromDbDate(open.startDate), today)) : 0;
-      const credited = Math.min(frozenDays, Math.max(0, current.maxFreezeDays - current.frozenDaysUsed));
+      const remaining = Math.max(0, current.maxFreezeDays - current.frozenDaysUsed);
+      const credited = Math.min(frozenDays, remaining);
+      // SUB-FREEZE-01: with a minimum freeze, an early unfreeze still counts the minimum against the allowance;
+      // the end date moves by the actual days only.
+      const rules = await this.freezeRules(tx);
+      const charged = rules.minDaysEnabled ? Math.min(Math.max(frozenDays, rules.minDays), remaining) : credited;
       const proposedEndDate = addDays(fromDbDate(current.endDate), credited);
       const overlap = await tx.subscription.findFirst({
         where: {
@@ -962,13 +992,13 @@ export class SubscriptionsService {
         where: { id, status: 'FROZEN' },
         data: {
           status: 'ACTIVE',
-          frozenDaysUsed: { increment: credited },
+          frozenDaysUsed: { increment: charged },
           endDate: toDbDate(proposedEndDate),
         },
       });
       if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
       await this.audit.record(
-        { action: 'SUBSCRIPTION_UNFROZEN', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { frozenDays, credited } },
+        { action: 'SUBSCRIPTION_UNFROZEN', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { frozenDays, credited, ...(charged !== credited ? { charged } : {}) } },
         tx,
       );
       await this.outbox.append(tx, {
@@ -1012,6 +1042,43 @@ export class SubscriptionsService {
   }
 
   // ---------- MEM-ADD-003: subscription actions ----------
+
+  // SUB-FREEZE-01: the freeze section of the subscription settings, with the release defaults if the row is missing.
+  private async freezeRuleRow(db: Prisma.TransactionClient | PrismaService) {
+    const s = await db.subscriptionSettings.findUnique({
+      where: { id: 1 },
+      select: {
+        freezeDefaultMaxDays: true, freezeMinDaysEnabled: true, freezeMinDays: true, freezeMaxCount: true, freezeBlockLastDays: true,
+        freezeReasonMode: true, freezeReasons: true, freezeBackdateReasonRequired: true, freezeBackdateMaxDays: true,
+      },
+    });
+    return {
+      freezeDefaultMaxDays: s?.freezeDefaultMaxDays ?? 30,
+      freezeMinDaysEnabled: s?.freezeMinDaysEnabled ?? false,
+      freezeMinDays: s?.freezeMinDays ?? 7,
+      freezeMaxCount: s?.freezeMaxCount ?? 0,
+      freezeBlockLastDays: s?.freezeBlockLastDays ?? 0,
+      freezeReasonMode: s?.freezeReasonMode ?? 'OPTIONAL',
+      freezeReasons: s?.freezeReasons ?? [],
+      freezeBackdateReasonRequired: s?.freezeBackdateReasonRequired ?? false,
+      freezeBackdateMaxDays: s?.freezeBackdateMaxDays ?? 7,
+    };
+  }
+
+  async freezeRules(db: Prisma.TransactionClient | PrismaService = this.prisma): Promise<FreezeRulesResponse> {
+    const s = await this.freezeRuleRow(db);
+    const mode = s.freezeReasonMode;
+    return {
+      reasonMode: mode === 'HIDDEN' || mode === 'REQUIRED' ? mode : 'OPTIONAL',
+      reasons: s.freezeReasons,
+      backdateReasonRequired: s.freezeBackdateReasonRequired,
+      backdateMaxDays: s.freezeBackdateMaxDays,
+      minDaysEnabled: s.freezeMinDaysEnabled,
+      minDays: s.freezeMinDays,
+      maxCount: s.freezeMaxCount,
+      blockLastDays: s.freezeBlockLastDays,
+    };
+  }
 
   private async actionSettings(db: Prisma.TransactionClient) {
     const s = await db.subscriptionSettings.findUnique({ where: { id: 1 }, select: { freezeBackdateMaxDays: true, expiringWindowDays: true } });

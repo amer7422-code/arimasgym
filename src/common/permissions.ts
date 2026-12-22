@@ -33,6 +33,8 @@ export const PERMISSIONS = [
   'subscription.seller.update',
   'subscription.activation',
   'subscription.freeze.backdate',
+  // SUB-FREEZE-01: freeze past the count, last-days and minimum rules with a written reason. Owner only by default.
+  'subscription.freeze.override',
   'subscription.expiring.manage',
   'payment.collect',
   'payment.refund',
@@ -211,6 +213,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'subscription.seller.update': 'BRANCH',
   'subscription.activation': 'BRANCH',
   'subscription.freeze.backdate': 'BRANCH',
+  'subscription.freeze.override': 'BRANCH',
   'subscription.expiring.manage': 'BRANCH',
   'payment.collect': 'BRANCH',
   'payment.refund': 'BRANCH',

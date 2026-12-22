@@ -55,7 +55,8 @@ export type PackageInput = {
   price: string;
   currency: string;
   access: PackageAccess;
-  maxFreezeDays: number;
+  // SUB-FREEZE-01: left out, the package starts with the freeze days of the subscription settings.
+  maxFreezeDays?: number;
   branchId?: string;
   allowedBranchIds?: string[];
   typeId?: string;

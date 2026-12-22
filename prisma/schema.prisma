@@ -2607,7 +2607,25 @@ model SubscriptionSettings {
   memberPhotoSelfService   Boolean  @default(false) @map("member_photo_self_service")
   // MEM-ADD-005: which add-member fields and buttons show and which fields are required (add-member-layout.ts).
   addMemberLayout          Json     @default("{}") @map("add_member_layout")
-  updatedById              String?  @map("updated_by_id") @db.Uuid
+  // SUB-FREEZE-01: the freeze section of the subscription settings. Every rule is off (or 0) until the owner sets it,
+  // so freezing behaves as before. subscription.freeze.override passes the count, last-days and minimum rules.
+  // Freeze days a new package starts with (still changed per package).
+  freezeDefaultMaxDays         Int      @default(30) @map("freeze_default_max_days") @db.SmallInt
+  // A freeze counts at least this many days against the allowance; the end date still moves by the actual days.
+  freezeMinDaysEnabled         Boolean  @default(false) @map("freeze_min_days_enabled")
+  freezeMinDays                Int      @default(7) @map("freeze_min_days") @db.SmallInt
+  // Freezes one subscription may have in all; 0 = no limit.
+  freezeMaxCount               Int      @default(0) @map("freeze_max_count") @db.SmallInt
+  // No freeze may start in the last N days before the end date; 0 = allowed until the end.
+  freezeBlockLastDays          Int      @default(0) @map("freeze_block_last_days") @db.SmallInt
+  // The freeze reason: HIDDEN, OPTIONAL or REQUIRED, the ready-made reasons, and whether a freeze from a past day
+  // always needs one.
+  freezeReasonMode             String   @default("OPTIONAL") @map("freeze_reason_mode") @db.VarChar(10)
+  freezeReasons                String[] @default([]) @map("freeze_reasons") @db.VarChar(60)
+  freezeBackdateReasonRequired Boolean  @default(false) @map("freeze_backdate_reason_required")
+  // A notification card when a frozen subscription has used up its freeze days.
+  freezeExhaustedAlert         Boolean  @default(false) @map("freeze_exhausted_alert")
+  updatedById             String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("subscription_settings")

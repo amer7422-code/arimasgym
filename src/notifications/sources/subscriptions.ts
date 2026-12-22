@@ -13,15 +13,41 @@ export const subscriptionsSource: NotificationSource = {
   id: 'subscriptions',
   receiveKind: 'subscriptions',
   screen: 'subscription.expiring.manage',
-  keyPattern: `subscriptions\\.(?:expiring|ended):${UUID_PATTERN}:${DAY_PATTERN}`,
+  keyPattern: `subscriptions\\.(?:expiring|ended|freeze_used_up):${UUID_PATTERN}:${DAY_PATTERN}`,
   async collect({ prisma, now, branches, truncation }) {
     if (branches.length === 0) return [];
-    const settings = await prisma.subscriptionSettings.findUnique({ where: { id: 1 }, select: { expiringWindowDays: true } });
+    const settings = await prisma.subscriptionSettings.findUnique({ where: { id: 1 }, select: { expiringWindowDays: true, freezeExhaustedAlert: true } });
     const window = settings?.expiringWindowDays ?? 7;
     const ended: NotificationCard[] = [];
     const expiring: NotificationCard[] = [];
+    const usedUp: NotificationCard[] = [];
     for (const branch of branches) {
       const today = todayIn(branch.timezone, now);
+      // SUB-FREEZE-01: frozen subscriptions whose freeze days ran out, while the owner's switch is on. The card is
+      // dated the day the allowance ran out.
+      if (settings?.freezeExhaustedAlert) {
+        const frozen = await prisma.subscription.findMany({
+          where: { member: { homeBranchId: branch.id }, status: 'FROZEN' },
+          select: {
+            id: true, memberId: true, maxFreezeDays: true, frozenDaysUsed: true, member: { select: { fullName: true } }, plan: { select: { name: true } },
+            freezes: { where: { endDate: null }, select: { startDate: true }, orderBy: { createdAt: 'desc' }, take: 1 },
+          },
+          orderBy: { id: 'asc' },
+          take: SCAN_LIMIT,
+        });
+        if (frozen.length === SCAN_LIMIT) truncation.value = true;
+        for (const r of frozen) {
+          const open = r.freezes[0];
+          if (!open) continue;
+          const day = addDays(fromDbDate(open.startDate), Math.max(0, r.maxFreezeDays - r.frozenDaysUsed));
+          if (day > today) continue;
+          usedUp.push({
+            key: `subscriptions.freeze_used_up:${r.id}:${day}`, kind: 'subscriptions.freeze_used_up', category: 'subscriptions',
+            branchId: branch.id, branchName: branch.name, at: localMidnightUtc(day, branch.timezone).toISOString(),
+            memberId: r.memberId, memberName: r.member.fullName, planName: r.plan.name,
+          });
+        }
+      }
       const rows = await prisma.subscription.findMany({
         where: {
           member: { homeBranchId: branch.id },
@@ -52,7 +78,8 @@ export const subscriptionsSource: NotificationSource = {
     // Most recently ended first; then the soonest to end.
     ended.sort((a, b) => b.at.localeCompare(a.at));
     expiring.sort((a, b) => a.at.localeCompare(b.at));
-    if (ended.length > MEMBER_ALERT_LIMIT || expiring.length > MEMBER_ALERT_LIMIT) truncation.value = true;
-    return [...ended.slice(0, MEMBER_ALERT_LIMIT), ...expiring.slice(0, MEMBER_ALERT_LIMIT)];
+    usedUp.sort((a, b) => a.at.localeCompare(b.at));
+    if (ended.length > MEMBER_ALERT_LIMIT || expiring.length > MEMBER_ALERT_LIMIT || usedUp.length > MEMBER_ALERT_LIMIT) truncation.value = true;
+    return [...usedUp.slice(0, MEMBER_ALERT_LIMIT), ...ended.slice(0, MEMBER_ALERT_LIMIT), ...expiring.slice(0, MEMBER_ALERT_LIMIT)];
   },
 };

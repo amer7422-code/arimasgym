@@ -3,7 +3,7 @@ import request from 'supertest';
 import { Prisma } from '@prisma/client';
 import { LedgerService } from '../src/finance/ledger.service';
 import { FinancialPeriodAutomationService } from '../src/finance/financial-period-automation.service';
-import { localMidnightUtc } from '../src/common/dates';
+import { addDays, localMidnightUtc } from '../src/common/dates';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase, staffWithToken } from './helpers';
 
@@ -112,6 +112,9 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       .post('/branches').set('Authorization', `Bearer ${ownerToken}`)
       .send({ code: 'EFFCAL', name: 'Effective calendar automation test', timezone: 'Africa/Khartoum' }).expect(201);
     const effectiveBranchId = branch.body.id;
+    const effectiveFrom = addDays(new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date()), 1);
     try {
       // Seed an operating schedule; financial automation must not depend on or snapshot it.
       await prisma.branchOpeningHours.create({
@@ -119,15 +122,15 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       });
       await request(app.getHttpServer())
         .put(`/finance/periods/settings/${effectiveBranchId}`).set('Authorization', `Bearer ${ownerToken}`)
-        .send({ mode: 'AUTO_DAILY', effectiveFrom: '2026-12-23' }).expect(200);
+        .send({ mode: 'AUTO_DAILY', effectiveFrom }).expect(200);
       // The mutable current schedule now says Sunday, but this change is effective tomorrow.
       await request(app.getHttpServer())
         .put(`/branches/${effectiveBranchId}/hours`).set('Authorization', `Bearer ${ownerToken}`)
         .send({ intervals: [{ weekday: 0, opens: '10:00', closes: '18:00' }] }).expect(200);
-      const result = await automation.runOnce(new Date('2026-12-23T10:00:00.000Z'));
+      const result = await automation.runOnce(new Date(`${effectiveFrom}T10:00:00.000Z`));
       expect(result.opened).toBe(1);
       const period = await prisma.financialPeriod.findFirstOrThrow({ where: { branchId: effectiveBranchId } });
-      expect(period.startsOn.toISOString().slice(0, 10)).toBe('2026-12-23');
+      expect(period.startsOn.toISOString().slice(0, 10)).toBe(effectiveFrom);
       expect(period.isAutomated).toBe(true);
     } finally {
       await prisma.financialPeriodSettings.update({ where: { branchId: effectiveBranchId }, data: { mode: 'DISABLED' } });

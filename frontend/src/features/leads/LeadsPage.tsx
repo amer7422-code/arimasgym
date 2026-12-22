@@ -320,7 +320,8 @@ export default function LeadsPage({ isArabic }: Props) {
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5 flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-700"><UserRoundPlus className="h-5 w-5" /></div>
+          {/* UI-ICONS-05: a card header icon stands on its own: white tile, drawing in its job colour (liquid glass). */}
+          <div aria-hidden="true" className="app-icon-tile grid h-10 w-10 place-items-center rounded-2xl bg-slate-100 text-slate-700"><UserRoundPlus className="h-5 w-5" /></div>
           <div><h2 className="font-extrabold">{text.add}</h2><p className="mt-1 text-xs text-slate-500">{isArabic ? 'تسجيل بيانات المهتم ومصدر الاستفسار.' : 'Capture the prospect and enquiry source.'}</p></div>
         </div>
         <form className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" onSubmit={createLead}>

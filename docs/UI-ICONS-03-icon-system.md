@@ -73,5 +73,7 @@ are calm grey and drawings take the text colour.
      photo placeholders; icons on dark or coloured surfaces such as the WhatsApp page hero.
    - Everything follows the same Settings switch as before ("أيقونات الأقسام الملوّنة" in Settings > brand and identity),
      and only in the liquid glass colour style. No size, spacing or layout changes; no new setting or database change.
+2b. UI-ICONS-05 (22 Dec 2026): the leads screen's "add a lead" card header takes the white tile, now that the screen
+   layout work (#287) on that file has merged. The reception screen follows once #258 is settled.
 3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

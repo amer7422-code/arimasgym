@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ChevronLeft, ChevronRight, Search, ShieldCheck } from 'lucide-react';
+import { Search, ShieldCheck } from 'lucide-react';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
-import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
+import { DataTable, type DataTableColumn } from '../../shared/ui/DataTable';
+import { InlineAlert, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 
@@ -91,6 +92,17 @@ export default function AuditPage({ isArabic }: Props) {
   }
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  // UI-KIT-01: the shared table sorts the page on screen by date, action, type or actor.
+  const columns: DataTableColumn<AuditRow>[] = [
+    { key: 'date', header: t.date, cell: (row) => dateText(row.createdAt, isArabic), sortValue: (row) => row.createdAt },
+    { key: 'action', header: t.action, cell: (row) => <span className="font-semibold">{row.action}</span>, sortValue: (row) => row.action },
+    { key: 'entity', header: t.entity, cell: (row) => row.entity, sortValue: (row) => row.entity },
+    { key: 'entityId', header: t.entityId, cell: (row) => <bdi dir="ltr">{row.entityId || '—'}</bdi> },
+    { key: 'actor', header: t.actor, cell: (row) => <bdi dir="ltr">{row.actorUserId || '—'}</bdi>, sortValue: (row) => row.actorUserId },
+    { key: 'roles', header: t.roles, cell: (row) => row.actorRoles?.join('، ') || '—' },
+    { key: 'request', header: t.request, cell: (row) => <bdi dir="ltr">{row.requestId || '—'}</bdi> },
+    { key: 'payload', header: t.payload, cell: (row) => <button className="secondary-button" onClick={() => setSelected(row)} type="button">{t.view}</button> },
+  ];
 
   return (
     <div className="space-y-6">
@@ -101,7 +113,6 @@ export default function AuditPage({ isArabic }: Props) {
       />
       <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />{isArabic ? 'هذه الشاشة للقراءة فقط. لا يمكن تعديل سجلات التدقيق أو حذفها، ويحدد الخادم نطاق الفروع المسموح.' : 'This screen is read-only. Audit entries cannot be edited or deleted; the server enforces branch scope.'}</div>
       {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => void load(page)} type="button">{t.retry}</button>} />}
-      {loading && <LoadingState label={isArabic ? 'جارٍ التحميل…' : 'Loading…'} />}
       <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-[1fr_1fr_auto_auto]" onSubmit={submitFilters}>
         <label className="space-y-1 text-sm"><span>{t.entity}</span><input className="form-control" maxLength={60} placeholder="member / payment" value={entity} onChange={(event) => setEntity(event.target.value)} /></label>
         <label className="space-y-1 text-sm"><span>{t.entityId}</span><input className="form-control" maxLength={100} value={entityId} onChange={(event) => setEntityId(event.target.value)} /></label>
@@ -109,11 +120,17 @@ export default function AuditPage({ isArabic }: Props) {
         <button className="secondary-button self-end" disabled={loading} onClick={clearFilters} type="button">{t.clear}</button>
       </form>
       <Panel className="space-y-4">
-        <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{t.date}</th><th className="p-2">{t.action}</th><th className="p-2">{t.entity}</th><th className="p-2">{t.entityId}</th><th className="p-2">{t.actor}</th><th className="p-2">{t.roles}</th><th className="p-2">{t.request}</th><th className="p-2">{t.payload}</th></tr></thead>
-          <tbody>{data?.items.map((row) => <tr className="border-t border-slate-100" key={row.id}><td className="p-2">{dateText(row.createdAt,isArabic)}</td><td className="p-2 font-semibold">{row.action}</td><td className="p-2">{row.entity}</td><td className="p-2" dir="ltr">{row.entityId || '—'}</td><td className="p-2" dir="ltr">{row.actorUserId || '—'}</td><td className="p-2">{row.actorRoles?.join('، ') || '—'}</td><td className="p-2" dir="ltr">{row.requestId || '—'}</td><td className="p-2"><button className="secondary-button" onClick={() => setSelected(row)} type="button">{t.view}</button></td></tr>)}</tbody>
-        </table></div>
-        {!data?.items.length && !loading && <EmptyState>{t.empty}</EmptyState>}
-        {data && <div className="flex items-center justify-between gap-3 text-xs text-slate-500"><span>{isArabic ? `صفحة ${data.page} من ${pages} · ${data.total} سجل` : `Page ${data.page} of ${pages} · ${data.total} records`}</span><div className="flex gap-2"><button className="secondary-button" disabled={page <= 1 || loading} onClick={() => void load(page - 1)} type="button"><ChevronRight className="h-4 w-4" />{t.previous}</button><button className="secondary-button" disabled={page >= pages || loading} onClick={() => void load(page + 1)} type="button">{t.next}<ChevronLeft className="h-4 w-4" /></button></div></div>}
+        <DataTable
+          columns={columns}
+          empty={t.empty}
+          isArabic={isArabic}
+          label={t.title}
+          loading={loading}
+          minWidth="900px"
+          pagination={data ? { page: data.page, pages, total: data.total, onPage: (next) => void load(next) } : undefined}
+          rowKey={(row) => row.id}
+          rows={data?.items ?? []}
+        />
       </Panel>
       {selected && <Panel className="space-y-3"><div className="flex items-center justify-between gap-3"><h2 className="font-extrabold">{t.payload}: {selected.action}</h2><button className="secondary-button" onClick={() => setSelected(null)} type="button">{t.close}</button></div><p className="text-sm text-slate-500">{selected.entity} · {selected.entityId || '—'} · {dateText(selected.createdAt,isArabic)}</p><pre className="max-h-[32rem] overflow-auto rounded-xl bg-slate-950 p-4 text-xs leading-6 text-slate-100" dir="ltr">{JSON.stringify(selected.data ?? {}, null, 2)}</pre></Panel>}
     </div>

@@ -1,3 +1,4 @@
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LoaderCircle, Wallet } from 'lucide-react';
 import { clearLoadError } from '../../shared/liveSync/loadError';
@@ -192,7 +193,7 @@ export default function CashPage({ isArabic }: Props) {
   }
 
   async function reverseAllocation(allocation: Allocation) {
-    if (!detail || !window.confirm(isArabic ? `فك تخصيص ${allocation.amount} ${allocation.currency} من ${allocation.invoiceNo}؟` : `Reverse ${allocation.amount} ${allocation.currency} from ${allocation.invoiceNo}?`)) return;
+    if (!detail || !(await askConfirm(isArabic ? `فك تخصيص ${allocation.amount} ${allocation.currency} من ${allocation.invoiceNo}؟` : `Reverse ${allocation.amount} ${allocation.currency} from ${allocation.invoiceNo}?`, 'danger'))) return;
     await run(async () => {
       await apiRequest(`/payment-allocations/${allocation.id}/reverse`, { method: 'POST', body: {}, headers: { 'Idempotency-Key': stableKey('reverse:' + allocation.id, allocation.id) } });
       idempotencyKeys.current.delete('reverse:' + allocation.id);

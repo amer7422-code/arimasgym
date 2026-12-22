@@ -1,0 +1,131 @@
+import { BadRequestException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import type { Permission } from '../common/permissions';
+
+// UI-KIT-02 (owner's rule, Dec 17: "اجعل كل زر قابل للتخصيص و في الاضافات المستقبلية"): one place where the club
+// decides, per screen, which fields show and which must be filled, and which buttons and table columns show.
+// A screen registers its items here; Settings lists them by itself, so a feature added later only adds a line.
+//
+// Stored as one JSON object per screen in screen_layouts.layout. A missing row or key keeps its default, so a new
+// screen or an empty table is today's screen. Only what a screen marks REQUIRED is enforced by that screen's own
+// service; hiding is display only and never a permission (the routes still check those).
+//
+// The add-member screen keeps its own layout (subscription_settings.add_member_layout, MEM-ADD-005), which came
+// first; Settings links both.
+
+export type FieldMode = 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+export type ShowMode = 'SHOWN' | 'HIDDEN';
+
+const FIELD_MODES: readonly FieldMode[] = ['HIDDEN', 'OPTIONAL', 'REQUIRED'];
+const SHOW_MODES: readonly ShowMode[] = ['SHOWN', 'HIDDEN'];
+
+export interface FieldSpec { modes: readonly FieldMode[]; default: FieldMode }
+export interface ShowSpec { default: ShowMode }
+
+export interface ScreenSpec {
+  // The existing organization-level permission that already guards this screen's settings. No new permission.
+  manage: Permission;
+  fields: Record<string, FieldSpec>;
+  buttons: Record<string, ShowSpec>;
+  columns: Record<string, ShowSpec>;
+}
+
+export const SCREENS = {
+  // Leads (#/leads). Name and phone are always shown and required; the status column and the row's own
+  // follow-up form are not optional parts of the screen.
+  leads: {
+    manage: 'subscription.settings.manage',
+    fields: {
+      source: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      nextFollowUpAt: { modes: FIELD_MODES, default: 'OPTIONAL' },
+    },
+    buttons: {
+      followUp: { default: 'SHOWN' },
+      convert: { default: 'SHOWN' },
+      markLost: { default: 'SHOWN' },
+    },
+    columns: {
+      source: { default: 'SHOWN' },
+      followDate: { default: 'SHOWN' },
+    },
+  },
+} as const satisfies Record<string, ScreenSpec>;
+
+export type ScreenKey = keyof typeof SCREENS;
+export const SCREEN_KEYS = Object.keys(SCREENS) as ScreenKey[];
+
+export interface ScreenLayout {
+  screen: ScreenKey;
+  fields: Record<string, FieldMode>;
+  buttons: Record<string, ShowMode>;
+  columns: Record<string, ShowMode>;
+}
+
+export function isScreenKey(value: string): value is ScreenKey {
+  return Object.prototype.hasOwnProperty.call(SCREENS, value);
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+// Reads a stored layout. Unknown keys and values a field does not allow fall back to the default, so an old or
+// hand-edited row can never break a screen.
+export function readScreenLayout(screen: ScreenKey, stored: Prisma.JsonValue | Record<string, unknown> | null | undefined): ScreenLayout {
+  const spec: ScreenSpec = SCREENS[screen];
+  const raw = record(stored);
+  const fieldsIn = record(raw.fields);
+  const buttonsIn = record(raw.buttons);
+  const columnsIn = record(raw.columns);
+  const fields: Record<string, FieldMode> = {};
+  for (const [key, field] of Object.entries(spec.fields)) {
+    const value = fieldsIn[key];
+    fields[key] = typeof value === 'string' && (field.modes as readonly string[]).includes(value) ? (value as FieldMode) : field.default;
+  }
+  const show = (specs: Record<string, ShowSpec>, input: Record<string, unknown>) => {
+    const out: Record<string, ShowMode> = {};
+    for (const [key, item] of Object.entries(specs)) {
+      const value = input[key];
+      out[key] = value === 'SHOWN' || value === 'HIDDEN' ? value : item.default;
+    }
+    return out;
+  };
+  return { screen, fields, buttons: show(spec.buttons, buttonsIn), columns: show(spec.columns, columnsIn) };
+}
+
+export interface LayoutChange { fields?: Record<string, unknown>; buttons?: Record<string, unknown>; columns?: Record<string, unknown> }
+
+// Applies a change to the current layout. Refuses an unknown key or a mode the item does not allow, naming it,
+// so the Settings page cannot save something the screen would ignore.
+export function applyScreenLayout(current: ScreenLayout, change: LayoutChange): ScreenLayout {
+  const spec: ScreenSpec = SCREENS[current.screen];
+  const problems: string[] = [];
+  const fields = { ...current.fields };
+  for (const [key, value] of Object.entries(change.fields ?? {})) {
+    const field = spec.fields[key];
+    if (!field) problems.push(`fields.${key} is not on this screen`);
+    else if (typeof value !== 'string' || !(field.modes as readonly string[]).includes(value)) problems.push(`fields.${key} must be one of ${field.modes.join(', ')}`);
+    else fields[key] = value as FieldMode;
+  }
+  const show = (group: 'buttons' | 'columns') => {
+    const out = { ...current[group] };
+    for (const [key, value] of Object.entries(change[group] ?? {})) {
+      if (!spec[group][key]) problems.push(`${group}.${key} is not on this screen`);
+      else if (typeof value !== 'string' || !(SHOW_MODES as readonly string[]).includes(value)) problems.push(`${group}.${key} must be SHOWN or HIDDEN`);
+      else out[key] = value as ShowMode;
+    }
+    return out;
+  };
+  const buttons = show('buttons');
+  const columns = show('columns');
+  if (problems.length > 0) throw new BadRequestException(problems);
+  return { screen: current.screen, fields, buttons, columns };
+}
+
+type Db = Pick<Prisma.TransactionClient, 'screenLayout'>;
+
+// For a screen's own service, inside its transaction, to enforce what the club made required.
+export async function loadScreenLayout(db: Db, screen: ScreenKey): Promise<ScreenLayout> {
+  const row = await db.screenLayout.findUnique({ where: { screenKey: screen }, select: { layout: true } });
+  return readScreenLayout(screen, row?.layout);
+}

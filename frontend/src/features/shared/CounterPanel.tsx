@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Settings2, RotateCcw, Save, X, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
 import { counterCustomizationApi, type CounterCardSetting, type CounterPage } from './counterCustomizationApi';
+import { AnimatedValue } from '../../shared/liveSync/AnimatedValue';
+import { useFlip } from '../../shared/liveSync/layoutMotion';
 
 type CounterValue = { key: string; label: string; value: string; help?: string; supportsPeriod?: boolean };
 type Props = { page: CounterPage; counters: CounterValue[]; isArabic: boolean; onOptionsChange?: (options: { period: string; dataScope: string; periodFrom?: string; periodTo?: string }) => void; onSettingsChange?: (settings: CounterCardSetting[]) => void };
@@ -66,6 +68,10 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
     setting,
     counter: counters.find((item) => item.key === setting.key),
   })).filter((item): item is { setting: CounterCardSetting; counter: CounterValue } => Boolean(item.counter));
+  // UI-MOTION-02: cards that move or change size (new order, new size, a value that changes their width)
+  // glide to their new place.
+  const cardsRef = useRef<HTMLDivElement>(null);
+  useFlip(cardsRef, visible.map(({ setting, counter }) => `${setting.key}:${setting.size}:${counter.value}`).join('|'));
 
   function update(key: string, patch: Partial<CounterCardSetting>) {
     setSettings((current) => current.map((item) => item.key === key ? { ...item, ...patch } : item));
@@ -119,11 +125,11 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
           : `Scope: ${dataScope === 'accessibleBranches' ? 'all accessible branches' : 'selected branch'} · Period: ${period === 'all' ? 'all time' : period === 'today' ? 'today' : period === 'custom' ? `${periodFrom} — ${periodTo}` : period}`}
       </p>
       <div className="flex items-center justify-between gap-3">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 flex-1">
+        <div className="cascade-list grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 flex-1" ref={cardsRef}>
           {visible.map(({ setting, counter }) => (
             <article key={setting.key} className={`${shapes[setting.shape ?? 'rounded-2xl'] ?? shapes['rounded-2xl']} border p-4 ${colors[setting.color] ?? colors.slate} ${setting.size === 'lg' ? 'min-h-32' : setting.size === 'sm' ? 'min-h-20' : 'min-h-24'}`}>
               <p className="text-xs font-bold opacity-70">{setting.label || counter.label}</p>
-              <p className="mt-2 text-2xl font-black tabular-nums">{counter.value}</p>
+              <p className="mt-2 text-2xl font-black tabular-nums"><AnimatedValue value={counter.value} /></p>
               {counter.help && <p className="mt-1 text-[11px] opacity-70">{counter.help}</p>}
             </article>
           ))}

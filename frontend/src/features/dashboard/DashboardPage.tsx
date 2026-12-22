@@ -12,6 +12,7 @@ import { NoPermission } from '../../shared/PermissionNotice';
 import { BlurFade } from '../../shared/magic-ui/BlurFade';
 import { BorderBeam } from '../../shared/magic-ui/BorderBeam';
 import { NumberTicker } from '../../shared/magic-ui/NumberTicker';
+import { AnimatedValue } from '../../shared/liveSync/AnimatedValue';
 import { isEffectActive, useVisualEffects, type VisualEffectId } from '../../shared/visualEffectsPreference';
 import ServicesDashboardCard from '../services/ServicesDashboardCard';
 import DashboardGlobalSearch from './DashboardGlobalSearch';
@@ -332,8 +333,8 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
             </div>}
             {branchRows.map((row) => <article className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5" key={row.branch.id}>
               <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-extrabold">{row.branch.name} · {row.branch.code}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{row.branch.currency}</span></div>
-              {!totals && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[[t.allowed, row.checkInsAllowed], [t.denied, row.checkInsDenied], [t.members, row.newMembers], [t.subscriptions, row.newSubscriptions]].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-black tabular-nums">{value}</p></div>)}
+              {!totals && <div className="cascade-list grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[[t.allowed, row.checkInsAllowed], [t.denied, row.checkInsDenied], [t.members, row.newMembers], [t.subscriptions, row.newSubscriptions]].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-black tabular-nums"><AnimatedValue value={value ?? ''} /></p></div>)}
               </div>}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div><p className="text-xs font-semibold text-slate-500">{t.revenue}</p>{Object.entries(row.revenueByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{amount} {currency}</p>)}</div>

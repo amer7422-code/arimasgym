@@ -159,6 +159,7 @@ export const PERMISSIONS = [
   // organization-wide services are the owner's, a branch manager manages their own branch's services (PKG-02 D7).
   // Reception and managers record a use of an included service; managers reverse one (D9). The on/off switch and
   // the service form layout are the owner's.
+  // ACC-01C manual journal workflow; owner-only by default until role delegation is explicitly configured.
   'finance.journal.read',
   'finance.journal.create',
   'finance.journal.submit',

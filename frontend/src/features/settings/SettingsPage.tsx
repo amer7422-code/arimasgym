@@ -3,6 +3,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { AppIcon, type AppIconName } from '../../shared/ui/AppIcon';
 import AdministrationPage from '../administration/AdministrationPage';
 import AddMemberLayoutPanel from './AddMemberLayoutPanel';
+import ScreenLayoutPanel from './ScreenLayoutPanel';
 import BrandIdentityPanel from './BrandIdentityPanel';
 import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
 import PayrollSettingsPanel from './PayrollSettingsPanel';
@@ -17,7 +18,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'payroll' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'payroll' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -82,6 +83,8 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'registration', view: 'registration', icon: 'registration', allowed: access.registration, ar: ['التسجيل والهوية', 'الصورة والهوية والبيانات الإلزامية وولي الأمر'], en: ['Registration and identity', 'Photo, identity, required details and guardian'] },
         // MEM-ADD-005: same permission as the registration rules (subscription.settings.manage).
         { id: 'addMemberLayout', view: 'addMemberLayout', icon: 'addMemberLayout', allowed: access.registration, ar: ['تخصيص شاشة الإضافة', 'إظهار وإخفاء الحقول والأزرار وما هو إلزامي'], en: ['Customise the add-member screen', 'Show or hide fields and buttons, and what is required'] },
+        // UI-KIT-02: same permission as the registration rules (subscription.settings.manage).
+        { id: 'leadsLayout', view: 'leadsLayout', icon: 'leads', allowed: access.registration, ar: ['تخصيص شاشة العملاء المحتملين', 'إظهار وإخفاء الحقول والأزرار والأعمدة وما هو إلزامي'], en: ['Customise the leads screen', 'Show or hide fields, buttons and columns, and what is required'] },
         // REF-001: same permission as the registration rules (subscription.settings.manage).
         { id: 'inviteFriend', view: 'inviteFriend', icon: 'inviteFriend', allowed: access.registration, ar: ['دعوة صديق', 'التفعيل وصلاحية رمز الصديق ومكافأة الداعي'], en: ['Invite a friend', "On or off, the friend's pass and the inviter's reward"] },
       ],
@@ -197,6 +200,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'registration' && access.registration && <RegistrationSettingsPanel isArabic={isArabic} />}
           {view === 'inviteFriend' && access.registration && <InviteFriendSettingsPanel isArabic={isArabic} />}
           {view === 'addMemberLayout' && access.registration && <AddMemberLayoutPanel isArabic={isArabic} />}
+          {view === 'leadsLayout' && access.registration && <ScreenLayoutPanel icon="leads" isArabic={isArabic} screen="leads" />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}
           {view === 'staffScreens' && access.staffScreens && <StaffScreensSettingsPanel isArabic={isArabic} />}
           {view === 'liveSync' && <LiveSyncSettings isArabic={isArabic} />}

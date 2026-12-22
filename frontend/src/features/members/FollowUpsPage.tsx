@@ -3,6 +3,7 @@ import { LoaderCircle } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { FollowUpRow, type FollowUp } from './MemberCarePanels';
+import { TabPanel, Tabs } from '../../shared/ui/Tabs';
 
 // MEM-ADD-002: the branch's follow-up list: overdue, due today, upcoming and closed, with "mine only".
 type View = 'overdue' | 'today' | 'upcoming' | 'closed';
@@ -51,13 +52,10 @@ export default function FollowUpsPage({ isArabic }: { isArabic: boolean }) {
       </header>
       <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2" role="tablist">
-            {(Object.keys(t.views) as View[]).map((key) => (
-              <button aria-selected={view === key} className={`rounded-xl px-3 py-2 text-sm font-bold ${view === key ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`} key={key} onClick={() => setView(key)} role="tab" type="button">{t.views[key]}</button>
-            ))}
-          </div>
+          <Tabs idBase="follow-ups" items={(Object.keys(t.views) as View[]).map((key) => ({ id: key, label: t.views[key] }))} label={isArabic ? 'عروض المتابعات' : 'Follow-up views'} onChange={setView} value={view} variant="pill" />
           <label className="flex items-center gap-2 text-sm font-semibold"><input checked={mine} onChange={(e) => setMine(e.target.checked)} type="checkbox" />{t.mine}</label>
         </div>
+        <TabPanel className="space-y-4" idBase="follow-ups" value={view}>
         {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
         {!page && !error ? <LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /> : page && (
           <>
@@ -74,6 +72,7 @@ export default function FollowUpsPage({ isArabic }: { isArabic: boolean }) {
             )}
           </>
         )}
+        </TabPanel>
       </section>
     </div>
   );

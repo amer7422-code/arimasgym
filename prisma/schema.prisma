@@ -273,6 +273,28 @@ model FinancialPeriod {
   @@map("financial_periods")
 }
 
+
+model FinancialMonthPeriod {
+  id        String   @id @default(uuid()) @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  year      Int      @db.SmallInt
+  month     Int      @db.SmallInt
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+  status    String   @default("OPEN") @db.VarChar(20)
+  openedAt  DateTime @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt  DateTime? @map("closed_at") @db.Timestamptz(6)
+  source    String   @default("AUTO_MONTH_BOUNDARY") @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, year, month], map: "financial_month_periods_branch_year_month_key")
+  @@index([branchId, startsOn], map: "financial_month_periods_branch_starts_idx")
+  @@map("financial_month_periods")
+}
+
 model FinancialMonthEndFinalization {
   id        String   @id @default(uuid()) @db.Uuid
   branchId  String   @map("branch_id") @db.Uuid
@@ -292,9 +314,32 @@ model FinancialMonthEndFinalization {
   @@map("financial_month_end_finalizations")
 }
 
+
+// ACC-01F: immutable effective-dated snapshots of the operating calendar.
+// effectiveTo is exclusive; a zero-length superseded revision is retained for audit.
+model OperatingCalendarRevision {
+  id          String   @id @default(uuid()) @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  effectiveTo DateTime? @map("effective_to") @db.Date
+  timezone    String   @db.VarChar(100)
+  weeklyHours Json     @map("weekly_hours")
+  closures    Json
+  source      String   @db.VarChar(40)
+  reason      String   @db.VarChar(500)
+  evidenceReference String? @map("evidence_reference") @db.VarChar(300)
+  actorId     String?  @map("actor_id") @db.Uuid
+  recordedAt  DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  branch      Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, effectiveFrom, recordedAt], map: "operating_calendar_revisions_branch_effective_idx")
+  @@map("operating_calendar_revisions")
+}
+
 model FinancialPeriodSettings {
   branchId   String             @id @map("branch_id") @db.Uuid
   mode       FinancialPeriodMode @default(MANUAL)
+  autoDailyEffectiveFrom DateTime? @map("auto_daily_effective_from") @db.Date
   updatedById String?            @map("updated_by_id") @db.Uuid
   createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -371,9 +416,10 @@ model Branch {
   leads                              Lead[]
   cashSessions                       CashSession[]
   journalEntries                     JournalEntry[]
-  financialPeriods                   FinancialPeriod[]
   financialPeriodSettings             FinancialPeriodSettings?
+  operatingCalendarRevisions           OperatingCalendarRevision[]
   monthEndFinalizations                FinancialMonthEndFinalization[]
+  financialMonthPeriods               FinancialMonthPeriod[]
   manualJournalDrafts                ManualJournalDraft[]
   counters                           BranchCounter[]
   invoices                           Invoice[]
@@ -407,6 +453,8 @@ model Branch {
   serviceSales                       ServiceSale[]
   serviceBranchPrices                ServiceBranchPrice[]
   serviceUses                        ServiceUse[]
+
+  financialPeriods                   FinancialPeriod[]
 
   @@map("branches")
 }
@@ -905,6 +953,17 @@ model StaffScreenSettings {
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("staff_screen_settings")
+}
+
+// UI-KIT-02: which fields, buttons and table columns each screen shows, and which fields must be filled. One row
+// per screen; the code holds each screen's items and defaults, so a missing row or key is today's screen.
+model ScreenLayout {
+  screenKey   String   @id @map("screen_key") @db.VarChar(64)
+  layout      Json     @default("{}")
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("screen_layouts")
 }
 
 // One month of one paying branch, in that branch's currency.

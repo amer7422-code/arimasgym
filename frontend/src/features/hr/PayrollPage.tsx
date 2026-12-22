@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Banknote, Calculator, Check, ChevronDown, ChevronUp, CircleSlash, LoaderCircle, Plus, RotateCcw, ShieldCheck, Wallet, X } from 'lucide-react';
 import { clearLoadError } from '../../shared/liveSync/loadError';
@@ -171,7 +173,7 @@ export default function PayrollPage({ isArabic }: Props) {
               return (
                 <tr className={`border-t border-slate-100 ${period?.id === m.id ? 'bg-violet-50/60' : ''}`} key={m.id}>
                   <td className="p-3 font-semibold">{monthName(m.month, isArabic)} {m.year}</td>
-                  <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${s.tone}`}>{isArabic ? s.ar : s.en}</span></td>
+                  <td className="p-3"><StatusBadge tone={s.tone}>{isArabic ? s.ar : s.en}</StatusBadge></td>
                   <td className="p-3">{m.slipCount}{m.status === 'APPROVED' && m.unpaidCount > 0 && <span className="block text-xs text-slate-500">{pick(`${m.unpaidCount} لم تُصرف`, `${m.unpaidCount} unpaid`)}</span>}</td>
                   <td className="p-3 font-bold" dir="ltr">{moneyText(m.total, m.currency)}</td>
                   <td className="p-3"><button className="secondary-button" onClick={() => void openMonth(m.id)} type="button">{pick('فتح', 'Open')}</button></td>
@@ -186,7 +188,7 @@ export default function PayrollPage({ isArabic }: Props) {
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h2 className="text-xl font-black">{monthName(period.month, isArabic)} {period.year} · {period.branchName}</h2>
-            <p className="mt-1"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${label.tone}`}>{isArabic ? label.ar : label.en}</span></p>
+            <p className="mt-1"><StatusBadge tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge></p>
             <ul className="mt-2 space-y-0.5 text-xs text-slate-500">
               <li>{pick('الحساب: ', 'Calculated by: ')}{period.calculatedByName ?? '—'}</li>
               {period.reviewedByName && <li>{pick('المراجعة: ', 'Reviewed by: ')}{period.reviewedByName}</li>}
@@ -206,9 +208,9 @@ export default function PayrollPage({ isArabic }: Props) {
           {period.actions.review && <button className="primary-button" disabled={busy} onClick={() => void step(() => apiRequest<PayrollPeriod>(`/hr/payroll/periods/${period.id}/review`, { method: 'POST' }), pick('رُوجع الشهر، وينتظر الاعتماد.', 'The month was reviewed and waits for approval.'))} type="button"><Check className="h-4 w-4" />{pick('تمت المراجعة', 'Mark as reviewed')}</button>}
           {period.actions.returnToCalculation && <button className="secondary-button" disabled={busy} onClick={() => setReturning((v) => !v)} type="button"><RotateCcw className="h-4 w-4" />{pick('إعادة للتصحيح', 'Return for correction')}</button>}
           {period.actions.approve && <button className="primary-button" disabled={busy} onClick={() => {
-            if (window.confirm(pick(`اعتماد رواتب ${monthName(period.month, true)} ${period.year} بإجمالي ${moneyText(period.total, period.currency)}؟ بعد الاعتماد لا يمكن تعديلها.`, `Approve ${monthName(period.month, false)} ${period.year} for ${moneyText(period.total, period.currency)}? It cannot change after approval.`))) {
+            void askConfirm(pick(`اعتماد رواتب ${monthName(period.month, true)} ${period.year} بإجمالي ${moneyText(period.total, period.currency)}؟ بعد الاعتماد لا يمكن تعديلها.`, `Approve ${monthName(period.month, false)} ${period.year} for ${moneyText(period.total, period.currency)}? It cannot change after approval.`), 'default').then((ok) => { if (ok) {
               void step(() => apiRequest<PayrollPeriod>(`/hr/payroll/periods/${period.id}/approve`, { method: 'POST' }), pick('اعتُمد الشهر وسُجل في دفتر القيود.', 'The month was approved and posted to the ledger.'));
-            }
+            } });
           }} type="button"><ShieldCheck className="h-4 w-4" />{pick('اعتماد الشهر', 'Approve the month')}</button>}
           {period.actions.pay && <button className="primary-button" disabled={busy} onClick={() => setPaying(paying === 'all' ? null : 'all')} type="button"><Wallet className="h-4 w-4" />{pick('صرف كل القسائم', 'Pay every payslip')}</button>}
         </div>

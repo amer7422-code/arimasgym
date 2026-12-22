@@ -1,3 +1,4 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, CirclePause, LoaderCircle, Menu, Minus, Plus, ReceiptText, Search, ShoppingCart, Trash2, UserRound, X } from 'lucide-react';
 import { ApiError } from '../../api/client';
@@ -866,9 +867,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                         <span className="line-clamp-2 font-extrabold text-slate-900">{product.name}</span>
                         <span className="text-sm font-bold text-slate-700">{product.price} {product.currency} <span className="text-xs font-normal text-slate-500">/ {unitName(product.baseUnit, isArabic)}</span></span>
                         {product.stock && (
-                          <span className={`self-start rounded-full px-2 py-0.5 text-xs font-bold ${STOCK_BADGE[product.stock.status]}`}>
+                          <StatusBadge className="self-start" tone={STOCK_BADGE[product.stock.status]}>
                             {out ? t.out : stockLabel(product.stock, isArabic)}
-                          </span>
+                          </StatusBadge>
                         )}
                       </button>
                     </li>

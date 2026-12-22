@@ -1,5 +1,8 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { type BadgeTone } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Ban, Eye, LoaderCircle, ReceiptText, Search, ShoppingCart } from 'lucide-react';
+import { Ban, Eye, LoaderCircle, ReceiptText, ShoppingCart } from 'lucide-react';
+import { SearchField } from '../../shared/ui/SearchField';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError } from '../../api/client';
@@ -12,9 +15,9 @@ import { methodLabel, newIdempotencyKey, posApi, type SaleDetail, type SalePage,
 
 type Props = { isArabic: boolean; onOpenPos?: () => void };
 
-const STATUS_BADGE: Record<SaleStatus, string> = {
-  COMPLETED: 'bg-emerald-50 text-emerald-700',
-  CANCELLED: 'bg-rose-50 text-rose-700',
+const STATUS_BADGE: Record<SaleStatus, BadgeTone> = {
+  COMPLETED: 'success',
+  CANCELLED: 'danger',
 };
 const messageOf = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
 
@@ -230,11 +233,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
       {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
         <>
           <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[1fr_10rem_10rem_10rem_auto]" onSubmit={applyFilters} role="search">
-            <label className="relative">
-              <span className="sr-only">{t.search}</span>
-              <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-              <input className="form-control ps-11!" onChange={(event) => setQuery(event.target.value)} placeholder={t.search} type="search" value={query} />
-            </label>
+            <SearchField clearLabel={isArabic ? 'مسح البحث' : 'Clear search'} label={t.search} onChange={setQuery} value={query} />
             <label>
               <span className="sr-only">{t.status}</span>
               <select className="form-control" onChange={(event) => setStatus(event.target.value as SaleStatus | '')} value={status}>
@@ -271,7 +270,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
                     <span className="text-sm text-slate-600">{methodLabel(sale.method, isArabic)}</span>
                     <span className="text-sm font-bold text-slate-900" dir="ltr">{sale.total} {sale.currency}</span>
                     <span className="flex w-[7rem] items-center gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_BADGE[sale.status]}`}>{t.statusLabel(sale.status)}</span>
+                      <StatusBadge tone={STATUS_BADGE[sale.status]}>{t.statusLabel(sale.status)}</StatusBadge>
                       <button aria-label={`${t.view}: ${sale.invoiceNo}`} className="icon-button" disabled={detailBusy !== null} onClick={() => void open(sale.id)} title={t.view} type="button">
                         {detailBusy === sale.id ? <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
                       </button>
@@ -295,7 +294,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
         <Modal closeLabel={t.close} onClose={() => setDetail(null)} title={`${t.invoice} ${detail.invoiceNo}`} wide>
           <div className="grid gap-5">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className={`rounded-full px-3 py-1 font-bold ${STATUS_BADGE[detail.status]}`}>{t.statusLabel(detail.status)}</span>
+              <StatusBadge tone={STATUS_BADGE[detail.status]}>{t.statusLabel(detail.status)}</StatusBadge>
               <span className="text-slate-600">{when(detail.createdAt)}</span>
             </div>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">

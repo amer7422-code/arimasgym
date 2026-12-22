@@ -62,8 +62,8 @@ describe('accent mode selector interaction', () => {
     clickButton('الألوان الوظيفية الهادئة');
     expect(view.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe('الألوان الوظيفية الهادئة');
 
-    clickButton('الزجاج السائل');
-    expect(view.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe('الزجاج السائل');
+    clickButton('الزجاج السائل (الافتراضي)');
+    expect(view.querySelector('button[aria-pressed="true"]')?.textContent?.trim()).toBe('الزجاج السائل (الافتراضي)');
     expect(view.querySelectorAll('button[aria-pressed="true"]')).toHaveLength(1);
   });
 });

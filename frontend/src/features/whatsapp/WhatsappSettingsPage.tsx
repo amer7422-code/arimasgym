@@ -84,7 +84,8 @@ function Card({ icon, title, help, children, testId, wide }: { icon: ReactNode; 
   return (
     <section className={`space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm ${wide ? 'lg:col-span-2' : ''}`} data-testid={testId}>
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">{icon}</span>
+        {/* UI-ICONS-04: a card header icon stands on its own: white tile, drawing in its job colour (liquid glass). */}
+        <span className="app-icon-tile grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">{icon}</span>
         <div className="min-w-0">
           <h2 className="text-base font-extrabold text-slate-900">{title}</h2>
           {help && <p className="mt-1 text-xs text-slate-500">{help}</p>}

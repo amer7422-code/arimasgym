@@ -59,7 +59,9 @@ export function EmptyState({ title, description, icon, action, children, classNa
       aria-labelledby={title ? titleId : undefined}
       className={`grid justify-items-center gap-2 rounded-ui-card border border-border-default bg-surface px-5 py-8 text-center ${className}`.trim()}
     >
-      {icon && <span aria-hidden="true" className="mb-1 grid size-11 place-items-center rounded-ui-card bg-surface-muted text-text-secondary">{icon}</span>}
+      {/* UI-ICONS-04: an empty state's icon stands on its own: white tile in the liquid glass style, drawing in its job
+          colour. Other styles keep the grey tile. */}
+      {icon && <span aria-hidden="true" className="app-icon-tile mb-1 grid size-11 place-items-center rounded-ui-card bg-surface-muted text-text-secondary">{icon}</span>}
       {title && <h2 className="text-base font-bold text-text-primary" id={titleId}>{title}</h2>}
       {description && <p className="max-w-prose text-sm leading-relaxed text-text-secondary">{description}</p>}
       {children && <div className="text-sm leading-relaxed text-text-secondary">{children}</div>}

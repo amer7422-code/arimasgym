@@ -54,7 +54,24 @@ are calm grey and drawings take the text colour.
 
 1. This batch: registry, solid drawings, IconFrame, contrast and depth rules, bolder outlines everywhere, sidebar and
    settings icons (through the registry), the notifications bell and its panel, the reference concepts for the KPI cards.
-2. Next: give the remaining standalone icons on each screen an IconFrame or registry name, screen by screen, starting
-   with the dashboard (after the motion work there is merged) and the KPI cards (they read the registry by alias).
+2. UI-ICONS-04 (22 Dec 2026, branch `claude/ui-icons-04-batch-2`): the remaining standalone icons inside the app shell.
+   - Empty states (`EmptyState` in `Primitives.tsx`) and the confirm window's header icon (`ConfirmDialog.tsx`) take the
+     white tile; one change covers every screen that uses them.
+   - Notification cards are alerts: their icon sits on a white tile with a hairline (CSS only, `appIcon.css`).
+   - WhatsApp settings card headers and the staff menu's "switch account" tile take the white tile.
+   - The auto refresh settings panel header asks the registry (`liveSync`), like the other settings panels.
+   - The four store page headers (categories, point of sale, products, orders) show their registry section badge, so
+     the header and the sidebar draw the same icon (products now shows the package drawing, as in the sidebar).
+   - Ten newer drawings get a job colour (award, heart, thumbs-up, smile: rewards; circle-help, map-pin, earth:
+     information; message-square, inbox: messages). lucide-react draws an import under its current name (HelpCircle
+     as circle-help, Globe2 as earth), so a job rule lists both names.
+   - Fix: the "coloured surface" rule matched `bg-emerald-50` and `bg-rose-50` through `bg-emerald-5` and `bg-rose-5`,
+     so drawings on pale tiles (the WhatsApp summary and automations headers) lost their job colour.
+   - Left as they are on purpose: the sign-in, choose-branch and change-password screens (they show before the app
+     shell, where the club's colour style is not applied yet); the reception and leads screens (open PRs #258 and #287
+     change those files; their icons follow in a later batch); the log-out tile (a solid red action); avatars and
+     photo placeholders; icons on dark or coloured surfaces such as the WhatsApp page hero.
+   - Everything follows the same Settings switch as before ("أيقونات الأقسام الملوّنة" in Settings > brand and identity),
+     and only in the liquid glass colour style. No size, spacing or layout changes; no new setting or database change.
 3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

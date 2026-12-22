@@ -121,7 +121,7 @@ export default function StaffMenu({ user, isArabic, branchName, onSwitchAccount,
 
             <div className="my-1 h-px bg-slate-200" aria-hidden="true" />
             <button className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start text-sm font-semibold text-slate-700 hover:bg-slate-50" onClick={() => choose(onSwitchAccount)} role="menuitem" type="button">
-              <span className="staff-menu-tile grid h-9 w-9 place-items-center rounded-xl"><Repeat2 className="h-5 w-5" aria-hidden="true" /></span>
+              <span className="staff-menu-tile app-icon-tile grid h-9 w-9 place-items-center rounded-xl"><Repeat2 className="h-5 w-5" aria-hidden="true" /></span>
               <span className="min-w-0">
                 <span className="block">{isArabic ? 'تبديل الحساب' : 'Switch account'}</span>
                 <span className="block text-xs font-normal text-slate-500">{isArabic ? 'الدخول بحساب موظف آخر' : 'Sign in as another staff member'}</span>

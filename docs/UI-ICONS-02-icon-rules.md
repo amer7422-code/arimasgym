@@ -50,3 +50,7 @@ To give a new drawing a job colour, add its lucide name to the matching rule in 
 Decorative icons stay `aria-hidden`; an icon that is the only content of a control gets an `aria-label` on the
 control. Higher-contrast and forced-colours settings on the device turn the tiles flat and solid or hand colours to
 the system.
+
+## UI-ICONS-03
+
+The tile look, the solid reference drawings, IconFrame and the club colours are in `UI-ICONS-03-icon-system.md`.

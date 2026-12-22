@@ -97,7 +97,7 @@ describe('solid drawings and vivid colours, batch 10', () => {
       .find((path) => existsSync(path));
     expect(cssPath).toBeTruthy();
     const css = readFileSync(cssPath ?? join('.', 'missing'), 'utf8');
-    expect(css).toContain('--icon-vivid: 1.2;');
+    expect(css).toContain('--icon-vivid: 1; --icon-l: 0.58;');
     expect(css).toContain('@supports (color: oklch(from red l c h))');
     expect(css).toContain('calc(c * var(--icon-vivid))');
     expect(css).not.toContain('var(--lg-tile) 68%, #fff');

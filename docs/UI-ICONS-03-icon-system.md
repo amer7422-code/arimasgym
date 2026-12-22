@@ -99,5 +99,7 @@ are calm grey and drawings take the text colour.
    that stands for a thing (expiring, import, add package, categories, sale point, templates, WhatsApp settings,
    add staff, shift templates, trainer, audit, administration, policies, services, branding) is now solid. Tiles
    that stand for an action (leads handshake, sliders, repeat, activity, refresh, layout panels) stay outlines.
+2i. UI-ICONS-12 (22 Dec 2026): all 82 icon colours set to one lightness and one colour strength, so no tile or
+   job colour looks stronger or paler than another (see the rules document).
 3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

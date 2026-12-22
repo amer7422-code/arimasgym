@@ -32,17 +32,17 @@ one colour, as before.
 
 | Job | Colour | Examples |
 |---|---|---|
-| Danger, errors, delete | `#e31f1e` | circle-alert, triangle-alert, trash-2, ban, user-x |
-| Alerts and waiting | `#b97400` | bell, bell-ring, hourglass, pause |
-| Done, approved, growth | `#089460` | check, circle-check, badge-check, activity, chart-column |
-| Money and sales | `#088a7d` | banknote, wallet, credit-card, receipt, shopping-cart |
-| Information and ideas | `#0386be` | info, lightbulb, sparkles, qr-code, snowflake |
-| Rewards and highlights | `#d75c02` | star, crown, gift, ticket, zap |
-| Records and lists | `#6b44f0` | clipboard-list, file-text, scroll-text, tags, package |
-| People | `#098b7a` | users, user-plus, handshake, id-card |
-| Time and dates | `#3570d0` | calendar-*, clock, timer, repeat |
-| Messages | `#c9377a` | message-*, phone, send, smartphone |
-| Security | `#516a8b` | lock, key-round, shield-check |
+| Danger, errors, delete | `#bf5449` | circle-alert, triangle-alert, trash-2, ban, user-x |
+| Alerts and waiting | `#a76b15` | bell, bell-ring, hourglass, pause |
+| Done, approved, growth | `#19905f` | check, circle-check, badge-check, activity, chart-column |
+| Money and sales | `#198d80` | banknote, wallet, credit-card, receipt, shopping-cart |
+| Information and ideas | `#1883b8` | info, lightbulb, sparkles, qr-code, snowflake |
+| Rewards and highlights | `#bb5b26` | star, crown, gift, ticket, zap |
+| Records and lists | `#746bc9` | clipboard-list, file-text, scroll-text, tags, package |
+| People | `#198d7c` | users, user-plus, handshake, id-card |
+| Time and dates | `#4679cc` | calendar-*, clock, timer, repeat |
+| Messages | `#b9527b` | message-*, phone, send, smartphone |
+| Security | `#637c9e` | lock, key-round, shield-check |
 
 A drawing not in this table keeps the text colour around it (chevrons, arrows, plus, pencil, search and the like).
 To give a new drawing a job colour, add its lucide name to the matching rule in `appIcon.css`.
@@ -79,6 +79,14 @@ sit on a white squircle with a light hairline, the drawing in the colour of its 
   tiles start from a less washed light end (80% of the tile colour instead of 68%), and `--icon-vivid` (1.2 in
   `appIcon.css`) lifts the colour of every gradient tile and white tile from its own colour, so a club's section
   colours and future sections are lifted the same way. Browsers without relative colours keep the plain colours.
+- Equal strength (UI-ICONS-12, owner, 22 Dec, "يجب ان تكون حدة الالوان متساوية"): every icon colour, section
+  tiles and job colours alike, has the same OKLCH lightness (0.58) and the same colour strength (chroma 0.14).
+  Teal and cyan hues cannot reach that strength at this lightness on screens, so they sit at the strongest they
+  can. The calm slate colours of the system pages (settings, audit, roles, policies, branches, security) keep their
+  low colour and only take the same lightness. `--icon-l: 0.58` holds a club's own colours at the same lightness
+  too. Every tile has a white drawing now (the amber notifications tile no longer needs dark ink), and every colour
+  keeps at least 4:1 contrast on white. A new colour follows the same rule: its own hue, lightness 0.58, and
+  chroma 0.14 or the most that hue allows.
 - Settings > brand and identity has a second switch under the colour switch: "مربعات بيضاء للأيقونات الثانوية"
   (white tiles for secondary icons). It is kept per person on the device, on by default; turned off, secondary icons
   stay plain drawings in their job colour.

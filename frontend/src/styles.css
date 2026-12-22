@@ -401,42 +401,42 @@ select:focus-visible {
      finance: green · insights: gold · system: slate
    Each section colour is set once here; tints are mixed from it, so a new section needs one line. */
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) {
-  --acc-home: #4776c7;
+  --acc-home: #4778cc;
   /* Club: teal */
-  --acc-members: #23948b;
-  --acc-memberCreate: #1f8a7a;
-  --acc-followUps: #2f7f95;
-  --acc-expiring: #b5642b;
-  --acc-subscriptions: #2a87a6;
-  --acc-leads: #3a9f86;
-  --acc-import: #5e8c88;
+  --acc-members: #198c84;
+  --acc-memberCreate: #198d7d;
+  --acc-followUps: #1888a3;
+  --acc-expiring: #b95e15;
+  --acc-subscriptions: #1987a8;
+  --acc-leads: #1a8e75;
+  --acc-import: #568480;
   /* Packages: violet */
-  --acc-plans: #8870bd;
-  --acc-packageCreate: #9a6cc4;
-  --acc-subscriptionSettings: #7a63b0;
+  --acc-plans: #8465c2;
+  --acc-packageCreate: #9061ba;
+  --acc-subscriptionSettings: #8366c3;
   /* Store: orange */
-  --acc-products: #c98243;
-  --acc-categories: #c0684c;
-  --acc-pos: #cf8f2e;
-  --acc-orders: #a27a62;
+  --acc-products: #b06515;
+  --acc-categories: #be5836;
+  --acc-pos: #a46e15;
+  --acc-orders: #987059;
   /* Marketing: rose */
-  --acc-whatsappTemplates: #b85c7f;
-  --acc-whatsappAccounts: #a5609f;
-  --acc-whatsappConsents: #c97793;
-  --acc-whatsappSettings: #93708a;
+  --acc-whatsappTemplates: #b9527b;
+  --acc-whatsappAccounts: #a758a1;
+  --acc-whatsappConsents: #b95279;
+  --acc-whatsappSettings: #906e88;
   /* Finance: green */
-  --acc-cash: #398a68;
-  --acc-invoices: #5d8f3f;
+  --acc-cash: #199066;
+  --acc-invoices: #538c2d;
   /* Insights: gold */
-  --acc-reports: #9c8826;
+  --acc-reports: #8d7a16;
   /* System: slate */
-  --acc-audit: #7a8798;
-  --acc-administration: #64748b;
-  --acc-roles: #546a87;
-  --acc-policies: #857a98;
+  --acc-audit: #6f7c8c;
+  --acc-administration: #6b7c93;
+  --acc-roles: #657c9a;
+  --acc-policies: #7f7492;
   /* Services and bookings (SRV-01/02) */
-  --acc-services: #8a6fc2;
-  --acc-serviceBookings: #3f7fc9;
+  --acc-services: #8565c2;
+  --acc-serviceBookings: #367cca;
   --section-accent: var(--acc-home);
   --section-accent-soft: color-mix(in srgb, var(--section-accent) 12%, #fff);
 }

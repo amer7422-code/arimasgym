@@ -88,17 +88,17 @@
    anywhere in the app follow the rule with no extra code. An icon that already has its own text colour, or sits on
    a dark or coloured surface, keeps its colour. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) {
-  --fn-danger: #e31f1e;
-  --fn-warning: #b97400;
-  --fn-success: #089460;
-  --fn-money: #088a7d;
-  --fn-info: #0386be;
-  --fn-star: #d75c02;
-  --fn-records: #6b44f0;
-  --fn-people: #098b7a;
-  --fn-time: #3570d0;
-  --fn-message: #c9377a;
-  --fn-security: #516a8b;
+  --fn-danger: #bf5449;
+  --fn-warning: #a76b15;
+  --fn-success: #19905f;
+  --fn-money: #198d80;
+  --fn-info: #1883b8;
+  --fn-star: #bb5b26;
+  --fn-records: #746bc9;
+  --fn-people: #198d7c;
+  --fn-time: #4679cc;
+  --fn-message: #b9527b;
+  --fn-security: #637c9e;
 }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-alert, .lucide-circle-alert, .lucide-alert-circle, .lucide-triangle-alert, .lucide-alert-triangle, .lucide-circle-x, .lucide-x-circle, .lucide-trash-2, .lucide-ban, .lucide-shield-alert, .lucide-user-x, .lucide-circle-slash, .lucide-message-square-warning, .lucide-wifi-off, .lucide-cloud-off, .lucide-timer-off, .lucide-unlink, .lucide-log-out) { color: var(--fn-danger); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-bell, .lucide-bell, .lucide-bell-ring, .lucide-hourglass, .lucide-pause, .lucide-circle-pause, .lucide-pause-circle) { color: var(--fn-warning); }
@@ -262,7 +262,7 @@
    colour's chroma at the same lightness, so a glyph on a white tile keeps its contrast; the browser keeps the result
    inside the screen's colours. It works from each tile's own colour, so a club's own section colours and any future
    section get the same lift. Older browsers without relative colours keep the colours as they were. */
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) { --icon-vivid: 1.2; }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) { --icon-vivid: 1; --icon-l: 0.58; }
 @supports (color: oklch(from red l c h)) {
   [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
     .app-icon-badge,
@@ -271,11 +271,11 @@
   ) {
     background: linear-gradient(
       145deg,
-      color-mix(in oklab, oklch(from var(--lg-tile) l calc(c * var(--icon-vivid)) h) 80%, #fff) 0%,
-      oklch(from var(--lg-tile) l calc(c * var(--icon-vivid)) h) 100%
+      color-mix(in oklab, oklch(from var(--lg-tile) var(--icon-l) calc(c * var(--icon-vivid)) h) 80%, #fff) 0%,
+      oklch(from var(--lg-tile) var(--icon-l) calc(c * var(--icon-vivid)) h) 100%
     );
   }
   [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(.app-icon-tile, .settings-card-icon:not(.app-icon-badge)) {
-    color: oklch(from var(--icon-tone, var(--fn-records)) l calc(c * var(--icon-vivid)) h);
+    color: oklch(from var(--icon-tone, var(--fn-records)) var(--icon-l) calc(c * var(--icon-vivid)) h);
   }
 }

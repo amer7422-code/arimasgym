@@ -14,6 +14,8 @@
    no glow. The same look also replaces the glossy tiles that styles.css gives the sidebar and dashboard. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge {
   --lg-tile: var(--icon-tone, #4776c7);
+  /* UI-ICONS-03: a soft shadow in the tile's own colour gives the reference image's gentle depth. */
+  --icon-depth: 0 6px 14px -8px color-mix(in oklab, var(--lg-tile) 85%, transparent);
   position: relative;
   overflow: hidden;
 }
@@ -24,7 +26,7 @@
 ) {
   background: linear-gradient(145deg, color-mix(in oklab, var(--lg-tile) 68%, #fff) 0%, var(--lg-tile) 100%);
   color: #fff;
-  box-shadow: none;
+  box-shadow: var(--icon-depth, none);
 }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
   .app-icon-badge,
@@ -43,8 +45,23 @@
 }
 /* The chosen settings row keeps a clear "selected" mark: a ring in its own colour instead of the indigo fill. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) .settings-nav-item-active .app-icon-badge {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 4px color-mix(in srgb, var(--lg-tile) 70%, transparent);
+  --icon-depth: 0 0 0 2px #fff, 0 0 0 4px color-mix(in srgb, var(--lg-tile) 70%, transparent);
 }
+
+/* UI-ICONS-03 (owner, 18 Dec): contrast on the tile. White drawings on saturated tiles; a dark brown drawing on warm
+   amber and yellow tiles, where white is hard to read (the registry marks these with data-ink="dark"). */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
+  .app-icon-badge,
+  button[data-section] .dashboard-action-icon,
+  .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile
+)[data-ink="dark"] > svg { color: #3b2f0b; }
+/* Outline drawings on a tile are drawn a little bolder so they sit with the solid reference drawings. Filling them
+   is not safe (many have open strokes), so the weight is the only change. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
+  .app-icon-badge,
+  button[data-section] .dashboard-action-icon,
+  .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile
+) > svg.lucide:not(.app-solid-glyph) { stroke-width: 2.4; }
 
 /* Duotone: no tile, the drawing takes the section colour with a light fill, for small inline places. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-duotone { color: var(--icon-tone); }
@@ -75,13 +92,13 @@
   --fn-message: #c0457a;
   --fn-security: #546a87;
 }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-circle-alert, .lucide-alert-circle, .lucide-triangle-alert, .lucide-alert-triangle, .lucide-circle-x, .lucide-x-circle, .lucide-trash-2, .lucide-ban, .lucide-shield-alert, .lucide-user-x, .lucide-circle-slash, .lucide-message-square-warning, .lucide-wifi-off, .lucide-cloud-off, .lucide-timer-off, .lucide-unlink, .lucide-log-out) { color: var(--fn-danger); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-bell, .lucide-bell-ring, .lucide-hourglass, .lucide-pause, .lucide-circle-pause, .lucide-pause-circle) { color: var(--fn-warning); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-check, .lucide-check-check, .lucide-circle-check, .lucide-check-circle-2, .lucide-circle-check-big, .lucide-badge-check, .lucide-user-check, .lucide-user-round-check, .lucide-play, .lucide-circle-play, .lucide-play-circle, .lucide-activity, .lucide-archive-restore, .lucide-chart-column, .lucide-bar-chart-3, .lucide-trending-up) { color: var(--fn-success); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-alert, .lucide-circle-alert, .lucide-alert-circle, .lucide-triangle-alert, .lucide-alert-triangle, .lucide-circle-x, .lucide-x-circle, .lucide-trash-2, .lucide-ban, .lucide-shield-alert, .lucide-user-x, .lucide-circle-slash, .lucide-message-square-warning, .lucide-wifi-off, .lucide-cloud-off, .lucide-timer-off, .lucide-unlink, .lucide-log-out) { color: var(--fn-danger); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-bell, .lucide-bell, .lucide-bell-ring, .lucide-hourglass, .lucide-pause, .lucide-circle-pause, .lucide-pause-circle) { color: var(--fn-warning); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-trend, .lucide-solid-user-check, .lucide-check, .lucide-check-check, .lucide-circle-check, .lucide-check-circle-2, .lucide-circle-check-big, .lucide-badge-check, .lucide-user-check, .lucide-user-round-check, .lucide-play, .lucide-circle-play, .lucide-play-circle, .lucide-activity, .lucide-archive-restore, .lucide-chart-column, .lucide-bar-chart-3, .lucide-trending-up) { color: var(--fn-success); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-banknote, .lucide-wallet, .lucide-circle-dollar-sign, .lucide-credit-card, .lucide-receipt, .lucide-receipt-text, .lucide-calculator, .lucide-badge-percent, .lucide-shopping-cart, .lucide-shopping-bag, .lucide-store) { color: var(--fn-money); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-info, .lucide-lightbulb, .lucide-sparkles, .lucide-wand-2, .lucide-wand-sparkles, .lucide-scan-line, .lucide-qr-code, .lucide-barcode, .lucide-snowflake) { color: var(--fn-info); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-star, .lucide-crown, .lucide-gift, .lucide-ticket, .lucide-zap, .lucide-flower-2, .lucide-dumbbell, .lucide-heart-pulse) { color: var(--fn-star); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-clipboard-list, .lucide-file-text, .lucide-file-plus, .lucide-file-up, .lucide-scroll-text, .lucide-library, .lucide-layers, .lucide-folder-tree, .lucide-archive, .lucide-tags, .lucide-package, .lucide-box, .lucide-boxes) { color: var(--fn-records); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-bulb, .lucide-info, .lucide-lightbulb, .lucide-sparkles, .lucide-wand-2, .lucide-wand-sparkles, .lucide-scan-line, .lucide-qr-code, .lucide-barcode, .lucide-snowflake) { color: var(--fn-info); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-star, .lucide-solid-ticket, .lucide-star, .lucide-crown, .lucide-gift, .lucide-ticket, .lucide-zap, .lucide-flower-2, .lucide-dumbbell, .lucide-heart-pulse) { color: var(--fn-star); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-clipboard, .lucide-clipboard-list, .lucide-file-text, .lucide-file-plus, .lucide-file-up, .lucide-scroll-text, .lucide-library, .lucide-layers, .lucide-folder-tree, .lucide-archive, .lucide-tags, .lucide-package, .lucide-box, .lucide-boxes) { color: var(--fn-records); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-users, .lucide-user-plus, .lucide-user-round, .lucide-user-round-plus, .lucide-handshake, .lucide-briefcase, .lucide-id-card, .lucide-concierge-bell) { color: var(--fn-people); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-calendar-check, .lucide-calendar-clock, .lucide-calendar-days, .lucide-calendar-plus, .lucide-calendar-range, .lucide-clock, .lucide-clock-3, .lucide-timer, .lucide-repeat, .lucide-repeat-2) { color: var(--fn-time); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-message-circle, .lucide-message-square-text, .lucide-phone, .lucide-phone-call, .lucide-send, .lucide-mail, .lucide-smartphone, .lucide-plug-zap) { color: var(--fn-message); }
@@ -95,6 +112,55 @@
   [class*="bg-teal-7"], [class*="bg-teal-8"], [class*="bg-rose-5"], [class*="bg-rose-7"], [class*="bg-rose-8"],
   [class*="bg-amber-7"], [class*="bg-emerald-5"], [class*="bg-emerald-6"], [class*="bg-indigo-6"]
 ) svg.lucide:not([class*="text-"]) { color: inherit; }
+
+/* UI-ICONS-03: every outline drawing in the app (buttons, rows, tables, menus) is drawn a little bolder, so it sits
+   with the solid reference drawings. Sizes and colours stay as they are. The solid drawings have their own fixed
+   shapes and are left alone. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not(.app-solid-glyph) { stroke-width: 2.25; }
+
+/* UI-ICONS-03: IconFrame, the squircle tile for icons that stand on their own (IconFrame.tsx). Its size and shape hold
+   in every colour style; its colour, gradient and depth come from the liquid glass rules above. */
+.icon-frame { position: relative; display: inline-flex; flex-shrink: 0; vertical-align: middle; }
+.icon-frame-tile {
+  display: grid;
+  place-items: center;
+  border-radius: 30%;
+  background-color: #eef2f7;
+  color: #334155;
+}
+.icon-frame-sm .icon-frame-tile { width: 28px; height: 28px; }
+.icon-frame-md .icon-frame-tile { width: 40px; height: 40px; }
+.icon-frame-lg .icon-frame-tile { width: 56px; height: 56px; }
+.icon-frame-sm .icon-frame-tile > svg { width: 16px; height: 16px; }
+.icon-frame-md .icon-frame-tile > svg { width: 22px; height: 22px; }
+.icon-frame-lg .icon-frame-tile > svg { width: 30px; height: 30px; }
+/* The counter sits on the reading-end top corner (top right in English, top left in Arabic), as in the reference. */
+.icon-frame-count {
+  position: absolute;
+  inset-block-start: -6px;
+  inset-inline-end: -8px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #3b2f0b;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px #fff;
+}
+.icon-frame-lg .icon-frame-count { min-width: 24px; height: 24px; font-size: 13px; line-height: 24px; }
+.icon-frame-sm .icon-frame-count { min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; inset-block-start: -5px; inset-inline-end: -6px; }
+
+/* UI-ICONS-03: the unread counter on the notifications bell takes the reference image's dark counter, with even digits. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .notification-badge {
+  background: #3b2f0b;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
 
 /* Switch off: liquid glass keeps its glass, but every icon goes back to one colour on a plain tile. */
 [data-accent-mode="liquid"][data-color-icons="off"] button[data-section] .dashboard-action-icon,
@@ -118,7 +184,7 @@
 @media (prefers-contrast: more) {
   [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge {
     background: color-mix(in oklab, var(--lg-tile) 85%, #000);
-    box-shadow: none;
+    --icon-depth: none;
   }
   [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge::after { content: none; }
   [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge > svg { filter: none; }

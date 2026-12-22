@@ -22,7 +22,10 @@ type Expiring = { branch: string; member: { id: string; memberNo: number; fullNa
 type Debtor = { member: { memberNo: number; fullName: string; phone: string; homeBranch: { code: string } } | null; currency: string; balance: string };
 type TrialLine = { account: string; debit: string; credit: string };
 type TrialBalance = { branch: string; currency: string; lines: TrialLine[]; totalDebit: string; totalCredit: string; balanced: boolean };
-type ReportData = { summary: Summary; expiring: Expiring[]; debtors: Debtor[]; trialBalance: TrialBalance[] };
+type MonthlyCurrency = { revenue: string; expenses: string; net: string; sales?: string; salesCount?: number; payments: string; refunds: string; collectionsNet: string };
+type MonthlySeller = { sellerId: string | null; sellerName: string | null; currency: string; sales: string; salesCount: number };
+type Monthly = { month: string; branches: { branch: { id: string; code: string; name: string; currency: string }; byCurrency: Record<string, MonthlyCurrency>; salesView?: 'own' | 'all'; salesBySeller?: MonthlySeller[] }[]; totalByCurrency: Record<string, MonthlyCurrency>; salesViewOptions?: Array<'own' | 'all'> };
+type ReportData = { summary: Summary; monthly: Monthly; expiring: Expiring[]; debtors: Debtor[]; trialBalance: TrialBalance[] };
 type Props = { isArabic: boolean };
 const initialDate = new Date().toLocaleDateString('en-CA');
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
@@ -38,6 +41,8 @@ export default function ReportsPage({ isArabic }: Props) {
   const branch = auth.branches.find((item) => item.id === branchId);
   const [from, setFrom] = useState(initialDate);
   const [to, setTo] = useState(initialDate);
+  const [month, setMonth] = useState(initialDate.slice(0, 7));
+  const [salesView, setSalesView] = useState<'own' | 'all'>('all');
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +53,18 @@ export default function ReportsPage({ isArabic }: Props) {
     from: isArabic ? 'من تاريخ' : 'From',
     to: isArabic ? 'إلى تاريخ' : 'To',
     summary: isArabic ? 'ملخص الأداء حسب الفرع' : 'Branch performance summary',
+    monthly: isArabic ? 'الإحصائيات المالية الشهرية' : 'Monthly financial statistics',
+    month: isArabic ? 'الشهر' : 'Month',
+    expenses: isArabic ? 'المصروفات' : 'Expenses',
+    sales: isArabic ? 'مبيعات الاشتراكات' : 'Subscription sales',
+    ownSales: isArabic ? 'مبيعاتي' : 'My sales',
+    allSales: isArabic ? 'كل المبيعات' : 'All sales',
+    seller: isArabic ? 'البائع' : 'Seller',
+    salesCount: isArabic ? 'عدد المبيعات' : 'Sales count',
+    net: isArabic ? 'صافي النتيجة' : 'Net result',
+    payments: isArabic ? 'المدفوعات' : 'Payments',
+    refunds: isArabic ? 'المرتجعات' : 'Refunds',
+    monthlyNote: isArabic ? 'تُحتسب من القيود المرحلة وفواتير الاشتراكات الصادرة والمدفوعات؛ لا يقفل التقرير الفترة ولا يجمّد الأرقام.' : 'Calculated from posted journal entries, issued subscription invoices and payments. This report does not close the period or freeze figures.',
     revenue: isArabic ? 'الإيراد حسب العملة' : 'Revenue by currency',
     collections: isArabic ? 'صافي التحصيل حسب العملة' : 'Net collections by currency',
     allowed: isArabic ? 'دخول مسموح' : 'Allowed check-ins',
@@ -81,21 +98,22 @@ export default function ReportsPage({ isArabic }: Props) {
     if (!quiet) { setLoading(true); setError(null); }
     try {
       const scope = `branchId=${encodeURIComponent(branchId)}`;
-      const [summary, expiring, debtors, trialBalance] = await Promise.all([
+      const [summary, monthly, expiring, debtors, trialBalance] = await Promise.all([
         apiRequest<Summary>(`/reports/summary?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}&${scope}`),
+        apiRequest<Monthly>(`/reports/monthly?month=${encodeURIComponent(month)}&${scope}&salesView=${salesView}`),
         apiRequest<Expiring[]>(`/reports/expiring?days=7&${scope}`),
         apiRequest<Debtor[]>(`/reports/debtors?${scope}`),
         apiRequest<TrialBalance[]>(`/reports/trial-balance?${scope}`),
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
-      setData({ summary, expiring, debtors, trialBalance });
+      setData({ summary, monthly, expiring, debtors, trialBalance });
       if (quiet) setError(null);
     } catch (e) {
       if (quiet) throw e;
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل التقارير.' : 'Could not load reports.'));
     } finally { if (!quiet && version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
-  }, [branchId, isArabic]);
+  }, [branchId, isArabic, month, salesView]);
 
   useAutoRefresh(() => load(from, to, true), { enabled: !loading });
 
@@ -104,14 +122,15 @@ export default function ReportsPage({ isArabic }: Props) {
     requestVersion.current += 1;
     setData(null);
     void load(from, to);
-  }, [branchId, from, to, load]);
+  }, [branchId, from, to, month, load]);
 
-  const hasRows = Boolean(data && (data.summary.branches.length || data.expiring.length || data.debtors.length || data.trialBalance.length));
+  const hasRows = Boolean(data && (data.summary.branches.length || data.monthly.branches.length || data.expiring.length || data.debtors.length || data.trialBalance.length));
 
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="ANALYTICS" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
-      <Panel className="grid gap-3 sm:grid-cols-2">
+      <Panel className="grid gap-3 sm:grid-cols-3">
+        <label className="space-y-1 text-sm"><span>{t.month}</span><input className="form-control" type="month" value={month} onChange={(event) => setMonth(event.target.value)} /></label>
         <label className="space-y-1 text-sm"><span>{t.from}</span><input className="form-control" type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></label>
         <label className="space-y-1 text-sm"><span>{t.to}</span><input className="form-control" type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} /></label>
       </Panel>
@@ -120,6 +139,52 @@ export default function ReportsPage({ isArabic }: Props) {
       {!loading && !error && !hasRows && <EmptyState>{t.noData}</EmptyState>}
 
       {data && <>
+      {data && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-extrabold">{t.monthly}</h2>
+          <div className="flex items-center gap-2">
+            {data.monthly.salesViewOptions?.length === 2 && (
+              <div className="flex rounded-lg border border-slate-200 p-1" role="group" aria-label={isArabic ? 'نطاق عرض المبيعات' : 'Sales view'}>
+                <button type="button" aria-pressed={salesView === 'all'} onClick={() => setSalesView('all')} className={`rounded-md px-3 py-1 text-xs font-bold ${salesView === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{t.allSales}</button>
+                <button type="button" aria-pressed={salesView === 'own'} onClick={() => setSalesView('own')} className={`rounded-md px-3 py-1 text-xs font-bold ${salesView === 'own' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{t.ownSales}</button>
+              </div>
+            )}
+            <span className="text-xs text-slate-500">{month}</span>
+          </div>
+        </div>
+        <p className="text-xs text-slate-500">{t.monthlyNote}</p>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {Object.entries(data.monthly.totalByCurrency).map(([currency, value]) => <article className="rounded-xl border border-slate-100 p-4" key={currency}>
+            <h3 className="font-bold">{currency}</h3>
+            <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+              {value.sales !== undefined && <p>{t.sales}<strong className="mt-1 block" dir="ltr">{value.sales} ({value.salesCount ?? 0})</strong></p>}
+              <p>{t.revenue}<strong className="mt-1 block" dir="ltr">{value.revenue}</strong></p>
+              <p>{t.expenses}<strong className="mt-1 block" dir="ltr">{value.expenses}</strong></p>
+              <p>{t.net}<strong className="mt-1 block" dir="ltr">{value.net}</strong></p>
+              <p>{t.payments}<strong className="mt-1 block" dir="ltr">{value.payments}</strong></p>
+              <p>{t.refunds}<strong className="mt-1 block" dir="ltr">{value.refunds}</strong></p>
+              <p>{t.collections}<strong className="mt-1 block" dir="ltr">{value.collectionsNet}</strong></p>
+            </div>
+          </article>)}
+        </div>
+        <div className="space-y-2">{data.monthly.branches.map((row) => <article className="rounded-xl border border-slate-100 p-3" key={row.branch.id}>
+          <h3 className="mb-2 text-sm font-bold">{row.branch.code} — {row.branch.name}</h3>
+          {Object.entries(row.byCurrency).map(([currency, value]) => <p className="text-xs text-slate-600" dir="auto" key={currency}>{currency}: {value.sales !== undefined ? `${t.sales} ${value.sales} · ` : ''}{t.revenue} {value.revenue} · {t.expenses} {value.expenses} · {t.net} {value.net}</p>)}
+          {row.salesBySeller && row.salesBySeller.length > 0 && (
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[360px] text-start text-xs">
+                <thead className="text-slate-500"><tr><th className="p-2">{t.seller}</th><th className="p-2">{t.sales}</th><th className="p-2">{t.salesCount}</th></tr></thead>
+                <tbody>{row.salesBySeller.map((seller, index) => <tr className="border-t border-slate-100" key={seller.sellerId ?? `unassigned-${seller.currency}-${index}`}>
+                  <td className="p-2">{seller.sellerName ?? (isArabic ? 'غير محدد' : 'Unassigned')} · {seller.currency}</td>
+                  <td className="p-2" dir="ltr">{seller.sales}</td>
+                  <td className="p-2" dir="ltr">{seller.salesCount}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          )}
+        </article>)}</div>
+      </section>}
+
         {data.summary.total && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[[t.allowed,String(data.summary.total.checkInsAllowed)],[t.denied,String(data.summary.total.checkInsDenied)],[t.members,String(data.summary.total.newMembers)],[t.subscriptions,String(data.summary.total.newSubscriptions)]].map(([label,value]) => <div className="rounded-2xl border border-slate-200 bg-white p-5" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-black">{value}</p></div>)}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:col-span-2"><p className="text-xs text-slate-500">{t.revenue}</p>{currencyValues(data.summary.total.revenueByCurrency).map(([currency,value]) => <p className="mt-2 font-extrabold" dir="ltr" key={currency}>{value} {currency}</p>)}<p className="mt-3 text-xs text-slate-500">{t.collections}</p>{collectionValues(data.summary.total.collectionsByCurrency).map(([currency,value]) => <p className="mt-1 font-bold" dir="ltr" key={currency}>{value.net} {currency}</p>)}</div>

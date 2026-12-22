@@ -63,12 +63,15 @@ import { notifyPermissionDenied } from './shared/permissionEvents';
 import { trackUiEvent } from './shared/analytics/uiAnalytics';
 import { DEFAULT_LAYOUT, fetchServiceSettings, type ServiceSettings } from './features/services/servicesShared';
 import { PermissionNoticeHost } from './shared/PermissionNotice';
+import { ConfirmHost } from './shared/ui/ConfirmDialog';
+import { ToastHost } from './shared/ui/Toast';
 import { readAccentMode, type AccentMode } from './shared/accentPreference';
 import { fetchBranding, readBrandingCache, saveBranding, writeBrandingCache, type ClubBranding } from './shared/clubBranding';
 import { ApiError } from './api/client';
 import StaffMenu from './shared/StaffMenu';
 import NotificationBell from './shared/NotificationBell';
 import { lazyScreen, prepareScreens } from './shared/liveSync/lazyScreen';
+import { startLayoutMotion } from './shared/liveSync/layoutMotion';
 import { activateLiveSyncFor, useLiveSync } from './shared/liveSync/liveSyncPreference';
 import { OfflineBanner, SyncIndicator } from './shared/liveSync/LiveSyncStatus';
 import { syncOfflineShell } from './shared/liveSync/offlineShell';
@@ -504,6 +507,8 @@ function DashboardShell() {
   useEffect(() => activateLiveSyncFor(signedInUserId), [signedInUserId]);
   const liveSync = useLiveSync();
   useEffect(() => startConnectionWatch(), []);
+  // UI-MOTION-02: sliding choice highlights and the settle after a reconnect, for the whole app.
+  useEffect(() => startLayoutMotion(), []);
   useEffect(() => (signedInUserId && liveSync.prepareScreens ? prepareScreens() : undefined), [signedInUserId, liveSync.prepareScreens]);
   // Owner's decision: the app's code only is kept on the device (no personal data), behind the same switch.
   useEffect(() => { if (signedInUserId) syncOfflineShell(liveSync.prepareScreens); }, [signedInUserId, liveSync.prepareScreens]);
@@ -927,6 +932,8 @@ function DashboardShell() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
       <PermissionNoticeHost isArabic={isArabic} />
+      <ConfirmHost isArabic={isArabic} />
+      <ToastHost isArabic={isArabic} />
       {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className={`fixed inset-0 z-30 lg:hidden ${sidebarTheme === 'glass' ? 'bg-slate-900/15' : 'bg-slate-950/40'}`} onClick={() => setMobileNavigationOpen(false)} type="button" />}
       <aside
         className={`app-sidebar fixed inset-y-0 z-40 flex w-72 max-w-[85vw] flex-col p-5 transition-[width,transform] duration-300 ease-in-out lg:max-w-none lg:translate-x-0 ${sidebarSide === 'end' ? 'end-0 border-s' : 'start-0 border-e'} ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : sidebarSide === 'end' ? 'max-lg:ltr:translate-x-full max-lg:rtl:-translate-x-full' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}

@@ -1,3 +1,4 @@
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useState, type FormEvent } from 'react';
 import { Archive, Plus, Users } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
@@ -70,7 +71,7 @@ export default function StaffTeamsPanel({ isArabic, teams, staff, branches, defa
   }
 
   async function archive(team: TeamRow) {
-    if (!window.confirm(pick(`أرشفة فريق «${team.name}»؟ يختفي من القوائم والفلاتر.`, `Archive the team "${team.name}"? It leaves every list and filter.`))) return;
+    if (!(await askConfirm(pick(`أرشفة فريق «${team.name}»؟ يختفي من القوائم والفلاتر.`, `Archive the team "${team.name}"? It leaves every list and filter.`), 'danger'))) return;
     await run(async () => { await apiRequest(`/hr/teams/${team.id}`, { method: 'PATCH', body: { archived: true } }); });
   }
 

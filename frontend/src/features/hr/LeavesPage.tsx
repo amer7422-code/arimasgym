@@ -1,3 +1,7 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
+import { TabPanel, Tabs } from '../../shared/ui/Tabs';
+import { notify } from '../../shared/ui/Toast';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, Ban, CalendarPlus, Check, LoaderCircle, Pencil, Plus, RotateCcw, Save, X } from 'lucide-react';
 import { clearLoadError } from '../../shared/liveSync/loadError';
@@ -30,7 +34,6 @@ export default function LeavesPage({ isArabic }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [refusing, setRefusing] = useState<string | null>(null);
   const [refuseNote, setRefuseNote] = useState('');
@@ -65,10 +68,10 @@ export default function LeavesPage({ isArabic }: Props) {
   useAutoRefresh(() => load(true), { enabled: !loading && !busy && !adding && refusing === null && editingCell === null });
 
   async function act(run: () => Promise<unknown>, message: string) {
-    setBusy(true); setError(null); setNotice(null);
+    setBusy(true); setError(null);
     try {
       await run();
-      setNotice(message);
+      notify(message);
       setRefusing(null); setRefuseNote(''); setEditingCell(null);
       await load();
     } catch (e) {
@@ -100,16 +103,14 @@ export default function LeavesPage({ isArabic }: Props) {
         </div>
       </header>
 
-      {adding && balances && activeTypes.length > 0 && <LeaveRequestForm branches={branches} employees={balances.rows.map((r) => r.employee).filter((e) => e.userId !== auth.user?.id)} isArabic={isArabic} onCancel={() => setAdding(false)} onDone={(m) => { setAdding(false); setNotice(m); void load(); }} types={activeTypes} />}
+      {adding && balances && activeTypes.length > 0 && <LeaveRequestForm branches={branches} employees={balances.rows.map((r) => r.employee).filter((e) => e.userId !== auth.user?.id)} isArabic={isArabic} onCancel={() => setAdding(false)} onDone={(m) => { setAdding(false); notify(m); void load(); }} types={activeTypes} />}
 
-      <nav className="flex gap-2 border-b border-slate-200" role="tablist">
-        {tabs.map((t) => <button aria-selected={tab === t.id} className={`-mb-px border-b-2 px-3 py-2 text-sm font-bold ${tab === t.id ? 'border-violet-600 text-violet-700' : 'border-transparent text-slate-500'}`} key={t.id} onClick={() => setTab(t.id)} role="tab" type="button">{t.label}</button>)}
-      </nav>
+      <Tabs idBase="leaves" items={tabs} label={pick('عروض الإجازات', 'Leave views')} onChange={setTab} value={tab} />
 
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
-      {notice && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{pick('جارٍ التحميل…', 'Loading…')}</p>}
 
+      <TabPanel className="space-y-6" idBase="leaves" value={tab}>
       {tab === 'requests' && <section className="space-y-3">
         <label className="inline-flex items-center gap-2 text-sm"><span>{pick('الحالة', 'Status')}</span>
           <select className="form-control" onChange={(e) => setStatus(e.target.value as LeaveStatus | 'all')} value={status}>
@@ -133,13 +134,13 @@ export default function LeavesPage({ isArabic }: Props) {
                       <td className="p-3" dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</td>
                       <td className="p-3 font-bold">{r.days}</td>
                       <td className="p-3 text-xs">{r.reason}{r.decisionNote && <span className="block text-slate-500">{pick('ملاحظة القرار: ', 'Decision note: ')}{r.decisionNote}</span>}</td>
-                      <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${label.tone}`}>{isArabic ? label.ar : label.en}</span>
+                      <td className="p-3"><StatusBadge tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>
                         {(r.decidedByName || r.cancelledByName) && <span className="block text-xs text-slate-500">{r.cancelledByName ?? r.decidedByName}</span>}</td>
                       <td className="p-3">
                         {canApprove && !self && <div className="flex gap-1">
                           {r.status === 'PENDING' && <button aria-label={pick(`اعتماد إجازة ${r.employeeName}`, `Approve ${r.employeeName}'s leave`)} className="secondary-button" disabled={busy} onClick={() => void act(() => apiRequest(`/hr/leaves/${r.id}/approve`, { method: 'POST', body: {} }), pick(`اعتُمدت إجازة ${r.employeeName}.`, `${r.employeeName}'s leave was approved.`))} type="button"><Check className="h-4 w-4" /></button>}
                           {r.status === 'PENDING' && <button aria-label={pick(`رفض إجازة ${r.employeeName}`, `Refuse ${r.employeeName}'s leave`)} className="secondary-button" disabled={busy} onClick={() => { setRefusing(refusing === r.id ? null : r.id); setRefuseNote(''); }} type="button"><Ban className="h-4 w-4" /></button>}
-                          {(r.status === 'PENDING' || r.status === 'APPROVED') && <button aria-label={pick(`إلغاء إجازة ${r.employeeName}`, `Cancel ${r.employeeName}'s leave`)} className="secondary-button" disabled={busy} onClick={() => { if (window.confirm(pick(`إلغاء إجازة ${r.employeeName} (${r.days} يوم)؟`, `Cancel ${r.employeeName}'s leave (${r.days} days)?`))) void act(() => apiRequest(`/hr/leaves/${r.id}/cancel`, { method: 'POST' }), pick('أُلغيت الإجازة.', 'The leave was cancelled.')); }} type="button"><RotateCcw className="h-4 w-4" /></button>}
+                          {(r.status === 'PENDING' || r.status === 'APPROVED') && <button aria-label={pick(`إلغاء إجازة ${r.employeeName}`, `Cancel ${r.employeeName}'s leave`)} className="secondary-button" disabled={busy} onClick={() => { void askConfirm(pick(`إلغاء إجازة ${r.employeeName} (${r.days} يوم)؟`, `Cancel ${r.employeeName}'s leave (${r.days} days)?`), 'danger').then((ok) => { if (ok) void act(() => apiRequest(`/hr/leaves/${r.id}/cancel`, { method: 'POST' }), pick('أُلغيت الإجازة.', 'The leave was cancelled.')); }); }} type="button"><RotateCcw className="h-4 w-4" /></button>}
                         </div>}
                         {self && r.status === 'PENDING' && <span className="text-xs text-slate-500">{pick('طلبك: يقرره مدير آخر', 'Yours: another manager decides')}</span>}
                       </td>
@@ -199,6 +200,7 @@ export default function LeavesPage({ isArabic }: Props) {
       </section>}
 
       {tab === 'types' && canManage && <LeaveTypesEditor busy={busy} isArabic={isArabic} onSave={act} types={types} />}
+      </TabPanel>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { type BadgeTone } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LoaderCircle, Minus, Plus } from 'lucide-react';
 import { ApiError } from '../../api/client';
@@ -35,10 +37,10 @@ const QUANTITY = '\\d{1,10}(\\.\\d{1,3})?';
 const ADD_REASONS: StockReason[] = ['RECEIVED', 'RETURNED', 'COUNT_CORRECTION', 'OTHER'];
 const REMOVE_REASONS: StockReason[] = ['DAMAGED', 'EXPIRED', 'LOST', 'COUNT_CORRECTION', 'OTHER'];
 
-export const STOCK_BADGE: Record<StockStatus, string> = {
-  IN_STOCK: 'bg-emerald-50 text-emerald-800',
-  LOW: 'bg-amber-50 text-amber-800',
-  OUT: 'bg-rose-50 text-rose-700',
+export const STOCK_BADGE: Record<StockStatus, BadgeTone> = {
+  IN_STOCK: 'success',
+  LOW: 'warning',
+  OUT: 'danger',
 };
 
 export function stockLabel(stock: StockSummary, isArabic: boolean): string {
@@ -161,7 +163,7 @@ export default function StockPanel({ isArabic, productId, unitName, stock, canAd
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <span className={`rounded-full px-3 py-1 text-sm font-extrabold ${STOCK_BADGE[stock.status]}`}>{stockLabel(stock, isArabic)}</span>
+            <StatusBadge tone={STOCK_BADGE[stock.status]}>{stockLabel(stock, isArabic)}</StatusBadge>
             <span className="text-sm text-slate-600">{t.balance}: <b className="text-slate-900">{stock.quantity} {unitName}</b></span>
             <span className="text-sm text-slate-600">{t.lowLevel}: <b className="text-slate-900">{stock.lowStockThreshold ?? t.none}</b></span>
           </div>

@@ -30,6 +30,17 @@ export type LiveSyncPreference = {
   crossfade: boolean;
   // Load the app code of every screen in the background, so a screen opens even when the connection drops.
   prepareScreens: boolean;
+  // UI-MOTION-02: screens, rows and cards arrive with a short glide, a slight scale settle and a soft blur
+  // that clears, instead of a plain fade (off: the plain fade).
+  kineticMotion: boolean;
+  // UI-MOTION-02: when the connection returns, the screen settles back into place with a light sheen
+  // passing over it, and its rows and cards settle again one after another.
+  reconnectMotion: boolean;
+  // UI-MOTION-02: the highlight of tabs, period switchers and other choice buttons slides to the new
+  // choice, and cards that move or change size when data updates glide to their new place.
+  layoutMorph: boolean;
+  // UI-MOTION-02: numbers count to their new value when the data updates, instead of jumping.
+  liveNumbers: boolean;
 };
 
 export const REFRESH_INTERVALS: RefreshIntervalSeconds[] = [15, 30, 60, 120];
@@ -46,10 +57,14 @@ export const DEFAULT_LIVE_SYNC: LiveSyncPreference = {
   pressFeedback: true,
   crossfade: true,
   prepareScreens: true,
+  kineticMotion: true,
+  reconnectMotion: true,
+  layoutMorph: true,
+  liveNumbers: true,
 };
 
 const PREFIX = 'arimas.live-sync:';
-const BOOLEAN_KEYS = ['autoRefresh', 'refreshOnFocus', 'refreshOnReconnect', 'syncIndicator', 'offlineBanner', 'cascade', 'pageTransitions', 'pressFeedback', 'crossfade', 'prepareScreens'] as const;
+const BOOLEAN_KEYS = ['autoRefresh', 'refreshOnFocus', 'refreshOnReconnect', 'syncIndicator', 'offlineBanner', 'cascade', 'pageTransitions', 'pressFeedback', 'crossfade', 'prepareScreens', 'kineticMotion', 'reconnectMotion', 'layoutMorph', 'liveNumbers'] as const;
 
 type ReadableStorage = Pick<Storage, 'getItem'>;
 type WritableStorage = Pick<Storage, 'setItem'>;
@@ -142,6 +157,8 @@ function applyDocumentFlags(preference: LiveSyncPreference) {
   flags.pageMotion = preference.pageTransitions ? 'on' : 'off';
   flags.press = preference.pressFeedback ? 'on' : 'off';
   flags.crossfade = preference.crossfade ? 'on' : 'off';
+  flags.kinetic = preference.kineticMotion ? 'on' : 'off';
+  flags.reconnectMotion = preference.reconnectMotion ? 'on' : 'off';
 }
 
 // For tests: forget the signed-in person and go back to the defaults.

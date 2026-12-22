@@ -1,18 +1,24 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import { assertBranch, branchFilter, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow, PaginationDto } from '../common/pagination';
 import { ReportsService } from './reports.service';
-import type { DebtorReportRow, ExpiringSubscriptionReportRow, ReportSummaryResponse, TrialBalanceReportRow } from './reports.response';
+import type { DebtorReportRow, ExpiringSubscriptionReportRow, MonthlyReportResponse, ReportSummaryResponse, TrialBalanceReportRow } from './reports.response';
 import type { AuditLogPageResponse } from './audit.response';
 
 class SummaryQuery {
   @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
   @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
   @IsOptional() @IsUUID() branchId?: string;
+}
+
+class MonthlyQuery {
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month!: string;
+  @IsOptional() @IsUUID() branchId?: string;
+  @IsOptional() @IsIn(['own', 'all']) salesView?: 'own' | 'all';
 }
 
 class ExpiringQuery {
@@ -38,6 +44,11 @@ export class ReportsController {
   @Get('summary')
   summary(@CurrentStaff() staff: StaffContext, @Query() q: SummaryQuery): Promise<ReportSummaryResponse> {
     return this.reports.summary(staff, q.from, q.to, q.branchId);
+  }
+
+  @Get('monthly')
+  monthly(@CurrentStaff() staff: StaffContext, @Query() q: MonthlyQuery): Promise<MonthlyReportResponse> {
+    return this.reports.monthly(staff, q.month, q.branchId, q.salesView);
   }
 
   @Get('expiring')

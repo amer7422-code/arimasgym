@@ -1,3 +1,4 @@
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Minus, Plus, Repeat } from 'lucide-react';
 import { apiRequest } from '../../api/client';
@@ -63,10 +64,10 @@ export default function ShiftRotationPage({ isArabic, onOpenPlanner }: Props) {
   async function generate() {
     if (!branchId) return;
     const lastDay = addDaysIso(startDate, weeks * 7 - 1);
-    if (!window.confirm(pick(
+    if (!(await askConfirm(pick(
       `سيُخطَّط التناوب لـ ${chosen.size} موظف من ${startDate} إلى ${lastDay}، وتُستبدل أي ورديات مخططة لهم في هذا الفرع في تلك الأيام. متابعة؟`,
       `The rotation will be planned for ${chosen.size} people from ${startDate} to ${lastDay}, replacing any shifts they have planned at this branch on those days. Continue?`,
-    ))) return;
+    ), 'default'))) return;
     setBusy(true); setError(null); setNotice(null);
     try {
       const result = await apiRequest<ShiftWriteResult>('/hr/shifts/rotation', {

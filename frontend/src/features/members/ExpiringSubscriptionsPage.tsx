@@ -1,3 +1,4 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useState } from 'react';
 import { LoaderCircle, Phone } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
@@ -92,7 +93,7 @@ export default function ExpiringSubscriptionsPage({ isArabic }: { isArabic: bool
                     </div>
                     <div className="flex items-center gap-2">
                       {row.renewed && <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">{t.renewedBadge}</span>}
-                      <span className={`rounded-full px-2 py-1 text-xs font-bold ${row.daysLeft < 0 ? 'bg-rose-50 text-rose-700' : row.daysLeft <= 2 ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>{t.daysLeft(row.daysLeft)}</span>
+                      <StatusBadge tone={row.daysLeft < 0 ? 'danger' : row.daysLeft <= 2 ? 'warning' : 'neutral'}>{t.daysLeft(row.daysLeft)}</StatusBadge>
                       {row.member.phone && <a aria-label={row.member.phone} className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" dir="ltr" href={`tel:${row.member.phone}`}><Phone className="h-4 w-4" /></a>}
                     </div>
                   </li>

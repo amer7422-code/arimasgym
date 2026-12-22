@@ -1,11 +1,14 @@
+import { DataTable, type DataTableColumn } from '../../shared/ui/DataTable';
+import { StatusBadge, type BadgeTone } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Check, ChevronLeft, ChevronRight, LoaderCircle, Plus, UserRoundPlus, X } from 'lucide-react';
+import { AlertCircle, Check, LoaderCircle, Plus, UserRoundPlus, X } from 'lucide-react';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';
 import { trackUiEvent } from '../../shared/analytics/uiAnalytics';
 import { PageHeader } from '../../shared/ui/Primitives';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatDate } from '../../shared/formatters';
+import { fieldRequired, fieldShown, isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 
 type LeadStatus = 'NEW' | 'CONTACTED' | 'TRIAL' | 'CONVERTED' | 'LOST';
 
@@ -49,6 +52,8 @@ function localDateTime(value: string): string | null {
 
 export default function LeadsPage({ isArabic }: Props) {
   const auth = useAuth();
+  // UI-KIT-02: what the club shows on this screen (Settings > Customers and registration).
+  const layout = useScreenLayout('leads');
   const branchId = auth.branchId;
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
@@ -238,6 +243,41 @@ export default function LeadsPage({ isArabic }: Props) {
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
+  const leadTone: Record<LeadStatus, BadgeTone> = { NEW: 'info', CONTACTED: 'warning', TRIAL: 'info', CONVERTED: 'success', LOST: 'neutral' };
+  const leadColumns: DataTableColumn<Lead>[] = [
+    { key: 'name', header: text.name, cell: (lead) => <span className="font-bold text-slate-900">{lead.fullName}</span>, sortValue: (lead) => lead.fullName },
+    { key: 'phone', header: text.phone, cell: (lead) => <bdi dir="ltr">{lead.phone}</bdi>, sortValue: (lead) => lead.phone },
+    { key: 'source', header: text.source, cell: (lead) => <span className="text-slate-600">{lead.source || '—'}</span>, sortValue: (lead) => lead.source, hidden: !isShown(layout, 'columns', 'source') },
+    { key: 'status', header: text.status, cell: (lead) => <StatusBadge tone={leadTone[lead.status] ?? 'neutral'}>{statusLabels[lead.status] ?? lead.status}</StatusBadge>, sortValue: (lead) => statusLabels[lead.status] ?? lead.status },
+    { key: 'followDate', header: text.followDate, cell: (lead) => <span className="text-slate-600">{lead.nextFollowUpAt ? formatDate(lead.nextFollowUpAt, locale) : '—'}</span>, sortValue: (lead) => lead.nextFollowUpAt, hidden: !isShown(layout, 'columns', 'followDate') },
+    {
+      key: 'actions',
+      header: text.actions,
+      cell: (lead) => (
+        <>
+          {lead.status !== 'CONVERTED' && lead.status !== 'LOST' && (
+            <div className="flex flex-wrap gap-2">
+              {isShown(layout, 'buttons', 'followUp') && <button className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50" disabled={actionBusy === lead.id} onClick={() => { setFollowUpLead(lead.id); setFollowUpNote(''); setActionError(null); }} type="button">{text.follow}</button>}
+              {canConvert && isShown(layout, 'buttons', 'convert') && <button className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700" disabled={actionBusy === lead.id} onClick={() => void convertLead(lead)} type="button">{text.convert}</button>}
+              {isShown(layout, 'buttons', 'markLost') && <button className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50" disabled={actionBusy === lead.id} onClick={() => void markLost(lead)} type="button">{text.lost}</button>}
+            </div>
+          )}
+          {followUpLead === lead.id && (
+            <form className="mt-3 min-w-64 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); void recordFollowUp(lead); }}>
+              <label className="block text-xs font-semibold text-slate-700">{text.note}
+                <textarea className="form-control mt-2 min-h-20" onChange={(event) => setFollowUpNote(event.target.value)} required value={followUpNote} />
+              </label>
+              <div className="flex gap-2">
+                <button className="primary-button !px-3 !py-2 text-xs" disabled={!followUpNote.trim() || actionBusy === lead.id} type="submit"><Check className="h-3.5 w-3.5" />{text.saveNote}</button>
+                <button aria-label={text.cancel} className="icon-button" onClick={() => setFollowUpLead(null)} type="button"><X className="h-4 w-4" /></button>
+              </div>
+            </form>
+          )}
+        </>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="CRM" title={text.title} description={text.description} actions={<span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{data?.total ?? '—'} {isArabic ? 'استفسار' : 'leads'}</span>} />
@@ -264,57 +304,18 @@ export default function LeadsPage({ isArabic }: Props) {
         ) : !data?.items.length ? (
           <div className="py-12 text-center text-sm text-slate-500">{text.empty}</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-start text-sm">
-              <thead className="border-b border-slate-200 text-xs text-slate-500">
-                <tr>
-                  {[text.name, text.phone, text.source, text.status, text.followDate, text.actions].map((label) => <th className="px-3 py-3 text-start font-semibold" key={label}>{label}</th>)}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {data.items.map((lead) => (
-                  <tr key={lead.id} className="align-top">
-                    <td className="px-3 py-4 font-bold text-slate-900">{lead.fullName}</td>
-                    <td className="px-3 py-4"><bdi dir="ltr">{lead.phone}</bdi></td>
-                    <td className="px-3 py-4 text-slate-600">{lead.source || '—'}</td>
-                    <td className="px-3 py-4"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold">{statusLabels[lead.status] ?? lead.status}</span></td>
-                    <td className="px-3 py-4 text-slate-600">{lead.nextFollowUpAt ? formatDate(lead.nextFollowUpAt, locale) : '—'}</td>
-                    <td className="px-3 py-4">
-                      {lead.status !== 'CONVERTED' && lead.status !== 'LOST' && (
-                        <div className="flex flex-wrap gap-2">
-                          <button className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50" disabled={actionBusy === lead.id} onClick={() => { setFollowUpLead(lead.id); setFollowUpNote(''); setActionError(null); }} type="button">{text.follow}</button>
-                          {canConvert && <button className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700" disabled={actionBusy === lead.id} onClick={() => void convertLead(lead)} type="button">{text.convert}</button>}
-                          <button className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50" disabled={actionBusy === lead.id} onClick={() => void markLost(lead)} type="button">{text.lost}</button>
-                        </div>
-                      )}
-                      {followUpLead === lead.id && (
-                        <form className="mt-3 min-w-64 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); void recordFollowUp(lead); }}>
-                          <label className="block text-xs font-semibold text-slate-700">{text.note}
-                            <textarea className="form-control mt-2 min-h-20" onChange={(event) => setFollowUpNote(event.target.value)} required value={followUpNote} />
-                          </label>
-                          <div className="flex gap-2">
-                            <button className="primary-button !px-3 !py-2 text-xs" disabled={!followUpNote.trim() || actionBusy === lead.id} type="submit"><Check className="h-3.5 w-3.5" />{text.saveNote}</button>
-                            <button aria-label={text.cancel} className="icon-button" onClick={() => setFollowUpLead(null)} type="button"><X className="h-4 w-4" /></button>
-                          </div>
-                        </form>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            columns={leadColumns}
+            isArabic={isArabic}
+            label={text.title}
+            loading={loading}
+            minWidth="760px"
+            pagination={data ? { page: data.page, pages, total: data.total, onPage: (next) => void load(next, dueOnly) } : undefined}
+            rowKey={(lead) => lead.id}
+            rows={data.items}
+          />
         )}
 
-        {data && data.total > 0 && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-sm text-slate-500">
-            <span>{isArabic ? `صفحة ${data.page} من ${pages} · ${data.total} عميل محتمل` : `Page ${data.page} of ${pages} · ${data.total} leads`}</span>
-            <div className="flex gap-2">
-              <button className="rounded-xl border border-slate-200 px-3 py-2 disabled:opacity-40" disabled={page <= 1 || loading} onClick={() => void load(page - 1, dueOnly)} type="button"><ChevronRight className="h-4 w-4" />{text.previous}</button>
-              <button className="rounded-xl border border-slate-200 px-3 py-2 disabled:opacity-40" disabled={page >= pages || loading} onClick={() => void load(page + 1, dueOnly)} type="button">{text.next}<ChevronLeft className="h-4 w-4" /></button>
-            </div>
-          </div>
-        )}
       </section>
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -325,8 +326,8 @@ export default function LeadsPage({ isArabic }: Props) {
         <form className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" onSubmit={createLead}>
           <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.name}<input className="form-control" minLength={2} onChange={(event) => setForm((current) => ({ ...current, fullName: event.target.value }))} required value={form.fullName} /></label>
           <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.phone}<input className="form-control" dir="ltr" onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} required value={form.phone} /></label>
-          <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.source}<input className="form-control" onChange={(event) => setForm((current) => ({ ...current, source: event.target.value }))} value={form.source} /></label>
-          <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.followDate}<input className="form-control" onChange={(event) => setForm((current) => ({ ...current, nextFollowUpAt: event.target.value }))} type="datetime-local" value={form.nextFollowUpAt} /></label>
+          {fieldShown(layout, 'source') && <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.source}<input className="form-control" onChange={(event) => setForm((current) => ({ ...current, source: event.target.value }))} required={fieldRequired(layout, 'source')} value={form.source} /></label>}
+          {fieldShown(layout, 'nextFollowUpAt') && <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.followDate}<input className="form-control" onChange={(event) => setForm((current) => ({ ...current, nextFollowUpAt: event.target.value }))} required={fieldRequired(layout, 'nextFollowUpAt')} type="datetime-local" value={form.nextFollowUpAt} /></label>}
           {formError && <p className="md:col-span-2 xl:col-span-4 text-sm text-rose-700" role="alert">{formError}</p>}
           <div className="md:col-span-2 xl:col-span-4"><button className="primary-button" disabled={saving} type="submit">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{saving ? text.saving : text.save}</button></div>
         </form>

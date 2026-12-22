@@ -498,6 +498,45 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.update({ where: { branchId: monthlyDst.id }, data: { mode: 'DISABLED' } });
   });
 
+  it('does not close a later month when an earlier month has incomplete daily coverage', async () => {
+    const chronological = await prisma.branch.create({
+      data: { code: 'CHRONO', name: 'Chronological monthly closure test', timezone: 'Africa/Khartoum' },
+    });
+    await seedVerifiedAutoDaily(prisma, chronological.id, '2026-01-01');
+    const manualDate = new Date('2026-01-15T00:00:00.000Z');
+    await prisma.financialPeriod.create({
+      data: {
+        branchId: chronological.id,
+        name: 'Manual substitute blocks January completeness',
+        startsOn: manualDate,
+        endsOn: manualDate,
+      },
+    });
+
+    try {
+      await automation.runOnce(new Date('2026-03-01T10:00:00.000Z'));
+
+      const january = await prisma.financialMonthPeriod.findUnique({
+        where: { branchId_year_month: { branchId: chronological.id, year: 2026, month: 1 } },
+      });
+      const february = await prisma.financialMonthPeriod.findUnique({
+        where: { branchId_year_month: { branchId: chronological.id, year: 2026, month: 2 } },
+      });
+      const march = await prisma.financialMonthPeriod.findUniqueOrThrow({
+        where: { branchId_year_month: { branchId: chronological.id, year: 2026, month: 3 } },
+      });
+
+      expect(january).toBeNull();
+      expect(february).toBeNull();
+      expect(march.status).toBe('OPEN');
+      expect(await prisma.financialPeriod.count({
+        where: { branchId: chronological.id, startsOn: { gte: new Date('2026-02-01T00:00:00.000Z'), lte: new Date('2026-02-28T00:00:00.000Z') }, status: 'CLOSED', isAutomated: true },
+      })).toBe(28);
+    } finally {
+      await prisma.financialPeriodSettings.update({ where: { branchId: chronological.id }, data: { mode: 'DISABLED' } });
+    }
+  });
+
   it('serializes a close against a ledger post so the post cannot pass after close', async () => {
     const branch = await request(app.getHttpServer()).post('/branches')
       .set('Authorization', `Bearer ${ownerToken}`).send({ code: 'RACEP', name: 'Period race test' }).expect(201);

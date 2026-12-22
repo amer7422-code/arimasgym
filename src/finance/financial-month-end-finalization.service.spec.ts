@@ -106,20 +106,22 @@ describe('FinancialMonthEndFinalizationService', () => {
   });
 
 
-  it.each([
-    ['a missing date', (periods: any[]) => periods.filter(period => period.startsOn.toISOString().slice(0, 10) !== '2026-01-12')],
-    ['a duplicate date', (periods: any[]) => [...periods, { ...periods[4], id: 'period-duplicate' }]],
-    ['a manual substitute', (periods: any[]) => periods.map(period =>
+  const invalidCoverageCases: Array<{ label: string; mutate: (periods: any[]) => any[] }> = [
+    { label: 'a missing date', mutate: periods => periods.filter(period => period.startsOn.toISOString().slice(0, 10) !== '2026-01-12') },
+    { label: 'a duplicate date', mutate: periods => [...periods, { ...periods[4], id: 'period-duplicate' }] },
+    { label: 'a manual substitute', mutate: periods => periods.map(period =>
       period.startsOn.toISOString().slice(0, 10) === '2026-01-12' ? { ...period, isAutomated: false } : period,
-    )],
-    ['an overlapping multi-day period', (periods: any[]) => [...periods, {
+    ) },
+    { label: 'an overlapping multi-day period', mutate: periods => [...periods, {
       id: 'period-multiday',
       startsOn: new Date('2026-01-12T00:00:00Z'),
       endsOn: new Date('2026-01-13T00:00:00Z'),
       status: 'CLOSED',
       isAutomated: false,
-    }]],
-  ])('blocks finalization with %s', async (_caseName, mutate) => {
+    }] },
+  ];
+
+  it.each(invalidCoverageCases)('blocks finalization with $label', async ({ mutate }) => {
     const { service, tx, audit } = setup();
     const complete = Array.from({ length: 31 }, (_, index) => {
       const day = String(index + 1).padStart(2, '0');

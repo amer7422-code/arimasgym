@@ -14,9 +14,9 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        # Docker Official Image published in Amazon ECR Public; avoids Docker Hub
-        # credential failures during GitHub Actions service initialization.
-        image: public.ecr.aws/docker/library/postgres:18
+        # Use the official Docker Hub image; the ECR Public mirror can enforce
+        # registry data-transfer quotas and prevent the service container from starting.
+        image: postgres:18
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci

@@ -45,7 +45,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 0.5rem;
-  background: rgb(226 232 240);
+  background: var(--ui-surface-muted, rgb(226 232 240));
 }
 
 .skeleton-block::after {

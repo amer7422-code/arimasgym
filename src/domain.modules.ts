@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
-import { AttendanceController } from './attendance/attendance.controller';
+import { AttendanceCalendarController, AttendanceController } from './attendance/attendance.controller';
 import { AttendanceService } from './attendance/attendance.service';
+import { AttendanceAnalyticsController } from './attendance/attendance-analytics.controller';
+import { AttendanceAnalyticsService } from './attendance/attendance-analytics.service';
 import { AuthModule } from './auth/auth.module';
 import { EmployeesModule } from './hr/employees.module';
 import { StaffTeamsModule } from './hr/teams.module';
@@ -8,6 +10,8 @@ import { APP_ENV } from './config/env.module';
 import type { AppEnv } from './config/env';
 import { CashSessionsController, PaymentsController } from './finance/finance.controller';
 import { FinanceService } from './finance/finance.service';
+import { FinancialPeriodsController } from './finance/financial-period.controller';
+import { FinancialPeriodService } from './finance/financial-period.service';
 import { InvoicesController, PaymentAllocationsController } from './finance/invoices.controller';
 import { InvoicesService } from './finance/invoices.service';
 import { LedgerService } from './finance/ledger.service';
@@ -39,8 +43,8 @@ import { MembershipPolicyCapabilitiesService } from './membership-policies/membe
 // The journal is written only through LedgerService (FinanceModule).
 
 @Module({
-  controllers: [CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController],
-  providers: [LedgerService, InvoicesService, FinanceService],
+  controllers: [CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, FinancialPeriodsController],
+  providers: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService],
   exports: [LedgerService, InvoicesService, FinanceService],
 })
 export class FinanceModule {}
@@ -96,8 +100,8 @@ export class MembershipPoliciesModule {}
 
 @Module({
   imports: [FinanceModule, OrgModule],
-  controllers: [AttendanceController],
-  providers: [AttendanceService],
+  controllers: [AttendanceController, AttendanceCalendarController, AttendanceAnalyticsController],
+  providers: [AttendanceService, AttendanceAnalyticsService],
   exports: [AttendanceService],
 })
 export class AttendanceModule {}

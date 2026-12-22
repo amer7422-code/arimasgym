@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { AccessReason, AccessResult, CheckInMethod } from '@prisma/client';
 import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { APP_ENV } from '../config/env.module';
@@ -9,8 +9,10 @@ import { pageResult, pageWindow } from '../common/pagination';
 import { LedgerService } from '../finance/ledger.service';
 import { OutboxService } from '../events/outbox.service';
 import { BranchScheduleService } from '../org/branch-schedule.service';
+import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { decideAccess } from './decide';
+import { shouldConsumeTrainerSessionOnCheckIn } from './trainer-session-policy';
 import { deriveQrKey, issueQr, verifyQr } from './qr';
 import type { CheckInGuestSummary, CheckInPageResponse, CheckInResponse } from './attendance.response';
 
@@ -103,7 +105,8 @@ export class AttendanceService {
         const fresh = await tx.lead.findUniqueOrThrow({ where: { id: lead.id }, select: { inviteUsedAt: true, inviteExpiresAt: true } });
         if (fresh.inviteUsedAt) return deny('INVITE_USED');
         if (!fresh.inviteExpiresAt || fresh.inviteExpiresAt <= new Date()) return deny('INVITE_EXPIRED');
-        const open = await this.schedule.openState(branch, new Date(), tx);
+        const now = new Date();
+        const open = await this.schedule.openState(branch, now, tx);
         if (!open.open) return deny('BRANCH_CLOSED');
         await tx.lead.update({
           where: { id: lead.id },
@@ -143,13 +146,15 @@ export class AttendanceService {
       await tx.$queryRaw`SELECT 1 FROM "members" WHERE "id" = ${member.id}::uuid FOR UPDATE`;
 
       // F-52: outside opening hours or on a closure day nobody is admitted, before any session is used.
-      const open = await this.schedule.openState(branch, new Date(), tx);
+      const now = new Date();
+      const open = await this.schedule.openState(branch, now, tx);
       if (!open.open) {
         const d = await record(member.id, 'DENIED', 'BRANCH_CLOSED');
         return this.view(d, null);
       }
 
-      const today = todayIn(branch.timezone);
+      const clock = localClock(branch.timezone, now);
+      const today = clock.date;
       const [recent, balance, subscriptions] = await Promise.all([
         tx.accessDecision.findFirst({
           where: { memberId: member.id, branchId: branch.id, result: 'ALLOWED', decidedAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) } },
@@ -163,6 +168,8 @@ export class AttendanceService {
       const decision = decideAccess({
         branchId: branch.id,
         today,
+        weekday: clock.weekday,
+        minute: clock.minute,
         member,
         balanceOwed: balance.greaterThan(0),
         allowedRecently: recent !== null,
@@ -183,13 +190,30 @@ export class AttendanceService {
         }
       }
       const d = await record(member.id, result, reason, subscriptionId);
+      if (result === 'ALLOWED' && reason === 'OK' && subscriptionId) {
+        const chosen = subscriptions.find((item) => item.id === subscriptionId);
+        const mode = chosen?.trainerSessionDeductionMode;
+        const hasTrainerBalance = chosen?.remainingTrainerSessions !== null && chosen?.remainingTrainerSessions !== undefined && chosen.remainingTrainerSessions > 0;
+        if (hasTrainerBalance && mode) {
+          let alreadyUsedToday = false;
+          if (mode === 'ONCE_PER_DAY') {
+            const dayStart = localMidnightUtc(today, branch.timezone);
+            const dayEnd = localMidnightUtc(addDays(today, 1), branch.timezone);
+            alreadyUsedToday = (await tx.trainerSessionConsumption.findFirst({ where: { subscriptionId, createdAt: { gte: dayStart, lt: dayEnd } }, select: { id: true } })) !== null;
+          }
+          if (shouldConsumeTrainerSessionOnCheckIn(mode, alreadyUsedToday)) {
+            const consumed = await tx.subscription.updateMany({ where: { id: subscriptionId, remainingTrainerSessions: { gt: 0 } }, data: { remainingTrainerSessions: { decrement: 1 } } });
+            if (consumed.count === 1) await tx.trainerSessionConsumption.create({ data: { subscriptionId, branchId: branch.id, accessDecisionId: d.id, idempotencyKey: `check-in:${d.id}`, sourceType: 'CHECK_IN' } });
+          }
+        }
+      }
       const sub = subscriptionId ? await tx.subscription.findUnique({ where: { id: subscriptionId } }) : null;
       const mayDiscloseMember = member.homeBranchId === branch.id || result === 'ALLOWED';
       return this.view(d, mayDiscloseMember ? {
         member,
         balance: fmt(balance),
         balanceCurrency: branch.currency,
-        subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions } : null,
+        subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions, remainingTrainerSessions: sub.remainingTrainerSessions } : null,
       } : null);
     });
   }
@@ -229,13 +253,80 @@ export class AttendanceService {
     return pageResult(items, total, page, pageSize);
   }
 
+
+  async memberCalendar(staff: StaffContext, memberId: string, branchId: string, from: string, to: string) {
+    assertBranch(staff, branchId);
+    const validDate = (value: string) => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const parsed = new Date(`${value}T00:00:00.000Z`);
+      return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+    };
+    if (!validDate(from) || !validDate(to) || from > to) {
+      throw new BadRequestException('from/to must be valid calendar dates with from <= to');
+    }
+    const dayCount = Math.round((Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / 86_400_000) + 1;
+    if (dayCount > 93) throw new BadRequestException('Attendance calendar range cannot exceed 93 days');
+
+    const [branch, member] = await Promise.all([
+      this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, name: true, timezone: true } }),
+      this.prisma.member.findUnique({ where: { id: memberId }, select: { id: true, homeBranchId: true } }),
+    ]);
+    if (!branch || !member) throw new NotFoundException('Member or branch not found');
+
+    const start = localMidnightUtc(from, branch.timezone);
+    const end = localMidnightUtc(addDays(to, 1), branch.timezone);
+    const decisions = await this.prisma.accessDecision.findMany({
+      where: { branchId, memberId, decidedAt: { gte: start, lt: end } },
+      select: { result: true, reason: true, decidedAt: true },
+      orderBy: { decidedAt: 'asc' },
+    });
+    const dateFormatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: branch.timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+    const localDateKey = (date: Date) => {
+      const parts = Object.fromEntries(dateFormatter.formatToParts(date).map((part) => [part.type, part.value]));
+      return `${parts.year}-${parts.month}-${parts.day}`;
+    };
+    const byDay = new Map<string, { allowedEntries: number; deniedAttempts: number }>();
+    for (const decision of decisions) {
+      if (decision.result === 'DENIED' && member.homeBranchId !== branchId) continue;
+      const key = localDateKey(decision.decidedAt);
+      const bucket = byDay.get(key) ?? { allowedEntries: 0, deniedAttempts: 0 };
+      if (decision.result === 'ALLOWED' && decision.reason === 'OK') bucket.allowedEntries += 1;
+      else if (decision.result === 'DENIED') bucket.deniedAttempts += 1;
+      byDay.set(key, bucket);
+    }
+    const days = Array.from({ length: dayCount }, (_, index) => {
+      const date = addDays(from, index);
+      const counts = byDay.get(date) ?? { allowedEntries: 0, deniedAttempts: 0 };
+      return {
+        date,
+        ...counts,
+        hasAttendance: counts.allowedEntries > 0,
+        status: counts.allowedEntries > 0 ? 'ATTENDED' as const
+          : counts.deniedAttempts > 0 ? 'DENIED_ONLY' as const : 'NO_ACTIVITY' as const,
+      };
+    });
+    return {
+      memberId,
+      branch: { id: branch.id, name: branch.name, timezone: branch.timezone },
+      period: { from, to },
+      summary: {
+        attendedDays: days.filter((day) => day.allowedEntries > 0).length,
+        allowedEntries: days.reduce((sum, day) => sum + day.allowedEntries, 0),
+        deniedAttempts: days.reduce((sum, day) => sum + day.deniedAttempts, 0),
+      },
+      days,
+    };
+  }
+
   private view(
     d: { id: string; result: AccessResult; reason: AccessReason; decidedAt: Date },
     extra: {
       member: { id: string; memberNo: number; fullName: string };
       balance: string;
       balanceCurrency: string;
-      subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
+      subscription: { id: string; endDate: string; remainingSessions: number | null; remainingTrainerSessions: number | null } | null;
     } | null,
     guest: CheckInGuestSummary | null = null,
   ): CheckInResponse {

@@ -1,0 +1,47 @@
+import { ConflictException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { FinancialPeriodService } from './financial-period.service';
+import type { StaffContext } from '../auth/staff-scope';
+
+const staff: StaffContext = { userId: 'actor-1', roles: ['OWNER'], permissions: new Set(), branchScope: { kind: 'all' }, grants: [] };
+const period = { id: 'period-1', branchId: 'branch-1', status: 'OPEN', startsOn: new Date('2026-01-01T00:00:00.000Z'), endsOn: new Date('2026-01-31T00:00:00.000Z') };
+
+function setup(status: string = 'OPEN') {
+  const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'period-1' }]),
+    financialPeriod: {
+      findUniqueOrThrow: jest.fn().mockResolvedValue({ ...period, status }),
+      findFirst: jest.fn().mockResolvedValue({ id: 'period-1' }),
+      update: jest.fn().mockResolvedValue({ ...period, status: 'CLOSED' }),
+    },
+  };
+  const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const prisma = { $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)) };
+  return { service: new FinancialPeriodService(prisma as never, audit as never), tx, audit, prisma };
+}
+
+describe('FinancialPeriodService', () => {
+  it('closes a branch period with actor, reason, audit and serializable isolation', async () => {
+    const { service, tx, audit, prisma } = setup();
+    await service.close(staff, 'period-1', { reason: 'Month-end review completed' });
+    expect(tx.financialPeriod.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'period-1' },
+      data: expect.objectContaining({ status: 'CLOSED', closedById: 'actor-1', closeReason: 'Month-end review completed' }),
+    }));
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'FINANCIAL_PERIOD_CLOSED', branchId: 'branch-1' }), tx);
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  });
+
+  it('rejects closing an already closed period', async () => {
+    const { service, tx } = setup('CLOSED');
+    await expect(service.close(staff, 'period-1', { reason: 'Retry close' })).rejects.toThrow(ConflictException);
+    expect(tx.financialPeriod.update).not.toHaveBeenCalled();
+  });
+
+  it('reopens only the latest closed period', async () => {
+    const { service, tx } = setup('CLOSED');
+    tx.financialPeriod.findFirst.mockResolvedValue({ id: 'another-period' });
+    await expect(service.reopen(staff, 'period-1', { reason: 'Correct prior close' })).rejects.toThrow('Only the latest closed period');
+    expect(tx.financialPeriod.update).not.toHaveBeenCalled();
+  });
+});

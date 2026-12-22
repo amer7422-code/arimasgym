@@ -51,9 +51,9 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Append-only protection | SQL trigger |
 | Sensitive audit payload filter | Implemented in AuditService |
 | Outbox table | Implemented (`outbox_events`) |
-| Event publisher / dispatcher process | Not enabled; claim/ack/retry primitives exist |
+| Event dispatcher | Existing EVT-002 dispatcher primitives; production worker remains separately gated |
 | Queue / worker | BullMQ/Redis not wired |
-| Consumer deduplication | Inbox uniqueness + transactional `processOnce` primitive; no production consumers |
+| Consumer deduplication | Inbox uniqueness + transactional `processOnce`; NOT-002 Member consumer implemented in draft PR #266, not production activated |
 | Retry / dead-letter / replay | Bounded retry, dead-letter and replay primitives implemented; no operator API/runbook |
 | Production notifications | No SMS/WhatsApp/email provider verified |
 
@@ -114,6 +114,7 @@ The following contracts describe approved event shapes. The following producer c
 | crm.lead.converted | LeadsService.convert transaction; also MembersService.create when a new member's phone matches an open invited lead (REF-001) | lead | leadId, memberId, branchId | CRM reporting, follow-up automation | eventId; per-lead sequence (enabled) |
 | membership.referral_reward.granted | SubscriptionsService sale (REF-001: the invited friend's first paid subscription) + audit | subscription | subscriptionId, memberId (inviter), leadId, friendMemberId, days, previousEndDate, endDate | Member app, access projection | eventId; per-subscription sequence |
 | membership.subscription.sold | SubscriptionsService sale + invoice/ledger effects + audit | subscription | subscriptionId, memberId, branchId, invoiceId, amount, currency | Member app, receipt/reminder workflow | eventId; per-subscription sequence (enabled) |
+| NOT-002 consumer: `membership.subscription.sold` | `MemberSubscriptionSoldHandler` (draft PR #266) | Member | `Member.id` owner; source event ID scalar; category/content key allow-listed | Member in-app inbox only | `ConsumerInbox.processOnce` + unique `(memberId, sourceEventId, category)`; independent from WhatsApp consumer |
 | membership.subscription.frozen | SubscriptionsService freeze + audit | subscription | subscriptionId, memberId, branchId, startDate, endDate | Member app, access projection | eventId; per-subscription sequence (enabled) |
 | membership.subscription.unfrozen | SubscriptionsService unfreeze + audit | subscription | subscriptionId, memberId, branchId, effectiveEndDate, creditedDays | Member app, access projection | eventId; per-subscription sequence (enabled) |
 | membership.subscription.cancelled | SubscriptionsService cancel + audit | subscription | subscriptionId, memberId, branchId, cancelledAt | Member app, access projection | eventId; per-subscription sequence (enabled) |

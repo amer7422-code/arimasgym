@@ -9283,7 +9283,7 @@
     "/outbox/dead-letters": {
       "get": {
         "operationId": "list_outbox_dead_letters",
-        "summary": "List dead-letter events without exposing event payloads",
+        "summary": "List global and per-consumer dead letters without exposing event payloads",
         "tags": [
           "Outbox"
         ],
@@ -9307,7 +9307,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Dead-letter event metadata",
+            "description": "Global event and independent consumer-delivery dead-letter metadata",
             "content": {
               "application/json": {
                 "schema": {
@@ -9409,7 +9409,7 @@
         },
         "responses": {
           "200": {
-            "description": "Event returned to PENDING exactly once",
+            "description": "Global event or selected consumer delivery returned to PENDING exactly once",
             "content": {
               "application/json": {
                 "schema": {
@@ -35131,6 +35131,1857 @@
           }
         }
       }
+    },
+    "/member/notifications": {
+      "get": {
+        "operationId": "list_member_notifications",
+        "summary": "List the authenticated member's in-app notifications",
+        "tags": [
+          "Member App"
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member notification page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor or page size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid MEMBER token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ]
+      }
+    },
+    "/member/notifications/unread-count": {
+      "get": {
+        "operationId": "get_member_notification_unread_count",
+        "summary": "Get the authenticated member's unread notification count",
+        "tags": [
+          "Member App"
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Unread notification count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationUnreadCount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid MEMBER token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ]
+      }
+    },
+    "/member/notifications/read-all": {
+      "patch": {
+        "operationId": "mark_all_member_notifications_read",
+        "summary": "Mark all of the authenticated member's notifications as read",
+        "tags": [
+          "Member App"
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Number of notifications changed to read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationReadAllResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid MEMBER token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ]
+      }
+    },
+    "/member/notifications/{id}/read": {
+      "patch": {
+        "operationId": "mark_member_notification_read",
+        "summary": "Mark one of the authenticated member's notifications as read",
+        "tags": [
+          "Member App"
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated member notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid notification UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid MEMBER token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Notification not found for this member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ]
+      }
+    },
+    "/members/{id}/attendance-calendar": {
+      "get": {
+        "operationId": "get_members_id_attendance_calendar",
+        "summary": "Get a member attendance calendar for a branch-local date range",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "checkin.history.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "description": "Branch UUID within the caller's branch scope",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive branch-local start date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive branch-local end date (YYYY-MM-DD); maximum range 93 days",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member attendance calendar with every day in the requested range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "memberId",
+                    "branch",
+                    "period",
+                    "summary",
+                    "days"
+                  ],
+                  "properties": {
+                    "memberId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "branch": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "timezone"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "period": {
+                      "type": "object",
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    },
+                    "summary": {
+                      "type": "object",
+                      "required": [
+                        "attendedDays",
+                        "allowedEntries",
+                        "deniedAttempts"
+                      ],
+                      "properties": {
+                        "attendedDays": {
+                          "type": "integer"
+                        },
+                        "allowedEntries": {
+                          "type": "integer"
+                        },
+                        "deniedAttempts": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "date",
+                          "allowedEntries",
+                          "deniedAttempts",
+                          "hasAttendance",
+                          "status"
+                        ],
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "allowedEntries": {
+                            "type": "integer"
+                          },
+                          "deniedAttempts": {
+                            "type": "integer"
+                          },
+                          "hasAttendance": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ATTENDED",
+                              "DENIED_ONLY",
+                              "NO_ACTIVITY"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date or date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Permission or branch-scope denial"
+          },
+          "404": {
+            "description": "Member or branch not found"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Required branchId is checked against the caller's branch scope; calendar is read-only and uses AccessDecision only"
+      }
+    },
+    "/attendance/analytics/summary": {
+      "get": {
+        "operationId": "get_attendance_analytics_summary",
+        "summary": "Attendance summary and gender distribution",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive range; maximum 93 branch-local calendar days",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Trend aggregation: DAY, WEEK or MONTH",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender; gender groups below five are suppressed with complementary suppression, and gender-filtered cohorts below five return null member metrics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Permission or scope denial"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Required branchId is checked against staff branch scope"
+      }
+    },
+    "/attendance/analytics/by-gender": {
+      "get": {
+        "operationId": "get_attendance_analytics_by_gender",
+        "summary": "Attendance distribution by current member gender",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive range; maximum 93 branch-local calendar days",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Trend aggregation: DAY, WEEK or MONTH",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender; gender groups below five are suppressed with complementary suppression, and gender-filtered cohorts below five return null member metrics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Permission or scope denial"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Required branchId is checked against staff branch scope"
+      }
+    },
+    "/attendance/analytics/trends": {
+      "get": {
+        "operationId": "get_attendance_analytics_trends",
+        "summary": "Attendance trends by branch-local day",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive range; maximum 93 branch-local calendar days",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Trend aggregation: DAY, WEEK or MONTH",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender; gender groups below five are suppressed with complementary suppression, and gender-filtered cohorts below five return null member metrics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Permission or scope denial"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Required branchId is checked against staff branch scope"
+      }
+    },
+    "/attendance/analytics/branches": {
+      "get": {
+        "operationId": "get_attendance_analytics_branches",
+        "summary": "Organization-wide attendance comparison by branch",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.all_branches"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive range; maximum 93 branch-local calendar days",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Trend aggregation: DAY, WEEK or MONTH",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender; gender groups below five are suppressed with complementary suppression, and gender-filtered cohorts below five return null member metrics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Permission or scope denial"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-level permission is required; branch-level grants cannot access this route"
+      }
+    },
+    "/attendance/analytics/export": {
+      "get": {
+        "operationId": "get_attendance_analytics_export",
+        "summary": "Get an attendance report dataset for CSV, Excel or PDF export",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.read",
+          "attendance.report.export"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CSV",
+                "EXCEL",
+                "PDF"
+              ]
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Trend aggregation: DAY, WEEK or MONTH",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Export dataset; the same small-cohort and complementary privacy suppression rules apply to every exported metric",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "format",
+                    "filename",
+                    "report"
+                  ],
+                  "properties": {
+                    "format": {
+                      "type": "string",
+                      "enum": [
+                        "CSV",
+                        "EXCEL",
+                        "PDF"
+                      ]
+                    },
+                    "filename": {
+                      "type": "string"
+                    },
+                    "report": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range or export format"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Analytics or export permission denied"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Branch scope; both attendance.analytics.read and attendance.report.export are required"
+      }
+    },
+    "/attendance/analytics/period-comparison": {
+      "get": {
+        "operationId": "get_attendance_analytics_period_comparison",
+        "summary": "Compare attendance metrics between two branch-local periods",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "compareFrom",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "compareTo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current and comparison period totals with absolute and percentage changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Analytics permission denied"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Required branchId is checked against the caller's branch scope"
+      }
+    },
+    "/reports/monthly": {
+      "get": {
+        "operationId": "get_reports_monthly",
+        "summary": "Get monthly financial statistics by branch and transaction currency",
+        "tags": [
+          "Reports"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "report.view"
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "description": "Required calendar month in YYYY-MM format",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": false,
+            "description": "Optional branch UUID; omitted branch means all branches visible to caller",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "salesView",
+            "in": "query",
+            "required": false,
+            "description": "When both report.sales.own and report.sales.all are granted in every returned branch, select own or all subscription sales. Otherwise the server enforces the single granted mode or omits subscription-sales data.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "own",
+                "all"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Live monthly statistics; ledger results, issued invoice sales, and payment collections are reported separately by currency. No period is closed or frozen.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid month or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Report branchId is checked against staff branch scope; omitted branch means all branches visible to caller"
+      }
+    },
+    "/finance/periods": {
+      "get": {
+        "operationId": "get_finance_periods",
+        "summary": "List financial periods visible to current staff",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "report.view"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": false,
+            "description": "Optional branch UUID; omitted means all branches visible to caller",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Financial period operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Financial period access is checked against the staff member's branch scope; create requires an accessible active branch."
+      },
+      "post": {
+        "operationId": "post_finance_periods",
+        "summary": "Create a non-overlapping financial period for an accessible branch",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "branch.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Financial period operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Financial period access is checked against the staff member's branch scope; create requires an accessible active branch.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFinancialPeriodDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/finance/periods/{id}/review": {
+      "post": {
+        "operationId": "post_finance_periods_id_review",
+        "summary": "Submit an open financial period for review",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "branch.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Financial period operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Financial period access is checked against the staff member's branch scope; create requires an accessible active branch.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodReasonDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/finance/periods/{id}/close": {
+      "post": {
+        "operationId": "post_finance_periods_id_close",
+        "summary": "Close a financial period with an audited reason",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "branch.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Financial period operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Financial period access is checked against the staff member's branch scope; create requires an accessible active branch.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodReasonDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/finance/periods/{id}/reopen": {
+      "post": {
+        "operationId": "post_finance_periods_id_reopen",
+        "summary": "Reopen the latest closed financial period in a branch with an audited reason",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "branch.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Financial period operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Financial period access is checked against the staff member's branch scope; create requires an accessible active branch.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodReasonDto"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -40410,13 +42261,20 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "items"
+          "items",
+          "consumerItems"
         ],
         "properties": {
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DeadLetterSummary"
+            }
+          },
+          "consumerItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsumerDeadLetterSummary"
             }
           }
         }
@@ -40435,6 +42293,11 @@
               "CONFIGURATION_FIXED",
               "OPERATOR_REVIEWED"
             ]
+          },
+          "consumerName": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,120}$",
+            "description": "When supplied, replays this consumer's delivery rather than the global OutboxEvent."
           }
         }
       },
@@ -51783,6 +53646,358 @@
                 }
               }
             }
+          }
+        }
+      },
+      "MemberNotificationItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "contentKey",
+          "createdAt",
+          "readAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "MEMBERSHIP"
+            ]
+          },
+          "contentKey": {
+            "type": "string",
+            "enum": [
+              "membership.subscription.sold"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "MemberNotificationsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberNotificationItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MemberNotificationUnreadCount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "MemberNotificationReadAllResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "updated"
+        ],
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ConsumerDeadLetterSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "consumerName",
+          "eventId",
+          "eventType",
+          "aggregateType",
+          "aggregateId",
+          "aggregateVersion",
+          "branchId",
+          "attempts",
+          "availableAt",
+          "lastError"
+        ],
+        "properties": {
+          "consumerName": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "aggregateType": {
+            "type": "string"
+          },
+          "aggregateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "aggregateVersion": {
+            "type": "integer"
+          },
+          "branchId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "availableAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MonthlyCurrencySummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revenue",
+          "expenses",
+          "net",
+          "payments",
+          "refunds",
+          "collectionsNet"
+        ],
+        "properties": {
+          "revenue": {
+            "type": "string",
+            "description": "Posted revenue journal amount in this currency"
+          },
+          "expenses": {
+            "type": "string",
+            "description": "Posted expense journal amount in this currency"
+          },
+          "net": {
+            "type": "string",
+            "description": "Revenue minus expenses"
+          },
+          "sales": {
+            "type": "string",
+            "description": "Issued subscription invoice-line sales total; omitted unless report.sales.own or report.sales.all is granted in this branch."
+          },
+          "salesCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Issued subscription sales count; omitted unless subscription sales are visible in this branch."
+          },
+          "payments": {
+            "type": "string",
+            "description": "Payments recorded during the month"
+          },
+          "refunds": {
+            "type": "string",
+            "description": "Refunds recorded during the month"
+          },
+          "collectionsNet": {
+            "type": "string",
+            "description": "Payments minus refunds"
+          }
+        }
+      },
+      "MonthlyReportBranch": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branch",
+          "byCurrency"
+        ],
+        "properties": {
+          "branch": {
+            "$ref": "#/components/schemas/ReportSummaryBranchInfo"
+          },
+          "byCurrency": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MonthlyCurrencySummary"
+            }
+          },
+          "salesView": {
+            "type": "string",
+            "enum": [
+              "own",
+              "all"
+            ],
+            "description": "Effective permission-checked subscription sales view for this branch."
+          },
+          "salesBySeller": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlySalesSeller"
+            },
+            "description": "Subscription sales grouped by seller; omitted when neither sales visibility permission is held."
+          }
+        }
+      },
+      "MonthlyReportResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "month",
+          "branches",
+          "totalByCurrency"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyReportBranch"
+            }
+          },
+          "totalByCurrency": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MonthlyCurrencySummary"
+            }
+          },
+          "salesViewOptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "own",
+                "all"
+              ]
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Present only when both modes are granted in every returned branch."
+          }
+        }
+      },
+      "MonthlySalesSeller": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sellerId",
+          "sellerName",
+          "currency",
+          "sales",
+          "salesCount"
+        ],
+        "properties": {
+          "sellerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "sellerName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "sales": {
+            "type": "string"
+          },
+          "salesCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "CreateFinancialPeriodDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "name",
+          "startsOn",
+          "endsOn"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "pattern": "\\S"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        }
+      },
+      "PeriodReasonDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 500,
+            "pattern": "\\S"
           }
         }
       }

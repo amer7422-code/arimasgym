@@ -246,6 +246,46 @@ test('dashboard unified scanner records staff attendance for scanner-only kiosk 
   await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
 });
 
+test('dashboard attendance activity renders a compact timeline with outcome, method and denied reason', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['checkin.history.read'],
+    branchPermissions: [{ branchId: null, permissions: ['checkin.history.read'] }],
+  });
+  await page.route('**/check-ins**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [
+        { id: 'decision-allowed-qr', decidedAt: '2026-12-18T08:20:00.000Z', result: 'ALLOWED', reason: 'OK', reasonText: 'مسموح', method: 'QR', member: { memberNo: 120, fullName: 'عضو رمز سريع' } },
+        { id: 'decision-denied-manual', decidedAt: '2026-12-18T09:10:00.000Z', result: 'DENIED', reason: 'SUBSCRIPTION_EXPIRED', reasonText: 'الاشتراك منتهي', method: 'MANUAL', member: { memberNo: 121, fullName: 'عضو اشتراك منتهي' } },
+        { id: 'decision-invite', decidedAt: '2026-12-18T09:30:00.000Z', result: 'ALLOWED', reason: 'OK', reasonText: 'مسموح', method: 'INVITE', member: null, guestName: 'ضيف تجريبي' },
+      ],
+      total: 3,
+      page: 1,
+      pageSize: 50,
+    }),
+  }));
+  await login(page);
+  const timeline = page.getByTestId('attendance-timeline');
+  await expect(timeline).toBeVisible();
+  await expect(timeline.locator('li')).toHaveCount(3);
+  await expect(timeline.getByText('عضو رمز سريع')).toBeVisible();
+  await expect(timeline.getByText('عضو اشتراك منتهي')).toBeVisible();
+  await expect(timeline.getByText('ضيف تجريبي')).toBeVisible();
+  await expect(timeline.getByText('مرفوض')).toBeVisible();
+  await expect(timeline.getByText('مسموح').first()).toBeVisible();
+  await expect(timeline.getByText('رمز QR')).toBeVisible();
+  await expect(timeline.getByText('تسجيل يدوي')).toBeVisible();
+  await expect(timeline.getByText('دعوة')).toBeVisible();
+  await expect(timeline.getByText('الاشتراك منتهي')).toBeVisible();
+  await expect(timeline.locator('table')).toHaveCount(0);
+  await expect(page.locator('#dashboard-attendance')).toHaveCSS('direction', 'rtl');
+});
+
 test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {
   await mockApi(page, {
     id: 'owner-1',
@@ -1702,6 +1742,9 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
     const request = route.request();
     const url = new URL(request.url());
     queries.push({ path: url.pathname, query: url.searchParams.toString(), method: request.method() });
+    if (url.pathname === '/reports/monthly') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ month: '2026-12', branches: [], totalByCurrency: {} }) });
+    }
     if (url.pathname === '/reports/summary') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
         from: url.searchParams.get('from'), to: url.searchParams.get('to'), total: null,
@@ -2104,6 +2147,9 @@ test('late reports response from the previous branch cannot overwrite active bra
         branches: [{ branch: { id: branchId, code: branchId === 'branch-1' ? 'KRT1' : 'OMD1', name: branchId === 'branch-1' ? 'الخرطوم' : 'أم درمان', currency }, revenueByCurrency: { [currency]: value }, collectionsByCurrency: { [currency]: { net: value } }, checkInsAllowed: 1, checkInsDenied: 0, newMembers: 0, newSubscriptions: 0 }],
       }) });
     }
+    if (url.pathname === '/reports/monthly') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ month: '2026-12', branches: [], totalByCurrency: {} }) });
+    }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
   });
   await login(page);
@@ -2334,7 +2380,11 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
 
   const sidebar = page.locator('aside');
   await expect(sidebar).not.toBeInViewport();
-  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  const rtlMenuTrigger = page.getByRole('button', { name: 'فتح القائمة' });
+  const rtlMenuBox = await rtlMenuTrigger.boundingBox();
+  expect(rtlMenuBox.width).toBeGreaterThanOrEqual(44);
+  expect(rtlMenuBox.height).toBeGreaterThanOrEqual(44);
+  await rtlMenuTrigger.click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
   await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
@@ -2354,6 +2404,8 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
   const ltrMenuTrigger = page.getByRole('button', { name: 'Open navigation' });
   await expect(ltrMenuTrigger.locator('svg.lucide-menu')).toBeVisible();
   const ltrMenuBox = await ltrMenuTrigger.boundingBox();
+  expect(ltrMenuBox.width).toBeGreaterThanOrEqual(44);
+  expect(ltrMenuBox.height).toBeGreaterThanOrEqual(44);
   expect(ltrMenuBox.x).toBeLessThan(40);
   await ltrMenuTrigger.click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
@@ -2905,7 +2957,7 @@ test('subscription register table stays inside the viewport on phone and tablet 
     .getByRole('button', { name: 'سجل الاشتراكات' }).click();
   await expect(page.getByTestId('subscription-register-row-subscription-responsive')).toBeVisible();
 
-  for (const width of [320, 390, 768]) {
+  for (const width of [320, 375, 390, 430, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.locator('table').evaluate((table) => {
       const scroller = table.parentElement;
@@ -3097,7 +3149,7 @@ test('plans workspace remains responsive and switches Arabic RTL and English LTR
     .getByRole('button', { name: 'قائمة الباقات' }).click();
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
-  for (const width of [320, 390, 768]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.evaluate(() => ({
       documentWidth: globalThis.document.documentElement.scrollWidth,
@@ -3648,15 +3700,19 @@ test('the notification centre lists alert cards by category, opens their screens
   await expect(panel.getByText('منذ ساعتين')).toBeVisible();
 
   // Categories filter the cards and show their counts.
-  await panel.getByRole('button', { name: /الفريق والصندوق/ }).click();
+  await panel.getByRole('button', { name: /المالية والصندوق/ }).click();
   await expect(panel.locator('.notification-card')).toHaveCount(1);
   await expect(panel.getByText('صندوق لم يُغلق')).toBeVisible();
   await panel.getByRole('button', { name: 'تعليم كمقروء: صندوق لم يُغلق' }).click();
   await expect(page.getByRole('button', { name: 'الإشعارات: 2 غير مقروء' })).toBeVisible();
 
   // A card's button opens its screen and marks it read.
-  await panel.getByRole('button', { name: /^الكل/ }).click();
-  await panel.getByRole('button', { name: 'قائمة التجديد' }).click();
+  // Reset both independent filters: changing read status must not leave the finance category active.
+  await panel.locator('[role="group"][aria-label="تصنيف الإشعارات"] button').first().click();
+  await panel.getByRole('group', { name: 'حالة القراءة' }).getByRole('button', { name: 'الكل', exact: true }).click();
+  const renewalCard = panel.locator('.notification-card[data-kind="subscriptions.expiring"]');
+  await expect(renewalCard).toBeVisible();
+  await renewalCard.getByRole('button', { name: 'قائمة التجديد', exact: true }).click();
   await expect(page).toHaveURL(/#\/club\/expiring$/);
   await expect(panel).toHaveCount(0);
   expect(notifications.reads).toEqual([

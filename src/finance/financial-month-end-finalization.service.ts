@@ -74,10 +74,9 @@ export class FinancialMonthEndFinalizationService {
         ]);
         const expectedDates: string[] = [];
         for (let date = fromDbDate(candidate.startsOn); date <= fromDbDate(candidate.endsOn); date = addDays(date, 1)) expectedDates.push(date);
-        if (!monthPeriod || monthPeriod.status !== 'CLOSED' || intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0) {
-          blocked = true;
-          break;
-        }
+        // A month is finalizable only when every Gregorian calendar date has
+        // exactly one exact-day automated CLOSED period. Overlapping, duplicate,
+        // manual, multi-day, and missing periods all fail this proof.
         const missingOrAmbiguous = expectedDates.some(date => {
           const matches = intersecting.filter(p =>
             p.startsOn.toISOString().slice(0, 10) === date &&
@@ -85,7 +84,9 @@ export class FinancialMonthEndFinalizationService {
           );
           return matches.length !== 1 || !matches[0].isAutomated || matches[0].status !== 'CLOSED';
         });
-        if (missingOrAmbiguous) {
+        if (!monthPeriod || monthPeriod.status !== 'CLOSED' ||
+            intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0 || missingOrAmbiguous) {
+          blocked = true;
           blocked = true;
           this.logger.warn(`Month-end finalization blocked by missing or ambiguous automated daily periods (branchId=${branchId}, year=${candidate.year}, month=${candidate.month})`);
           break;

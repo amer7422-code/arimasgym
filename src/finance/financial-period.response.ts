@@ -22,6 +22,7 @@ export interface FinancialPeriodResponse {
 export interface FinancialPeriodSettingsResponse {
   branchId: string;
   mode: FinancialPeriodMode;
+  autoDailyEffectiveFrom: Date | null;
   updatedById: string | null;
   createdAt: Date | null;
   updatedAt: Date | null;

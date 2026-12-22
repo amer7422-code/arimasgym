@@ -6,6 +6,36 @@ import { FinancialPeriodAutomationService } from '../src/finance/financial-perio
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase, staffWithToken } from './helpers';
 
+
+async function seedVerifiedAutoDaily(prisma: PrismaService, branchId: string, effectiveFrom: string) {
+  const branch = await prisma.branch.findUniqueOrThrow({ where: { id: branchId }, select: { timezone: true } });
+  const [weeklyHours, closures] = await Promise.all([
+    prisma.branchOpeningHours.findMany({
+      where: { branchId }, orderBy: [{ weekday: 'asc' }, { openMinute: 'asc' }],
+      select: { weekday: true, openMinute: true, closeMinute: true },
+    }),
+    prisma.branchClosure.findMany({
+      where: { branchId }, orderBy: [{ startsOn: 'asc' }, { endsOn: 'asc' }],
+      select: { startsOn: true, endsOn: true, reason: true },
+    }),
+  ]);
+  await prisma.financialPeriodSettings.create({
+    data: { branchId, mode: 'AUTO_DAILY', autoDailyEffectiveFrom: new Date(`${effectiveFrom}T00:00:00.000Z`) },
+  });
+  await prisma.operatingCalendarRevision.create({
+    data: {
+      branchId, effectiveFrom: new Date(`${effectiveFrom}T00:00:00.000Z`), timezone: branch.timezone,
+      weeklyHours: weeklyHours as unknown as Prisma.InputJsonValue,
+      closures: closures.map(c => ({
+        startsOn: c.startsOn.toISOString().slice(0, 10),
+        endsOn: c.endsOn.toISOString().slice(0, 10),
+        reason: c.reason,
+      })) as unknown as Prisma.InputJsonValue,
+      source: 'AUTO_DAILY_ACTIVATION', reason: 'Verified operating calendar seeded for E2E coverage.',
+    },
+  });
+}
+
 describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   jest.setTimeout(60_000);
   let app: INestApplication;
@@ -22,11 +52,109 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       .post('/branches').set('Authorization', `Bearer ${ownerToken}`).send({ code: 'AUTOD', name: 'Automatic period test' }).expect(201);
     branchId = branch.body.id;
     await prisma.branchOpeningHours.create({ data: { branchId, weekday: 0, openMinute: 600, closeMinute: 1080 } });
-    await prisma.financialPeriodSettings.create({ data: { branchId, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, branchId, '2026-12-01');
     automation = app.get(FinancialPeriodAutomationService);
   });
 
   afterAll(async () => { await app?.close(); });
+
+
+
+  it('serializes concurrent legacy calendar reconciliation and records only one overlapping revision', async () => {
+    const branch = await prisma.branch.create({
+      data: { code: 'CALRCN', name: 'Calendar reconciliation concurrency', timezone: 'Africa/Khartoum' },
+    });
+    const payload = {
+      startsOn: '2026-11-01',
+      endsOn: '2026-11-07',
+      timezone: 'Africa/Khartoum',
+      weeklyHours: [{ weekday: 0, openMinute: 600, closeMinute: 1080 }],
+      closures: [],
+      evidenceReference: 'archive:CALRCN:2026-11',
+      reason: 'Reconciled from signed historical operating records',
+      confirmed: true,
+    };
+    const results = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/finance/periods/calendar-history/${branch.id}/reconciliation/confirm`)
+        .set('Authorization', `Bearer ${ownerToken}`).send(payload),
+      request(app.getHttpServer())
+        .post(`/finance/periods/calendar-history/${branch.id}/reconciliation/confirm`)
+        .set('Authorization', `Bearer ${ownerToken}`).send(payload),
+    ]);
+    expect(results.map(result => result.status).sort()).toEqual([201, 409]);
+    expect(await prisma.operatingCalendarRevision.count({ where: { branchId: branch.id } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { action: 'OPERATING_CALENDAR_LEGACY_RECONCILED', branchId: branch.id } })).toBe(1);
+  });
+
+  it('keeps legacy AUTO_DAILY settings inert until a verified activation date is recorded', async () => {
+    // runOnce reconciles every AUTO_DAILY branch, so isolate the shared fixture branch.
+    await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'DISABLED' } });
+    const legacy = await prisma.branch.create({ data: { code: 'LEGACY', name: 'Legacy activation evidence test', timezone: 'Africa/Khartoum' } });
+    await prisma.branchOpeningHours.create({ data: { branchId: legacy.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
+    await prisma.financialPeriodSettings.create({ data: { branchId: legacy.id, mode: 'AUTO_DAILY', autoDailyEffectiveFrom: null } });
+    try {
+      const result = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
+      expect(result.opened).toBe(0);
+      expect(await prisma.financialPeriod.count({ where: { branchId: legacy.id } })).toBe(0);
+    } finally {
+      await prisma.financialPeriodSettings.update({ where: { branchId: legacy.id }, data: { mode: 'DISABLED' } });
+      await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'AUTO_DAILY' } });
+    }
+  });
+
+
+
+  it('uses the effective calendar snapshot when mutable schedule settings are changed for tomorrow', async () => {
+    await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'DISABLED' } });
+    const branch = await request(app.getHttpServer())
+      .post('/branches').set('Authorization', `Bearer ${ownerToken}`)
+      .send({ code: 'EFFCAL', name: 'Effective calendar automation test', timezone: 'Africa/Khartoum' }).expect(201);
+    const effectiveBranchId = branch.body.id;
+    try {
+      // Seed the verified opening hours before AUTO_DAILY activation; activation snapshots this state.
+      await prisma.branchOpeningHours.create({
+        data: { branchId: effectiveBranchId, weekday: 1, openMinute: 600, closeMinute: 1080 },
+      });
+      await request(app.getHttpServer())
+        .put(`/finance/periods/settings/${effectiveBranchId}`).set('Authorization', `Bearer ${ownerToken}`)
+        .send({ mode: 'AUTO_DAILY', effectiveFrom: '2026-12-21' }).expect(200);
+      // The mutable current schedule now says Sunday, but this change is effective tomorrow.
+      await request(app.getHttpServer())
+        .put(`/branches/${effectiveBranchId}/hours`).set('Authorization', `Bearer ${ownerToken}`)
+        .send({ intervals: [{ weekday: 0, opens: '10:00', closes: '18:00' }] }).expect(200);
+      const result = await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
+      expect(result.opened).toBe(1);
+      const period = await prisma.financialPeriod.findFirstOrThrow({ where: { branchId: effectiveBranchId } });
+      expect(period.startsOn.toISOString().slice(0, 10)).toBe('2026-12-21');
+      expect(period.isAutomated).toBe(true);
+    } finally {
+      await prisma.financialPeriodSettings.update({ where: { branchId: effectiveBranchId }, data: { mode: 'DISABLED' } });
+      await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'AUTO_DAILY' } });
+    }
+  });
+
+  it('does not reconcile automated periods dated before the verified activation date', async () => {
+    await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'DISABLED' } });
+    const legacy = await prisma.branch.create({ data: { code: 'LEGACYPR', name: 'Pre-activation period preservation', timezone: 'Africa/Khartoum' } });
+    await prisma.branchOpeningHours.create({ data: { branchId: legacy.id, weekday: 1, openMinute: 600, closeMinute: 1080 } });
+    await seedVerifiedAutoDaily(prisma, legacy.id, '2026-12-21');
+    const historical = await prisma.financialPeriod.create({
+      data: {
+        branchId: legacy.id, name: 'Legacy automated period',
+        startsOn: new Date('2026-12-20T00:00:00.000Z'),
+        endsOn: new Date('2026-12-20T00:00:00.000Z'),
+        isAutomated: true,
+      },
+    });
+    try {
+      await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
+      expect((await prisma.financialPeriod.findUniqueOrThrow({ where: { id: historical.id } })).status).toBe('OPEN');
+    } finally {
+      await prisma.financialPeriodSettings.update({ where: { branchId: legacy.id }, data: { mode: 'DISABLED' } });
+      await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'AUTO_DAILY' } });
+    }
+  });
 
   it('allows manual period creation only in MANUAL mode', async () => {
     await request(app.getHttpServer())
@@ -91,7 +219,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       { branchId: split.id, weekday: 0, openMinute: 480, closeMinute: 720 },
       { branchId: split.id, weekday: 0, openMinute: 840, closeMinute: 1080 },
     ] });
-    await prisma.financialPeriodSettings.create({ data: { branchId: split.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, split.id, '2026-12-01');
     const gap = await automation.runOnce(new Date('2026-12-20T11:00:00.000Z')); // 13:00 local, between 12:00 and 14:00.
     expect(gap.opened).toBe(0);
     expect(await prisma.financialPeriod.count({ where: { branchId: split.id } })).toBe(0);
@@ -104,7 +232,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   it('uses the branch-local calendar date across UTC midnight and DST changes', async () => {
     const tokyo = await prisma.branch.create({ data: { code: 'TZTOK', name: 'Tokyo timezone test', timezone: 'Asia/Tokyo' } });
     await prisma.branchOpeningHours.create({ data: { branchId: tokyo.id, weekday: 0, openMinute: 0, closeMinute: 60 } });
-    await prisma.financialPeriodSettings.create({ data: { branchId: tokyo.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, tokyo.id, '2026-12-01');
     const tokyoOpen = await automation.runOnce(new Date('2026-12-19T15:30:00.000Z')); // Sunday 00:30 in Tokyo, still Saturday UTC.
     expect(tokyoOpen.opened).toBe(1);
     const tokyoPeriod = await prisma.financialPeriod.findUniqueOrThrow({
@@ -116,7 +244,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
 
     const dst = await prisma.branch.create({ data: { code: 'TZDST', name: 'DST timezone test', timezone: 'America/New_York' } });
     await prisma.branchOpeningHours.create({ data: { branchId: dst.id, weekday: 0, openMinute: 60, closeMinute: 240 } });
-    await prisma.financialPeriodSettings.create({ data: { branchId: dst.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, dst.id, '2026-03-01');
     const dstOpen = await automation.runOnce(new Date('2026-03-08T07:30:00.000Z')); // 03:30 after the spring-forward jump.
     expect(dstOpen.opened).toBe(1);
     const dstClose = await automation.runOnce(new Date('2026-03-08T08:00:00.000Z')); // 04:00 local closing boundary.
@@ -134,7 +262,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       { branchId: overnight.id, weekday: 0, openMinute: 1320, closeMinute: 1440 },
       { branchId: overnight.id, weekday: 1, openMinute: 0, closeMinute: 120 },
     ] });
-    await prisma.financialPeriodSettings.create({ data: { branchId: overnight.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, overnight.id, '2026-12-01');
     const sunday = await automation.runOnce(new Date('2026-12-20T21:00:00.000Z')); // Sunday 23:00 local.
     expect(sunday.opened).toBe(1);
     const monday = await automation.runOnce(new Date('2026-12-20T22:00:00.000Z')); // Monday 00:00 local.
@@ -154,7 +282,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   it('reconciles a missed non-midnight close on the next worker run', async () => {
     const missed = await prisma.branch.create({ data: { code: 'MISSED', name: 'Missed close recovery', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: missed.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
-    await prisma.financialPeriodSettings.create({ data: { branchId: missed.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, missed.id, '2026-12-01');
 
     const opened = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z')); // Sunday 12:00 local.
     expect(opened.opened).toBe(1);
@@ -175,7 +303,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.branchOpeningHours.createMany({ data: [0, 1, 2].map((weekday) => ({
       branchId: missed.id, weekday, openMinute: 600, closeMinute: 1080,
     })) });
-    await prisma.financialPeriodSettings.create({ data: { branchId: missed.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, missed.id, '2026-12-01');
     for (const day of ['2026-12-20', '2026-12-21', '2026-12-22'] as const) {
       await prisma.financialPeriod.create({
         data: { branchId: missed.id, name: `Daily ${day}`, startsOn: new Date(`${day}T00:00:00.000Z`), endsOn: new Date(`${day}T00:00:00.000Z`), isAutomated: true },
@@ -193,7 +321,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.branchOpeningHours.createMany({ data: [0, 1, 2].map((weekday) => ({
       branchId: manual.id, weekday, openMinute: 600, closeMinute: 1080,
     })) });
-    await prisma.financialPeriodSettings.create({ data: { branchId: manual.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, manual.id, '2026-12-01');
     const period = await prisma.financialPeriod.create({
       data: {
         branchId: manual.id, name: 'Manual one-day period',
@@ -219,7 +347,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   it('does not auto-close a daily period after an owner manually reopens it', async () => {
     const reopened = await prisma.branch.create({ data: { code: 'REOPEN', name: 'Reopened daily period', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: reopened.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
-    await prisma.financialPeriodSettings.create({ data: { branchId: reopened.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, reopened.id, '2026-12-01');
     await automation.runOnce(new Date('2026-12-20T10:00:00.000Z')); // Sunday 12:00 local.
     const period = await prisma.financialPeriod.findUniqueOrThrow({
       where: { branchId_startsOn: { branchId: reopened.id, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
@@ -240,7 +368,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   it('does not auto-close a manually reopened period on a branch-closure date', async () => {
     const reopened = await prisma.branch.create({ data: { code: 'REOPCL', name: 'Reopened during branch closure', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: reopened.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
-    await prisma.financialPeriodSettings.create({ data: { branchId: reopened.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, reopened.id, '2026-12-01');
     await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
     const period = await prisma.financialPeriod.findUniqueOrThrow({
       where: { branchId_startsOn: { branchId: reopened.id, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
@@ -263,19 +391,23 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   it('closes stale automated periods after the weekly schedule changes', async () => {
     const changed = await prisma.branch.create({ data: { code: 'SCHCH', name: 'Changed schedule recovery', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: changed.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
-    await prisma.financialPeriodSettings.create({ data: { branchId: changed.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, changed.id, '2026-12-01');
     await automation.runOnce(new Date('2026-12-20T10:00:00.000Z')); // Sunday 12:00 local.
     const sunday = await prisma.financialPeriod.findUniqueOrThrow({
       where: { branchId_startsOn: { branchId: changed.id, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
     });
 
-    await prisma.branchOpeningHours.deleteMany({ where: { branchId: changed.id } });
-    await prisma.branchOpeningHours.create({ data: { branchId: changed.id, weekday: 1, openMinute: 600, closeMinute: 1080 } });
-    const monday = await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
-    expect(monday.closed).toBe(1);
-    expect(monday.opened).toBe(1);
+    await request(app.getHttpServer()).put(`/branches/${changed.id}/hours`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      // The edit is effective from the next branch-local date (Tuesday, Dec 22).
+      .send({ intervals: [{ weekday: 2, opens: '10:00', closes: '18:00' }] }).expect(200);
+    const tuesday = await automation.runOnce(new Date('2026-12-22T10:00:00.000Z'));
+    expect(tuesday.closed).toBe(1);
+    expect(tuesday.opened).toBe(1);
     expect((await prisma.financialPeriod.findUniqueOrThrow({ where: { id: sunday.id } })).status).toBe('CLOSED');
     expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entityId: sunday.id } })).toBe(1);
+    const nextDayPeriod = await prisma.financialPeriod.findUniqueOrThrow({ where: { branchId_startsOn: { branchId: changed.id, startsOn: new Date('2026-12-22T00:00:00.000Z') } } });
+    expect(nextDayPeriod.isAutomated).toBe(true);
     await prisma.financialPeriodSettings.update({ where: { branchId: changed.id }, data: { mode: 'DISABLED' } });
   });
 
@@ -284,7 +416,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       data: { code: 'INACT', name: 'Inactive branch automation test', timezone: 'Africa/Khartoum', isActive: false },
     });
     await prisma.branchOpeningHours.create({ data: { branchId: inactive.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
-    await prisma.financialPeriodSettings.create({ data: { branchId: inactive.id, mode: 'AUTO_DAILY' } });
+    await seedVerifiedAutoDaily(prisma, inactive.id, '2026-12-01');
     const result = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
     expect(result.opened).toBe(0);
     expect(await prisma.financialPeriod.count({ where: { branchId: inactive.id } })).toBe(0);
@@ -294,10 +426,10 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   it('does not create a daily period on a branch-closure date', async () => {
     const closed = await prisma.branch.create({ data: { code: 'CLOSE', name: 'Closure date test', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: closed.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
-    await prisma.financialPeriodSettings.create({ data: { branchId: closed.id, mode: 'AUTO_DAILY' } });
     await prisma.branchClosure.create({
       data: { branchId: closed.id, startsOn: new Date('2026-12-20T00:00:00.000Z'), endsOn: new Date('2026-12-20T00:00:00.000Z'), reason: 'E2E closure' },
     });
+    await seedVerifiedAutoDaily(prisma, closed.id, '2026-12-01');
     const result = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
     expect(result.opened).toBe(0);
     expect(await prisma.financialPeriod.count({ where: { branchId: closed.id } })).toBe(0);

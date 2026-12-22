@@ -5,6 +5,7 @@ import { OutboxService } from '../events/outbox.service';
 import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { addDays, fromDbDate, isDateString, toDbDate, todayIn } from '../common/dates';
 import { PrismaService } from '../prisma/prisma.service';
+import { OperatingCalendarRevisionService } from '../finance/operating-calendar-revision.service';
 import { branchOpenAt, formatTime, localClock, parseTime, validateWeek, type OpenState, type OpeningInterval } from './branch-schedule';
 import type { CreateBranchClosureDto, SetBranchHoursDto } from './org.dto';
 import type { BranchClosureResponse, BranchScheduleResponse } from './org.response';
@@ -19,6 +20,7 @@ export class BranchScheduleService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
+    private readonly calendarHistory: OperatingCalendarRevisionService,
   ) {}
 
   async openState(branch: { id: string; timezone: string }, now: Date, db: Db = this.prisma): Promise<OpenState> {
@@ -76,6 +78,7 @@ export class BranchScheduleService {
       const before = await tx.branchOpeningHours.findMany({ where: { branchId }, select: { weekday: true, openMinute: true, closeMinute: true } });
       await tx.branchOpeningHours.deleteMany({ where: { branchId } });
       if (intervals.length) await tx.branchOpeningHours.createMany({ data: intervals.map((i) => ({ ...i, branchId })) });
+      await this.calendarHistory.appendCurrentSnapshot(tx, branchId, addDays(todayIn((await tx.branch.findUniqueOrThrow({ where: { id: branchId }, select: { timezone: true } })).timezone), 1), staff.userId, 'BRANCH_HOURS_UPDATED', 'Weekly branch opening hours updated.');
       await this.audit.record({ action: 'BRANCH_HOURS_UPDATED', entity: 'branch', entityId: branchId, branchId, data: { before: before.map((i) => ({ ...i })), after: intervals.map((i) => ({ ...i })) } }, tx);
       await this.outbox.append(tx, {
         eventType: 'organization.branch.hours_updated', aggregateType: 'branch', aggregateId: branchId,
@@ -103,6 +106,8 @@ export class BranchScheduleService {
       const closure = await tx.branchClosure.create({
         data: { branchId, startsOn: toDbDate(dto.startsOn), endsOn: toDbDate(dto.endsOn), reason, createdById: staff.userId },
       });
+      const branchTimezone = (await tx.branch.findUniqueOrThrow({ where: { id: branchId }, select: { timezone: true } })).timezone;
+      await this.calendarHistory.appendCurrentSnapshot(tx, branchId, addDays(todayIn(branchTimezone), 1), staff.userId, 'BRANCH_CLOSURE_CREATED', reason);
       const view = toClosureResponse(closure);
       await this.audit.record({ action: 'BRANCH_CLOSURE_CREATED', entity: 'branch_closure', entityId: closure.id, branchId, data: { ...view } }, tx);
       await this.outbox.append(tx, {
@@ -120,6 +125,8 @@ export class BranchScheduleService {
       const closure = await tx.branchClosure.findFirst({ where: { id: closureId, branchId } });
       if (!closure) throw new NotFoundException();
       await tx.branchClosure.delete({ where: { id: closureId } });
+      const branchTimezone = (await tx.branch.findUniqueOrThrow({ where: { id: branchId }, select: { timezone: true } })).timezone;
+      await this.calendarHistory.appendCurrentSnapshot(tx, branchId, addDays(todayIn(branchTimezone), 1), staff.userId, 'BRANCH_CLOSURE_DELETED', 'Branch closure removed: ' + closure.reason);
       await this.audit.record({ action: 'BRANCH_CLOSURE_DELETED', entity: 'branch_closure', entityId: closureId, branchId, data: { ...toClosureResponse(closure) } }, tx);
       const view = toClosureResponse(closure);
       await this.outbox.append(tx, {

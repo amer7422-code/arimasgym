@@ -128,6 +128,7 @@ describe('branch hours and closures (e2e)', () => {
     expect(JSON.stringify([closureCreated.payload, closureDeleted.payload])).not.toContain('صيانة');
   });
 
+
   it('an empty week restores always-open', async () => {
     const res = await as(tok.owner).put(`/branches/${ids.b1}/hours`, { intervals: [] }).expect(200);
     expect(res.body).toMatchObject({ openNow: true, weeklyHours: [] });

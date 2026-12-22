@@ -7,13 +7,14 @@ import { hashPassword } from '../auth/password';
 import { loadStaffContext, settingsFor } from '../auth/staff-loader';
 import { hasPermission, narrowScopeToPermissions, resolveStaffContext, type StaffContext } from '../auth/staff-scope';
 import { TokensService } from '../auth/tokens.service';
-import { isValidTimeZone } from '../common/dates';
+import { addDays, isValidTimeZone, todayIn } from '../common/dates';
 import type { Permission } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import type { NotificationPreferenceDto, NotificationPreferencesResponse } from '../notifications/notifications.dto';
 import { preferenceStates, RECEIVE_KIND_KEYS, type ReceiveKind } from '../notifications/notification-kinds';
 import { EmployeesService } from '../hr/employees.service';
 import { StaffTeamsService } from '../hr/teams.service';
+import { OperatingCalendarRevisionService } from '../finance/operating-calendar-revision.service';
 import type { AssignmentDto, CreateBranchDto, CreateStaffDto, RoleAccessQueryDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
 import type { BranchResponse, ResetStaffPasswordResponse, RoleAccessResponse, StaffPhotoResponse, StaffResponse } from './org.response';
 import { lockRbac, RBAC_TRANSACTION_TIMEOUT_MS } from './rbac-lock';
@@ -104,6 +105,7 @@ export class OrgService {
     private readonly outbox: OutboxService,
     private readonly employees: EmployeesService,
     private readonly teams: StaffTeamsService,
+    private readonly calendarHistory: OperatingCalendarRevisionService,
   ) {}
 
   // ---------- Branches ----------
@@ -142,13 +144,16 @@ export class OrgService {
     }
   }
 
-  async updateBranch(id: string, dto: UpdateBranchDto): Promise<BranchResponse> {
+  async updateBranch(id: string, dto: UpdateBranchDto, actorId: string): Promise<BranchResponse> {
     return this.prisma.$transaction(async (tx) => {
       // Serialize branch activation/metadata changes with period automation and schedule edits.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71031))`;
       const before = await tx.branch.findUnique({ where: { id }, select: BRANCH_SELECT });
       if (!before) throw new NotFoundException();
       const after = await tx.branch.update({ where: { id }, data: dto, select: BRANCH_SELECT });
+      if (before.timezone !== after.timezone) {
+        await this.calendarHistory.appendCurrentSnapshot(tx, id, addDays(todayIn(after.timezone), 1), actorId, 'BRANCH_TIMEZONE_UPDATED', 'Branch timezone updated through branch settings.');
+      }
       await this.audit.record({ action: 'BRANCH_UPDATED', entity: 'branch', entityId: id, branchId: id, data: { before, after } }, tx);
       const changedFieldNames = Object.keys(dto).filter((key) => before[key as keyof typeof before] !== after[key as keyof typeof after]);
       if (changedFieldNames.length > 0) {

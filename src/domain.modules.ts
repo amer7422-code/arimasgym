@@ -14,6 +14,7 @@ import { FinancialPeriodsController } from './finance/financial-period.controlle
 import { FinancialPeriodService } from './finance/financial-period.service';
 import { FinancialPeriodAutomationService } from './finance/financial-period-automation.service';
 import { FinancialMonthEndFinalizationService } from './finance/financial-month-end-finalization.service';
+import { OperatingCalendarRevisionService } from './finance/operating-calendar-revision.service';
 import { ManualJournalsController } from './finance/manual-journal.controller';
 import { ManualJournalService } from './finance/manual-journal.service';
 import { InvoicesController, PaymentAllocationsController } from './finance/invoices.controller';
@@ -48,15 +49,15 @@ import { MembershipPolicyCapabilitiesService } from './membership-policies/membe
 
 @Module({
   controllers: [CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, FinancialPeriodsController, ManualJournalsController],
-  providers: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService, FinancialPeriodAutomationService, FinancialMonthEndFinalizationService, ManualJournalService],
-  exports: [LedgerService, InvoicesService, FinanceService, FinancialPeriodAutomationService, FinancialMonthEndFinalizationService],
+  providers: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService, FinancialPeriodAutomationService, FinancialMonthEndFinalizationService, OperatingCalendarRevisionService, ManualJournalService],
+  exports: [LedgerService, InvoicesService, FinanceService, FinancialPeriodAutomationService, FinancialMonthEndFinalizationService, OperatingCalendarRevisionService],
 })
 export class FinanceModule {}
 
 // HR-STAFF-02: the add-staff screen saves the account, its HR profile and its team in one transaction. The HR
 // tables are still written only by the HR services, which OrgService calls with its transaction.
 @Module({
-  imports: [AuthModule, EmployeesModule, StaffTeamsModule],
+  imports: [AuthModule, EmployeesModule, StaffTeamsModule, FinanceModule],
   controllers: [BranchesController, StaffController],
   providers: [OrgService, BranchScheduleService],
   exports: [BranchScheduleService],

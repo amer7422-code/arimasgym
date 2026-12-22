@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import css from './appIcon.css?raw';
+import { readFileSync } from 'node:fs';
+
+// Vitest does not load stylesheets (a ?raw import reads as empty), so the test reads the file itself.
+const css = readFileSync(new URL('./appIcon.css', import.meta.url), 'utf8');
 
 // UI-ICONS-04 (icon batch 2): stylesheet rules that keep the owner's icon rules true as screens are added.
 describe('icon stylesheet, batch 2', () => {

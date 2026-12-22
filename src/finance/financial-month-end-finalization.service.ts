@@ -87,8 +87,7 @@ export class FinancialMonthEndFinalizationService {
         if (!monthPeriod || monthPeriod.status !== 'CLOSED' ||
             intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0 || missingOrAmbiguous) {
           blocked = true;
-          blocked = true;
-          this.logger.warn(`Month-end finalization blocked by missing or ambiguous automated daily periods (branchId=${branchId}, year=${candidate.year}, month=${candidate.month})`);
+          this.logger.warn(`Month-end finalization blocked by incomplete daily/monthly periods or pending manual journals (branchId=${branchId}, year=${candidate.year}, month=${candidate.month})`);
           break;
         }
         await tx.financialMonthEndFinalization.create({

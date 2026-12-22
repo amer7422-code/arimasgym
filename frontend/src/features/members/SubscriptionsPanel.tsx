@@ -6,6 +6,7 @@ import { formatCurrency, formatDate, formatNumber } from '../../shared/formatter
 import { clearPending, isDefiniteRefusal, isSameRequest, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import { useAuth } from '../../auth/AuthProvider';
 import SubscriptionActions from './SubscriptionActions';
+import TransferSubscriptionForm, { type TransferRules } from './TransferSubscriptionForm';
 
 type SubscriptionSummary = {
   id: string;
@@ -22,6 +23,9 @@ type SubscriptionSummary = {
   source?: string | null;
   preferredTime?: string | null;
   trainerNote?: string | null;
+  // SUB-TRANSFER-01: who this subscription went to (it is then cancelled), or came from.
+  transferredTo?: { id: string; memberNo: number; fullName: string } | null;
+  transferredFrom?: { id: string; memberNo: number; fullName: string } | null;
 };
 
 type Plan = {
@@ -52,6 +56,9 @@ type Props = {
   canBackdateFreeze?: boolean;
   // SUB-FREEZE-01: subscription.freeze.override may freeze past the settings' count, last-days and minimum rules.
   canOverrideFreeze?: boolean;
+  // SUB-TRANSFER-01: subscription.transfer and subscription.transfer.override.
+  canTransfer?: boolean;
+  canOverrideTransfer?: boolean;
   isArabic: boolean;
   onChanged: () => Promise<void>;
 };
@@ -116,6 +123,14 @@ export default function SubscriptionsPanel(props: Props) {
   const [freezeStart, setFreezeStart] = useState('');
   const [freezeOverride, setFreezeOverride] = useState('');
   const [freezeRules, setFreezeRules] = useState<FreezeRules | null>(null);
+  // SUB-TRANSFER-01: read once; the transfer button shows only while transfers are on in the settings.
+  const [transferRules, setTransferRules] = useState<TransferRules | null>(null);
+  useEffect(() => {
+    if (!props.canTransfer) return;
+    let active = true;
+    apiRequest<TransferRules>('/subscriptions/transfer-rules').then((loaded) => { if (active) setTransferRules(loaded); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [props.canTransfer]);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -415,8 +430,10 @@ export default function SubscriptionsPanel(props: Props) {
             <article className="rounded-2xl border border-slate-200 p-3" data-testid={`subscription-card-${subscription.id}`} key={subscription.id}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-sm">{subscription.planName}</strong>
-                <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{stateName(subscription.state, isArabic)}</span>
+                <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{subscription.transferredTo ? (isArabic ? 'محوَّل' : 'Transferred') : stateName(subscription.state, isArabic)}</span>
               </div>
+              {subscription.transferredTo && <p className="mt-2 text-xs text-slate-600">{isArabic ? 'حُوِّل إلى' : 'Transferred to'} <a className="font-bold underline" href={`#/members/${subscription.transferredTo.id}`}>{subscription.transferredTo.fullName} ({subscription.transferredTo.memberNo})</a></p>}
+              {subscription.transferredFrom && <p className="mt-2 text-xs text-slate-600">{isArabic ? 'وصل بالتحويل من' : 'Transferred from'} <a className="font-bold underline" href={`#/members/${subscription.transferredFrom.id}`}>{subscription.transferredFrom.fullName} ({subscription.transferredFrom.memberNo})</a></p>}
               <p className="mt-2 text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
               <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -425,6 +442,20 @@ export default function SubscriptionsPanel(props: Props) {
                 )}
                 {canFreeze && subscription.state === 'FROZEN' && (
                   <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => void unfreeze(subscription.id)} type="button"><PlayCircle className="me-1 inline h-4 w-4" />{words.unfreeze}</button>
+                )}
+                {props.canTransfer && transferRules?.enabled && memberStatus === 'ACTIVE' && (subscription.state === 'ACTIVE' || subscription.state === 'UPCOMING') && (
+                  <TransferSubscriptionForm
+                    branchId={branchId}
+                    canOverride={props.canOverrideTransfer ?? false}
+                    currency={subscription.currency}
+                    disabled={busy || actionNeedsRefresh}
+                    isArabic={isArabic}
+                    memberId={memberId}
+                    onDone={async (message) => { setNotice(message); await onChanged(); }}
+                    price={subscription.price}
+                    rules={transferRules}
+                    subscriptionId={subscription.id}
+                  />
                 )}
                 {canCancel && subscription.state !== 'CANCELLED' && (
                   <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy || actionNeedsRefresh} onClick={() => { setCancelTarget(subscription.id); setCancelReason(''); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>

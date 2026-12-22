@@ -217,4 +217,73 @@ describe('subscription actions (e2e)', () => {
     expect(narrow.body.withinDays).toBe(1);
     expect(narrow.body.items.map((r: { subscriptionId: string }) => r.subscriptionId)).not.toContain(ending.id);
   });
+
+  // SUB-TRANSFER-01: transfers between members follow the subscription settings and stay off until turned on.
+  it('transfers what is left of a subscription to another member, by the rules of the settings', async () => {
+    const giver = await newMember('عضو يحوّل');
+    const receiver = await newMember('عضو يستلم');
+    const sub = await sell(giver);
+
+    const off = await as(tok.owner).get('/subscriptions/transfer-rules').expect(200);
+    expect(off.body).toMatchObject({ enabled: false, feeType: 'FIXED', feeValue: '0.00', feePayer: 'RECEIVER', blockDebt: true });
+    await as(tok.rec).get('/subscriptions/transfer-rules').expect(403);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/transfer`, { toMemberId: receiver }).expect(400);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/transfer`, { toMemberId: receiver }, idem()).expect(409);
+    await as(tok.rec).post(`/subscriptions/${sub.id}/transfer`, { toMemberId: receiver }, idem()).expect(403);
+
+    await as(tok.manager).put('/subscription-settings', { transferEnabled: true }).expect(403);
+    await as(tok.owner).put('/subscription-settings', { transferFeeType: 'PERCENT', transferFeeValue: '120' }).expect(400);
+    const saved = await as(tok.owner)
+      .put('/subscription-settings', { transferEnabled: true, transferFeeType: 'FIXED', transferFeeValue: '2000', transferFeeLocked: true, transferReasonMode: 'REQUIRED', transferReasons: [' سفر ', 'سفر', 'هدية'] })
+      .expect(200);
+    expect(saved.body).toMatchObject({ transferEnabled: true, transferFeeValue: '2000.00', transferReasons: ['سفر', 'هدية'], transferBlockDebt: true });
+
+    // The giver still owes the sale, so the debt rule refuses it, and only the owner's override passes it.
+    await as(tok.owner).post(`/subscriptions/${sub.id}/transfer`, { toMemberId: receiver, reason: 'سفر' }, idem()).expect(409);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/transfer`, { toMemberId: receiver }, idem()).expect(400);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/transfer`, { toMemberId: receiver, reason: 'سفر', fee: '500', overrideReason: 'حالة خاصة' }, idem()).expect(400);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/transfer`, { toMemberId: giver, reason: 'سفر' }, idem()).expect(400);
+
+    const moved = await as(tok.owner)
+      .post(`/subscriptions/${sub.id}/transfer`, { toMemberId: receiver, reason: 'سفر', overrideReason: 'حالة خاصة' }, idem())
+      .expect(200);
+    expect(moved.body).toMatchObject({
+      fromSubscriptionId: sub.id, fee: '2000.00', feePayerMemberId: receiver, overriddenRules: ['debt'],
+      startDate: today, endDate: sub.endDate, toMember: { id: receiver, fullName: 'عضو يستلم' },
+    });
+    const closed = await prisma.subscription.findUniqueOrThrow({ where: { id: sub.id } });
+    expect(closed.status).toBe('CANCELLED');
+    const given = await prisma.subscription.findUniqueOrThrow({ where: { id: moved.body.toSubscriptionId } });
+    expect(given).toMatchObject({ memberId: receiver, status: 'ACTIVE' });
+    expect(given.price.toFixed(2)).toBe('0.00');
+
+    // The fee is charged to the receiver: revenue on one side, the member's account on the other.
+    const entry = await prisma.journalEntry.findFirstOrThrow({ where: { sourceType: 'SUBSCRIPTION_TRANSFER_FEE' }, include: { lines: true } });
+    const debit = entry.lines.reduce((sum, l) => sum + Number(l.debit), 0);
+    const credit = entry.lines.reduce((sum, l) => sum + Number(l.credit), 0);
+    expect(debit).toBe(2000);
+    expect(credit).toBe(2000);
+    expect(entry.lines.find((l) => Number(l.debit) > 0)?.memberId).toBe(receiver);
+
+    const audit = await prisma.auditLog.findFirst({ where: { action: 'SUBSCRIPTION_TRANSFERRED', entityId: sub.id } });
+    expect(audit?.data).toMatchObject({ overriddenRules: ['debt'], overrideReason: 'حالة خاصة' });
+    expect(await prisma.auditLog.count({ where: { action: 'SUBSCRIPTION_TRANSFERRED_IN', entityId: receiver } })).toBe(1);
+    const events = await prisma.outboxEvent.findMany({ where: { eventType: { startsWith: 'membership.subscription.transferred' } } });
+    expect(events.map((e) => e.eventType).sort()).toEqual(['membership.subscription.transferred_in', 'membership.subscription.transferred_out']);
+
+    // Both profiles show where the subscription went.
+    const giverProfile = await as(tok.rec).get(`/members/${giver}`).expect(200);
+    expect(giverProfile.body.subscriptions.find((s: { id: string }) => s.id === sub.id)).toMatchObject({ transferredTo: { id: receiver } });
+    const receiverProfile = await as(tok.rec).get(`/members/${receiver}`).expect(200);
+    expect(receiverProfile.body.subscriptions[0]).toMatchObject({ transferredFrom: { id: giver }, transferredTo: null });
+
+    // No transfer back of a subscription that came by transfer, when the settings say so.
+    await as(tok.owner).put('/subscription-settings', { transferNoRetransfer: true, transferBlockDebt: false }).expect(200);
+    const third = await newMember('عضو ثالث');
+    await as(tok.owner).post(`/subscriptions/${moved.body.toSubscriptionId}/transfer`, { toMemberId: third, reason: 'هدية' }, idem()).expect(409);
+
+    await as(tok.owner)
+      .put('/subscription-settings', { transferEnabled: false, transferFeeValue: '0', transferFeeLocked: false, transferReasonMode: 'OPTIONAL', transferNoRetransfer: false, transferBlockDebt: true })
+      .expect(200);
+  });
 });

@@ -4,9 +4,11 @@ import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { packagesApi, type PackageType } from './packagesApi';
 import FreezeSettingsPanel from './FreezeSettingsPanel';
+import TransferSettingsPanel from './TransferSettingsPanel';
 
-// MEM-ADD-001: organisation-wide rules for selling subscriptions. Section 1 (general rules) and, since SUB-FREEZE-01,
-// section 2 (freezing) are live; the other sections are listed so the owner can see what comes next, and open nothing yet.
+// MEM-ADD-001: organisation-wide rules for selling subscriptions. Section 1 (general rules), section 2 (freezing,
+// SUB-FREEZE-01) and section 3 (transfers between members, SUB-TRANSFER-01) are live; the other sections are listed so
+// the owner can see what comes next, and open nothing yet.
 
 type Settings = {
   subscriptionOptional: boolean;
@@ -33,11 +35,11 @@ type Settings = {
 type Props = { isArabic: boolean };
 
 const LATER_SECTIONS_AR = [
-  'التحويل بين الأعضاء', 'الترقية والتخفيض', 'الاسترداد والإلغاء', 'التجديد التلقائي', 'الأقساط والمديونية',
+  'الترقية والتخفيض', 'الاسترداد والإلغاء', 'التجديد التلقائي', 'الأقساط والمديونية',
   'الحضور والدخول', 'الحصص والجلسات', 'العروض والخصومات', 'الإشعارات', 'الأجهزة والبوابات', 'التقارير',
 ];
 const LATER_SECTIONS_EN = [
-  'Transfers between members', 'Upgrades and downgrades', 'Refunds and cancellations', 'Automatic renewal', 'Instalments and debt',
+  'Upgrades and downgrades', 'Refunds and cancellations', 'Automatic renewal', 'Instalments and debt',
   'Attendance and entry', 'Classes and sessions', 'Offers and discounts', 'Notifications', 'Devices and gates', 'Reports',
 ];
 
@@ -50,7 +52,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   // SUB-FREEZE-01: which section the page shows.
-  const [section, setSection] = useState<'general' | 'freeze'>('general');
+  const [section, setSection] = useState<'general' | 'freeze' | 'transfer'>('general');
 
   const t = {
     eyebrow: isArabic ? 'الباقات' : 'PACKAGES',
@@ -58,6 +60,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     description: isArabic ? 'قواعد بيع الاشتراكات لكل الفروع. تُطبَّق عند إضافة عضو جديد.' : 'Rules for selling subscriptions in every branch. They apply when a new member is added.',
     general: isArabic ? 'القواعد العامة' : 'General rules',
     freeze: isArabic ? 'التجميد' : 'Freezing',
+    transfer: isArabic ? 'التحويل بين الأعضاء' : 'Transfers between members',
     later: isArabic ? 'مرحلة لاحقة' : 'Later phase',
     subscriptionOptional: isArabic ? 'يمكن إضافة عضو بدون اشتراك' : 'A member can be added without a subscription',
     requireIdentity: isArabic ? 'إثبات الهوية إلزامي' : 'An identity document is required',
@@ -158,7 +161,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
       <div className="grid items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <nav aria-label={t.title} className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm">
           <ol className="space-y-1 text-sm">
-            {([['general', t.general], ['freeze', t.freeze]] as const).map(([id, name], index) => (
+            {([['general', t.general], ['freeze', t.freeze], ['transfer', t.transfer]] as const).map(([id, name], index) => (
               <li key={id}>
                 <button
                   aria-current={section === id ? 'page' : undefined}
@@ -173,7 +176,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
             {later.map((name, index) => (
               <li key={name}>
                 <span className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-slate-400">
-                  <span>{index + 3}. {name}</span>
+                  <span>{index + 4}. {name}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold">{t.later}</span>
                 </span>
               </li>
@@ -181,7 +184,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
           </ol>
         </nav>
 
-        {section === 'freeze' ? <FreezeSettingsPanel isArabic={isArabic} /> : (
+        {section === 'freeze' ? <FreezeSettingsPanel isArabic={isArabic} /> : section === 'transfer' ? <TransferSettingsPanel isArabic={isArabic} /> : (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           {loading ? (
             <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />{t.loading}</p>

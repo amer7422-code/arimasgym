@@ -35,6 +35,15 @@ export interface MemberSubscriptionSummary {
   source: string | null;
   preferredTime: string | null;
   trainerNote: string | null;
+  // SUB-TRANSFER-01: the member this subscription was transferred to (it is then CANCELLED), or came from.
+  transferredTo: MemberRef | null;
+  transferredFrom: MemberRef | null;
+}
+
+export interface MemberRef {
+  id: string;
+  memberNo: number;
+  fullName: string;
 }
 
 export interface MemberDetailResponse {

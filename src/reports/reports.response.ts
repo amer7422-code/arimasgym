@@ -86,6 +86,8 @@ export interface MonthlyCurrencySummary {
   sales?: string;
   /** Omitted unless subscription sales are visible in this branch. */
   salesCount?: number;
+  /** SUB-TRANSFER-01: transfer fees, already inside sales; only when the settings add them to the sales total. */
+  transferFees?: string;
   payments: string;
   refunds: string;
   collectionsNet: string;
@@ -96,6 +98,8 @@ export interface MonthlySalesSeller {
   currency: string;
   sales: string;
   salesCount: number;
+  /** SUB-TRANSFER-01: transfer fees counted for this seller; only when the settings show them per seller. */
+  transferFees?: string;
 }
 export interface MonthlyReportBranch {
   branch: { id: string; code: string; name: string; currency: string };

@@ -4,10 +4,14 @@ import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
 import {
   CancelDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SellSubscriptionDto, SetPlanBranchPriceDto,
-  SubscriptionRegisterQueryDto, SuspendSubscriptionDto, UpdatePlanDto, UpdatePlanTypeDto, UpdateSellerDto,
+  SubscriptionRegisterQueryDto, SuspendSubscriptionDto, TransferSubscriptionDto, UpdatePlanDto, UpdatePlanTypeDto, UpdateSellerDto,
 } from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
-import type { ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
+import { SubscriptionTransferService } from './transfer.service';
+import type {
+  ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
+  SubscriptionSaleResponse, SubscriptionTransferResponse, TransferRulesResponse,
+} from './subscriptions.response';
 
 @Controller('plans')
 export class PlansController {
@@ -102,7 +106,10 @@ export class PlanTypesController {
 
 @Controller('subscriptions')
 export class SubscriptionsController {
-  constructor(private readonly subs: SubscriptionsService) {}
+  constructor(
+    private readonly subs: SubscriptionsService,
+    private readonly transfers: SubscriptionTransferService,
+  ) {}
 
   @Get()
   @RequirePermission('member.read', { scope: 'branch' })
@@ -137,6 +144,13 @@ export class SubscriptionsController {
     return this.subs.freezeRules();
   }
 
+  // SUB-TRANSFER-01: the transfer rules from the subscription settings, for the transfer form.
+  @Get('transfer-rules')
+  @RequirePermission('subscription.transfer', { scope: 'branch' })
+  transferRules(): Promise<TransferRulesResponse> {
+    return this.transfers.rules();
+  }
+
   @Get(':id')
   @RequirePermission('member.finance.read', { scope: 'branch' })
   get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<SubscriptionResponse> {
@@ -155,6 +169,15 @@ export class SubscriptionsController {
   @RequirePermission('subscription.freeze', { scope: 'branch' })
   unfreeze(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<SubscriptionResponse> {
     return this.subs.unfreeze(staff, id);
+  }
+
+  // SUB-TRANSFER-01: move what is left of the subscription to another member.
+  @Post(':id/transfer')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  @RequirePermission('subscription.transfer', { scope: 'branch' })
+  transfer(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: TransferSubscriptionDto): Promise<SubscriptionTransferResponse> {
+    return this.transfers.transfer(staff, id, dto);
   }
 
   @Post(':id/cancel')

@@ -35,6 +35,10 @@ export const PERMISSIONS = [
   'subscription.freeze.backdate',
   // SUB-FREEZE-01: freeze past the count, last-days and minimum rules with a written reason. Owner only by default.
   'subscription.freeze.override',
+  // SUB-TRANSFER-01: move a subscription to another member, and do it past the transfer rules with a written reason.
+  // Owner only by default.
+  'subscription.transfer',
+  'subscription.transfer.override',
   'subscription.expiring.manage',
   'payment.collect',
   'payment.refund',
@@ -214,6 +218,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'subscription.activation': 'BRANCH',
   'subscription.freeze.backdate': 'BRANCH',
   'subscription.freeze.override': 'BRANCH',
+  'subscription.transfer': 'BRANCH',
+  'subscription.transfer.override': 'BRANCH',
   'subscription.expiring.manage': 'BRANCH',
   'payment.collect': 'BRANCH',
   'payment.refund': 'BRANCH',

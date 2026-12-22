@@ -88,6 +88,45 @@ export interface FreezeRulesResponse {
   blockLastDays: number;
 }
 
+// SUB-TRANSFER-01: the transfer rules from the subscription settings, for the transfer form.
+export interface TransferRulesResponse {
+  enabled: boolean;
+  otherBranch: boolean;
+  minRemainingDays: number;
+  blockDebt: boolean;
+  noRetransfer: boolean;
+  queueAfterActive: boolean;
+  reasonMode: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  reasons: string[];
+  feeType: 'FIXED' | 'PERCENT';
+  /** An amount for FIXED, a percent of the subscription's price for PERCENT. */
+  feeValue: string;
+  feeLocked: boolean;
+  feePayer: 'RECEIVER' | 'GIVER';
+}
+
+export interface TransferMemberRef {
+  id: string;
+  memberNo: number;
+  fullName: string;
+}
+
+export interface SubscriptionTransferResponse {
+  transferId: string;
+  fromSubscriptionId: string;
+  toSubscriptionId: string;
+  fromMember: TransferMemberRef;
+  toMember: TransferMemberRef;
+  startDate: string;
+  endDate: string;
+  remainingDays: number;
+  fee: string;
+  currency: string;
+  /** Null when there was no fee. */
+  feePayerMemberId: string | null;
+  overriddenRules: string[];
+}
+
 export interface SubscriptionCancelResponse extends SubscriptionResponse {
   balance: string;
   balanceCurrency: string;

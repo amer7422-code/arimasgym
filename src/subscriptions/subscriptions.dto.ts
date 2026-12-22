@@ -112,6 +112,16 @@ export class FreezeDto {
   @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }
 
+// SUB-TRANSFER-01: move what is left of a subscription to another member.
+export class TransferSubscriptionDto {
+  @IsUUID() toMemberId!: string;
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
+  // The fee to charge; left out, the settings' default applies. Refused when the settings lock the fee.
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'fee must be a decimal string like "25000.00"' }) fee?: string;
+  // With subscription.transfer.override, transfer past the branch, remaining-days, debt and no-retransfer rules.
+  @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
+}
+
 export class CancelDto {
   @IsString() @Length(2, 500) reason!: string;
 }

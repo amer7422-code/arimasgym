@@ -46,6 +46,8 @@ const ENROLL_TX = { timeout: 20_000, maxWait: 10_000 } as const;
 const DEFAULT_SOURCES = ['زيارة مباشرة', 'ترشيح من صديق', 'إنستغرام', 'فيسبوك', 'واتساب', 'تيك توك', 'جوجل', 'أخرى'];
 // SUB-FREEZE-01: the ready-made freeze reasons the migration starts with.
 const DEFAULT_FREEZE_REASONS = ['سفر', 'مرض', 'إصابة', 'عمل', 'دراسة', 'أخرى'];
+// SUB-TRANSFER-01: the ready-made transfer reasons the migration starts with.
+const DEFAULT_TRANSFER_REASONS = ['سفر', 'انتقال السكن', 'هدية', 'ظروف صحية', 'ظروف العمل', 'أخرى'];
 
 function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
   return {
@@ -80,6 +82,26 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     freezeReasons: s.freezeReasons,
     freezeBackdateReasonRequired: s.freezeBackdateReasonRequired,
     freezeExhaustedAlert: s.freezeExhaustedAlert,
+    transferEnabled: s.transferEnabled,
+    transferOtherBranch: s.transferOtherBranch,
+    transferMinRemainingDays: s.transferMinRemainingDays,
+    transferBlockDebt: s.transferBlockDebt,
+    transferNoRetransfer: s.transferNoRetransfer,
+    transferQueueAfterActive: s.transferQueueAfterActive,
+    transferReasonMode: s.transferReasonMode as SubscriptionSettingsResponse['transferReasonMode'],
+    transferReasons: s.transferReasons,
+    transferMoveTrainerSessions: s.transferMoveTrainerSessions,
+    transferMoveGuestPasses: s.transferMoveGuestPasses,
+    transferMoveFreeze: s.transferMoveFreeze,
+    transferMoveServices: s.transferMoveServices,
+    transferKeepTrainer: s.transferKeepTrainer,
+    transferFeeType: s.transferFeeType as SubscriptionSettingsResponse['transferFeeType'],
+    transferFeeValue: fmt(s.transferFeeValue),
+    transferFeeLocked: s.transferFeeLocked,
+    transferFeePayer: s.transferFeePayer as SubscriptionSettingsResponse['transferFeePayer'],
+    transferFeeCredit: s.transferFeeCredit as SubscriptionSettingsResponse['transferFeeCredit'],
+    transferFeeInSalesTotal: s.transferFeeInSalesTotal,
+    transferFeeBySeller: s.transferFeeBySeller,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -174,7 +196,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     const row = await db.subscriptionSettings.findUnique({ where: { id: 1 } });
     if (row) return row;
     // The migration inserts the row; recreate it with the same defaults if it was ever removed.
-    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1, sources: DEFAULT_SOURCES, freezeReasons: DEFAULT_FREEZE_REASONS }, update: {} });
+    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1, sources: DEFAULT_SOURCES, freezeReasons: DEFAULT_FREEZE_REASONS, transferReasons: DEFAULT_TRANSFER_REASONS }, update: {} });
   }
 
   async getSettings(staff: StaffContext): Promise<SubscriptionSettingsResponse> {
@@ -187,6 +209,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     const sources = dto.sources === undefined ? undefined : [...new Set(dto.sources.map((s) => s.trim()).filter(Boolean))];
     const ptPlanTypeIds = dto.ptPlanTypeIds === undefined ? undefined : [...new Set(dto.ptPlanTypeIds)];
     const freezeReasons = dto.freezeReasons === undefined ? undefined : [...new Set(dto.freezeReasons.map((s) => s.trim()).filter(Boolean))];
+    const transferReasons = dto.transferReasons === undefined ? undefined : [...new Set(dto.transferReasons.map((s) => s.trim()).filter(Boolean))];
     // MEM-ADD-005: a saved layout also sets the five "required" switches it covers.
     let layout: ReturnType<typeof writeLayout> | undefined;
     if (dto.addMemberLayout !== undefined) {
@@ -203,6 +226,10 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         if (found !== ptPlanTypeIds.length) throw new BadRequestException('Unknown package type');
       }
       const before = await this.loadSettings(tx);
+      // SUB-TRANSFER-01: a percent fee is at most 100, checked against the type it will have after this save.
+      const feeType = dto.transferFeeType ?? before.transferFeeType;
+      const feeValue = dto.transferFeeValue === undefined ? before.transferFeeValue : new Prisma.Decimal(dto.transferFeeValue);
+      if (feeType === 'PERCENT' && feeValue.greaterThan(100)) throw new BadRequestException('A percent transfer fee is at most 100');
       const after = await tx.subscriptionSettings.update({
         where: { id: 1 },
         data: {
@@ -238,6 +265,26 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           freezeReasons,
           freezeBackdateReasonRequired: dto.freezeBackdateReasonRequired,
           freezeExhaustedAlert: dto.freezeExhaustedAlert,
+          transferEnabled: dto.transferEnabled,
+          transferOtherBranch: dto.transferOtherBranch,
+          transferMinRemainingDays: dto.transferMinRemainingDays,
+          transferBlockDebt: dto.transferBlockDebt,
+          transferNoRetransfer: dto.transferNoRetransfer,
+          transferQueueAfterActive: dto.transferQueueAfterActive,
+          transferReasonMode: dto.transferReasonMode,
+          transferReasons,
+          transferMoveTrainerSessions: dto.transferMoveTrainerSessions,
+          transferMoveGuestPasses: dto.transferMoveGuestPasses,
+          transferMoveFreeze: dto.transferMoveFreeze,
+          transferMoveServices: dto.transferMoveServices,
+          transferKeepTrainer: dto.transferKeepTrainer,
+          transferFeeType: dto.transferFeeType,
+          transferFeeValue: dto.transferFeeValue === undefined ? undefined : feeValue,
+          transferFeeLocked: dto.transferFeeLocked,
+          transferFeePayer: dto.transferFeePayer,
+          transferFeeCredit: dto.transferFeeCredit,
+          transferFeeInSalesTotal: dto.transferFeeInSalesTotal,
+          transferFeeBySeller: dto.transferFeeBySeller,
           updatedById: staff.userId,
         },
       });

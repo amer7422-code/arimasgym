@@ -69,6 +69,8 @@
 | `subscription.activation` (MEM-ADD-003: suspend and resume; SUSPENDED gives no entry) | ✓ | ✓ | — | — | — | — |
 | `subscription.freeze.backdate` (MEM-ADD-003: freeze from a past date within the settings limit, no check-in since) | ✓ | — | — | — | — | — |
 | `subscription.freeze.override` (SUB-FREEZE-01: freeze past the count, last-days and minimum rules, with a written reason) | ✓ | — | — | — | — | — |
+| `subscription.transfer` (SUB-TRANSFER-01: move a subscription to another member, when transfers are on in the subscription settings) | ✓ | — | — | — | — | — |
+| `subscription.transfer.override` (SUB-TRANSFER-01: transfer past the branch, remaining-days, debt and no-retransfer rules, with a written reason) | ✓ | — | — | — | — | — |
 | `subscription.expiring.manage` (MEM-ADD-003: expiring and expired subscriptions list) | ✓ | ✓ | ✓ | — | — | — |
 | `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `payment.refund` | ✓ | ✓ | — | ✓ | — | — |

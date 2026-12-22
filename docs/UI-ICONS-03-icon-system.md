@@ -95,5 +95,9 @@ are calm grey and drawings take the text colour.
 2g. UI-ICONS-10 (22 Dec 2026): 22 more solid drawings (48 in all) and 4 earlier ones under more lucide names; 43
    files import them from `solidGlyphs.tsx`, and the follow-ups, plans, invoices, my attendance and WhatsApp
    messages tiles use them. All icon colours are a little more vivid (see the rules document).
+2h. UI-ICONS-11 (22 Dec 2026): 27 more solid drawings (77 in all); 28 files import them, and every section tile
+   that stands for a thing (expiring, import, add package, categories, sale point, templates, WhatsApp settings,
+   add staff, shift templates, trainer, audit, administration, policies, services, branding) is now solid. Tiles
+   that stand for an action (leads handshake, sliders, repeat, activity, refresh, layout panels) stay outlines.
 3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

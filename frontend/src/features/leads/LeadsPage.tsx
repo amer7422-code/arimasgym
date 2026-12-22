@@ -1,8 +1,8 @@
 import { DataTable, type DataTableColumn } from '../../shared/ui/DataTable';
 import { StatusBadge, type BadgeTone } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, LoaderCircle, Plus, UserRoundPlus, X } from 'lucide-react';
-import { AlertCircle } from '../../shared/ui/solidGlyphs';
+import { Check, LoaderCircle, Plus, X } from 'lucide-react';
+import { AlertCircle, UserRoundPlus } from '../../shared/ui/solidGlyphs';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';
 import { trackUiEvent } from '../../shared/analytics/uiAnalytics';

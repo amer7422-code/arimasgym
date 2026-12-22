@@ -203,6 +203,108 @@ const USER_ROUND_CHECK_PARTS: readonly GlyphPart[] = [
   { kind: 'line', d: 'M15.9 10.4l2.2 2.2 4.3-4.3' },
 ];
 
+// UI-ICONS-11 (owner, 22 Dec, "استمر"): the rest of the concept icons with a page or a section of their own.
+const SEND_PARTS: readonly GlyphPart[] = [
+  { kind: 'round', d: 'M21 3L3.4 9.9c-.8.3-.75 1.45.07 1.7l6.6 2.1 2.1 6.6c.25.82 1.4.87 1.7.07z' },
+];
+const BAN_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM4.8 12a7.2 7.2 0 1 0 14.4 0a7.2 7.2 0 1 0 -14.4 0z' },
+  { kind: 'fill', d: 'M7.02 5.18L18.82 16.98L16.98 18.82L5.18 7.02z' },
+];
+const ARCHIVE_RESTORE_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M3.5 3h17a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1 -1.5 1.5h-17a1.5 1.5 0 0 1 -1.5 -1.5v-2a1.5 1.5 0 0 1 1.5 -1.5z' },
+  { kind: 'evenodd', d: 'M3.5 9.5h17v9a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2zM12 11.2l3.4 3.4h-2.25v3.9h-2.3v-3.9H8.6z' },
+];
+const LIBRARY_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M4.2 3.5h1.6a1.2 1.2 0 0 1 1.2 1.2v15.1a1.2 1.2 0 0 1 -1.2 1.2h-1.6a1.2 1.2 0 0 1 -1.2 -1.2v-15.1a1.2 1.2 0 0 1 1.2 -1.2zM9.8 3.5h1.6a1.2 1.2 0 0 1 1.2 1.2v15.1a1.2 1.2 0 0 1 -1.2 1.2h-1.6a1.2 1.2 0 0 1 -1.2 -1.2v-15.1a1.2 1.2 0 0 1 1.2 -1.2z' },
+  { kind: 'round', d: 'M14.4 5.7l3.3-.95 4.5 15.6-3.3.95z' },
+];
+const FOLDER_TREE_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M13 3h2.6l1.2 1.3H20a1.5 1.5 0 0 1 1.5 1.5v3.4A1.5 1.5 0 0 1 20 10.7h-7a1.5 1.5 0 0 1 -1.5 -1.5V4.5A1.5 1.5 0 0 1 13 3zM13 13.3h2.6l1.2 1.3H20a1.5 1.5 0 0 1 1.5 1.5v3.4A1.5 1.5 0 0 1 20 21h-7a1.5 1.5 0 0 1 -1.5 -1.5v-4.7A1.5 1.5 0 0 1 13 13.3z' },
+  { kind: 'line', d: 'M4 3.4v12.4a1.8 1.8 0 0 0 1.8 1.8h3.6M4 7h5.4' },
+];
+const SCROLL_TEXT_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M7.9 2.5h9.2a2.4 2.4 0 0 1 2.4 2.4v10.7a2.4 2.4 0 0 1 -2.4 2.4h-9.2a2.4 2.4 0 0 1 -2.4 -2.4v-10.7a2.4 2.4 0 0 1 2.4 -2.4zM9.7 6.1h5.6a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-5.6a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9zM9.7 9.7h3.4a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-3.4a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9z' },
+  { kind: 'fill', d: 'M5.5 15.6h8a3 3 0 0 1 3 3v0a3 3 0 0 1 -3 3h-8a3 3 0 0 1 -3 -3v0a3 3 0 0 1 3 -3z' },
+];
+const PALETTE_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M12 2a10 10 0 0 0 0 20c1.2 0 1.9-.9 1.9-1.9 0-.5-.2-.95-.5-1.3-.3-.35-.5-.75-.5-1.25 0-1 .8-1.8 1.8-1.8h2.1A5.2 5.2 0 0 0 22 10.5C22 5.8 17.5 2 12 2zM5.75 11.2a1.45 1.45 0 1 0 2.9 0a1.45 1.45 0 1 0 -2.9 0zM7.95 6.9a1.45 1.45 0 1 0 2.9 0a1.45 1.45 0 1 0 -2.9 0zM12.95 6.6a1.45 1.45 0 1 0 2.9 0a1.45 1.45 0 1 0 -2.9 0zM16.05 10.4a1.45 1.45 0 1 0 2.9 0a1.45 1.45 0 1 0 -2.9 0z' },
+];
+const BADGE_CHECK_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M12 1.7L14.6 4.01L18.05 3.67L18.8 7.06L21.8 8.82L20.4 12L21.8 15.18L18.8 16.94L18.05 20.33L14.6 19.99L12 22.3L9.4 19.99L5.95 20.33L5.2 16.94L2.2 15.18L3.6 12L2.2 8.82L5.2 7.06L5.95 3.67L9.4 4.01zM7.3 12.3l1.45-1.45 2.05 2.05 4.45-4.45 1.45 1.45-5.9 5.9z' },
+];
+const CALENDAR_RANGE_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M7.7 1.6h0a1.1 1.1 0 0 1 1.1 1.1v2.4a1.1 1.1 0 0 1 -1.1 1.1h0a1.1 1.1 0 0 1 -1.1 -1.1v-2.4a1.1 1.1 0 0 1 1.1 -1.1zM16.3 1.6h0a1.1 1.1 0 0 1 1.1 1.1v2.4a1.1 1.1 0 0 1 -1.1 1.1h0a1.1 1.1 0 0 1 -1.1 -1.1v-2.4a1.1 1.1 0 0 1 1.1 -1.1z' },
+  { kind: 'evenodd', d: 'M5.5 4.4h13a3 3 0 0 1 3 3v11.1a3 3 0 0 1 -3 3h-13a3 3 0 0 1 -3 -3v-11.1a3 3 0 0 1 3 -3zM7.4 10.2h5.2a1 1 0 0 1 1 1v0a1 1 0 0 1 -1 1h-5.2a1 1 0 0 1 -1 -1v0a1 1 0 0 1 1 -1zM11.4 14.6h5.2a1 1 0 0 1 1 1v0a1 1 0 0 1 -1 1h-5.2a1 1 0 0 1 -1 -1v0a1 1 0 0 1 1 -1z' },
+];
+const USER_X_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M4.6 7.6a4 4 0 1 0 8 0a4 4 0 1 0 -8 0z' },
+  { kind: 'fill', d: 'M1.6 20.6c0-3.9 3.1-6.8 7-6.8s7 2.9 7 6.8c0 .5-.4.9-.9.9H2.5c-.5 0-.9-.4-.9-.9z' },
+  { kind: 'line', d: 'M17.2 8.2l4.2 4.2M21.4 8.2l-4.2 4.2' },
+];
+const USER_ROUND_PLUS_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M3.8 7.6a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0z' },
+  { kind: 'fill', d: 'M2 20.8c0-3.7 2.7-6.2 6-6.2s6 2.5 6 6.2c0 .45-.35.8-.8.8H2.8c-.45 0-.8-.35-.8-.8z' },
+  { kind: 'evenodd', d: 'M14.3 17.8a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0zM17.85 15.3h1.5v1.75h1.75v1.5h-1.75v1.75h-1.5v-1.75h-1.75v-1.5h1.75z' },
+];
+const DUMBBELL_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M2.8 9h0.8a1.2 1.2 0 0 1 1.2 1.2v3.6a1.2 1.2 0 0 1 -1.2 1.2h-0.8a1.2 1.2 0 0 1 -1.2 -1.2v-3.6a1.2 1.2 0 0 1 1.2 -1.2zM6 6.2h0.6a1.6 1.6 0 0 1 1.6 1.6v8.4a1.6 1.6 0 0 1 -1.6 1.6h-0.6a1.6 1.6 0 0 1 -1.6 -1.6v-8.4a1.6 1.6 0 0 1 1.6 -1.6zM17.4 6.2h0.6a1.6 1.6 0 0 1 1.6 1.6v8.4a1.6 1.6 0 0 1 -1.6 1.6h-0.6a1.6 1.6 0 0 1 -1.6 -1.6v-8.4a1.6 1.6 0 0 1 1.6 -1.6zM20.4 9h0.8a1.2 1.2 0 0 1 1.2 1.2v3.6a1.2 1.2 0 0 1 -1.2 1.2h-0.8a1.2 1.2 0 0 1 -1.2 -1.2v-3.6a1.2 1.2 0 0 1 1.2 -1.2zM8.2 10.9h7.6a0.6 0.6 0 0 1 0.6 0.6v1a0.6 0.6 0 0 1 -0.6 0.6h-7.6a0.6 0.6 0 0 1 -0.6 -0.6v-1a0.6 0.6 0 0 1 0.6 -0.6z' },
+];
+const FILE_UP_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M6.2 2h7.9c.53 0 1.04.21 1.41.59l4.9 4.9c.38.37.59.88.59 1.41v10.9a2.2 2.2 0 0 1 -2.2 2.2H6.2a2.2 2.2 0 0 1 -2.2 -2.2V4.2A2.2 2.2 0 0 1 6.2 2zM14.2 3.6v3.6a.8.8 0 0 0 .8.8h3.6zM12 10.2l3.6 3.6h-2.4v4.1h-2.4v-4.1H8.4z' },
+];
+const FILE_PLUS_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M6.2 2h7.9c.53 0 1.04.21 1.41.59l4.9 4.9c.38.37.59.88.59 1.41v10.9a2.2 2.2 0 0 1 -2.2 2.2H6.2a2.2 2.2 0 0 1 -2.2 -2.2V4.2A2.2 2.2 0 0 1 6.2 2zM14.2 3.6v3.6a.8.8 0 0 0 .8.8h3.6zM11 10.8h2v2.6h2.6v2h-2.6v2.6h-2v-2.6h-2.6v-2h2.6z' },
+];
+const PLUG_ZAP_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M8.5 1.8h0a1.1 1.1 0 0 1 1.1 1.1v2.8a1.1 1.1 0 0 1 -1.1 1.1h0a1.1 1.1 0 0 1 -1.1 -1.1v-2.8a1.1 1.1 0 0 1 1.1 -1.1zM15.5 1.8h0a1.1 1.1 0 0 1 1.1 1.1v2.8a1.1 1.1 0 0 1 -1.1 1.1h0a1.1 1.1 0 0 1 -1.1 -1.1v-2.8a1.1 1.1 0 0 1 1.1 -1.1z' },
+  { kind: 'evenodd', d: 'M5.5 6.4h13a1 1 0 0 1 1 1v2.6a7.5 7.5 0 0 1 -5.2 7.1V20a1 1 0 0 1 -1 1h-2.6a1 1 0 0 1 -1 -1v-2.9A7.5 7.5 0 0 1 4.5 10V7.4a1 1 0 0 1 1 -1zM12.9 8.4l-3.4 4.4h2.3l-.6 3.5 3.4-4.6h-2.3z' },
+];
+const HEART_PULSE_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M12 20.6c-.3 0-.6-.1-.85-.28C8.3 18.3 2.5 14 2.5 8.9 2.5 6 4.7 3.6 7.5 3.6c1.8 0 3.4.9 4.5 2.4 1.1-1.5 2.7-2.4 4.5-2.4 2.8 0 5 2.4 5 5.3 0 5.1-5.8 9.4-8.65 11.42-.25.18-.55.28-.85.28zM4.6 10.5H7.5L9.4 7.2L11.8 12.2L13 10.5H19.4V11.9H13.7L11.7 14.8L9.4 10L8.2 11.9H4.6Z' },
+];
+const CIRCLE_PAUSE_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM9.4 7.6h0a1.2 1.2 0 0 1 1.2 1.2v6.4a1.2 1.2 0 0 1 -1.2 1.2h0a1.2 1.2 0 0 1 -1.2 -1.2v-6.4a1.2 1.2 0 0 1 1.2 -1.2zM14.6 7.6h0a1.2 1.2 0 0 1 1.2 1.2v6.4a1.2 1.2 0 0 1 -1.2 1.2h0a1.2 1.2 0 0 1 -1.2 -1.2v-6.4a1.2 1.2 0 0 1 1.2 -1.2z' },
+];
+const SHOPPING_CART_PARTS: readonly GlyphPart[] = [
+  { kind: 'round', d: 'M6.6 6.4h13.9c.6 0 1.05.57.9 1.15l-1.5 5.9a1.5 1.5 0 0 1 -1.45 1.13H8.4z' },
+  { kind: 'line', d: 'M2.4 3.2h2.2l2.8 12.4h11.2' },
+  { kind: 'fill', d: 'M7.4 19.8a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0zM15.4 19.8a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0 -3.6 0z' },
+];
+const CROWN_PARTS: readonly GlyphPart[] = [
+  { kind: 'round', d: 'M3 7.4l4.6 4.3L12 4.4l4.4 7.3L21 7.4l-1.8 10.1H4.8z' },
+  { kind: 'fill', d: 'M5.95 18.9h12.1a1.15 1.15 0 0 1 1.15 1.15v0a1.15 1.15 0 0 1 -1.15 1.15h-12.1a1.15 1.15 0 0 1 -1.15 -1.15v0a1.15 1.15 0 0 1 1.15 -1.15z' },
+];
+const PHONE_CALL_PARTS: readonly GlyphPart[] = [
+  { kind: 'round', d: 'M13.83 16.57a1 1 0 0 0 1.21-.3l.36-.47A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.47.35a1 1 0 0 0-.29 1.23 14 14 0 0 0 6.39 6.38z' },
+  { kind: 'line', d: 'M14.8 2.6a7 7 0 0 1 6.6 6.6M14.8 6.4a3.3 3.3 0 0 1 2.8 2.8' },
+];
+const CALCULATOR_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M6.6 2h10.8a2.6 2.6 0 0 1 2.6 2.6v14.8a2.6 2.6 0 0 1 -2.6 2.6h-10.8a2.6 2.6 0 0 1 -2.6 -2.6v-14.8a2.6 2.6 0 0 1 2.6 -2.6zM8 4.8h8a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-8a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1zM7.25 12a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0 -2.1 0zM10.95 12a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0 -2.1 0zM14.65 12a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0 -2.1 0zM7.25 15.2a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0 -2.1 0zM10.95 15.2a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0 -2.1 0zM14.65 15.2a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0 -2.1 0zM7.25 18.4a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0 -2.1 0zM10.95 18.4a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0 -2.1 0zM14.65 18.4a1.05 1.05 0 1 0 2.1 0a1.05 1.05 0 1 0 -2.1 0z' },
+];
+const BRIEFCASE_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M9.6 2.8h4.8a1.6 1.6 0 0 1 1.6 1.6V6.6h-2V4.8h-4v1.8H8V4.4a1.6 1.6 0 0 1 1.6 -1.6z' },
+  { kind: 'evenodd', d: 'M4.6 6.2h14.8a2.6 2.6 0 0 1 2.6 2.6v9.6a2.6 2.6 0 0 1 -2.6 2.6h-14.8a2.6 2.6 0 0 1 -2.6 -2.6v-9.6a2.6 2.6 0 0 1 2.6 -2.6zM2 12h20v1.6H2z' },
+  { kind: 'fill', d: 'M11.4 10.9h1.2a0.8 0.8 0 0 1 0.8 0.8v2.2a0.8 0.8 0 0 1 -0.8 0.8h-1.2a0.8 0.8 0 0 1 -0.8 -0.8v-2.2a0.8 0.8 0 0 1 0.8 -0.8z' },
+];
+const SETTINGS_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M10.28 4.6L10.33 1.94L13.67 1.94L13.72 4.6L16.02 5.55L17.93 3.7L20.3 6.07L18.45 7.98L19.4 10.28L22.06 10.33L22.06 13.67L19.4 13.72L18.45 16.02L20.3 17.93L17.93 20.3L16.02 18.45L13.72 19.4L13.67 22.06L10.33 22.06L10.28 19.4L7.98 18.45L6.07 20.3L3.7 17.93L5.55 16.02L4.6 13.72L1.94 13.67L1.94 10.33L4.6 10.28L5.55 7.98L3.7 6.07L6.07 3.7L7.98 5.55zM9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z' },
+];
+const HOURGLASS_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M6 2.5h12a1 1 0 0 1 1 1v1.2c0 2.6-1.4 5-3.7 6.3L14 11.9v.2l1.3.9c2.3 1.3 3.7 3.7 3.7 6.3v1.2a1 1 0 0 1 -1 1H6a1 1 0 0 1 -1 -1v-1.2c0-2.6 1.4-5 3.7-6.3L10 12.1v-.2l-1.3-.9C6.4 9.7 5 7.3 5 4.7V3.5a1 1 0 0 1 1 -1z' },
+];
+const CONCIERGE_BELL_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M3 17a9 9 0 0 1 18 0zM3.3 18.2h17.4a1.3 1.3 0 0 1 1.3 1.3v0a1.3 1.3 0 0 1 -1.3 1.3h-17.4a1.3 1.3 0 0 1 -1.3 -1.3v0a1.3 1.3 0 0 1 1.3 -1.3zM11.5 4h1a1.1 1.1 0 0 1 1.1 1.1v0a1.1 1.1 0 0 1 -1.1 1.1h-1a1.1 1.1 0 0 1 -1.1 -1.1v0a1.1 1.1 0 0 1 1.1 -1.1zM11.7 5.6h0.6a0.5 0.5 0 0 1 0.5 0.5v2a0.5 0.5 0 0 1 -0.5 0.5h-0.6a0.5 0.5 0 0 1 -0.5 -0.5v-2a0.5 0.5 0 0 1 0.5 -0.5z' },
+];
+const PLUS_CIRCLE_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM10.9 7h2.2v3.9h3.9v2.2h-3.9v3.9h-2.2v-3.9h-3.9v-2.2h3.9z' },
+];
+const SHAPES_PARTS: readonly GlyphPart[] = [
+  { kind: 'round', d: 'M7 2.8l4.4 7.5H2.6z' },
+  { kind: 'fill', d: 'M4.8 13.4h4.4a1.8 1.8 0 0 1 1.8 1.8v4.4a1.8 1.8 0 0 1 -1.8 1.8h-4.4a1.8 1.8 0 0 1 -1.8 -1.8v-4.4a1.8 1.8 0 0 1 1.8 -1.8zM13.2 17.4a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0z' },
+  { kind: 'fill', d: 'M17.4 3h0a4 4 0 0 1 4 4v0a4 4 0 0 1 -4 4h0a4 4 0 0 1 -4 -4v0a4 4 0 0 1 4 -4z' },
+];
+
 function GlyphShape({ part, color }: { part: GlyphPart; color: string }) {
   if (part.kind === 'evenodd') return <path d={part.d} fill={color} fillRule="evenodd" clipRule="evenodd" />;
   if (part.kind === 'fill') return <path d={part.d} fill={color} />;
@@ -237,7 +339,7 @@ export const SolidClipboard = solidGlyph('clipboard', CLIPBOARD_PARTS, ['clipboa
 export const SolidBell = solidGlyph('bell', BELL_PARTS, ['bell']);
 export const SolidAlert = solidGlyph('alert', ALERT_PARTS, ['triangle-exclamation-point', 'alert-triangle', 'triangle-alert']);
 export const SolidBulb = solidGlyph('bulb', BULB_PARTS);
-export const SolidStar = solidGlyph('star', STAR_PARTS);
+export const SolidStar = solidGlyph('star', STAR_PARTS, ['star']);
 export const SolidTrend = solidGlyph('trend', TREND_PARTS);
 export const SolidUserCheck = solidGlyph('user-check', USERCHECK_PARTS, ['user-check']);
 export const SolidTicket = solidGlyph('ticket', TICKET_PARTS);
@@ -282,6 +384,33 @@ export const SolidSparkles = solidGlyph('sparkles', SPARKLES_PARTS, ['sparkles',
 export const SolidZap = solidGlyph('zap', ZAP_PARTS, ['zap']);
 export const SolidIdCard = solidGlyph('id-card', ID_CARD_PARTS, ['id-card']);
 export const SolidPlayCircle = solidGlyph('play-circle', PLAY_CIRCLE_PARTS, ['circle-play', 'play-circle']);
+export const SolidSend = solidGlyph('send', SEND_PARTS, ['send']);
+export const SolidBan = solidGlyph('ban', BAN_PARTS, ['ban']);
+export const SolidArchiveRestore = solidGlyph('archive-restore', ARCHIVE_RESTORE_PARTS, ['archive-arrow-up', 'archive-restore']);
+export const SolidLibrary = solidGlyph('library', LIBRARY_PARTS, ['library']);
+export const SolidFolderTree = solidGlyph('folder-tree', FOLDER_TREE_PARTS, ['folder-tree']);
+export const SolidScrollText = solidGlyph('scroll-text', SCROLL_TEXT_PARTS, ['scroll-text']);
+export const SolidPalette = solidGlyph('palette', PALETTE_PARTS, ['palette']);
+export const SolidBadgeCheck = solidGlyph('badge-check', BADGE_CHECK_PARTS, ['badge-check', 'verified']);
+export const SolidCalendarRange = solidGlyph('calendar-range', CALENDAR_RANGE_PARTS, ['calendar-range']);
+export const SolidUserX = solidGlyph('user-x', USER_X_PARTS, ['user-x']);
+export const SolidUserRoundPlus = solidGlyph('user-round-plus', USER_ROUND_PLUS_PARTS, ['user-round-plus', 'user-plus-2']);
+export const SolidDumbbell = solidGlyph('dumbbell', DUMBBELL_PARTS, ['dumbbell']);
+export const SolidFileUp = solidGlyph('file-up', FILE_UP_PARTS, ['file-up']);
+export const SolidFilePlus = solidGlyph('file-plus', FILE_PLUS_PARTS, ['file-plus']);
+export const SolidPlugZap = solidGlyph('plug-zap', PLUG_ZAP_PARTS, ['plug-zap', 'plug-zap-2']);
+export const SolidHeartPulse = solidGlyph('heart-pulse', HEART_PULSE_PARTS, ['heart-pulse']);
+export const SolidCirclePause = solidGlyph('circle-pause', CIRCLE_PAUSE_PARTS, ['circle-pause', 'pause-circle']);
+export const SolidShoppingCart = solidGlyph('shopping-cart', SHOPPING_CART_PARTS, ['shopping-cart']);
+export const SolidCrown = solidGlyph('crown', CROWN_PARTS, ['crown']);
+export const SolidPhoneCall = solidGlyph('phone-call', PHONE_CALL_PARTS, ['phone-call']);
+export const SolidCalculator = solidGlyph('calculator', CALCULATOR_PARTS, ['calculator']);
+export const SolidBriefcase = solidGlyph('briefcase', BRIEFCASE_PARTS, ['briefcase']);
+export const SolidSettings = solidGlyph('settings', SETTINGS_PARTS, ['settings']);
+export const SolidHourglass = solidGlyph('hourglass', HOURGLASS_PARTS, ['hourglass']);
+export const SolidConciergeBell = solidGlyph('concierge-bell', CONCIERGE_BELL_PARTS, ['concierge-bell']);
+export const SolidPlusCircle = solidGlyph('plus-circle', PLUS_CIRCLE_PARTS, ['circle-plus', 'plus-circle']);
+export const SolidShapes = solidGlyph('shapes', SHAPES_PARTS, ['shapes']);
 
 /** Every solid drawing, by the class name it carries (lucide-solid-<name>), for tests and the rules document. */
 export const SOLID_GLYPHS = {
@@ -334,6 +463,33 @@ export const SOLID_GLYPHS = {
   zap: SolidZap,
   'id-card': SolidIdCard,
   'play-circle': SolidPlayCircle,
+  send: SolidSend,
+  ban: SolidBan,
+  'archive-restore': SolidArchiveRestore,
+  library: SolidLibrary,
+  'folder-tree': SolidFolderTree,
+  'scroll-text': SolidScrollText,
+  palette: SolidPalette,
+  'badge-check': SolidBadgeCheck,
+  'calendar-range': SolidCalendarRange,
+  'user-x': SolidUserX,
+  'user-round-plus': SolidUserRoundPlus,
+  dumbbell: SolidDumbbell,
+  'file-up': SolidFileUp,
+  'file-plus': SolidFilePlus,
+  'plug-zap': SolidPlugZap,
+  'heart-pulse': SolidHeartPulse,
+  'circle-pause': SolidCirclePause,
+  'shopping-cart': SolidShoppingCart,
+  crown: SolidCrown,
+  'phone-call': SolidPhoneCall,
+  calculator: SolidCalculator,
+  briefcase: SolidBriefcase,
+  settings: SolidSettings,
+  hourglass: SolidHourglass,
+  'concierge-bell': SolidConciergeBell,
+  'plus-circle': SolidPlusCircle,
+  shapes: SolidShapes,
 } as const satisfies Record<string, LucideIcon>;
 
 // UI-ICONS-09: the solid drawings under the lucide names they replace. A screen imports these names from here
@@ -390,5 +546,35 @@ export const Zap = SolidZap;
 export const IdCard = SolidIdCard;
 export const PlayCircle = SolidPlayCircle;
 
+// UI-ICONS-11: more lucide names, now drawn solid.
+export const Star = SolidStar;
+export const Send = SolidSend;
+export const Ban = SolidBan;
+export const ArchiveRestore = SolidArchiveRestore;
+export const Library = SolidLibrary;
+export const FolderTree = SolidFolderTree;
+export const ScrollText = SolidScrollText;
+export const Palette = SolidPalette;
+export const BadgeCheck = SolidBadgeCheck;
+export const CalendarRange = SolidCalendarRange;
+export const UserX = SolidUserX;
+export const UserRoundPlus = SolidUserRoundPlus;
+export const Dumbbell = SolidDumbbell;
+export const FileUp = SolidFileUp;
+export const FilePlus = SolidFilePlus;
+export const PlugZap = SolidPlugZap;
+export const HeartPulse = SolidHeartPulse;
+export const CirclePause = SolidCirclePause;
+export const ShoppingCart = SolidShoppingCart;
+export const Crown = SolidCrown;
+export const PhoneCall = SolidPhoneCall;
+export const Calculator = SolidCalculator;
+export const Briefcase = SolidBriefcase;
+export const Settings = SolidSettings;
+export const Hourglass = SolidHourglass;
+export const ConciergeBell = SolidConciergeBell;
+export const PlusCircle = SolidPlusCircle;
+export const Shapes = SolidShapes;
+
 /** The lucide names that have a solid drawing here (for tests and the rules document). */
-export const SOLID_LUCIDE_NAMES: readonly string[] = ['AlertCircle', 'CircleAlert', 'CheckCircle2', 'CircleCheck', 'Info', 'Users', 'UserRound', 'UserPlus', 'Wallet', 'Banknote', 'CreditCard', 'Receipt', 'ReceiptText', 'ShieldCheck', 'CalendarDays', 'CalendarCheck', 'Building2', 'Package', 'Gift', 'Smartphone', 'LayoutDashboard', 'AlertTriangle', 'TriangleAlert', 'Bell', 'UserCheck', 'UserRoundCheck', 'ClipboardList', 'Archive', 'CalendarClock', 'CalendarPlus', 'Camera', 'ImagePlus', 'QrCode', 'BarChart3', 'ShieldAlert', 'LayoutGrid', 'MessageSquareText', 'Tags', 'Printer', 'Lock', 'Clock3', 'FileText', 'Store', 'Phone', 'KeyRound', 'Sparkles', 'Zap', 'IdCard', 'PlayCircle'];
+export const SOLID_LUCIDE_NAMES: readonly string[] = ['AlertCircle', 'CircleAlert', 'CheckCircle2', 'CircleCheck', 'Info', 'Users', 'UserRound', 'UserPlus', 'Wallet', 'Banknote', 'CreditCard', 'Receipt', 'ReceiptText', 'ShieldCheck', 'CalendarDays', 'CalendarCheck', 'Building2', 'Package', 'Gift', 'Smartphone', 'LayoutDashboard', 'AlertTriangle', 'TriangleAlert', 'Bell', 'UserCheck', 'UserRoundCheck', 'ClipboardList', 'Archive', 'CalendarClock', 'CalendarPlus', 'Camera', 'ImagePlus', 'QrCode', 'BarChart3', 'ShieldAlert', 'LayoutGrid', 'MessageSquareText', 'Tags', 'Printer', 'Lock', 'Clock3', 'FileText', 'Store', 'Phone', 'KeyRound', 'Sparkles', 'Zap', 'IdCard', 'PlayCircle', 'Star', 'Send', 'Ban', 'ArchiveRestore', 'Library', 'FolderTree', 'ScrollText', 'Palette', 'BadgeCheck', 'CalendarRange', 'UserX', 'UserRoundPlus', 'Dumbbell', 'FileUp', 'FilePlus', 'PlugZap', 'HeartPulse', 'CirclePause', 'ShoppingCart', 'Crown', 'PhoneCall', 'Calculator', 'Briefcase', 'Settings', 'Hourglass', 'ConciergeBell', 'PlusCircle', 'Shapes'];

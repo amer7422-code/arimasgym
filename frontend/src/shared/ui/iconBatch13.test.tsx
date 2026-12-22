@@ -115,6 +115,28 @@ describe('solid drawings, batch 13', () => {
     }
   });
 
+  it('gives the action icons a job colour too (owner, 22 Dec: "Colour them")', () => {
+    const css = readFileSync(join(SRC, 'shared', 'ui', 'appIcon.css'), 'utf8');
+    const jobs: ReadonlyArray<[string, string]> = [
+      ['save', 'fn-success'],
+      ['search', 'fn-info'],
+      ['eye', 'fn-info'],
+      ['download', 'fn-info'],
+      ['upload', 'fn-info'],
+      ['log-in', 'fn-info'],
+      ['pencil', 'fn-records'],
+      ['copy', 'fn-records'],
+      ['type', 'fn-records'],
+      ['keyboard', 'fn-records'],
+      ['eraser', 'fn-records'],
+      ['moon', 'fn-time'],
+    ];
+    for (const [name, job] of jobs) {
+      const rule = css.split('\n').find((line) => line.includes(`.lucide-${name},`) || line.includes(`.lucide-${name})`));
+      expect(rule, name).toContain(`color: var(--${job})`);
+    }
+  });
+
   it('takes every icon that is not a stroke control from the solid registry, now and for future screens', () => {
     const lucideImport = /import\s*\{([^}]*)\}\s*from\s*'lucide-react'/g;
     const offenders: string[] = [];

@@ -77,7 +77,9 @@ sit on a white squircle with a light hairline, the drawing in the colour of its 
   light bulb, smile, thumbs up, trend, ringing bell, timers, offline marks, globe, keyboard, scanner, handshake,
   activity, broken link, text, wand, question, cancel, no entry, and the actions edit, delete, save, search,
   download, upload, copy, view, sign in, sign out, pause, play and eraser) and gave clock, pause circle, keyhole
-  lock and settings their lucide names.
+  lock and settings their lucide names. The action icons take job colours too (owner, same day, "Colour them"):
+  save in success green; search, view, download, upload and sign in in info blue; edit, copy, text, keyboard and
+  eraser in the records colour; night in the time colour.
 - Only stroke controls stay lucide outlines: the loading spinner, add, remove, close, tick, arrows and chevrons,
   menu and drag handles, pins, side panels, refresh, undo, repeat and sliders. The test
   `frontend/src/shared/ui/iconBatch13.test.tsx` keeps it that way for future screens: any other icon imported

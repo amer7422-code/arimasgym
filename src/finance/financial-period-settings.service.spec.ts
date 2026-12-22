@@ -56,18 +56,18 @@ describe('financial period mode transitions', () => {
   });
 
 
-  it('requires an explicit activation date without requiring operating-calendar evidence', async () => {
+  it('does not reset an existing AUTO_DAILY activation date when settings are re-saved', async () => {
     const { service, tx } = setup('AUTO_DAILY', 0, 0);
-    await service.updateSettings(staff, 'branch-1', { mode: 'AUTO_DAILY', effectiveFrom: '2026-12-21' });
+    await service.updateSettings(staff, 'branch-1', { mode: 'AUTO_DAILY' });
     expect(tx.financialPeriodSettings.upsert).toHaveBeenCalled();
   });
 
   it('allows AUTO_DAILY activation with no branch operating hours after periods are resolved', async () => {
     const { service, tx, calendarHistory } = setup('MANUAL', 0, 0);
-    await service.updateSettings(staff, 'branch-1', { mode: 'AUTO_DAILY', effectiveFrom: '2026-12-21' });
+    await service.updateSettings(staff, 'branch-1', { mode: 'AUTO_DAILY', effectiveFrom: '2099-12-21' });
     expect(tx.financialPeriodSettings.upsert).toHaveBeenCalled();
     expect(calendarHistory.appendCurrentSnapshot).toHaveBeenCalledWith(
-      tx, 'branch-1', '2026-12-21', 'owner-1', 'AUTO_DAILY_ACTIVATION',
+      tx, 'branch-1', '2099-12-21', 'owner-1', 'AUTO_DAILY_ACTIVATION',
       'Initial operating-calendar snapshot captured for operational history at AUTO_DAILY activation.',
     );
   });

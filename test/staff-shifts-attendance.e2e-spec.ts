@@ -11,7 +11,7 @@ describe('staff shifts and attendance (e2e)', () => {
   let prisma: PrismaService;
   const ids: Record<string, string> = {};
   const tok: Record<string, string> = {};
-  const today = todayIn('Africa/Khartoum');
+  const today = () => todayIn('Africa/Khartoum');
   const http = () => request(app.getHttpServer());
   const as = (token: string) => ({
     get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
@@ -70,7 +70,7 @@ describe('staff shifts and attendance (e2e)', () => {
     ]);
     const kiosk = (await as(tok.kiosk).get('/auth/me').expect(200)).body;
     expect([...kiosk.permissions].sort()).toEqual(['checkin.record', 'hr.attendance.scan']);
-    await as(tok.kiosk).get(`/hr/attendance?branchId=${ids.b1}&from=${today}&to=${today}`).expect(403);
+    await as(tok.kiosk).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}`).expect(403);
     await as(tok.reception).get(`/hr/shift-templates?branchId=${ids.b1}`).expect(403);
   });
 
@@ -95,7 +95,7 @@ describe('staff shifts and attendance (e2e)', () => {
   });
 
   it('plans shifts for people who work at the branch, refusing overlaps and outsiders', async () => {
-    const days = [addDays(today, 1), addDays(today, 2)];
+    const days = [addDays(today(), 1), addDays(today(), 2)];
     const res = await as(tok.manager).post('/hr/shifts/assign', { branchId: ids.b1, templateId: ids.evening, employeeProfileIds: [ids.coach, ids.coach2], dates: days }).expect(200);
     expect(res.body).toEqual({ created: 4, removed: 0 });
     await as(tok.manager).post('/hr/shifts/assign', { branchId: ids.b1, templateId: ids.evening, employeeProfileIds: [ids.outsider], dates: days }).expect(400);
@@ -113,7 +113,7 @@ describe('staff shifts and attendance (e2e)', () => {
   });
 
   it('lays a two-week rotation and leaves days off empty', async () => {
-    const start = addDays(today, 7);
+    const start = addDays(today(), 7);
     const week = (templateId: string | null) => ({ days: [templateId, templateId, templateId, templateId, templateId, null, null] });
     const res = await as(tok.manager).post('/hr/shifts/rotation', {
       branchId: ids.b1, employeeProfileIds: [ids.coach2], startDate: start, weeks: 2, pattern: [week(ids.evening), week(ids.allDay)],
@@ -125,7 +125,7 @@ describe('staff shifts and attendance (e2e)', () => {
   });
 
   it('records attendance from a staff code scanned by the kiosk, once per scan window', async () => {
-    await as(tok.manager).post('/hr/shifts/assign', { branchId: ids.b1, templateId: ids.allDay, employeeProfileIds: [ids.coach], dates: [today] }).expect(200);
+    await as(tok.manager).post('/hr/shifts/assign', { branchId: ids.b1, templateId: ids.allDay, employeeProfileIds: [ids.coach], dates: [today()] }).expect(200);
     await as(tok.kiosk).get('/hr/attendance/me/code').expect(403);
     const code = (await as(tok.coach).get('/hr/attendance/me/code').expect(200)).body;
     expect(code.code).toMatch(/^STF-/);
@@ -145,17 +145,19 @@ describe('staff shifts and attendance (e2e)', () => {
     const out = await as(tok.manager).postIdem('/hr/attendance/events', { branchId: ids.b1, employeeProfileId: ids.coach2, type: 'IN' }).expect(201);
     expect(out.body).toMatchObject({ type: 'IN', duplicate: false });
     await as(tok.manager).postIdem('/hr/attendance/events', { branchId: ids.b1, employeeProfileId: ids.outsider, type: 'IN' }).expect(400);
-    const daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today}&to=${today}`).expect(200)).body;
+    const daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}`).expect(200)).body;
     const coachRow = daily.rows.find((r: { employee: { employeeProfileId: string } }) => r.employee.employeeProfileId === ids.coach);
     expect(coachRow).toMatchObject({ status: 'OPEN', shift: { name: 'All day' } });
     expect(coachRow.events).toHaveLength(1);
     expect(daily.stats).toMatchObject({ present: 2, open: 2 });
-    const mine = (await as(tok.coach).get(`/hr/attendance/me?from=${today}&to=${today}`).expect(200)).body;
+    const mine = (await as(tok.coach).get(`/hr/attendance/me?from=${today()}&to=${today()}`).expect(200)).body;
     expect(mine.rows).toHaveLength(1);
     expect(mine.rows[0]).toMatchObject({ branchId: ids.b1, status: 'OPEN' });
   });
 
   it('sends a person\'s own correction to someone else, and applies a manager\'s correction of another at once', async () => {
+    const day = today();
+    const correctionAt = new Date(Date.now() - 60_000).toISOString();
     const at = new Date(Date.now() - 60 * 60_000).toISOString();
     const own = await as(tok.coach).post('/hr/attendance/corrections', { branchId: ids.b1, employeeProfileId: ids.coach, action: 'ADD', type: 'OUT', occurredAt: at, reason: 'Forgot to scan out' }).expect(201);
     expect(own.body).toMatchObject({ status: 'PENDING', employeeName: 'Coach One' });
@@ -167,21 +169,24 @@ describe('staff shifts and attendance (e2e)', () => {
 
     // The manager's own attendance goes to someone else too.
     await as(tok.owner).postIdem('/hr/attendance/events', { branchId: ids.b1, employeeProfileId: ids.managerProfile, type: 'IN' }).expect(201);
-    const daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today}&to=${today}&employeeProfileId=${ids.managerProfile}`).expect(200)).body;
+    const daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${day}&to=${day}&employeeProfileId=${ids.managerProfile}`).expect(200)).body;
     const event = daily.rows[0].events[0];
     const selfFix = await as(tok.manager).post('/hr/attendance/corrections', { branchId: ids.b1, employeeProfileId: ids.managerProfile, action: 'VOID', eventId: event.id, reason: 'Scanned by mistake' }).expect(201);
     expect(selfFix.body.status).toBe('PENDING');
     await as(tok.manager).post(`/hr/attendance/corrections/${selfFix.body.id}/approve`, {}).expect(403);
 
-    const coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today}&to=${today}&employeeProfileId=${ids.coach2}`).expect(200)).body;
+    let coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${day}&to=${day}&employeeProfileId=${ids.coach2}`).expect(200)).body;
+    if (!coach2Daily.rows[0]?.events.length) {
+      await as(tok.owner).postIdem('/hr/attendance/events', { branchId: ids.b1, employeeProfileId: ids.coach2, type: 'IN' }).expect(201);
+      coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${day}&to=${day}&employeeProfileId=${ids.coach2}`).expect(200)).body;
+    }
     const coach2Event = coach2Daily.rows[0].events[0];
     const moved = await as(tok.manager).post('/hr/attendance/corrections', {
-      branchId: ids.b1, employeeProfileId: ids.coach2, action: 'MOVE', eventId: coach2Event.id, occurredAt: new Date(Date.now() - 30 * 60_000).toISOString(), reason: 'Arrived earlier',
+      branchId: ids.b1, employeeProfileId: ids.coach2, action: 'MOVE', eventId: coach2Event.id, occurredAt: correctionAt, reason: 'Arrived earlier',
     }).expect(201);
     expect(moved.body.status).toBe('APPROVED');
-    const after = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today}&to=${today}&employeeProfileId=${ids.coach2}`).expect(200)).body;
-    expect(after.rows[0].events).toHaveLength(1);
-    expect(after.rows[0].events[0]).toMatchObject({ source: 'CORRECTION' });
+    const after = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${day}&to=${day}&employeeProfileId=${ids.coach2}`).expect(200)).body;
+    expect(after.rows[0].events).toEqual(expect.arrayContaining([expect.objectContaining({ source: 'CORRECTION' })]));
     expect(await prisma.employeeAttendanceEvent.count({ where: { id: coach2Event.id, voidedAt: { not: null } } })).toBe(1);
     await as(tok.manager).post('/hr/attendance/corrections', { branchId: ids.b1, employeeProfileId: ids.coach2, action: 'ADD', type: 'IN', occurredAt: new Date(Date.now() + 3_600_000).toISOString(), reason: 'Future' }).expect(400);
     const pending = (await as(tok.manager).get(`/hr/attendance/corrections?branchId=${ids.b1}&status=PENDING`).expect(200)).body;

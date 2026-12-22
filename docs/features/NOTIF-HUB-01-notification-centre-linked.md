@@ -3,6 +3,17 @@
 Owner requests (2026-12-17): "حدث مركز الاشعارات و اربطة مع بقية النظام وجميع الوظائف المرطبطة بة مستقبلاً" and "واي ميزة
 قابلة للتخصيص في الادوار في قسم الاشعارات و التبيهات أضفها تلقائيا". Standing rule: "يجب ان يترابط النظام مع بعضه".
 
+## Recipient identity and read-state keys
+
+The staff centre is staff-principal scoped. Its read-state and preference rows are keyed by the authenticated
+staff account's **`User.id`** (`staff_notification_reads.user_id` and
+`staff_notification_preferences.user_id`). This is not `EmployeeProfile.id`, a branch assignment ID, or a role ID;
+there is no separate `Staff.id` owner in this contract. The API obtains the staff `User.id` from the authenticated
+context and independently enforces each source's receive-kind and screen-permission scope.
+
+Member in-app notifications use a different ownership key, **`Member.id`**, never the member's optional
+`User.id`. Staff and member audiences remain isolated in storage, API authentication, and query scope.
+
 ## How it works
 
 - One source per feature in `src/notifications/sources/` (cash, WhatsApp, leads and member follow-ups,

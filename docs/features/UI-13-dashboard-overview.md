@@ -15,7 +15,9 @@ Replace the React home placeholder with a real role-aware operational overview.
 - Gate KPI retrieval and display by `report.view`; users without this permission see no KPI request or financial/operational totals.
 - Show quick actions only when the authenticated user has the corresponding existing permission; Reception & check-in and Attendance activity are separate dashboard widgets, never quick actions.
 - Keep the check-in registration widget independently positioned at the top by default; attendance activity has its own visibility and ordering preference so it can be moved lower without moving registration.
+- Render the dashboard's existing branch-scoped attendance history as a compact RTL/LTR activity timeline (time, server-returned outcome, method and denied reason); preserve the existing paginated API, `checkin.history.read` gate and loading/error/empty states.
 - Allow each user who has dashboard customization access to show or hide each quick action they are permitted to use; save these preferences per user in the current browser.
+- Render all dashboard quick-action cards with the same shared card shell and visual treatment as the owner-approved Services and Bookings cards; the shared component is also used by Services and Bookings so future cards inherit the same design.
 - Keep all navigation on the shared React shell and preserve `/admin/` as the legacy fallback.
 - Keep the desktop sidebar compact at rest and expand it on pointer hover or keyboard focus; a per-user pin preference can keep it expanded across reloads. The pin control replaces the redundant manual collapse/expand toggle. Mobile navigation remains a full-width drawer and never inherits desktop compact styling.
 - Preserve the sidebar's vertical geometry while it expands: fixed-height brand row, fixed workspace-label slot, unchanged navigation row heights and a constant main-content gutter. Expansion changes width only, overlays the content area, and must not move the item under the pointer.
@@ -35,6 +37,7 @@ Replace the React home placeholder with a real role-aware operational overview.
 - [ ] A user without `report.view` triggers no report-summary request.
 - [ ] Quick actions are limited to existing permissions and never include Reception & Attendance.
 - [ ] An authorized user can independently show or hide each permitted quick action; choices persist per user and cannot grant permissions.
+- [ ] Every quick-action card uses the shared Services/Bookings card shell (top accent, section icon tile, rounded surface, spacing, typography, footer divider, hover/focus states); Services and Bookings use the same shared shell.
 - [ ] Check-in registration and attendance activity are separate widgets with independent visibility and ordering; moving attendance activity does not move check-in registration.
 - [ ] Branch changes cannot allow an older response to overwrite the current branch's dashboard.
 - [ ] Responsive smoke coverage at 320, 390, 768, 1024 and 1440 CSS pixels shows no document/body horizontal overflow.
@@ -48,6 +51,8 @@ Replace the React home placeholder with a real role-aware operational overview.
 ## Implementation
 
 - `frontend/src/features/dashboard/DashboardPage.tsx`
+- `frontend/src/features/dashboard/DashboardActionCard.tsx` (shared shell for quick actions, services and bookings)
+- `frontend/src/features/dashboard/DashboardActionCard.test.tsx`
 - `frontend/src/features/dashboard/WelcomeHero.tsx` and `WelcomeScenes.tsx` (welcome card and its illustrations; styles at the end of `frontend/src/styles.css`)
 - `frontend/src/App.tsx`
 - `test/ui/dashboard-overview.spec.cjs`

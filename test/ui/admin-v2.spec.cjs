@@ -142,45 +142,23 @@ async function openSettingsItem(page, group, item) {
 }
 
 
-test('reception uses the existing branch-scoped API and displays the server decision', async ({ page }) => {
-  const user = {
+test('dashboard unified search records member-number and QR check-ins through the branch-scoped API', async ({ page }) => {
+  await mockApi(page, {
     id: 'owner-1',
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['checkin.record'],
-    branchPermissions: [{ branchId: null, permissions: ['checkin.record'] }],
-  };
-  await mockApi(page, user);
-  const listBranches = [];
+    permissions: ['member.read', 'checkin.record', 'checkin.history.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'checkin.record', 'checkin.history.read'] }],
+  });
   const checkInBodies = [];
+  const historyReads = [];
   await page.route('**/check-ins**', async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (request.method() === 'GET') {
-      const branchId = url.searchParams.get('branchId');
-      listBranches.push(branchId);
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          items: [{
-            id: `decision-${branchId}`,
-            decidedAt: '2026-12-07T10:30:00.000Z',
-            result: 'DENIED',
-            reason: 'NO_VALID_SUBSCRIPTION',
-            reasonText: 'لا يوجد اشتراك ساري',
-            method: 'MANUAL',
-            member: { memberNo: 120, fullName: branchId === 'branch-1' ? 'عضو الخرطوم' : 'عضو أم درمان' },
-          }],
-          total: 1,
-          page: Number(url.searchParams.get('page') || 1),
-          pageSize: Number(url.searchParams.get('pageSize') || 50),
-        }),
-      });
+    if (route.request().method() === 'GET') {
+      historyReads.push(new URL(route.request().url()).searchParams.get('branchId'));
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) });
     }
-    const body = request.postDataJSON();
-    checkInBodies.push(body);
+    checkInBodies.push(route.request().postDataJSON());
     return route.fulfill({
       status: 201,
       contentType: 'application/json',
@@ -197,28 +175,113 @@ test('reception uses the existing branch-scoped API and displays the server deci
       }),
     });
   });
+  await page.route('**/members**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 6 }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+  });
   await login(page);
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
-  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toBeVisible();
-  await expect.poll(() => listBranches, { timeout: 5000 }).toContain('branch-1');
+  const search = page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' });
+  await expect(search).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
+  await expect(page.getByRole('textbox')).toHaveCount(1);
+  await expect(page.locator('#dashboard-attendance')).toBeVisible();
 
-  await page.getByLabel('رقم العضوية أو رمز QR').fill('120');
-  await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
-  await expect(page.getByText('الدخول مرفوض')).toBeVisible();
-  await expect(page.getByText('لا يوجد اشتراك ساري').first()).toBeVisible();
+  await search.fill('120');
+  await search.press('Enter');
+  await expect.poll(() => checkInBodies.length).toBe(1);
   expect(checkInBodies[0]).toEqual({ branchId: 'branch-1', memberNo: 120 });
+  await expect(page.getByText('تم رفض الدخول')).toBeVisible();
+  await expect.poll(() => historyReads.length).toBeGreaterThanOrEqual(2);
 
   const qrToken = 'header.payload.signature';
-  await page.getByLabel('رقم العضوية أو رمز QR').fill(qrToken);
-  await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+  await search.fill(qrToken);
+  await search.press('Enter');
   await expect.poll(() => checkInBodies.length).toBe(2);
   expect(checkInBodies[1]).toEqual({ branchId: 'branch-1', qrToken });
+  await expect(page.getByText('لا يوجد اشتراك ساري').last()).toBeVisible();
 
-  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
-  await expect.poll(() => listBranches).toContain('branch-2');
-  await expect(page.getByText('عضو أم درمان')).toBeVisible();
+  await search.fill('INV-ABCDEFGH');
+  await search.press('Enter');
+  await expect.poll(() => checkInBodies.length).toBe(3);
+  expect(checkInBodies[2]).toEqual({ branchId: 'branch-1', inviteCode: 'INV-ABCDEFGH' });
 });
 
+
+test('dashboard unified scanner records staff attendance for scanner-only kiosk permission', async ({ page }) => {
+  await mockApi(page, {
+    id: 'kiosk-staff-scan',
+    fullName: 'جهاز الحضور',
+    phone: '+249900000099',
+    roles: ['KIOSK'],
+    permissions: ['hr.attendance.scan'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['hr.attendance.scan'] }],
+  });
+  const scans = [];
+  await page.route('**/hr/attendance/scan', async (route) => {
+    scans.push({ body: route.request().postDataJSON(), idempotencyKey: route.request().headers()['idempotency-key'] });
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ employeeProfileId: 'employee-1', fullName: 'موظف تجريبي', type: 'IN', occurredAt: '2026-12-18T10:00:00.000Z', duplicate: false }),
+    });
+  });
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  const scanner = page.getByRole('textbox', { name: 'امسح رمز دخول الموظف أو العضو…' });
+  await expect(scanner).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(1);
+  await scanner.fill('STF-a.b');
+  await scanner.press('Enter');
+  await expect.poll(() => scans.length).toBe(1);
+  expect(scans[0].body).toEqual({ branchId: 'branch-1', code: 'STF-a.b' });
+  expect(scans[0].idempotencyKey).toBeTruthy();
+  await expect(page.getByText('تم تسجيل حضور الموظف')).toBeVisible();
+  await expect(page.getByText('موظف تجريبي')).toBeVisible();
+  await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
+});
+
+test('dashboard attendance activity renders a compact timeline with outcome, method and denied reason', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['checkin.history.read'],
+    branchPermissions: [{ branchId: null, permissions: ['checkin.history.read'] }],
+  });
+  await page.route('**/check-ins**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [
+        { id: 'decision-allowed-qr', decidedAt: '2026-12-18T08:20:00.000Z', result: 'ALLOWED', reason: 'OK', reasonText: 'مسموح', method: 'QR', member: { memberNo: 120, fullName: 'عضو رمز سريع' } },
+        { id: 'decision-denied-manual', decidedAt: '2026-12-18T09:10:00.000Z', result: 'DENIED', reason: 'SUBSCRIPTION_EXPIRED', reasonText: 'الاشتراك منتهي', method: 'MANUAL', member: { memberNo: 121, fullName: 'عضو اشتراك منتهي' } },
+        { id: 'decision-invite', decidedAt: '2026-12-18T09:30:00.000Z', result: 'ALLOWED', reason: 'OK', reasonText: 'مسموح', method: 'INVITE', member: null, guestName: 'ضيف تجريبي' },
+      ],
+      total: 3,
+      page: 1,
+      pageSize: 50,
+    }),
+  }));
+  await login(page);
+  const timeline = page.getByTestId('attendance-timeline');
+  await expect(timeline).toBeVisible();
+  await expect(timeline.locator('li')).toHaveCount(3);
+  await expect(timeline.getByText('عضو رمز سريع')).toBeVisible();
+  await expect(timeline.getByText('عضو اشتراك منتهي')).toBeVisible();
+  await expect(timeline.getByText('ضيف تجريبي')).toBeVisible();
+  await expect(timeline.getByText('مرفوض')).toBeVisible();
+  await expect(timeline.getByText('مسموح').first()).toBeVisible();
+  await expect(timeline.getByText('رمز QR')).toBeVisible();
+  await expect(timeline.getByText('تسجيل يدوي')).toBeVisible();
+  await expect(timeline.getByText('دعوة')).toBeVisible();
+  await expect(timeline.getByText('الاشتراك منتهي')).toBeVisible();
+  await expect(timeline.locator('table')).toHaveCount(0);
+  await expect(page.locator('#dashboard-attendance')).toHaveCSS('direction', 'rtl');
+});
 
 test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {
   await mockApi(page, {
@@ -226,8 +289,8 @@ test('late reception history from a previous owner branch cannot replace the new
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['checkin.record'],
-    branchPermissions: [{ branchId: null, permissions: ['checkin.record'] }],
+    permissions: ['checkin.record', 'checkin.history.read'],
+    branchPermissions: [{ branchId: null, permissions: ['checkin.record', 'checkin.history.read'] }],
   });
   const branchRequests = [];
   await page.route('**/check-ins**', async (route) => {
@@ -255,7 +318,8 @@ test('late reception history from a previous owner branch cannot replace the new
     });
   });
   await login(page);
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
+  await expect(page.locator('#dashboard-attendance')).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
   await expect.poll(() => branchRequests, { timeout: 5000 }).toContain('branch-1');
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
@@ -281,8 +345,9 @@ test('reception navigation respects permissions for the selected branch', async 
   await page.getByLabel('الفرع').selectOption('branch-2');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
-  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+  await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
   await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'تغيير الفرع' })).toHaveCount(0);
 });
 
@@ -1674,6 +1739,9 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
     const request = route.request();
     const url = new URL(request.url());
     queries.push({ path: url.pathname, query: url.searchParams.toString(), method: request.method() });
+    if (url.pathname === '/reports/monthly') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ month: '2026-12', branches: [], totalByCurrency: {} }) });
+    }
     if (url.pathname === '/reports/summary') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
         from: url.searchParams.get('from'), to: url.searchParams.get('to'), total: null,
@@ -2075,6 +2143,9 @@ test('late reports response from the previous branch cannot overwrite active bra
         branches: [{ branch: { id: branchId, code: branchId === 'branch-1' ? 'KRT1' : 'OMD1', name: branchId === 'branch-1' ? 'الخرطوم' : 'أم درمان', currency }, revenueByCurrency: { [currency]: value }, collectionsByCurrency: { [currency]: { net: value } }, checkInsAllowed: 1, checkInsDenied: 0, newMembers: 0, newSubscriptions: 0 }],
       }) });
     }
+    if (url.pathname === '/reports/monthly') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ month: '2026-12', branches: [], totalByCurrency: {} }) });
+    }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
   });
   await login(page);
@@ -2153,11 +2224,12 @@ for (const scenario of roleNavigationScenarios) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} must not see ${label}`).toHaveCount(0);
     }
     await expect(navigation.getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toHaveCount(0);
-    if (scenario.permissions.includes('checkin.record')) {
-      await expect(page.locator('#dashboard-reception')).toBeVisible();
+    if (scenario.permissions.includes('member.read') || scenario.permissions.includes('checkin.record') || scenario.permissions.includes('hr.attendance.scan')) {
+      await expect(page.locator('#dashboard-global-search')).toBeVisible();
     } else {
-      await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+      await expect(page.locator('#dashboard-global-search')).toHaveCount(0);
     }
+    await expect(page.locator('#dashboard-reception')).toHaveCount(0);
   });
 }
 
@@ -2304,7 +2376,11 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
 
   const sidebar = page.locator('aside');
   await expect(sidebar).not.toBeInViewport();
-  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  const rtlMenuTrigger = page.getByRole('button', { name: 'فتح القائمة' });
+  const rtlMenuBox = await rtlMenuTrigger.boundingBox();
+  expect(rtlMenuBox.width).toBeGreaterThanOrEqual(44);
+  expect(rtlMenuBox.height).toBeGreaterThanOrEqual(44);
+  await rtlMenuTrigger.click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
   await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
@@ -2324,6 +2400,8 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
   const ltrMenuTrigger = page.getByRole('button', { name: 'Open navigation' });
   await expect(ltrMenuTrigger.locator('svg.lucide-menu')).toBeVisible();
   const ltrMenuBox = await ltrMenuTrigger.boundingBox();
+  expect(ltrMenuBox.width).toBeGreaterThanOrEqual(44);
+  expect(ltrMenuBox.height).toBeGreaterThanOrEqual(44);
   expect(ltrMenuBox.x).toBeLessThan(40);
   await ltrMenuTrigger.click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
@@ -2358,7 +2436,8 @@ test('navigation hides empty domain groups for a kiosk role', async ({ page }) =
 
   await expect(page.getByRole('button', { name: 'التشغيل اليومي' })).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toHaveCount(0);
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
+  await expect(page.locator('#dashboard-global-search')).toBeVisible();
+  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'إدارة النادي' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'الإدارة المالية' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'التقارير والتحليلات' })).toHaveCount(0);
@@ -2874,7 +2953,7 @@ test('subscription register table stays inside the viewport on phone and tablet 
     .getByRole('button', { name: 'سجل الاشتراكات' }).click();
   await expect(page.getByTestId('subscription-register-row-subscription-responsive')).toBeVisible();
 
-  for (const width of [320, 390, 768]) {
+  for (const width of [320, 375, 390, 430, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.locator('table').evaluate((table) => {
       const scroller = table.parentElement;
@@ -3066,7 +3145,7 @@ test('plans workspace remains responsive and switches Arabic RTL and English LTR
     .getByRole('button', { name: 'قائمة الباقات' }).click();
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
-  for (const width of [320, 390, 768]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.evaluate(() => ({
       documentWidth: globalThis.document.documentElement.scrollWidth,
@@ -3619,15 +3698,19 @@ test('the notification centre lists alert cards by category, opens their screens
   await expect(panel.getByText('منذ ساعتين')).toBeVisible();
 
   // Categories filter the cards and show their counts.
-  await panel.getByRole('button', { name: /الفريق والصندوق/ }).click();
+  await panel.getByRole('button', { name: /المالية والصندوق/ }).click();
   await expect(panel.locator('.notification-card')).toHaveCount(1);
   await expect(panel.getByText('صندوق لم يُغلق')).toBeVisible();
   await panel.getByRole('button', { name: 'تعليم كمقروء: صندوق لم يُغلق' }).click();
   await expect(page.getByRole('button', { name: 'الإشعارات: 2 غير مقروء' })).toBeVisible();
 
   // A card's button opens its screen and marks it read.
-  await panel.getByRole('button', { name: /^الكل/ }).click();
-  await panel.getByRole('button', { name: 'قائمة التجديد' }).click();
+  // Reset both independent filters: changing read status must not leave the finance category active.
+  await panel.locator('[role="group"][aria-label="تصنيف الإشعارات"] button').first().click();
+  await panel.getByRole('group', { name: 'حالة القراءة' }).getByRole('button', { name: 'الكل', exact: true }).click();
+  const renewalCard = panel.locator('.notification-card[data-kind="subscriptions.expiring"]');
+  await expect(renewalCard).toBeVisible();
+  await renewalCard.getByRole('button', { name: 'قائمة التجديد', exact: true }).click();
   await expect(page).toHaveURL(/#\/club\/expiring$/);
   await expect(panel).toHaveCount(0);
   expect(notifications.reads).toEqual([

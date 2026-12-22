@@ -32,12 +32,12 @@ This is an implementation-derived operational API contract. Typed response schem
 | Plans and subscriptions | `PlanResponse[]`, `PlanResponse`, `PlanTypeResponse[]`, `PlanTypeResponse`, `PlanStatsResponse`, `SubscriptionResponse`, `SubscriptionSaleResponse`, `SubscriptionCancelResponse`, `SubscriptionRegisterResponse` |
 | Attendance | `CheckInResponse`, `CheckInPageResponse` |
 | Finance and invoices | cash-session, payment, allocation, invoice list/detail, credit-note and refund response schemas |
-| Reports | summary, expiring, debtors and trial-balance response schemas |
+| Reports | summary, monthly financial statistics with permission-scoped seller breakdown, expiring, debtors and trial-balance response schemas |
 | Audit, imports and operations | `AuditLogPageResponse`, `ImportMembersResponse`, dead-letter summary and replay result, `WorkerHeartbeatListResponse` |
 
 `MemberDetailResponse.subscriptions[]` includes the subscription's own `currency` captured at sale time. Consumers must not infer subscription currency from the member's current home branch.
 
-The checked-in OpenAPI inventory currently contains **77 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
+The checked-in OpenAPI inventory currently contains **78 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
 ## 2. Route inventory
 
@@ -154,15 +154,23 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/invoices` | staff | invoice.read | — | 200 |
 | `GET` | `/invoices/{id}` | staff | invoice.read | — | 200 |
 | `POST` | `/check-ins` | staff | checkin.record | CheckInDto | 201 |
-| `GET` | `/check-ins` | staff | checkin.record | — | 200 |
+| `GET` | `/check-ins` | staff | checkin.history.read | optional memberId/date filters | 200 |
+| `GET` | `/members/{id}/attendance-calendar` | staff | checkin.history.read | required branchId/from/to; max 93 branch-local days | 200 |
+| `GET` | `/attendance/analytics/summary` | staff | attendance.analytics.read | required branchId/from/to; optional gender/method/result; filtered gender cohorts below five are suppressed | 200 |
+| `GET` | `/attendance/analytics/by-gender` | staff | attendance.analytics.read | required branchId/from/to; current Member.gender; groups below five and complementary groups suppressed | 200 |
+| `GET` | `/attendance/analytics/trends` | staff | attendance.analytics.read | required branchId/from/to; daily/weekly/monthly branch-local buckets | 200 |
+| `GET` | `/attendance/analytics/period-comparison` | staff | attendance.analytics.read | required branchId/from/to/compareFrom/compareTo; returns absolute and percentage changes | 200 |
+| `GET` | `/attendance/analytics/branches` | staff | attendance.analytics.all_branches (ORG) | required from/to; organization-level comparison | 200 |
+| `GET` | `/attendance/analytics/export` | staff | attendance.analytics.read + attendance.report.export | required branchId/from/to/format (CSV/EXCEL/PDF); branch scope | 200 |
 | `GET` | `/reports/summary` | staff | report.view | — | 200 |
+| `GET` | `/reports/monthly` | staff | report.view | required month (YYYY-MM), optional branchId and salesView; subscription sales are omitted unless report.sales.own or report.sales.all is granted in the branch, and are grouped by seller when visible | 200 |
 | `GET` | `/reports/expiring` | staff | report.view | — | 200 |
 | `GET` | `/reports/debtors` | staff | report.view | — | 200 |
 | `GET` | `/reports/trial-balance` | staff | report.view | — | 200 |
 | `GET` | `/audit-logs` | staff | audit.read | — | 200 |
 | `POST` | `/imports/members` | staff | import.run | ImportMembersDto | 200 |
-| `GET` | `/outbox/dead-letters` | staff | branch.manage (OWNER only) | optional limit 1–100 | 200 |
-| `POST` | `/outbox/dead-letters/{eventId}/replay` | staff | branch.manage (OWNER only) | ReplayDeadLetterDto | 200 |
+| `GET` | `/outbox/dead-letters` | staff | branch.manage (OWNER only) | optional limit 1–100; returns event and consumer dead-letter metadata | 200 |
+| `POST` | `/outbox/dead-letters/{eventId}/replay` | staff | branch.manage (OWNER only) | ReplayDeadLetterDto (optional consumerName targets an independent consumer delivery) | 200 |
 | `GET` | `/outbox/workers` | staff | branch.manage (OWNER only) | optional limit 1–100 | 200 |
 
 ## 3. Authentication and authorization

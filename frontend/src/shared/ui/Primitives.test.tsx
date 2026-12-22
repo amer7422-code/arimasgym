@@ -45,13 +45,31 @@ describe('shared dashboard interface primitives', () => {
 
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('تعذر تحميل البيانات');
     expect(container.querySelector('[role="status"]')?.textContent).toContain('جارٍ التحميل');
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(container.querySelector('button')?.textContent).toBe('إعادة المحاولة');
   });
 
-  it('renders empty states and panels without changing their content', () => {
+  it('preserves the legacy children API for empty states', () => {
     act(() => root.render(<Panel><EmptyState>لا توجد سجلات</EmptyState></Panel>));
 
     expect(container.textContent).toContain('لا توجد سجلات');
+    expect(container.querySelector('section section')?.className).toContain('bg-surface');
     expect(container.querySelector('section')?.className).toContain('bg-white');
+  });
+
+  it('supports a titled, descriptive empty state with a decorative icon and action', () => {
+    act(() => root.render(
+      <EmptyState
+        title="لا توجد نتائج"
+        description="جرّب تغيير كلمات البحث أو إزالة بعض الفلاتر."
+        icon={<span>○</span>}
+        action={<button type="button">مسح الفلاتر</button>}
+      />,
+    ));
+
+    expect(container.querySelector('h2')?.textContent).toBe('لا توجد نتائج');
+    expect(container.textContent).toContain('جرّب تغيير كلمات البحث');
+    expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe('○');
+    expect(container.querySelector('button')?.textContent).toBe('مسح الفلاتر');
   });
 });

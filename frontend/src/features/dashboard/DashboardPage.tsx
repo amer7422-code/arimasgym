@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { Activity, AlertCircle, ArrowLeft, ChevronDown, ChevronUp, GripVertical, LoaderCircle, type LucideIcon } from 'lucide-react';
+import { Activity, AlertCircle, ChevronDown, ChevronUp, GripVertical, LoaderCircle, type LucideIcon } from 'lucide-react';
 import { APP_ICONS } from '../../shared/ui/AppIcon';
 import { apiRequest } from '../../api/client';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
@@ -15,6 +15,7 @@ import { NumberTicker } from '../../shared/magic-ui/NumberTicker';
 import { isEffectActive, useVisualEffects, type VisualEffectId } from '../../shared/visualEffectsPreference';
 import ServicesDashboardCard from '../services/ServicesDashboardCard';
 import DashboardGlobalSearch from './DashboardGlobalSearch';
+import DashboardActionCard from './DashboardActionCard';
 
 type SummaryBranch = {
   branch: { id: string; code: string; name: string; currency: string };
@@ -37,8 +38,8 @@ type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; t
 type Destination = 'memberCreate' | 'members' | 'leads' | 'pos' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'services' | 'serviceBookings';
 type QuickActionId = Exclude<Destination, 'memberCreate' | 'services' | 'serviceBookings'>;
 type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
-type WidgetId = 'reception' | 'attendance' | 'summary' | 'quick';
-const WIDGET_IDS: WidgetId[] = ['reception', 'attendance', 'summary', 'quick'];
+type WidgetId = 'attendance' | 'summary' | 'quick';
+const WIDGET_IDS: WidgetId[] = ['attendance', 'summary', 'quick'];
 const QUICK_ACTION_IDS: QuickActionId[] = ['members', 'leads', 'pos', 'cash', 'invoices', 'audit', 'reports', 'import', 'administration'];
 
 function readQuickActionPreferences(userId: string | undefined): Record<QuickActionId, boolean> {
@@ -55,7 +56,7 @@ function readQuickActionPreferences(userId: string | undefined): Record<QuickAct
 }
 
 function readWidgetPreferences(userId: string | undefined) {
-  const defaults = { order: [...WIDGET_IDS], visible: { reception: true, attendance: true, summary: true, quick: true } };
+  const defaults = { order: [...WIDGET_IDS], visible: { attendance: true, summary: true, quick: true } };
   if (!userId) return defaults;
   try {
     const raw = localStorage.getItem(`arimas.dashboard.widgets.v1.${userId}`);
@@ -64,11 +65,10 @@ function readWidgetPreferences(userId: string | undefined) {
     const savedOrder = Array.isArray(saved.order)
       ? [...new Set(saved.order.filter((id): id is WidgetId => WIDGET_IDS.includes(id as WidgetId)))]
       : [];
-    const order = ['reception' as const, ...savedOrder.filter((id) => id !== 'reception')];
+    const order = savedOrder;
     return {
       order: [...order, ...WIDGET_IDS.filter((id) => !order.includes(id))],
       visible: {
-        reception: saved.visible?.reception !== false,
         attendance: saved.visible?.attendance !== false,
         summary: saved.visible?.summary !== false,
         quick: saved.visible?.quick !== false,
@@ -89,7 +89,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const activeBranch = auth.branches.find((item) => item.id === branchId);
   const branchTimeZone = activeBranch?.timezone;
   const canViewReports = auth.hasPermission('report.view');
-  const canCheckIn = auth.hasPermission('checkin.record');
+  const canReadAttendance = auth.hasPermission('checkin.history.read');
   // REF-001: saving the friend needs lead.manage; finding the inviting member needs member.read.
   const canInvite = auth.hasPermission('lead.manage') && auth.hasPermission('member.read') && Boolean(auth.branchId);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -162,7 +162,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   }, [auth.user?.id, quickActionVisibility]);
 
   function moveWidget(id: WidgetId, target: WidgetId) {
-    if (id === target || id === 'reception' || target === 'reception') return;
+    if (id === target) return;
     setWidgetOrder((current) => {
       const sourceIndex = current.indexOf(id);
       const targetIndex = current.indexOf(target);
@@ -177,7 +177,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     const index = widgetOrder.indexOf(id);
     return (
       <div className="flex items-center gap-1">
-        <button aria-label={isArabic ? 'تحريك العنصر لأعلى' : 'Move widget up'} className="icon-button h-8 w-8" disabled={index <= (id === 'reception' ? 0 : 1)} onClick={() => { const target = widgetOrder[index - 1]; if (target) moveWidget(id, target); }} type="button"><ChevronUp className="h-4 w-4" /></button>
+        <button aria-label={isArabic ? 'تحريك العنصر لأعلى' : 'Move widget up'} className="icon-button h-8 w-8" disabled={index <= 0} onClick={() => { const target = widgetOrder[index - 1]; if (target) moveWidget(id, target); }} type="button"><ChevronUp className="h-4 w-4" /></button>
         <button aria-label={isArabic ? 'تحريك العنصر لأسفل' : 'Move widget down'} className="icon-button h-8 w-8" disabled={index < 0 || index >= widgetOrder.length - 1} onClick={() => { const target = widgetOrder[index + 1]; if (target) moveWidget(id, target); }} type="button"><ChevronDown className="h-4 w-4" /></button>
         <button aria-label={isArabic ? 'اسحب لتحريك العنصر' : 'Drag to move widget'} className="icon-button h-8 w-8 cursor-grab" draggable onDragStart={() => setDraggedWidget(id)} onDragEnd={() => setDraggedWidget(null)} type="button"><GripVertical className="h-4 w-4" /></button>
       </div>
@@ -210,7 +210,6 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     noPermission: isArabic ? 'مؤشرات الأداء غير متاحة لدورك. يمكنك استخدام الإجراءات المسموح بها أدناه.' : 'Performance indicators are not available for your role. Use the permitted actions below.',
     noData: isArabic ? 'لا توجد بيانات مسجلة لهذا اليوم.' : 'No activity has been recorded for today.',
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
-    reception: isArabic ? 'الاستقبال وتسجيل الحضور' : 'Reception & check-in',
     attendance: isArabic ? 'حركة الحضور' : 'Attendance activity',
     membersAction: isArabic ? 'إدارة الأعضاء' : 'Manage members',
     leads: isArabic ? 'العملاء المحتملون' : 'Leads & follow-ups',
@@ -256,8 +255,8 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         isArabic={isArabic}
       />
 
-      {auth.hasPermission('member.read') && (
-        <DashboardGlobalSearch branchId={branchId} isArabic={isArabic} />
+      {(auth.hasPermission('member.read') || auth.hasPermission('checkin.record') || auth.hasPermission('hr.attendance.scan')) && (
+        <DashboardGlobalSearch branchId={branchId} isArabic={isArabic} onCheckInRecorded={() => setAttendanceRefreshKey((current) => current + 1)} />
       )}
 
       {/* DASH-QA-001: the "+" button opens the quick actions (add member today; expense and invite later). */}
@@ -278,13 +277,13 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         <section aria-label={t.customize} className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-extrabold">{t.customize}</h2>
-            <button className="text-sm font-bold text-slate-500" onClick={() => { setWidgetOrder([...WIDGET_IDS]); setVisibleWidgets({ reception: true, attendance: true, summary: true, quick: true }); }} type="button">{t.reset}</button>
+            <button className="text-sm font-bold text-slate-500" onClick={() => { setWidgetOrder([...WIDGET_IDS]); setVisibleWidgets({ attendance: true, summary: true, quick: true }); }} type="button">{t.reset}</button>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {WIDGET_IDS.filter((id) => (id !== 'reception' && id !== 'attendance') || canCheckIn).map((id) => (
+            {WIDGET_IDS.filter((id) => id !== 'attendance' || canReadAttendance).map((id) => (
               <label className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={id}>
                 <input checked={visibleWidgets[id]} onChange={(event) => setVisibleWidgets((current) => ({ ...current, [id]: event.target.checked }))} type="checkbox" />
-                {id === 'reception' ? t.reception : id === 'attendance' ? t.attendance : id === 'summary' ? t.today : t.quick}
+                {id === 'attendance' ? t.attendance : id === 'summary' ? t.today : t.quick}
               </label>
             ))}
           </div>
@@ -308,17 +307,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         </section>
       )}
 
-      {canCheckIn && visibleWidgets.reception && (
-        <section {...widgetDropProps('reception')} className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5" id="dashboard-reception" style={{ order: widgetOrder.indexOf('reception') }}>
-          <div className="mb-3 flex items-center justify-between gap-3 px-2">
-            <h2 className="font-extrabold">{t.reception}</h2>
-
-          </div>
-          <ReceptionPage key={`registration-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="registration" onCheckInRecorded={() => setAttendanceRefreshKey((current) => current + 1)} />
-        </section>
-      )}
-
-      {canCheckIn && visibleWidgets.attendance && (
+      {canReadAttendance && visibleWidgets.attendance && (
         <section {...widgetDropProps('attendance')} className="scroll-mt-24" id="dashboard-attendance" style={{ order: widgetOrder.indexOf('attendance') }}>
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="text-lg font-extrabold text-slate-950">{t.attendance}</h2>
@@ -364,7 +353,18 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
           {visibleActions.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {visibleActions.map((action, index) => {
               const Icon = action.icon;
-              return <BlurFade active={effectOn('blurFade')} className="h-full" delay={index * 0.04} key={action.id}><button data-section={action.id} className="group flex h-full min-h-28 w-full items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-start transition hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" onClick={() => onNavigate(action.id)} type="button"><span className="dashboard-action-icon grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Icon className="h-6 w-6" aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block font-bold text-slate-900">{action.label}</span><span className="mt-1 block text-sm leading-6 text-slate-500">{action.description}</span></span><ArrowLeft className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:-translate-x-1 rtl:rotate-0 ltr:rotate-180" aria-hidden="true" /></button></BlurFade>;
+              return (
+                <BlurFade active={effectOn('blurFade')} className="h-full" delay={index * 0.04} key={action.id}>
+                  <DashboardActionCard
+                    description={action.description}
+                    icon={<Icon aria-hidden="true" className="h-6 w-6" />}
+                    onClick={() => onNavigate(action.id)}
+                    section={action.id}
+                    showArrow={false}
+                    title={action.label}
+                  />
+                </BlurFade>
+              );
             })}
           </div> : <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{isArabic ? 'لا توجد إجراءات متاحة لحسابك.' : 'No actions are available for your account.'}</p>}
         </section>

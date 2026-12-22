@@ -20,22 +20,11 @@ describe('FinancialMonthEndFinalizationService', () => {
     };
     const prisma = { financialPeriodSettings: { findMany: jest.fn().mockResolvedValue([{ branch }]) }, $transaction: jest.fn((fn: (client: unknown) => unknown) => fn(tx)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const calendarHistory = {
-      expectedOperatingDates: jest.fn().mockImplementation((_tx: unknown, _branchId: string, startsOn: Date, endsOn: Date): Promise<string[] | null> => {
-        const count = Math.round((endsOn.getTime() - startsOn.getTime()) / 86_400_000) + 1;
-        return Promise.resolve(Array.from({ length: count }, (_, index) =>
-          new Date(startsOn.getTime() + index * 86_400_000).toISOString().slice(0, 10),
-        ));
-      }),
-    };
-    return {
-      service: new FinancialMonthEndFinalizationService(prisma as never, audit as never, calendarHistory as never),
-      tx, prisma, audit, calendarHistory,
-    };
+    return { service: new FinancialMonthEndFinalizationService(prisma as never, audit as never), tx, prisma, audit };
   }
 
 
-  it('reports every historically expected operating date as financially expected', async () => {
+  it('reports every calendar date as financially expected, independent of operating hours', async () => {
     const { service } = setup();
     const result = await service.inspectMonth(staff, 'branch-1', 2026, 1);
     expect(result.eligible).toBe(false);
@@ -49,41 +38,6 @@ describe('FinancialMonthEndFinalizationService', () => {
     const result = await service.inspectMonth(staff, 'branch-1', 2028, 2);
     expect(result.expectedFinancialDateCount).toBe(29);
     expect(result.missingExpectedDates).toContain('2028-02-29');
-  });
-
-  it('blocks inspection when historical operating-calendar coverage is incomplete', async () => {
-    const { service, calendarHistory } = setup();
-    calendarHistory.expectedOperatingDates.mockResolvedValue(null);
-    const result = await service.inspectMonth(staff, 'branch-1', 2026, 1);
-    expect(result.eligible).toBe(false);
-    expect(result.expectedFinancialDateCount).toBeNull();
-    expect(result.reasons).toContain('OPERATING_CALENDAR_COVERAGE_INCOMPLETE');
-  });
-
-  it('does not require daily periods on weekly closed days or recorded closure dates', async () => {
-    const { service, tx, calendarHistory, audit } = setup();
-    const operatingDates = ['2026-01-01', '2026-01-02'];
-    calendarHistory.expectedOperatingDates.mockResolvedValue(operatingDates);
-    tx.financialPeriod.findMany.mockResolvedValue(operatingDates.map((date, index) => ({
-      id: `operating-${index}`,
-      startsOn: new Date(`${date}T00:00:00.000Z`),
-      endsOn: new Date(`${date}T00:00:00.000Z`),
-      status: 'CLOSED',
-      isAutomated: true,
-    })));
-
-    const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
-
-    expect(result).toEqual({ branches: 1, finalized: 1, blocked: 0 });
-    expect(calendarHistory.expectedOperatingDates).toHaveBeenCalledWith(
-      tx, 'branch-1', new Date('2026-01-01T00:00:00.000Z'), new Date('2026-01-31T00:00:00.000Z'),
-    );
-    expect(tx.financialMonthEndFinalization.create).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ branchId: 'branch-1', year: 2026, month: 1, status: 'CLOSED' }),
-    }));
-    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ expectedFinancialDates: 2 }),
-    }), tx);
   });
 
   it('blocks month-end proof until the independent monthly period is closed', async () => {
@@ -182,7 +136,7 @@ describe('FinancialMonthEndFinalizationService', () => {
     expect(audit.record).not.toHaveBeenCalled();
   });
 
-  it('finalizes only when every expected operating date has one closed automated daily period', async () => {
+  it('finalizes only when all 31 calendar dates have one closed automated daily period', async () => {
     const { service, tx, audit } = setup();
     tx.financialPeriod.findMany.mockResolvedValue(Array.from({ length: 31 }, (_, index) => {
       const day = String(index + 1).padStart(2, '0');

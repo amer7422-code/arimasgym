@@ -119,15 +119,15 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       });
       await request(app.getHttpServer())
         .put(`/finance/periods/settings/${effectiveBranchId}`).set('Authorization', `Bearer ${ownerToken}`)
-        .send({ mode: 'AUTO_DAILY', effectiveFrom: '2026-12-21' }).expect(200);
+        .send({ mode: 'AUTO_DAILY', effectiveFrom: '2026-12-23' }).expect(200);
       // The mutable current schedule now says Sunday, but this change is effective tomorrow.
       await request(app.getHttpServer())
         .put(`/branches/${effectiveBranchId}/hours`).set('Authorization', `Bearer ${ownerToken}`)
         .send({ intervals: [{ weekday: 0, opens: '10:00', closes: '18:00' }] }).expect(200);
-      const result = await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
+      const result = await automation.runOnce(new Date('2026-12-23T10:00:00.000Z'));
       expect(result.opened).toBe(1);
       const period = await prisma.financialPeriod.findFirstOrThrow({ where: { branchId: effectiveBranchId } });
-      expect(period.startsOn.toISOString().slice(0, 10)).toBe('2026-12-21');
+      expect(period.startsOn.toISOString().slice(0, 10)).toBe('2026-12-23');
       expect(period.isAutomated).toBe(true);
     } finally {
       await prisma.financialPeriodSettings.update({ where: { branchId: effectiveBranchId }, data: { mode: 'DISABLED' } });

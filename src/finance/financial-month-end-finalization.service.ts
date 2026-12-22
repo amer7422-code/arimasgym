@@ -4,7 +4,6 @@ import { AuditService } from '../audit/audit.service';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
-import { addDays, fromDbDate } from '../common/dates';
 import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 
 /** Separate month-end control record; it never creates or overlaps operational posting periods. */

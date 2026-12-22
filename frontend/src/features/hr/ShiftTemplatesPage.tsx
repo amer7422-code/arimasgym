@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Archive, ArchiveRestore, CalendarRange, Clock, Copy, LoaderCircle, Moon, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import { apiRequest } from '../../api/client';
@@ -78,11 +80,11 @@ export default function ShiftTemplatesPage({ isArabic, onOpenPlanner }: Props) {
     });
   }
 
-  function remove(t: ShiftTemplate) {
+  async function remove(t: ShiftTemplate) {
     const warning = t.assignedCount > 0
       ? pick(`حذف «${t.name}»؟ ${t.assignedCount} موظف لديهم هذه الوردية مخططة؛ تبقى أيامهم المخططة كما هي.`, `Delete "${t.name}"? ${t.assignedCount} people have it planned; their planned days stay as they are.`)
       : pick(`حذف «${t.name}» نهائياً؟`, `Delete "${t.name}" for good?`);
-    if (!window.confirm(warning)) return;
+    if (!(await askConfirm(warning, 'danger'))) return;
     void run(async () => {
       await apiRequest(`/hr/shift-templates/${t.id}`, { method: 'DELETE' });
       return pick('حُذفت الوردية.', 'Shift deleted.');
@@ -152,12 +154,12 @@ export default function ShiftTemplatesPage({ isArabic, onOpenPlanner }: Props) {
                 <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: t.color }} />
                 <h3 className="font-extrabold">{t.name}</h3>
               </div>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${t.archived ? 'bg-slate-100 text-slate-500' : 'bg-emerald-100 text-emerald-700'}`}>{t.archived ? pick('موقوفة', 'Disabled') : pick('مفعّلة', 'Active')}</span>
+              <StatusBadge tone={t.archived ? 'neutral' : 'success'}>{t.archived ? pick('موقوفة', 'Disabled') : pick('مفعّلة', 'Active')}</StatusBadge>
             </div>
             <p className="flex items-center gap-2 text-sm font-semibold" dir="ltr"><Clock className="h-4 w-4 text-slate-400" />{minuteToClock(t.startMinute)} – {minuteToClock(t.endMinute)}{t.overnight && <Moon className="h-4 w-4 text-indigo-500" aria-label={pick('ليلية', 'Night')} />}</p>
             <div className="flex flex-wrap gap-2 text-xs">
               <span className="rounded-full bg-slate-100 px-2 py-0.5">{durationText(t.shiftMinutes, isArabic)}{t.breakMinutes > 0 ? pick(` · استراحة ${t.breakMinutes} د`, ` · ${t.breakMinutes}m break`) : ''}</span>
-              <span className={`rounded-full px-2 py-0.5 ${t.kind === 'FLEXIBLE' ? 'bg-sky-100 text-sky-800' : 'bg-violet-100 text-violet-800'}`}>{t.kind === 'FLEXIBLE' ? pick('مرنة', 'Flexible') : pick('صارمة', 'Strict')}</span>
+              <StatusBadge tone={t.kind === 'FLEXIBLE' ? 'info' : 'neutral'}>{t.kind === 'FLEXIBLE' ? pick('مرنة', 'Flexible') : pick('صارمة', 'Strict')}</StatusBadge>
               {t.overtimeAllowed && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">{pick('عمل إضافي', 'Overtime')}</span>}
             </div>
             {t.weekdays.length > 0 && <div className="flex flex-wrap gap-1 text-xs">{orderedWeekdays(weekStartsOn).filter((d) => t.weekdays.includes(d)).map((d) => <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-indigo-700" key={d}>{weekdayName(d, isArabic)}</span>)}</div>}

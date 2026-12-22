@@ -32,12 +32,12 @@ This is an implementation-derived operational API contract. Typed response schem
 | Plans and subscriptions | `PlanResponse[]`, `PlanResponse`, `PlanTypeResponse[]`, `PlanTypeResponse`, `PlanStatsResponse`, `SubscriptionResponse`, `SubscriptionSaleResponse`, `SubscriptionCancelResponse`, `SubscriptionRegisterResponse` |
 | Attendance | `CheckInResponse`, `CheckInPageResponse` |
 | Finance and invoices | cash-session, payment, allocation, invoice list/detail, credit-note and refund response schemas |
-| Reports | summary, expiring, debtors and trial-balance response schemas |
+| Reports | summary, monthly financial statistics with permission-scoped seller breakdown, expiring, debtors and trial-balance response schemas |
 | Audit, imports and operations | `AuditLogPageResponse`, `ImportMembersResponse`, dead-letter summary and replay result, `WorkerHeartbeatListResponse` |
 
 `MemberDetailResponse.subscriptions[]` includes the subscription's own `currency` captured at sale time. Consumers must not infer subscription currency from the member's current home branch.
 
-The checked-in OpenAPI inventory currently contains **77 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
+The checked-in OpenAPI inventory currently contains **78 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
 ## 2. Route inventory
 
@@ -170,6 +170,7 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/attendance/analytics/branches` | staff | attendance.analytics.all_branches (ORG) | required from/to; organization-level comparison | 200 |
 | `GET` | `/attendance/analytics/export` | staff | attendance.analytics.read + attendance.report.export | required branchId/from/to/format (CSV/EXCEL/PDF); branch scope | 200 |
 | `GET` | `/reports/summary` | staff | report.view | — | 200 |
+| `GET` | `/reports/monthly` | staff | report.view | required month (YYYY-MM), optional branchId and salesView; subscription sales are omitted unless report.sales.own or report.sales.all is granted in the branch, and are grouped by seller when visible | 200 |
 | `GET` | `/reports/expiring` | staff | report.view | — | 200 |
 | `GET` | `/reports/debtors` | staff | report.view | — | 200 |
 | `GET` | `/reports/trial-balance` | staff | report.view | — | 200 |

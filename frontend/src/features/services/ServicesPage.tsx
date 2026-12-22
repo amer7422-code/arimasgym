@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Search, Tags, Users } from 'lucide-react';
+import { Pencil, Plus, Tags, Users } from 'lucide-react';
+import { SearchField } from '../../shared/ui/SearchField';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
@@ -97,11 +98,7 @@ export default function ServicesPage({ isArabic, layout }: Props) {
       {tab === 'services' ? (
         <Panel>
           <div className="flex flex-wrap items-end gap-3">
-            <label className="grid min-w-48 flex-1 gap-1 text-sm font-bold text-slate-700">{pick('بحث', 'Search')}
-              <span className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input className="form-control ps-9" onChange={(e) => setSearch(e.target.value)} placeholder={pick('اسم الخدمة', 'Service name')} value={search} />
-              </span>
-            </label>
+            <SearchField className="min-w-48 flex-1" clearLabel={pick('مسح البحث', 'Clear search')} label={pick('بحث', 'Search')} onChange={setSearch} placeholder={pick('اسم الخدمة', 'Service name')} showLabel value={search} />
             <label className="grid gap-1 text-sm font-bold text-slate-700">{pick('الحالة', 'Status')}
               <select className="form-control" onChange={(e) => setStatus(e.target.value as Status)} value={status}>
                 <option value="active">{pick('نشطة', 'Active')}</option>

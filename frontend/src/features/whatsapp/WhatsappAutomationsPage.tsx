@@ -1,3 +1,4 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useState } from 'react';
 import { LoaderCircle, Zap } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
@@ -144,9 +145,9 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
               <div className="flex flex-wrap items-center gap-3">
                 <Zap aria-hidden="true" className="h-5 w-5 text-emerald-700" />
                 <h2 className="text-lg font-extrabold text-slate-900">{t.triggers[item.trigger] ?? item.trigger}</h2>
-                <span className={`rounded-full px-3 py-1 text-xs font-bold ${item.enabled ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
+                <StatusBadge tone={item.enabled ? 'success' : 'neutral'}>
                   {item.enabled ? t.on : t.off}
-                </span>
+                </StatusBadge>
                 {item.enabled && item.enabledAt && (
                   <span className="text-xs text-slate-500">{t.since} {formatDate(item.enabledAt, locale, { dateStyle: 'medium', timeStyle: 'short' })}</span>
                 )}

@@ -16,7 +16,7 @@ type AccentModeSelectorProps = {
 const OPTIONS: { mode: AccentMode; ar: string; en: string }[] = [
   { mode: 'current', ar: 'النمط الحالي', en: 'Current style' },
   { mode: 'functional', ar: 'الألوان الوظيفية الهادئة', en: 'Functional accent colors' },
-  { mode: 'liquid', ar: 'الزجاج السائل', en: 'Liquid glass' },
+  { mode: 'liquid', ar: 'الزجاج السائل (الافتراضي)', en: 'Liquid glass (default)' },
   { mode: 'club', ar: 'هوية النادي', en: 'Club identity' },
 ];
 

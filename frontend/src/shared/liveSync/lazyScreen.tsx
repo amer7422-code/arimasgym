@@ -1,5 +1,5 @@
 import { lazy, useEffect, type ComponentType } from 'react';
-import { CloudOff } from 'lucide-react';
+import { CloudOff } from '../ui/solidGlyphs';
 import { getSyncSnapshot, subscribeSync } from './syncStore';
 
 // LIVE-SYNC-01: screens whose code loads on first use (React.lazy) without a dead end offline.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { BellRing } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 
 // NOTIF-RBAC-01: one employee's exceptions to the Roles group "الإشعارات والتنبيهات". Each alert kind follows the

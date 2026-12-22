@@ -1,4 +1,4 @@
-import { CloudOff } from 'lucide-react';
+import { CloudOff } from '../ui/solidGlyphs';
 import { useLiveSync } from './liveSyncPreference';
 import { useSyncSnapshot } from './syncStore';
 

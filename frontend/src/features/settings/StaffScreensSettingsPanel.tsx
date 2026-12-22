@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { SettingToggleRow } from '../../shared/ui/SettingToggleRow';
-import { LoaderCircle, Save } from 'lucide-react';
-import { AlertCircle, CheckCircle2 } from '../../shared/ui/solidGlyphs';
+import { LoaderCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { FILE_TAB_SETTINGS, REPORT_SETTINGS, type StaffScreenSettings } from '../hr/staffScreensShared';
 

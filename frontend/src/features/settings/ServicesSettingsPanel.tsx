@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
-import { LoaderCircle, Save } from 'lucide-react';
-import { AlertCircle, CheckCircle2 } from '../../shared/ui/solidGlyphs';
+import { LoaderCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import {
   BUTTON_LABELS, errorText, FIELD_LABELS, FIELD_MODES, fetchServiceSettings, layoutOf, MODE_LABELS, RULE_LABELS,

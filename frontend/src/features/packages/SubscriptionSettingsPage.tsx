@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { LoaderCircle, Plus, Save, X } from 'lucide-react';
-import { AlertCircle, CheckCircle2 } from '../../shared/ui/solidGlyphs';
+import { LoaderCircle, Plus, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { packagesApi, type PackageType } from './packagesApi';
 

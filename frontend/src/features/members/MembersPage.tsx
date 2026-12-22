@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeftRight, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, Search, X } from 'lucide-react';
-import { AlertCircle, UserRound } from '../../shared/ui/solidGlyphs';
+import { ArrowLeftRight, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
+import { AlertCircle, UserRound, Search } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';

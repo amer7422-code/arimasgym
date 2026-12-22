@@ -1,6 +1,6 @@
 import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
-import { PanelsTopLeft, RotateCcw, Type, Wand2 } from 'lucide-react';
-import { ImagePlus, Lock, Sparkles, Palette } from '../../shared/ui/solidGlyphs';
+import { PanelsTopLeft, RotateCcw } from 'lucide-react';
+import { ImagePlus, Lock, Sparkles, Palette, Type, Wand2 } from '../../shared/ui/solidGlyphs';
 import AccentModeSelector from '../../shared/AccentModeSelector';
 import SidebarAppearanceSelector from '../../shared/SidebarAppearanceSelector';
 import VisualEffectsSettings from '../../shared/VisualEffectsSettings';

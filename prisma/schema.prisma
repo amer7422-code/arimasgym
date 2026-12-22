@@ -816,6 +816,17 @@ model StaffScreenSettings {
   @@map("staff_screen_settings")
 }
 
+// UI-KIT-02: which fields, buttons and table columns each screen shows, and which fields must be filled. One row
+// per screen; the code holds each screen's items and defaults, so a missing row or key is today's screen.
+model ScreenLayout {
+  screenKey   String   @id @map("screen_key") @db.VarChar(64)
+  layout      Json     @default("{}")
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("screen_layouts")
+}
+
 // One month of one paying branch, in that branch's currency.
 model PayrollPeriod {
   id             String              @id @default(uuid()) @db.Uuid

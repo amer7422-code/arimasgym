@@ -36982,6 +36982,157 @@
           }
         }
       }
+    },
+    "/screen-layouts": {
+      "get": {
+        "operationId": "listScreenLayouts",
+        "summary": "Which fields, buttons and table columns each screen shows, and which fields are required (any staff account)",
+        "tags": [
+          "Organization"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScreenLayoutResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a staff account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/screen-layouts/{screen}": {
+      "put": {
+        "operationId": "updateScreenLayout",
+        "summary": "Change one screen's layout; needs that screen's settings permission organization-wide (checked by the service)",
+        "tags": [
+          "Organization"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "screen",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "leads"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateScreenLayoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreenLayoutResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown item or a mode the item does not allow (each problem listed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing the screen's settings permission at organization level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown screen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -53998,6 +54149,96 @@
             "minLength": 2,
             "maxLength": 500,
             "pattern": "\\S"
+          }
+        }
+      },
+      "UpdateScreenLayoutDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "description": "Partial change; every key and mode is checked against the screen",
+        "properties": {
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "HIDDEN",
+                "OPTIONAL",
+                "REQUIRED"
+              ]
+            }
+          },
+          "buttons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "SHOWN",
+                "HIDDEN"
+              ]
+            }
+          },
+          "columns": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "SHOWN",
+                "HIDDEN"
+              ]
+            }
+          }
+        }
+      },
+      "ScreenLayoutResponse": {
+        "type": "object",
+        "required": [
+          "screen",
+          "fields",
+          "buttons",
+          "columns",
+          "canManage"
+        ],
+        "properties": {
+          "screen": {
+            "type": "string",
+            "example": "leads"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "HIDDEN",
+                "OPTIONAL",
+                "REQUIRED"
+              ]
+            }
+          },
+          "buttons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "SHOWN",
+                "HIDDEN"
+              ]
+            }
+          },
+          "columns": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "SHOWN",
+                "HIDDEN"
+              ]
+            }
+          },
+          "canManage": {
+            "type": "boolean",
+            "description": "Whether the reader may change this screen's layout"
           }
         }
       }

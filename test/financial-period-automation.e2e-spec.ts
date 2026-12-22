@@ -428,20 +428,20 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.update({ where: { branchId: inactive.id }, data: { mode: 'DISABLED' } });
   });
 
-  it('recovers every calendar-day period across a multi-day branch closure with no operating hours', async () => {
-    const now = new Date();
-    const localDate = new Intl.DateTimeFormat('en-CA', {
+  it('recovers every calendar-day period after multi-day downtime during a branch closure with no operating hours', async () => {
+    const activationDate = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit',
-    }).format(now);
-    const activationDate = addDays(localDate, -3);
-    const [year, month] = localDate.split('-').map(Number);
+    }).format(new Date());
+    const recoveryDate = addDays(activationDate, 3);
+    const [year, month] = activationDate.split('-').map(Number);
     const closed = await prisma.branch.create({ data: { code: 'CLOSE', name: 'Closure date test', timezone: 'Africa/Khartoum' } });
-    // The branch has no opening-hours rows and is closed across every date in this recovery window.
+    // Activate on the permitted current date, then simulate three days of worker downtime.
+    // The branch has no opening-hours rows and remains closed throughout the recovery window.
     await prisma.branchClosure.create({
       data: {
         branchId: closed.id,
         startsOn: new Date(`${activationDate}T00:00:00.000Z`),
-        endsOn: new Date(`${localDate}T00:00:00.000Z`),
+        endsOn: new Date(`${recoveryDate}T00:00:00.000Z`),
         reason: 'Branch closed throughout financial-calendar recovery window',
       },
     });
@@ -450,13 +450,14 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       .send({ mode: 'AUTO_DAILY', effectiveFrom: activationDate }).expect(200);
     expect(await prisma.operatingCalendarRevision.count({ where: { branchId: closed.id } })).toBe(1);
 
-    await automation.runOnce(now);
+    // Advance only the worker's test clock; the activation API still receives today's date.
+    await automation.runOnce(new Date(`${recoveryDate}T10:00:00.000Z`));
     const periods = await prisma.financialPeriod.findMany({
       where: { branchId: closed.id }, orderBy: { startsOn: 'asc' },
     });
     expect(periods).toHaveLength(4);
     expect(periods.map(period => period.startsOn.toISOString().slice(0, 10))).toEqual([
-      activationDate, addDays(activationDate, 1), addDays(activationDate, 2), localDate,
+      activationDate, addDays(activationDate, 1), addDays(activationDate, 2), recoveryDate,
     ]);
     expect(periods.every(period => period.isAutomated)).toBe(true);
     expect(periods.slice(0, 3).every(period => period.status === 'CLOSED')).toBe(true);
@@ -465,11 +466,10 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     const activationMonth = await prisma.financialMonthPeriod.findUniqueOrThrow({
       where: { branchId_year_month: { branchId: closed.id, year, month } },
     });
-    expect(activationMonth).toMatchObject({ status: 'OPEN', year, month });
-    const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
-    const expectedMonthOpenDate = monthStart < activationDate ? activationDate : monthStart;
+    const recoveryMonth = recoveryDate.slice(0, 7);
+    expect(activationMonth.status).toBe(recoveryMonth === activationDate.slice(0, 7) ? 'OPEN' : 'CLOSED');
     expect(activationMonth.openedAt.toISOString()).toBe(
-      localMidnightUtc(expectedMonthOpenDate, 'Africa/Khartoum').toISOString(),
+      localMidnightUtc(activationDate, 'Africa/Khartoum').toISOString(),
     );
     await prisma.financialPeriodSettings.update({ where: { branchId: closed.id }, data: { mode: 'DISABLED' } });
   });

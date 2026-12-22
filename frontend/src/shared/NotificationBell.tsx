@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Banknote, Bell, BellRing, CalendarCheck, CalendarClock, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
+  Banknote, Bell, CalendarCheck, CalendarClock, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
   ClipboardList, MessageSquareWarning, Package, PhoneCall, ScrollText, Store, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, Search, type LucideIcon,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
+import { APP_ICONS } from './ui/AppIcon';
+import IconFrame from './ui/IconFrame';
 
 // The kinds this screen has words for. NOTIF-HUB-01: the server may send a kind added after this screen was built;
 // the bell then shows a plain card for it instead of breaking, until its words are added here.
@@ -520,7 +522,8 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
   const label = isArabic
     ? (unread > 0 ? `الإشعارات: ${unread} غير مقروء` : 'الإشعارات')
     : (unread > 0 ? `Notifications: ${unread} unread` : 'Notifications');
-  const BellIcon = unread > 0 ? BellRing : Bell;
+  // UI-ICONS-03: the solid bell from the icon registry; the counter beside it already says whether anything is unread.
+  const BellIcon = APP_ICONS.notifications.icon;
   const More = isArabic ? ChevronLeft : ChevronRight;
 
   // Nothing to show until the server says this reader receives some kind of alert.
@@ -543,7 +546,7 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
         type="button"
       >
         <BellIcon className="h-5 w-5" aria-hidden="true" />
-        {unread > 0 && <span aria-hidden="true" className="notification-badge">{badge}</span>}
+        {unread > 0 && <span aria-hidden="true" className="notification-badge tabular-nums">{badge}</span>}
       </button>
 
       {open && createPortal(
@@ -557,7 +560,7 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
           style={panelStyle(placement, expanded)}
         >
           <div className="notification-head flex items-center gap-3 px-4 py-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center"><Bell className="h-5 w-5" aria-hidden="true" /></span>
+            <IconFrame name="notifications" size="md" />
             <div className="min-w-0 flex-1">
               <p className="text-lg font-extrabold">{isArabic ? 'الإشعارات' : 'Notifications'}</p>
               <p className="text-sm text-slate-500"><span className="notification-unread-count font-extrabold">{unread}</span> {isArabic ? 'غير مقروء' : 'unread'}</p>

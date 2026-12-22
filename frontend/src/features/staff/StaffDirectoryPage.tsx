@@ -1,8 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { BarChart3, Dumbbell, LoaderCircle, Pencil, Plus, UserCheck, UserX } from 'lucide-react';
-import { AlertCircle, UserPlus, Users } from '../../shared/ui/solidGlyphs';
+import { Dumbbell, LoaderCircle, Pencil, Plus, UserX } from 'lucide-react';
+import { AlertCircle, UserPlus, Users, BarChart3, UserCheck } from '../../shared/ui/solidGlyphs';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CalendarClock, Download, HeartPulse, LoaderCircle, Plus, Printer, QrCode, RotateCcw, X } from 'lucide-react';
-import { CheckCircle2 } from '../../shared/ui/solidGlyphs';
+import { Download, HeartPulse, LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
+import { CheckCircle2, CalendarClock, Printer, QrCode } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatDate, formatTime } from '../../shared/formatters';
 import { CHANNELS, extrasText, GOALS, LEVELS, TIMES } from './EnrollmentExtras';

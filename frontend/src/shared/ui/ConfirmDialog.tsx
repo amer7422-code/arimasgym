@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, HelpCircle } from 'lucide-react';
+import { HelpCircle } from 'lucide-react';
+import { AlertTriangle } from './solidGlyphs';
 import { Button } from './Controls';
 
 // UI-KIT-01: the app's own "are you sure?" window, in place of the browser's grey confirm box. Any screen asks

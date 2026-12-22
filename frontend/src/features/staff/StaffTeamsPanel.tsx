@@ -1,7 +1,7 @@
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useState, type FormEvent } from 'react';
-import { Archive, Plus } from 'lucide-react';
-import { Users } from '../../shared/ui/solidGlyphs';
+import { Plus } from 'lucide-react';
+import { Users, Archive } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import type { Classification } from './staffMeta';
 

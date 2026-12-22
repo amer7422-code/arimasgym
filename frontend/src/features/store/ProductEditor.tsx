@@ -1,6 +1,7 @@
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Barcode as BarcodeIcon, ImagePlus, LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Barcode as BarcodeIcon, LoaderCircle, Plus, Trash2 } from 'lucide-react';
+import { ImagePlus, Sparkles } from '../../shared/ui/solidGlyphs';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { InlineAlert } from '../../shared/ui/Primitives';

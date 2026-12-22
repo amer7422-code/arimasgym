@@ -92,5 +92,8 @@ are calm grey and drawings take the text colour.
    `solidGlyphs.tsx`, and the main section tiles (home, members, add member, cash, payroll, roles, bookings, shift
    planner, products, orders, invite a friend, branches, WhatsApp numbers, subscriptions) use them too. Controls and
    rarer drawings stay lucide outlines, drawn a little bolder.
+2g. UI-ICONS-10 (22 Dec 2026): 22 more solid drawings (48 in all) and 4 earlier ones under more lucide names; 43
+   files import them from `solidGlyphs.tsx`, and the follow-ups, plans, invoices, my attendance and WhatsApp
+   messages tiles use them. All icon colours are a little more vivid (see the rules document).
 3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

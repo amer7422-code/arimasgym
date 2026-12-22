@@ -32,17 +32,17 @@ one colour, as before.
 
 | Job | Colour | Examples |
 |---|---|---|
-| Danger, errors, delete | `#d83a31` | circle-alert, triangle-alert, trash-2, ban, user-x |
+| Danger, errors, delete | `#e31f1e` | circle-alert, triangle-alert, trash-2, ban, user-x |
 | Alerts and waiting | `#b97400` | bell, bell-ring, hourglass, pause |
-| Done, approved, growth | `#0f9460` | check, circle-check, badge-check, activity, chart-column |
-| Money and sales | `#0d8a7d` | banknote, wallet, credit-card, receipt, shopping-cart |
-| Information and ideas | `#0f86bd` | info, lightbulb, sparkles, qr-code, snowflake |
-| Rewards and highlights | `#d65d0d` | star, crown, gift, ticket, zap |
-| Records and lists | `#6a4fe0` | clipboard-list, file-text, scroll-text, tags, package |
-| People | `#1f8a7a` | users, user-plus, handshake, id-card |
-| Time and dates | `#3f72c4` | calendar-*, clock, timer, repeat |
-| Messages | `#c0457a` | message-*, phone, send, smartphone |
-| Security | `#546a87` | lock, key-round, shield-check |
+| Done, approved, growth | `#089460` | check, circle-check, badge-check, activity, chart-column |
+| Money and sales | `#088a7d` | banknote, wallet, credit-card, receipt, shopping-cart |
+| Information and ideas | `#0386be` | info, lightbulb, sparkles, qr-code, snowflake |
+| Rewards and highlights | `#d75c02` | star, crown, gift, ticket, zap |
+| Records and lists | `#6b44f0` | clipboard-list, file-text, scroll-text, tags, package |
+| People | `#098b7a` | users, user-plus, handshake, id-card |
+| Time and dates | `#3570d0` | calendar-*, clock, timer, repeat |
+| Messages | `#c9377a` | message-*, phone, send, smartphone |
+| Security | `#516a8b` | lock, key-round, shield-check |
 
 A drawing not in this table keeps the text colour around it (chevrons, arrows, plus, pencil, search and the like).
 To give a new drawing a job colour, add its lucide name to the matching rule in `appIcon.css`.
@@ -65,7 +65,15 @@ sit on a white squircle with a light hairline, the drawing in the colour of its 
   booked date, building, package, gift, phone, dashboard). They are exported from `solidGlyphs.tsx` under the lucide
   names they replace (`AlertCircle`, `Users`, `Wallet`...), so a screen imports those names from there, never from
   `lucide-react`; a test fails if a screen goes back to the outline. Each keeps the lucide class of the outline, so
-  the job colours still apply. A solid drawing for another concept is added the same way.
+  the job colours still apply. A solid drawing for another concept is added the same way. UI-ICONS-10 (owner,
+  22 Dec, "استمر") drew 22 more (archive, calendar with clock, add date, camera, add picture, QR code, chart, shield
+  alert, grid, message, tags, printer, lock, clock, document, store, phone, key, sparkles, lightning, ID card, play)
+  and gave the warning triangle, bell, checked person and list clipboard their lucide names too.
+- Colour strength (UI-ICONS-10, owner, 22 Dec, "زد حدة اللون قليلاً"): the job colours in the table above carry
+  about 15% more colour than before at the same lightness, so their contrast on white is unchanged. The gradient
+  tiles start from a less washed light end (80% of the tile colour instead of 68%), and `--icon-vivid` (1.2 in
+  `appIcon.css`) lifts the colour of every gradient tile and white tile from its own colour, so a club's section
+  colours and future sections are lifted the same way. Browsers without relative colours keep the plain colours.
 - Settings > brand and identity has a second switch under the colour switch: "مربعات بيضاء للأيقونات الثانوية"
   (white tiles for secondary icons). It is kept per person on the device, on by default; turned off, secondary icons
   stay plain drawings in their job colour.

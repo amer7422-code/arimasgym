@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  Bell, CalendarClock, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText,
-  RefreshCw, ClipboardList, MessageSquareWarning, PhoneCall, ScrollText, Store, Timer, TimerOff, UserRoundCheck,
-  WifiOff, Search, type LucideIcon,
-} from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet } from './ui/solidGlyphs';
+import { Check, CheckCheck, ChevronLeft, ChevronRight, Crown, RefreshCw, MessageSquareWarning, PhoneCall, ScrollText, Timer, TimerOff, WifiOff, Search, type LucideIcon } from 'lucide-react';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Archive, CheckCheck, Copy, Library, LoaderCircle, Pencil, Plus, RotateCcw, X } from 'lucide-react';
+import { CheckCheck, Copy, Library, LoaderCircle, Pencil, Plus, RotateCcw, X } from 'lucide-react';
+import { Archive } from '../../shared/ui/solidGlyphs';
 import { SearchField } from '../../shared/ui/SearchField';
 import { ApiError, apiRequest } from '../../api/client';
 import { EmptyState, InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';

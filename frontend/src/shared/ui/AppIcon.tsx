@@ -1,16 +1,7 @@
 import type { CSSProperties } from 'react';
-import {
-  Activity, BadgeCheck, CalendarClock, CalendarPlus, CalendarRange, ConciergeBell, Dumbbell, FileText, FileUp,
-  FolderTree, Handshake, Hourglass, IdCard, LayoutGrid, LayoutPanelTop, Library, MessageSquareText, Palette,
-  PanelsTopLeft, PlugZap, PlusCircle, QrCode, RefreshCw, Repeat, ScrollText, Settings, Shapes, ShoppingCart,
-  SlidersHorizontal, Tags, UserCheck, UserRoundCheck, UserRoundPlus, type LucideIcon,
-} from 'lucide-react';
+import { Activity, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Handshake, Hourglass, LayoutPanelTop, Library, Palette, PanelsTopLeft, PlugZap, PlusCircle, RefreshCw, Repeat, ScrollText, Settings, Shapes, ShoppingCart, SlidersHorizontal, UserRoundPlus, type LucideIcon } from 'lucide-react';
 import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
-import {
-  SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote,
-  Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, ReceiptText, ShieldCheck,
-  Smartphone, UserPlus, Users, Wallet,
-} from './solidGlyphs';
+import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck } from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the
@@ -191,17 +182,17 @@ export type IconRole =
   | 'danger' | 'warning' | 'success' | 'money' | 'info' | 'star' | 'records' | 'people' | 'time' | 'message' | 'security' | 'neutral';
 
 export const SECONDARY_GLYPH_MAP: Readonly<Record<IconRole, string>> = {
-  danger: '#d83a31',
+  danger: '#e31f1e',
   warning: '#b97400',
-  success: '#0f9460',
-  money: '#0d8a7d',
-  info: '#0f86bd',
-  star: '#d65d0d',
-  records: '#6a4fe0',
-  people: '#1f8a7a',
-  time: '#3f72c4',
-  message: '#c0457a',
-  security: '#546a87',
+  success: '#089460',
+  money: '#088a7d',
+  info: '#0386be',
+  star: '#d75c02',
+  records: '#6b44f0',
+  people: '#098b7a',
+  time: '#3570d0',
+  message: '#c9377a',
+  security: '#516a8b',
   neutral: '#475569',
 };
 

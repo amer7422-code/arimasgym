@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { BarChart3, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { BarChart3 } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { Panel } from '../../shared/ui/Primitives';
 import { errorText, localToday, query, STATUS_LABELS, type BookingStatus } from './servicesShared';

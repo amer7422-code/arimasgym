@@ -219,7 +219,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
       {mode !== 'activity' && (
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
         <div className="mb-5 flex items-center gap-3">
-          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-slate-100 text-slate-700"><ScanLine className="h-5 w-5" aria-hidden="true" /></div>
+          <div aria-hidden="true" className="app-icon-tile grid h-11 w-11 place-items-center rounded-2xl bg-slate-100 text-slate-700"><ScanLine className="h-5 w-5" aria-hidden="true" /></div>
           <div>
             <h2 className="font-extrabold text-slate-900">{isArabic ? 'تسجيل حضور عضو' : 'Register member check-in'}</h2>
             <p className="mt-1 text-xs text-slate-500">{text.serverNotice}</p>

@@ -75,5 +75,7 @@ are calm grey and drawings take the text colour.
      and only in the liquid glass colour style. No size, spacing or layout changes; no new setting or database change.
 2b. UI-ICONS-05 (22 Dec 2026): the leads screen's "add a lead" card header takes the white tile, now that the screen
    layout work (#287) on that file has merged. The reception screen follows once #258 is settled.
+2c. UI-ICONS-06 (22 Dec 2026): the reception screen's check-in card header takes the white tile (one line, outside the
+   lines #258 changes). The status dots in the check-in history are row icons and keep their colours.
 3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

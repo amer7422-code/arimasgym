@@ -3,6 +3,7 @@ import { Logger, type INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module';
 import { FinancialPeriodAutomationService } from './financial-period-automation.service';
+import { FinancialMonthEndFinalizationService } from './financial-month-end-finalization.service';
 
 const logger = new Logger('FinancialPeriodWorker');
 
@@ -38,11 +39,13 @@ export async function runFinancialPeriodWorker(): Promise<void> {
   try {
     app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn', 'log'] });
     const automation = app.get(FinancialPeriodAutomationService);
+    const monthEnd = app.get(FinancialMonthEndFinalizationService);
     logger.log(`Financial period worker started; poll interval ${interval}ms`);
     while (!stopping) {
       try {
         const result = await automation.runOnce();
-        if (result.opened || result.closed) logger.log(`Period reconciliation: ${JSON.stringify(result)}`);
+        const finalized = await monthEnd.runOnce();
+        if (result.opened || result.closed || finalized.finalized) logger.log(`Finance period reconciliation: ${JSON.stringify({ daily: result, monthEnd: finalized })}`);
       } catch (error) {
         logger.error('Financial period reconciliation failed; will retry next cycle', error instanceof Error ? error.stack : String(error));
       }

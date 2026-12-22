@@ -13,6 +13,7 @@ import { FinanceService } from './finance/finance.service';
 import { FinancialPeriodsController } from './finance/financial-period.controller';
 import { FinancialPeriodService } from './finance/financial-period.service';
 import { FinancialPeriodAutomationService } from './finance/financial-period-automation.service';
+import { FinancialMonthEndFinalizationService } from './finance/financial-month-end-finalization.service';
 import { ManualJournalsController } from './finance/manual-journal.controller';
 import { ManualJournalService } from './finance/manual-journal.service';
 import { InvoicesController, PaymentAllocationsController } from './finance/invoices.controller';
@@ -47,8 +48,8 @@ import { MembershipPolicyCapabilitiesService } from './membership-policies/membe
 
 @Module({
   controllers: [CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, FinancialPeriodsController, ManualJournalsController],
-  providers: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService, FinancialPeriodAutomationService, ManualJournalService],
-  exports: [LedgerService, InvoicesService, FinanceService, FinancialPeriodAutomationService],
+  providers: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService, FinancialPeriodAutomationService, FinancialMonthEndFinalizationService, ManualJournalService],
+  exports: [LedgerService, InvoicesService, FinanceService, FinancialPeriodAutomationService, FinancialMonthEndFinalizationService],
 })
 export class FinanceModule {}
 

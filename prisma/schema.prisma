@@ -273,6 +273,25 @@ model FinancialPeriod {
   @@map("financial_periods")
 }
 
+model FinancialMonthEndFinalization {
+  id        String   @id @default(uuid()) @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  year      Int      @db.SmallInt
+  month     Int      @db.SmallInt
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+  status    String   @default("CLOSED") @db.VarChar(20)
+  source    String   @default("AUTO_MONTH_END_WORKER") @db.VarChar(40)
+  closedAt  DateTime @default(now()) @map("closed_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, year, month], map: "financial_month_end_branch_year_month_key")
+  @@index([branchId, startsOn], map: "financial_month_end_branch_starts_idx")
+  @@map("financial_month_end_finalizations")
+}
+
 model FinancialPeriodSettings {
   branchId   String             @id @map("branch_id") @db.Uuid
   mode       FinancialPeriodMode @default(MANUAL)
@@ -354,6 +373,7 @@ model Branch {
   journalEntries                     JournalEntry[]
   financialPeriods                   FinancialPeriod[]
   financialPeriodSettings             FinancialPeriodSettings?
+  monthEndFinalizations                FinancialMonthEndFinalization[]
   manualJournalDrafts                ManualJournalDraft[]
   counters                           BranchCounter[]
   invoices                           Invoice[]

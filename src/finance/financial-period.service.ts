@@ -73,6 +73,15 @@ export class FinancialPeriodService {
       const period = await tx.financialPeriod.findUniqueOrThrow({ where: { id } });
       if (!canAccessBranch(staff, period.branchId)) throw new NotFoundException('Financial period not found');
       if (period.status !== 'CLOSED') throw new ConflictException('Only a closed period can be reopened');
+      // A completed month-end marker is an immutable control boundary. Reopening a
+      // daily period inside it would silently invalidate the month-end result.
+      const finalizedMonth = await tx.financialMonthEndFinalization.findFirst({
+        where: { branchId: period.branchId, startsOn: { lte: period.endsOn }, endsOn: { gte: period.startsOn } },
+        select: { id: true, year: true, month: true },
+      });
+      if (finalizedMonth) {
+        throw new ConflictException('A period intersecting a finalized month cannot be reopened; use an approved month-end reversal workflow');
+      }
       const latest = await tx.financialPeriod.findFirst({ where: { branchId: period.branchId, status: 'CLOSED' }, orderBy: [{ startsOn: 'desc' }, { createdAt: 'desc' }], select: { id: true } });
       if (latest?.id !== id) throw new ConflictException('Only the latest closed period in this branch may be reopened');
       const updated = await tx.financialPeriod.update({ where: { id }, data: { status: 'OPEN', reopenedAt: new Date(), reopenedById: staff.userId, reopenReason: dto.reason.trim() } });

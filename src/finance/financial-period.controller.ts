@@ -3,9 +3,14 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { CreateFinancialPeriodDto, ListFinancialPeriodsDto, PeriodReasonDto, UpdateFinancialPeriodSettingsDto } from './financial-period.dto';
 import { FinancialPeriodService } from './financial-period.service';
+import { FinancialMonthEndFinalizationService } from './financial-month-end-finalization.service';
 @Controller('finance/periods')
 export class FinancialPeriodsController {
-  constructor(private readonly periods: FinancialPeriodService) {}
+  constructor(private readonly periods: FinancialPeriodService, private readonly monthEnd: FinancialMonthEndFinalizationService) {}
+
+  @Get('month-end/:branchId')
+  @RequirePermission('finance.period.read', { scope: 'branch' })
+  listMonthEnd(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string) { return this.monthEnd.list(staff, branchId); }
   @Get('settings/:branchId')
   @RequirePermission('finance.period.read', { scope: 'branch' })
   getSettings(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string) { return this.periods.getSettings(staff, branchId); }

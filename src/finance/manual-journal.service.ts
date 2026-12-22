@@ -26,6 +26,10 @@ export class ManualJournalService {
     if (!branch?.isActive) throw new NotFoundException('Branch not found');
     if (branch.currency !== dto.currency) throw new BadRequestException('Draft currency must match the branch currency');
     return this.prisma.$transaction(async tx => {
+      // Serialize draft creation with month-end's pending-journal check. Without the
+      // branch lock, a new DRAFT could be inserted immediately after the finalizer
+      // checks for pending SUBMITTED/APPROVED drafts and before it records CLOSED.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${dto.branchId}, 71031))`;
       const draft = await tx.manualJournalDraft.create({ data: {
         branchId: dto.branchId, currency: dto.currency, memo: dto.memo.trim(), createdById: staff.userId,
         lines: { create: dto.lines.map(line => ({ accountCode: line.accountCode, memberId: line.memberId ?? null, debit: new Prisma.Decimal(line.debit), credit: new Prisma.Decimal(line.credit), description: line.description?.trim() ?? null })) },
@@ -120,6 +124,12 @@ export class ManualJournalService {
 
   private async transition<T>(staff: StaffContext, id: string, action: (tx: Prisma.TransactionClient, draft: ManualJournalWithLines) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(async tx => {
+      // Use the same branch-then-draft lock order as posting. Month-end finalization
+      // holds the branch lock while checking pending journals, so submit/approve/reject
+      // must serialize with that check instead of racing it.
+      const scope = await tx.manualJournalDraft.findUnique({ where: { id }, select: { branchId: true } });
+      if (!scope || !canAccessBranch(staff, scope.branchId)) throw new NotFoundException('Manual journal draft not found');
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scope.branchId}, 71031))`;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
       const draft = await tx.manualJournalDraft.findUnique({ where: { id }, include: { lines: true } });
       if (!draft || !canAccessBranch(staff, draft.branchId)) throw new NotFoundException('Manual journal draft not found');

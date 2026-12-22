@@ -35,6 +35,14 @@ describe('ManualJournalService approval controls', () => {
     expect(tx.manualJournalDraft.update).toHaveBeenCalledTimes(1);
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'MANUAL_JOURNAL_APPROVED' }), tx);
   });
+  it('takes the branch lock before the draft lock for month-end serialization', async () => {
+    const { service, tx } = setup();
+    await service.approve({ userId: 'reviewer-1', branchScope: { kind: 'all' } } as never, 'draft-1');
+    const lockSql = tx.$executeRaw.mock.calls.map(([parts]) => parts.join(''));
+    expect(lockSql).toHaveLength(2);
+    expect(lockSql[0]).toContain('71031');
+    expect(lockSql[1]).toContain('71032');
+  });
   it('does not allow a draft to be approved before submission', async () => {
     const { service, tx } = setup();
     tx.manualJournalDraft.findUnique.mockResolvedValue({ ...draft, status: 'DRAFT' });
@@ -57,6 +65,40 @@ describe('ManualJournalService approval controls', () => {
     const { service, tx } = setup();
     await expect(service.approve({ userId: 'reviewer-1', branchScope: { kind: 'some', branchIds: ['branch-2'] } } as never, 'draft-1')).rejects.toThrow('Manual journal draft not found');
     expect(tx.manualJournalDraft.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('ManualJournalService draft creation concurrency', () => {
+  it('takes the branch lock before inserting a draft so month-end checks cannot race creation', async () => {
+    const calls: string[] = [];
+    const tx = {
+      $executeRaw: jest.fn(async (parts: TemplateStringsArray) => { calls.push(parts.join('')); return 1; }),
+      manualJournalDraft: {
+        create: jest.fn(async ({ data }: { data: unknown }) => {
+          calls.push('create');
+          return { id: 'draft-new', lines: [], ...(data as object) };
+        }),
+      },
+    };
+    const prisma = {
+      branch: { findUnique: jest.fn().mockResolvedValue({ isActive: true, currency: 'EGP' }) },
+      $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)),
+    };
+    const audit = { record: jest.fn().mockResolvedValue(undefined) };
+    const service = new ManualJournalService(prisma as never, {} as never, audit as never);
+    await service.create(
+      { userId: 'creator-1', branchScope: { kind: 'all' } } as never,
+      {
+        branchId: 'branch-1', currency: 'EGP', memo: 'Opening adjustment',
+        lines: [
+          { accountCode: '1000', debit: '100.00', credit: '0' },
+          { accountCode: '4000', debit: '0', credit: '100.00' },
+        ],
+      } as never,
+    );
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain('71031');
+    expect(calls[1]).toBe('create');
   });
 });
 

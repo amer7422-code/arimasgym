@@ -15,6 +15,7 @@ function setup(status: string = 'OPEN') {
       findFirst: jest.fn().mockResolvedValue({ id: 'period-1' }),
       update: jest.fn().mockResolvedValue({ ...period, status: 'CLOSED' }),
     },
+    financialMonthEndFinalization: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const prisma = { $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)) };
@@ -43,6 +44,18 @@ describe('FinancialPeriodService', () => {
     const { service, tx } = setup('CLOSED');
     tx.financialPeriod.findFirst.mockResolvedValue({ id: 'another-period' });
     await expect(service.reopen(staff, 'period-1', { reason: 'Correct prior close' })).rejects.toThrow('Only the latest closed period');
+    expect(tx.financialPeriod.update).not.toHaveBeenCalled();
+  });
+
+  it('does not reopen a daily period inside a finalized month', async () => {
+    const { service, tx } = setup('CLOSED');
+    tx.financialMonthEndFinalization.findFirst.mockResolvedValue({ id: 'month-end-1', year: 2026, month: 1 });
+    await expect(service.reopen(staff, 'period-1', { reason: 'Correct prior close' }))
+      .rejects.toThrow('A period intersecting a finalized month cannot be reopened');
+    expect(tx.financialMonthEndFinalization.findFirst).toHaveBeenCalledWith({
+      where: { branchId: 'branch-1', startsOn: { lte: period.endsOn }, endsOn: { gte: period.startsOn } },
+      select: { id: true, year: true, month: true },
+    });
     expect(tx.financialPeriod.update).not.toHaveBeenCalled();
   });
 });

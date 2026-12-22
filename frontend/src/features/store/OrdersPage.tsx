@@ -1,7 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { type BadgeTone } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Ban, Eye, LoaderCircle, ReceiptText, Search, ShoppingCart } from 'lucide-react';
+import { Ban, Eye, LoaderCircle, ReceiptText, ShoppingCart } from 'lucide-react';
+import { SearchField } from '../../shared/ui/SearchField';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError } from '../../api/client';
@@ -232,11 +233,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
       {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
         <>
           <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[1fr_10rem_10rem_10rem_auto]" onSubmit={applyFilters} role="search">
-            <label className="relative">
-              <span className="sr-only">{t.search}</span>
-              <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-              <input className="form-control ps-11!" onChange={(event) => setQuery(event.target.value)} placeholder={t.search} type="search" value={query} />
-            </label>
+            <SearchField clearLabel={isArabic ? 'مسح البحث' : 'Clear search'} label={t.search} onChange={setQuery} value={query} />
             <label>
               <span className="sr-only">{t.status}</span>
               <select className="form-control" onChange={(event) => setStatus(event.target.value as SaleStatus | '')} value={status}>

@@ -1,7 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, Eye, FolderTree, LoaderCircle, Package, Pencil, Plus, Search, ShoppingBag, Store } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, FolderTree, LoaderCircle, Package, Pencil, Plus, ShoppingBag, Store } from 'lucide-react';
+import { SearchField } from '../../shared/ui/SearchField';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { runOptimistic } from '../../shared/liveSync/optimistic';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
@@ -230,11 +231,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
             onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }}
             role="search"
           >
-            <label className="relative">
-              <span className="sr-only">{t.search}</span>
-              <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-              <input className="form-control ps-11!" onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" value={search} />
-            </label>
+            <SearchField clearLabel={isArabic ? 'مسح البحث' : 'Clear search'} label={t.search} onChange={setSearch} value={search} />
             <label>
               <span className="sr-only">{t.category}</span>
               <select className="form-control" onChange={(event) => setCategoryId(event.target.value)} value={categoryId}>

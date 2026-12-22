@@ -106,7 +106,8 @@ describe('FinancialMonthEndFinalizationService', () => {
   });
 
 
-  const invalidCoverageCases: Array<{ label: string; mutate: (periods: any[]) => any[] }> = [
+  type CoverageTestPeriod = { id?: string; startsOn: Date; endsOn: Date; status: string; isAutomated: boolean };
+  const invalidCoverageCases: Array<{ label: string; mutate: (periods: CoverageTestPeriod[]) => CoverageTestPeriod[] }> = [
     { label: 'a missing date', mutate: periods => periods.filter(period => period.startsOn.toISOString().slice(0, 10) !== '2026-01-12') },
     { label: 'a duplicate date', mutate: periods => [...periods, { ...periods[4], id: 'period-duplicate' }] },
     { label: 'a manual substitute', mutate: periods => periods.map(period =>

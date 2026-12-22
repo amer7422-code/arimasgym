@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, HelpCircle } from 'lucide-react';
+import { Button } from './Controls';
 
 // UI-KIT-01: the app's own "are you sure?" window, in place of the browser's grey confirm box. Any screen asks
-// with `await askConfirm({ message })` and gets true or false back. One <ConfirmHost /> in the app shell draws
+// with `await askConfirm(message, tone)` and gets true or false back. One <ConfirmHost /> in the app shell draws
 // the window; where no host is mounted (a screen tested alone), the browser's confirm box answers instead, so
-// a screen never hangs waiting for a window nobody draws.
+// a screen never hangs waiting for a window nobody draws. Buttons are the shared Button (UI-DS-02).
 
 export type ConfirmTone = 'danger' | 'default';
 
@@ -33,8 +34,7 @@ export function askConfirm(request: string | ConfirmOptions, tone: ConfirmTone =
 export function ConfirmHost({ isArabic }: { isArabic: boolean }) {
   const [queue, setQueue] = useState<Pending[]>([]);
   const current = queue[0] ?? null;
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const own: Listener = (request) => setQueue((items) => [...items, request]);
@@ -60,7 +60,8 @@ export function ConfirmHost({ isArabic }: { isArabic: boolean }) {
   useEffect(() => {
     if (!current) return undefined;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    (current.tone === 'danger' ? cancelRef : confirmRef).current?.focus();
+    const role = current.tone === 'danger' ? 'cancel' : 'confirm';
+    dialogRef.current?.querySelector<HTMLButtonElement>(`[data-confirm-role="${role}"]`)?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -86,10 +87,11 @@ export function ConfirmHost({ isArabic }: { isArabic: boolean }) {
         aria-labelledby="confirm-dialog-title"
         aria-modal="true"
         className="w-full rounded-t-3xl bg-white p-5 shadow-2xl sm:max-w-md sm:rounded-3xl"
+        ref={dialogRef}
         role="alertdialog"
       >
         <div className="flex items-start gap-3">
-          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${danger ? 'bg-rose-50 text-rose-600' : 'bg-sky-50 text-sky-700'}`}>
+          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${danger ? 'bg-danger-subtle text-danger' : 'bg-info-subtle text-info'}`}>
             <Icon aria-hidden="true" className="h-5 w-5" />
           </span>
           <div className="min-w-0">
@@ -98,17 +100,12 @@ export function ConfirmHost({ isArabic }: { isArabic: boolean }) {
           </div>
         </div>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <button className="kit-button-secondary" onClick={() => answer(false)} ref={cancelRef} type="button">
+          <Button data-confirm-role="cancel" onClick={() => answer(false)} variant="secondary">
             {current.cancelLabel ?? (isArabic ? 'إلغاء' : 'Cancel')}
-          </button>
-          <button
-            className={danger ? 'kit-button-danger' : 'primary-button'}
-            onClick={() => answer(true)}
-            ref={confirmRef}
-            type="button"
-          >
+          </Button>
+          <Button data-confirm-role="confirm" onClick={() => answer(true)} variant={danger ? 'danger' : 'primary'}>
             {current.confirmLabel ?? (isArabic ? 'تأكيد' : 'Confirm')}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

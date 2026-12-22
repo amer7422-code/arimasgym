@@ -145,7 +145,7 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
               <div className="flex flex-wrap items-center gap-3">
                 <Zap aria-hidden="true" className="h-5 w-5 text-emerald-700" />
                 <h2 className="text-lg font-extrabold text-slate-900">{t.triggers[item.trigger] ?? item.trigger}</h2>
-                <StatusBadge size="md" tone={item.enabled ? 'success' : 'neutral'}>
+                <StatusBadge tone={item.enabled ? 'success' : 'neutral'}>
                   {item.enabled ? t.on : t.off}
                 </StatusBadge>
                 {item.enabled && item.enabledAt && (

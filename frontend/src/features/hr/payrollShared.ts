@@ -46,7 +46,7 @@ type Words = { ar: string; en: string };
 export const PAYROLL_STATUS_LABELS: Record<PayrollStatus, Words & { tone: BadgeTone }> = {
   CALCULATED: { ar: 'محسوبة، تنتظر المراجعة', en: 'Calculated, waiting for review', tone: 'warning' },
   REVIEWED: { ar: 'مراجَعة، تنتظر الاعتماد', en: 'Reviewed, waiting for approval', tone: 'info' },
-  APPROVED: { ar: 'معتمدة، تنتظر الصرف', en: 'Approved, waiting for payment', tone: 'special' },
+  APPROVED: { ar: 'معتمدة، تنتظر الصرف', en: 'Approved, waiting for payment', tone: 'info' },
   CLOSED: { ar: 'مغلقة، صُرفت كلها', en: 'Closed, all paid', tone: 'success' },
 };
 

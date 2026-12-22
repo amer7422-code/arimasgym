@@ -375,7 +375,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                     <td className="whitespace-nowrap px-5 py-3 tabular-nums">{formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', branch?.timezone || undefined)}</td>
                     <td className="px-5 py-3">{row.member ? <bdi dir="auto">{row.member.memberNo} — {row.member.fullName}</bdi> : row.guestName ? <bdi dir="auto">{isArabic ? 'ضيف مدعو' : 'Invited guest'} — {row.guestName}</bdi> : '—'}</td>
                     <td className="px-5 py-3">
-                      <StatusBadge size="md" tone={row.result === 'ALLOWED' ? 'success' : 'danger'}>
+                      <StatusBadge tone={row.result === 'ALLOWED' ? 'success' : 'danger'}>
                         {row.result === 'ALLOWED' ? text.allowedBadge : text.deniedBadge}
                       </StatusBadge>
                     </td>

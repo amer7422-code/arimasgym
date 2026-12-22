@@ -318,7 +318,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
                     {member.employee?.title && <p>{member.employee.title}</p>}
                     {member.teams.map((t) => <p key={t.id}>{pick('فريق ', 'Team ')}{t.name}{t.isLead ? pick(' · قائد', ' · lead') : ''}</p>)}
                   </div>
-                  <StatusBadge size="md" tone={member.status === 'ACTIVE' ? 'success' : 'neutral'}>{member.status === 'ACTIVE' ? pick('نشط', 'Active') : pick('غير نشط', 'Inactive')}</StatusBadge>
+                  <StatusBadge tone={member.status === 'ACTIVE' ? 'success' : 'neutral'}>{member.status === 'ACTIVE' ? pick('نشط', 'Active') : pick('غير نشط', 'Inactive')}</StatusBadge>
                   <span className="text-xs text-slate-500">{dateText(member.createdAt)}</span>
                   {/* HR-EDIT-08: one clear Edit button per user. It opens the panel that edits the account, photo, roles and
                       branches, password and status; readers without an edit permission get a Details button instead. */}

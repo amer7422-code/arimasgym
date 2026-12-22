@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from './Controls';
 import { EmptyState, LoadingState } from './Primitives';
 
 // UI-KIT-01: the one table every list screen uses. It sorts by a column, splits long lists into pages (in the
@@ -152,14 +153,14 @@ export function DataTable<Row>({
             {paging.total !== undefined && ` · ${pick(`${paging.total} سجل`, `${paging.total} records`)}`}
           </span>
           <div className="flex gap-2">
-            <button className="kit-button-secondary" disabled={paging.page <= 1 || loading} onClick={() => paging.onPage(paging.page - 1)} type="button">
+            <Button disabled={paging.page <= 1 || loading} onClick={() => paging.onPage(paging.page - 1)} size="sm" variant="secondary">
               {isArabic ? <ChevronRight aria-hidden="true" className="h-4 w-4" /> : <ChevronLeft aria-hidden="true" className="h-4 w-4" />}
               {pick('السابق', 'Previous')}
-            </button>
-            <button className="kit-button-secondary" disabled={paging.page >= paging.pages || loading} onClick={() => paging.onPage(paging.page + 1)} type="button">
+            </Button>
+            <Button disabled={paging.page >= paging.pages || loading} onClick={() => paging.onPage(paging.page + 1)} size="sm" variant="secondary">
               {pick('التالي', 'Next')}
               {isArabic ? <ChevronLeft aria-hidden="true" className="h-4 w-4" /> : <ChevronRight aria-hidden="true" className="h-4 w-4" />}
-            </button>
+            </Button>
           </div>
         </nav>
       )}

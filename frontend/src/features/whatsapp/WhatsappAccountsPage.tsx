@@ -278,7 +278,7 @@ export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props)
                     <p className="font-extrabold text-slate-900">{account.label}</p>
                     <p className="text-sm text-slate-500" dir="ltr">{account.phoneNumber ?? '—'}</p>
                   </div>
-                  <StatusBadge size="md" tone={status.tone}>{isArabic ? status.ar : status.en}</StatusBadge>
+                  <StatusBadge tone={status.tone}>{isArabic ? status.ar : status.en}</StatusBadge>
                   {account.isAutoSend && <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">{t.autoTag}</span>}
                   <span className="text-xs text-slate-500" data-testid="whatsapp-account-usage">{account.sentToday} / {account.dailyLimit} {t.sentToday}</span>
                   {branches.length > 0 && (

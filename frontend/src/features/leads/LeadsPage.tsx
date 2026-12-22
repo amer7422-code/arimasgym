@@ -240,7 +240,7 @@ export default function LeadsPage({ isArabic }: Props) {
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
-  const leadTone: Record<LeadStatus, BadgeTone> = { NEW: 'info', CONTACTED: 'warning', TRIAL: 'special', CONVERTED: 'success', LOST: 'neutral' };
+  const leadTone: Record<LeadStatus, BadgeTone> = { NEW: 'info', CONTACTED: 'warning', TRIAL: 'info', CONVERTED: 'success', LOST: 'neutral' };
   const leadColumns: DataTableColumn<Lead>[] = [
     { key: 'name', header: text.name, cell: (lead) => <span className="font-bold text-slate-900">{lead.fullName}</span>, sortValue: (lead) => lead.fullName },
     { key: 'phone', header: text.phone, cell: (lead) => <bdi dir="ltr">{lead.phone}</bdi>, sortValue: (lead) => lead.phone },

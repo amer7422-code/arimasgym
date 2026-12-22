@@ -163,7 +163,7 @@ export default function StockPanel({ isArabic, productId, unitName, stock, canAd
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3">
-            <StatusBadge size="md" tone={STOCK_BADGE[stock.status]}>{stockLabel(stock, isArabic)}</StatusBadge>
+            <StatusBadge tone={STOCK_BADGE[stock.status]}>{stockLabel(stock, isArabic)}</StatusBadge>
             <span className="text-sm text-slate-600">{t.balance}: <b className="text-slate-900">{stock.quantity} {unitName}</b></span>
             <span className="text-sm text-slate-600">{t.lowLevel}: <b className="text-slate-900">{stock.lowStockThreshold ?? t.none}</b></span>
           </div>

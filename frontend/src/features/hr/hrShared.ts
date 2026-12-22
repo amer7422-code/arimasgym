@@ -186,10 +186,10 @@ export const STATUS_LABELS: Record<DayStatus, { ar: string; en: string; tone: Ba
   NOT_IN_YET: { ar: 'لم يحضر بعد', en: 'Not in yet', tone: 'warning' },
   ABSENT: { ar: 'غائب', en: 'Absent', tone: 'danger' },
   OPEN: { ar: 'في الدوام', en: 'On shift', tone: 'info' },
-  NO_CHECKOUT: { ar: 'بلا انصراف', en: 'No clock-out', tone: 'attention' },
-  NO_CHECKIN: { ar: 'بلا حضور', en: 'No clock-in', tone: 'attention' },
+  NO_CHECKOUT: { ar: 'بلا انصراف', en: 'No clock-out', tone: 'warning' },
+  NO_CHECKIN: { ar: 'بلا حضور', en: 'No clock-in', tone: 'warning' },
   PRESENT: { ar: 'حاضر', en: 'Present', tone: 'success' },
-  ON_LEAVE: { ar: 'في إجازة', en: 'On leave', tone: 'special' },
+  ON_LEAVE: { ar: 'في إجازة', en: 'On leave', tone: 'info' },
 };
 
 // HR-LEAVES-04: leave types, requests and yearly balances. Shapes follow docs/openapi.json.

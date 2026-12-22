@@ -1,37 +1,4 @@
-/* UI-KIT-01: styles of the shared components (ConfirmDialog, SettingToggleRow, DataTable). */
-
-.kit-button-secondary,
-.kit-button-danger {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: 0.9rem;
-  padding: 0.6rem 1rem;
-  font-size: 0.9rem;
-  font-weight: 750;
-  transition: background-color 150ms ease, border-color 150ms ease;
-}
-
-.kit-button-secondary {
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  color: #334155;
-}
-
-.kit-button-secondary:hover:not(:disabled) { background: #f8fafc; }
-
-.kit-button-danger {
-  border: 1px solid #e11d48;
-  background: #e11d48;
-  color: #fff;
-}
-
-.kit-button-danger:hover:not(:disabled) { border-color: #be123c; background: #be123c; }
-
-.kit-button-secondary:disabled,
-.kit-button-danger:disabled { cursor: not-allowed; opacity: 0.6; }
+/* UI-KIT-01: styles of SettingToggleRow and DataTable. Buttons and badges come from Controls.tsx (UI-DS-02). */
 
 /* A real checkbox drawn as a switch, so keyboards, screen readers and forms keep working as before. */
 .kit-switch {

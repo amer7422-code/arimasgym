@@ -39,12 +39,12 @@ describe('UI-KIT-01 shared components', () => {
     expect(statusTone('expired')).toBe('danger');
     expect(statusTone('FROZEN')).toBe('info');
     expect(statusTone('PENDING')).toBe('warning');
+    expect(statusTone('ON_LEAVE')).toBe('info');
     expect(statusTone('SOMETHING_NEW')).toBe('neutral');
-    act(() => root.render(<><StatusBadge status="ACTIVE">نشط</StatusBadge><StatusBadge tone="danger">منتهي</StatusBadge></>));
-    const badges = container.querySelectorAll('.status-badge');
-    expect(badges[0]?.getAttribute('data-tone')).toBe('success');
-    expect(badges[1]?.getAttribute('data-tone')).toBe('danger');
-    expect(badges[1]?.className).toContain('bg-rose-50');
+    act(() => root.render(<StatusBadge tone={statusTone('EXPIRED')}>منتهي</StatusBadge>));
+    // One badge for the whole app: the tone helper feeds the shared UI-DS-02 badge.
+    expect(container.textContent).toBe('منتهي');
+    expect(container.querySelector('span')?.className).toContain('text-danger');
   });
 
   it('asks in the app window and answers with the button pressed', async () => {
@@ -56,7 +56,7 @@ describe('UI-KIT-01 shared components', () => {
     // A dangerous step starts with Cancel focused, so Enter never removes anything by accident.
     expect(document.activeElement?.textContent).toBe('إلغاء');
     const confirm = Array.from(dialog!.querySelectorAll('button')).find((b) => b.textContent === 'تأكيد')!;
-    expect(confirm.className).toContain('kit-button-danger');
+    expect(confirm.className).toContain('bg-danger');
     await act(async () => confirm.click());
     expect(answer).toBe(true);
     expect(container.querySelector('[role="alertdialog"]')).toBeNull();

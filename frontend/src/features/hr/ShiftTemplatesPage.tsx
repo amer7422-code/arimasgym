@@ -159,7 +159,7 @@ export default function ShiftTemplatesPage({ isArabic, onOpenPlanner }: Props) {
             <p className="flex items-center gap-2 text-sm font-semibold" dir="ltr"><Clock className="h-4 w-4 text-slate-400" />{minuteToClock(t.startMinute)} – {minuteToClock(t.endMinute)}{t.overnight && <Moon className="h-4 w-4 text-indigo-500" aria-label={pick('ليلية', 'Night')} />}</p>
             <div className="flex flex-wrap gap-2 text-xs">
               <span className="rounded-full bg-slate-100 px-2 py-0.5">{durationText(t.shiftMinutes, isArabic)}{t.breakMinutes > 0 ? pick(` · استراحة ${t.breakMinutes} د`, ` · ${t.breakMinutes}m break`) : ''}</span>
-              <StatusBadge tone={t.kind === 'FLEXIBLE' ? 'info' : 'special'}>{t.kind === 'FLEXIBLE' ? pick('مرنة', 'Flexible') : pick('صارمة', 'Strict')}</StatusBadge>
+              <StatusBadge tone={t.kind === 'FLEXIBLE' ? 'info' : 'neutral'}>{t.kind === 'FLEXIBLE' ? pick('مرنة', 'Flexible') : pick('صارمة', 'Strict')}</StatusBadge>
               {t.overtimeAllowed && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">{pick('عمل إضافي', 'Overtime')}</span>}
             </div>
             {t.weekdays.length > 0 && <div className="flex flex-wrap gap-1 text-xs">{orderedWeekdays(weekStartsOn).filter((d) => t.weekdays.includes(d)).map((d) => <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-indigo-700" key={d}>{weekdayName(d, isArabic)}</span>)}</div>}

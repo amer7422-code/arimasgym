@@ -297,7 +297,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
         <Modal closeLabel={t.close} onClose={() => setDetail(null)} title={`${t.invoice} ${detail.invoiceNo}`} wide>
           <div className="grid gap-5">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <StatusBadge size="md" tone={STATUS_BADGE[detail.status]}>{t.statusLabel(detail.status)}</StatusBadge>
+              <StatusBadge tone={STATUS_BADGE[detail.status]}>{t.statusLabel(detail.status)}</StatusBadge>
               <span className="text-slate-600">{when(detail.createdAt)}</span>
             </div>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">

@@ -144,6 +144,9 @@ export class FinancialPeriodAutomationService {
       // the next local month boundary. No operating-calendar data is consulted.
       const activationMonth = `${activation.slice(0, 7)}-01`;
       const currentMonth = `${today.slice(0, 7)}-01`;
+      // A later month must not be closed while an earlier elapsed month is incomplete.
+      // Keep creating the current OPEN month, but stop closing subsequent past months.
+      let blockedByIncompletePriorMonth = false;
       for (let monthStart = activationMonth; monthStart <= currentMonth;) {
         const [monthYear, monthNumber] = monthStart.split('-').map(Number);
         const nextMonthStart = new Date(Date.UTC(monthYear, monthNumber, 1)).toISOString().slice(0, 10);
@@ -181,6 +184,11 @@ export class FinancialPeriodAutomationService {
             period.isAutomated && period.status === 'CLOSED',
           );
           if (!completeDailyCoverage) {
+            blockedByIncompletePriorMonth = true;
+            monthStart = nextMonthStart;
+            continue;
+          }
+          if (blockedByIncompletePriorMonth) {
             monthStart = nextMonthStart;
             continue;
           }

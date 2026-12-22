@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { FilePlus, LoaderCircle, Save, ShieldCheck } from 'lucide-react';
+import { FilePlus, LoaderCircle, Save } from 'lucide-react';
+import { ShieldCheck } from '../../shared/ui/solidGlyphs';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';

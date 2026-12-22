@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, FileUp, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { FileUp, LoaderCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ShieldCheck } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { DataTable } from '../../shared/ui/DataTable';

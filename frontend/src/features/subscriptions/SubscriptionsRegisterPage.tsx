@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, LoaderCircle, RefreshCw, Search } from 'lucide-react';
+import { LoaderCircle, RefreshCw, Search } from 'lucide-react';
+import { AlertCircle } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';

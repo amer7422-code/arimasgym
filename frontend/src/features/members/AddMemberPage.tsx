@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import {
-  AlertCircle, BadgePercent, Box, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, FileText,
-  Layers, LoaderCircle, MapPin, PlayCircle, Plus, Receipt, Save, ShieldAlert, Trash2, UserCheck, UserPlus, Users, Wallet, X,
+  BadgePercent, Box, Camera, ChevronDown, ChevronLeft, ChevronRight, FileText, Layers, LoaderCircle, MapPin,
+  PlayCircle, Plus, Save, ShieldAlert, Trash2, UserCheck, X,
 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, CreditCard, Receipt, UserPlus, Users, Wallet } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { trackUiEvent } from '../../shared/analytics/uiAnalytics';
 import { useAuth } from '../../auth/AuthProvider';

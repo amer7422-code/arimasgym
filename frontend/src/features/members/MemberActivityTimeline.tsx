@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, AlertCircle } from 'lucide-react';
+import { Activity } from 'lucide-react';
+import { AlertCircle } from '../../shared/ui/solidGlyphs';
 import { SkeletonRows } from '../../shared/liveSync/Skeleton';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';

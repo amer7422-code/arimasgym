@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
-import { AlertCircle, CheckCircle2, LoaderCircle, RotateCcw, Save } from 'lucide-react';
+import { LoaderCircle, RotateCcw, Save } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import {
   BUTTONS, DEFAULT_LAYOUT, FIELD_MODES, layoutOf, RULES,

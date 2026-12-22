@@ -1,7 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, Eye, FolderTree, LoaderCircle, Package, Pencil, Plus, Store } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, FolderTree, LoaderCircle, Pencil, Plus, Store } from 'lucide-react';
+import { Package } from '../../shared/ui/solidGlyphs';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { SearchField } from '../../shared/ui/SearchField';
 import { clearLoadError } from '../../shared/liveSync/loadError';

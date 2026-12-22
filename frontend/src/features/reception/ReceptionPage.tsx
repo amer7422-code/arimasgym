@@ -1,6 +1,7 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Keyboard, LoaderCircle, ScanLine, ShieldAlert } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Keyboard, LoaderCircle, ScanLine, ShieldAlert } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from '../../shared/ui/solidGlyphs';
 import { apiRequest, ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { parseCheckInInput } from './parse-check-in';

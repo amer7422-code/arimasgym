@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
-import { AlertCircle, CheckCircle2, LoaderCircle, Save } from 'lucide-react';
+import { LoaderCircle, Save } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import type { PayrollSettings } from '../hr/payrollShared';
 

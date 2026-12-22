@@ -87,5 +87,10 @@ are calm grey and drawings take the text colour.
    only (`appIcon.css`), so future headings follow it too. Icons inside text, labelled buttons, alerts and labels stay
    plain drawings in their job colour: the owner's rule keeps tiles out of tight places. The sidebar, dark surfaces and
    the "white tiles for secondary icons" switch turned off keep plain icons.
+2f. UI-ICONS-09 (22 Dec 2026): 18 new solid drawings in `solidGlyphs.tsx` (26 in all), in the same soft rounded
+   style, for the concepts the app uses most. 61 files now import them under their lucide names from
+   `solidGlyphs.tsx`, and the main section tiles (home, members, add member, cash, payroll, roles, bookings, shift
+   planner, products, orders, invite a friend, branches, WhatsApp numbers, subscriptions) use them too. Controls and
+   rarer drawings stay lucide outlines, drawn a little bolder.
 3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

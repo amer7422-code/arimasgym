@@ -24,7 +24,7 @@
   button[data-section] .dashboard-action-icon,
   .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile
 ) {
-  background: linear-gradient(145deg, color-mix(in oklab, var(--lg-tile) 68%, #fff) 0%, var(--lg-tile) 100%);
+  background: linear-gradient(145deg, color-mix(in oklab, var(--lg-tile) 80%, #fff) 0%, var(--lg-tile) 100%);
   color: #fff;
   box-shadow: var(--icon-depth, none);
 }
@@ -88,17 +88,17 @@
    anywhere in the app follow the rule with no extra code. An icon that already has its own text colour, or sits on
    a dark or coloured surface, keeps its colour. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) {
-  --fn-danger: #d83a31;
+  --fn-danger: #e31f1e;
   --fn-warning: #b97400;
-  --fn-success: #0f9460;
-  --fn-money: #0d8a7d;
-  --fn-info: #0f86bd;
-  --fn-star: #d65d0d;
-  --fn-records: #6a4fe0;
-  --fn-people: #1f8a7a;
-  --fn-time: #3f72c4;
-  --fn-message: #c0457a;
-  --fn-security: #546a87;
+  --fn-success: #089460;
+  --fn-money: #088a7d;
+  --fn-info: #0386be;
+  --fn-star: #d75c02;
+  --fn-records: #6b44f0;
+  --fn-people: #098b7a;
+  --fn-time: #3570d0;
+  --fn-message: #c9377a;
+  --fn-security: #516a8b;
 }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-alert, .lucide-circle-alert, .lucide-alert-circle, .lucide-triangle-alert, .lucide-alert-triangle, .lucide-circle-x, .lucide-x-circle, .lucide-trash-2, .lucide-ban, .lucide-shield-alert, .lucide-user-x, .lucide-circle-slash, .lucide-message-square-warning, .lucide-wifi-off, .lucide-cloud-off, .lucide-timer-off, .lucide-unlink, .lucide-log-out) { color: var(--fn-danger); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-bell, .lucide-bell, .lucide-bell-ring, .lucide-hourglass, .lucide-pause, .lucide-circle-pause, .lucide-pause-circle) { color: var(--fn-warning); }
@@ -256,4 +256,26 @@
 @media (forced-colors: active) {
   .app-icon-badge, .app-icon-duotone { forced-color-adjust: auto; }
   .app-icon-badge::after { content: none; }
+}
+
+/* UI-ICONS-10 (owner, 22 Dec, "زد حدة اللون قليلاً"): every icon colour a little more vivid. --icon-vivid raises the
+   colour's chroma at the same lightness, so a glyph on a white tile keeps its contrast; the browser keeps the result
+   inside the screen's colours. It works from each tile's own colour, so a club's own section colours and any future
+   section get the same lift. Older browsers without relative colours keep the colours as they were. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) { --icon-vivid: 1.2; }
+@supports (color: oklch(from red l c h)) {
+  [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
+    .app-icon-badge,
+    button[data-section] .dashboard-action-icon,
+    .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile
+  ) {
+    background: linear-gradient(
+      145deg,
+      color-mix(in oklab, oklch(from var(--lg-tile) l calc(c * var(--icon-vivid)) h) 80%, #fff) 0%,
+      oklch(from var(--lg-tile) l calc(c * var(--icon-vivid)) h) 100%
+    );
+  }
+  [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(.app-icon-tile, .settings-card-icon:not(.app-icon-badge)) {
+    color: oklch(from var(--icon-tone, var(--fn-records)) l calc(c * var(--icon-vivid)) h);
+  }
 }

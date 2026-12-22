@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { ImagePlus, LoaderCircle, Save, Trash2 } from 'lucide-react';
+import { LoaderCircle, Save, Trash2 } from 'lucide-react';
+import { ImagePlus } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';

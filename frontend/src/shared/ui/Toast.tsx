@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
-import { AlertCircle, CheckCircle2, Info } from './solidGlyphs';
+import { X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, AlertTriangle } from './solidGlyphs';
 
 export type ToastTone = 'success' | 'error' | 'warning' | 'info';
 export type ToastOptions = { tone?: ToastTone; duration?: number };

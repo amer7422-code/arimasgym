@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
-import { ArrowRight, LoaderCircle, Save, SlidersHorizontal, Tags } from 'lucide-react';
-import { CalendarDays, Info, Wallet } from '../../shared/ui/solidGlyphs';
+import { ArrowRight, LoaderCircle, Save, SlidersHorizontal } from 'lucide-react';
+import { CalendarDays, Info, Wallet, Tags } from '../../shared/ui/solidGlyphs';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SECONDARY_BUTTON } from '../store/ProductEditor';

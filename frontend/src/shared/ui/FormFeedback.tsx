@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
-import { TriangleAlert, X } from 'lucide-react';
-import { AlertCircle, CheckCircle2, Info } from './solidGlyphs';
+import { X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, TriangleAlert } from './solidGlyphs';
 
 export type FormErrorItem = {
   fieldId: string;

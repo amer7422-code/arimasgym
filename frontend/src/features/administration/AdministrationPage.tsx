@@ -1,7 +1,7 @@
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { CalendarClock, LoaderCircle, Plus } from 'lucide-react';
-import { AlertCircle, Building2, Users } from '../../shared/ui/solidGlyphs';
+import { LoaderCircle, Plus } from 'lucide-react';
+import { AlertCircle, Building2, Users, CalendarClock } from '../../shared/ui/solidGlyphs';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';

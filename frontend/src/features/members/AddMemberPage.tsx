@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
-import {
-  BadgePercent, Box, Camera, ChevronDown, ChevronLeft, ChevronRight, FileText, Layers, LoaderCircle, MapPin,
-  PlayCircle, Plus, Save, ShieldAlert, Trash2, UserCheck, X,
-} from 'lucide-react';
-import { AlertCircle, CheckCircle2, CreditCard, Receipt, UserPlus, Users, Wallet } from '../../shared/ui/solidGlyphs';
+import { BadgePercent, Box, ChevronDown, ChevronLeft, ChevronRight, Layers, LoaderCircle, MapPin, Plus, Save, Trash2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, CreditCard, Receipt, UserPlus, Users, Wallet, Camera, FileText, PlayCircle, ShieldAlert, UserCheck } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { trackUiEvent } from '../../shared/analytics/uiAnalytics';
 import { useAuth } from '../../auth/AuthProvider';

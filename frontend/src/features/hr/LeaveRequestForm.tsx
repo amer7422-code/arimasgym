@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CalendarPlus, LoaderCircle, X } from 'lucide-react';
+import { LoaderCircle, X } from 'lucide-react';
+import { CalendarPlus } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { errorText, isoDay, leaveDayCount, type LeaveBalance, type LeaveRequest, type LeaveType, type PlanEmployee } from './hrShared';
 

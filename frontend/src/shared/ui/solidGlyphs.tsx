@@ -116,6 +116,87 @@ const DASHBOARD_PARTS: readonly GlyphPart[] = [
   { kind: 'fill', d: 'M5.2 3h3.6a2.2 2.2 0 0 1 2.2 2.2v5.6a2.2 2.2 0 0 1 -2.2 2.2h-3.6a2.2 2.2 0 0 1 -2.2 -2.2v-5.6a2.2 2.2 0 0 1 2.2 -2.2zM15.2 3h3.6a2.2 2.2 0 0 1 2.2 2.2v1.6a2.2 2.2 0 0 1 -2.2 2.2h-3.6a2.2 2.2 0 0 1 -2.2 -2.2v-1.6a2.2 2.2 0 0 1 2.2 -2.2zM15.2 11h3.6a2.2 2.2 0 0 1 2.2 2.2v5.6a2.2 2.2 0 0 1 -2.2 2.2h-3.6a2.2 2.2 0 0 1 -2.2 -2.2v-5.6a2.2 2.2 0 0 1 2.2 -2.2zM5.2 15h3.6a2.2 2.2 0 0 1 2.2 2.2v1.6a2.2 2.2 0 0 1 -2.2 2.2h-3.6a2.2 2.2 0 0 1 -2.2 -2.2v-1.6a2.2 2.2 0 0 1 2.2 -2.2z' },
 ];
 
+// UI-ICONS-10 (owner, 22 Dec, "استمر"): the next most used concepts, drawn solid in the same soft rounded style.
+const ARCHIVE_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M3.5 3h17a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1 -1.5 1.5h-17a1.5 1.5 0 0 1 -1.5 -1.5v-2a1.5 1.5 0 0 1 1.5 -1.5z' },
+  { kind: 'evenodd', d: 'M3.5 9.5h17v9a2 2 0 0 1 -2 2h-13a2 2 0 0 1 -2 -2zM10.5 12h3a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-3a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9z' },
+];
+const CALENDAR_CLOCK_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M7.7 1.6h0a1.1 1.1 0 0 1 1.1 1.1v2.4a1.1 1.1 0 0 1 -1.1 1.1h0a1.1 1.1 0 0 1 -1.1 -1.1v-2.4a1.1 1.1 0 0 1 1.1 -1.1zM16.3 1.6h0a1.1 1.1 0 0 1 1.1 1.1v2.4a1.1 1.1 0 0 1 -1.1 1.1h0a1.1 1.1 0 0 1 -1.1 -1.1v-2.4a1.1 1.1 0 0 1 1.1 -1.1z' },
+  { kind: 'evenodd', d: 'M5.5 4.4h11.5a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3h-11.5a3 3 0 0 1 -3 -3v-10a3 3 0 0 1 3 -3zM11.3 17.6a6.3 6.3 0 1 0 12.6 0a6.3 6.3 0 1 0 -12.6 0z' },
+  { kind: 'evenodd', d: 'M12.6 17.6a5 5 0 1 0 10 0a5 5 0 1 0 -10 0zM16.9 14.7h1.4v2.9h2.1v1.4h-3.5z' },
+];
+const CALENDAR_PLUS_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M7.7 1.6h0a1.1 1.1 0 0 1 1.1 1.1v2.4a1.1 1.1 0 0 1 -1.1 1.1h0a1.1 1.1 0 0 1 -1.1 -1.1v-2.4a1.1 1.1 0 0 1 1.1 -1.1zM16.3 1.6h0a1.1 1.1 0 0 1 1.1 1.1v2.4a1.1 1.1 0 0 1 -1.1 1.1h0a1.1 1.1 0 0 1 -1.1 -1.1v-2.4a1.1 1.1 0 0 1 1.1 -1.1z' },
+  { kind: 'evenodd', d: 'M5.5 4.4h13a3 3 0 0 1 3 3v11.1a3 3 0 0 1 -3 3h-13a3 3 0 0 1 -3 -3v-11.1a3 3 0 0 1 3 -3zM11 10h2v3.2h3.2v2h-3.2v3.2h-2v-3.2h-3.2v-2h3.2z' },
+];
+const CAMERA_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M8.6 3.8h6.8l1.6 2.4h2.5a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1 -2.5 2.5h-15a2.5 2.5 0 0 1 -2.5 -2.5v-9a2.5 2.5 0 0 1 2.5 -2.5h2.5zM7.7 13.1a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0zM9.6 13.1a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0z' },
+];
+const IMAGE_PLUS_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M4.6 3.5h11.8a2.6 2.6 0 0 1 2.6 2.6v9.8a2.6 2.6 0 0 1 -2.6 2.6h-11.8a2.6 2.6 0 0 1 -2.6 -2.6v-9.8a2.6 2.6 0 0 1 2.6 -2.6zM5.6 8.4a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0 -3.2 0zM4.6 16.4l3.9-4.8 3.6 4.8zM12.8 17.8a5.6 5.6 0 1 0 11.2 0a5.6 5.6 0 1 0 -11.2 0z' },
+  { kind: 'evenodd', d: 'M14 17.8a4.4 4.4 0 1 0 8.8 0a4.4 4.4 0 1 0 -8.8 0zM17.65 15.2h1.5v1.85h1.85v1.5h-1.85v1.85h-1.5v-1.85h-1.85v-1.5h1.85z' },
+];
+const QR_CODE_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M4.3 2.5h3.8a1.8 1.8 0 0 1 1.8 1.8v3.8a1.8 1.8 0 0 1 -1.8 1.8h-3.8a1.8 1.8 0 0 1 -1.8 -1.8v-3.8a1.8 1.8 0 0 1 1.8 -1.8zM4.9 4.2h2.6a0.7 0.7 0 0 1 0.7 0.7v2.6a0.7 0.7 0 0 1 -0.7 0.7h-2.6a0.7 0.7 0 0 1 -0.7 -0.7v-2.6a0.7 0.7 0 0 1 0.7 -0.7zM5.8 5.4h0.8a0.4 0.4 0 0 1 0.4 0.4v0.8a0.4 0.4 0 0 1 -0.4 0.4h-0.8a0.4 0.4 0 0 1 -0.4 -0.4v-0.8a0.4 0.4 0 0 1 0.4 -0.4zM15.9 2.5h3.8a1.8 1.8 0 0 1 1.8 1.8v3.8a1.8 1.8 0 0 1 -1.8 1.8h-3.8a1.8 1.8 0 0 1 -1.8 -1.8v-3.8a1.8 1.8 0 0 1 1.8 -1.8zM16.5 4.2h2.6a0.7 0.7 0 0 1 0.7 0.7v2.6a0.7 0.7 0 0 1 -0.7 0.7h-2.6a0.7 0.7 0 0 1 -0.7 -0.7v-2.6a0.7 0.7 0 0 1 0.7 -0.7zM17.4 5.4h0.8a0.4 0.4 0 0 1 0.4 0.4v0.8a0.4 0.4 0 0 1 -0.4 0.4h-0.8a0.4 0.4 0 0 1 -0.4 -0.4v-0.8a0.4 0.4 0 0 1 0.4 -0.4zM4.3 14.1h3.8a1.8 1.8 0 0 1 1.8 1.8v3.8a1.8 1.8 0 0 1 -1.8 1.8h-3.8a1.8 1.8 0 0 1 -1.8 -1.8v-3.8a1.8 1.8 0 0 1 1.8 -1.8zM4.9 15.8h2.6a0.7 0.7 0 0 1 0.7 0.7v2.6a0.7 0.7 0 0 1 -0.7 0.7h-2.6a0.7 0.7 0 0 1 -0.7 -0.7v-2.6a0.7 0.7 0 0 1 0.7 -0.7zM5.8 17h0.8a0.4 0.4 0 0 1 0.4 0.4v0.8a0.4 0.4 0 0 1 -0.4 0.4h-0.8a0.4 0.4 0 0 1 -0.4 -0.4v-0.8a0.4 0.4 0 0 1 0.4 -0.4z' },
+  { kind: 'fill', d: 'M14.9 14.1h1.6a0.8 0.8 0 0 1 0.8 0.8v1.6a0.8 0.8 0 0 1 -0.8 0.8h-1.6a0.8 0.8 0 0 1 -0.8 -0.8v-1.6a0.8 0.8 0 0 1 0.8 -0.8zM19.1 18.3h1.6a0.8 0.8 0 0 1 0.8 0.8v1.6a0.8 0.8 0 0 1 -0.8 0.8h-1.6a0.8 0.8 0 0 1 -0.8 -0.8v-1.6a0.8 0.8 0 0 1 0.8 -0.8zM14.9 18.3h1.6a0.8 0.8 0 0 1 0.8 0.8v1.6a0.8 0.8 0 0 1 -0.8 0.8h-1.6a0.8 0.8 0 0 1 -0.8 -0.8v-1.6a0.8 0.8 0 0 1 0.8 -0.8z' },
+];
+const BAR_CHART_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M5.1 12h1a1.6 1.6 0 0 1 1.6 1.6v5.8a1.6 1.6 0 0 1 -1.6 1.6h-1a1.6 1.6 0 0 1 -1.6 -1.6v-5.8a1.6 1.6 0 0 1 1.6 -1.6zM11.5 3.5h1a1.6 1.6 0 0 1 1.6 1.6v14.3a1.6 1.6 0 0 1 -1.6 1.6h-1a1.6 1.6 0 0 1 -1.6 -1.6v-14.3a1.6 1.6 0 0 1 1.6 -1.6zM17.9 8h1a1.6 1.6 0 0 1 1.6 1.6v9.8a1.6 1.6 0 0 1 -1.6 1.6h-1a1.6 1.6 0 0 1 -1.6 -1.6v-9.8a1.6 1.6 0 0 1 1.6 -1.6z' },
+];
+const SHIELD_ALERT_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M12 2l7.6 2.9c.55.2.9.75.9 1.3v5.1c0 5-3.4 9.2-8.1 10.6-.27.08-.53.08-.8 0C6.9 20.5 3.5 16.3 3.5 11.3V6.2c0-.55.35-1.1.9-1.3zM12 7.2h0a1.05 1.05 0 0 1 1.05 1.05v3.6a1.05 1.05 0 0 1 -1.05 1.05h0a1.05 1.05 0 0 1 -1.05 -1.05v-3.6a1.05 1.05 0 0 1 1.05 -1.05zM10.75 15.9a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0 -2.5 0z' },
+];
+const LAYOUT_GRID_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M5.2 3h3.6a2.2 2.2 0 0 1 2.2 2.2v3.6a2.2 2.2 0 0 1 -2.2 2.2h-3.6a2.2 2.2 0 0 1 -2.2 -2.2v-3.6a2.2 2.2 0 0 1 2.2 -2.2zM15.2 3h3.6a2.2 2.2 0 0 1 2.2 2.2v3.6a2.2 2.2 0 0 1 -2.2 2.2h-3.6a2.2 2.2 0 0 1 -2.2 -2.2v-3.6a2.2 2.2 0 0 1 2.2 -2.2zM5.2 13h3.6a2.2 2.2 0 0 1 2.2 2.2v3.6a2.2 2.2 0 0 1 -2.2 2.2h-3.6a2.2 2.2 0 0 1 -2.2 -2.2v-3.6a2.2 2.2 0 0 1 2.2 -2.2zM15.2 13h3.6a2.2 2.2 0 0 1 2.2 2.2v3.6a2.2 2.2 0 0 1 -2.2 2.2h-3.6a2.2 2.2 0 0 1 -2.2 -2.2v-3.6a2.2 2.2 0 0 1 2.2 -2.2z' },
+];
+const MESSAGE_TEXT_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M5 3h14a3 3 0 0 1 3 3v9a3 3 0 0 1 -3 3h-9.2l-4.3 3.3c-.66.5-1.6.03-1.6-.8V6a3 3 0 0 1 3 -3zM8.1 7.5h7.8a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-7.8a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9zM8.1 11.3h4.4a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-4.4a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9z' },
+];
+const TAGS_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M2.5 4.5a2 2 0 0 1 2-2h6.2c.53 0 1.04.21 1.41.59l7.3 7.3a2 2 0 0 1 0 2.82l-6.2 6.2a2 2 0 0 1 -2.82 0l-7.3-7.3A2 2 0 0 1 2.5 10.7zM5.8 7.3a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z' },
+  { kind: 'line', d: 'M15.4 3.4l5.6 5.6c.95.95.95 2.5 0 3.45l-5.4 5.4' },
+];
+const PRINTER_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M7.7 2.5h8.6a1.2 1.2 0 0 1 1.2 1.2v2.4a1.2 1.2 0 0 1 -1.2 1.2h-8.6a1.2 1.2 0 0 1 -1.2 -1.2v-2.4a1.2 1.2 0 0 1 1.2 -1.2z' },
+  { kind: 'evenodd', d: 'M4.5 8.4h15a2.5 2.5 0 0 1 2.5 2.5v5.6a2.5 2.5 0 0 1 -2.5 2.5h-15a2.5 2.5 0 0 1 -2.5 -2.5v-5.6a2.5 2.5 0 0 1 2.5 -2.5zM6.4 13h11.2a0.8 0.8 0 0 1 0.8 0.8v4.4a0.8 0.8 0 0 1 -0.8 0.8h-11.2a0.8 0.8 0 0 1 -0.8 -0.8v-4.4a0.8 0.8 0 0 1 0.8 -0.8zM16.85 11.4a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0z' },
+  { kind: 'fill', d: 'M8 14.3h8a1 1 0 0 1 1 1v5.2a1 1 0 0 1 -1 1h-8a1 1 0 0 1 -1 -1v-5.2a1 1 0 0 1 1 -1z' },
+];
+const LOCK_PARTS: readonly GlyphPart[] = [
+  { kind: 'line', d: 'M7.6 10.6V7.6a4.4 4.4 0 0 1 8.8 0v3' },
+  { kind: 'evenodd', d: 'M6.5 10h11a3 3 0 0 1 3 3v6a3 3 0 0 1 -3 3h-11a3 3 0 0 1 -3 -3v-6a3 3 0 0 1 3 -3zM12 13.6h0a1.2 1.2 0 0 1 1.2 1.2v2.4a1.2 1.2 0 0 1 -1.2 1.2h0a1.2 1.2 0 0 1 -1.2 -1.2v-2.4a1.2 1.2 0 0 1 1.2 -1.2z' },
+];
+const CLOCK_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM11.05 6.4h1.9v4.65h4.25v1.9h-6.15z' },
+];
+const FILE_TEXT_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M6.2 2h7.9c.53 0 1.04.21 1.41.59l4.9 4.9c.38.37.59.88.59 1.41v10.9a2.2 2.2 0 0 1 -2.2 2.2H6.2a2.2 2.2 0 0 1 -2.2 -2.2V4.2A2.2 2.2 0 0 1 6.2 2zM14.2 3.6v3.6a.8.8 0 0 0 .8.8h3.6zM8.7 8.3h1.2a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-1.2a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9zM8.7 12.1h6.6a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-6.6a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9zM8.7 15.9h6.6a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-6.6a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9z' },
+];
+const STORE_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M4.4 2.8h15.2c.5 0 .95.3 1.15.75l1.95 4.4a3 3 0 0 1 -5.6 2 3 3 0 0 1 -4.6 .4 3 3 0 0 1 -4.6 -.4a3 3 0 0 1 -5.6 -2l1.95-4.4c.2-.45.65-.75 1.15-.75z' },
+  { kind: 'evenodd', d: 'M3.8 11.8c1.2.45 2.5.3 3.5-.35 1.35.85 3.1 1 4.7.4 1.6.6 3.35.45 4.7-.4 1 .65 2.3.8 3.5.35V20a1.6 1.6 0 0 1 -1.6 1.6H5.4A1.6 1.6 0 0 1 3.8 20zM9.9 21.6v-5.3a.9.9 0 0 1 .9 -.9h2.4a.9.9 0 0 1 .9 .9v5.3z' },
+];
+const PHONE_PARTS: readonly GlyphPart[] = [
+  { kind: 'round', d: 'M13.83 16.57a1 1 0 0 0 1.21-.3l.36-.47A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.47.35a1 1 0 0 0-.29 1.23 14 14 0 0 0 6.39 6.38z' },
+];
+const KEY_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M2.59 17.41A2 2 0 0 0 2 18.83V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.17a2 2 0 0 0 1.41-.59l.81-.81A6.5 6.5 0 1 0 8.4 9.4zM14.7 7.6a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z' },
+];
+const SPARKLES_PARTS: readonly GlyphPart[] = [
+  { kind: 'round', d: 'M10 2.8c.4 3.9 2.6 6.1 6.5 6.5-3.9.4-6.1 2.6-6.5 6.5-.4-3.9-2.6-6.1-6.5-6.5 3.9-.4 6.1-2.6 6.5-6.5z' },
+  { kind: 'round', d: 'M18 13.2c.22 2.1 1.1 3 3.2 3.2-2.1.22-3 1.1-3.2 3.2-.22-2.1-1.1-3-3.2-3.2 2.1-.22 3-1.1 3.2-3.2z' },
+  { kind: 'fill', d: 'M19 2.4c.1 1.1.7 1.7 1.8 1.8-1.1.1-1.7.7-1.8 1.8-.1-1.1-.7-1.7-1.8-1.8 1.1-.1 1.7-.7 1.8-1.8z' },
+];
+const ZAP_PARTS: readonly GlyphPart[] = [
+  { kind: 'round', d: 'M13.6 2.4L4.6 13.6h6.6l-.9 8 9.1-11.3h-6.6z' },
+];
+const ID_CARD_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M4.6 4.5h14.8a2.6 2.6 0 0 1 2.6 2.6v9.8a2.6 2.6 0 0 1 -2.6 2.6h-14.8a2.6 2.6 0 0 1 -2.6 -2.6v-9.8a2.6 2.6 0 0 1 2.6 -2.6zM5.8 10.4a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0zM4.7 16.9c.4-2 1.8-3.1 3.3-3.1s2.9 1.1 3.3 3.1zM14.3 8.7h3.4a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-3.4a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9zM14.3 12.5h2a0.9 0.9 0 0 1 0.9 0.9v0a0.9 0.9 0 0 1 -0.9 0.9h-2a0.9 0.9 0 0 1 -0.9 -0.9v0a0.9 0.9 0 0 1 0.9 -0.9z' },
+];
+const PLAY_CIRCLE_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM10 7.9c0-.6.66-.96 1.16-.64l5.4 3.88c.45.32.45 1 0 1.32l-5.4 3.88c-.5.32-1.16-.04-1.16-.64z' },
+];
+
 function GlyphShape({ part, color }: { part: GlyphPart; color: string }) {
   if (part.kind === 'evenodd') return <path d={part.d} fill={color} fillRule="evenodd" clipRule="evenodd" />;
   if (part.kind === 'fill') return <path d={part.d} fill={color} />;
@@ -146,13 +227,13 @@ function solidGlyph(name: string, parts: readonly GlyphPart[], aliases: readonly
   return Glyph as unknown as LucideIcon;
 }
 
-export const SolidClipboard = solidGlyph('clipboard', CLIPBOARD_PARTS);
-export const SolidBell = solidGlyph('bell', BELL_PARTS);
-export const SolidAlert = solidGlyph('alert', ALERT_PARTS);
+export const SolidClipboard = solidGlyph('clipboard', CLIPBOARD_PARTS, ['clipboard-list']);
+export const SolidBell = solidGlyph('bell', BELL_PARTS, ['bell']);
+export const SolidAlert = solidGlyph('alert', ALERT_PARTS, ['triangle-exclamation-point', 'alert-triangle', 'triangle-alert']);
 export const SolidBulb = solidGlyph('bulb', BULB_PARTS);
 export const SolidStar = solidGlyph('star', STAR_PARTS);
 export const SolidTrend = solidGlyph('trend', TREND_PARTS);
-export const SolidUserCheck = solidGlyph('user-check', USERCHECK_PARTS);
+export const SolidUserCheck = solidGlyph('user-check', USERCHECK_PARTS, ['user-check', 'user-round-check', 'user-check-2']);
 export const SolidTicket = solidGlyph('ticket', TICKET_PARTS);
 export const SolidAlertCircle = solidGlyph('alert-circle', ALERT_CIRCLE_PARTS, ['circle-exclamation-point', 'alert-circle', 'circle-alert']);
 export const SolidCheckCircle = solidGlyph('check-circle', CHECK_CIRCLE_PARTS, ['circle-check', 'check-circle-2']);
@@ -172,6 +253,28 @@ export const SolidPackage = solidGlyph('package', PACKAGE_PARTS, ['package']);
 export const SolidGift = solidGlyph('gift', GIFT_PARTS, ['gift']);
 export const SolidSmartphone = solidGlyph('smartphone', SMARTPHONE_PARTS, ['smartphone']);
 export const SolidDashboard = solidGlyph('dashboard', DASHBOARD_PARTS, ['layout-dashboard']);
+export const SolidArchive = solidGlyph('archive', ARCHIVE_PARTS, ['archive']);
+export const SolidCalendarClock = solidGlyph('calendar-clock', CALENDAR_CLOCK_PARTS, ['calendar-clock']);
+export const SolidCalendarPlus = solidGlyph('calendar-plus', CALENDAR_PLUS_PARTS, ['calendar-plus']);
+export const SolidCamera = solidGlyph('camera', CAMERA_PARTS, ['camera']);
+export const SolidImagePlus = solidGlyph('image-plus', IMAGE_PLUS_PARTS, ['image-plus']);
+export const SolidQrCode = solidGlyph('qr-code', QR_CODE_PARTS, ['qr-code']);
+export const SolidBarChart = solidGlyph('bar-chart', BAR_CHART_PARTS, ['chart-column', 'bar-chart-3']);
+export const SolidShieldAlert = solidGlyph('shield-alert', SHIELD_ALERT_PARTS, ['shield-exclamation-point', 'shield-alert']);
+export const SolidLayoutGrid = solidGlyph('layout-grid', LAYOUT_GRID_PARTS, ['layout-grid']);
+export const SolidMessageText = solidGlyph('message-text', MESSAGE_TEXT_PARTS, ['message-square-text']);
+export const SolidTags = solidGlyph('tags', TAGS_PARTS, ['tags']);
+export const SolidPrinter = solidGlyph('printer', PRINTER_PARTS, ['printer']);
+export const SolidLock = solidGlyph('lock', LOCK_PARTS, ['lock']);
+export const SolidClock = solidGlyph('clock', CLOCK_PARTS, ['clock-3']);
+export const SolidFileText = solidGlyph('file-text', FILE_TEXT_PARTS, ['file-text']);
+export const SolidStore = solidGlyph('store', STORE_PARTS, ['store']);
+export const SolidPhone = solidGlyph('phone', PHONE_PARTS, ['phone']);
+export const SolidKey = solidGlyph('key', KEY_PARTS, ['key-round']);
+export const SolidSparkles = solidGlyph('sparkles', SPARKLES_PARTS, ['sparkles', 'stars']);
+export const SolidZap = solidGlyph('zap', ZAP_PARTS, ['zap']);
+export const SolidIdCard = solidGlyph('id-card', ID_CARD_PARTS, ['id-card']);
+export const SolidPlayCircle = solidGlyph('play-circle', PLAY_CIRCLE_PARTS, ['circle-play', 'play-circle']);
 
 /** Every solid drawing, by the class name it carries (lucide-solid-<name>), for tests and the rules document. */
 export const SOLID_GLYPHS = {
@@ -201,6 +304,28 @@ export const SOLID_GLYPHS = {
   gift: SolidGift,
   smartphone: SolidSmartphone,
   dashboard: SolidDashboard,
+  archive: SolidArchive,
+  'calendar-clock': SolidCalendarClock,
+  'calendar-plus': SolidCalendarPlus,
+  camera: SolidCamera,
+  'image-plus': SolidImagePlus,
+  'qr-code': SolidQrCode,
+  'bar-chart': SolidBarChart,
+  'shield-alert': SolidShieldAlert,
+  'layout-grid': SolidLayoutGrid,
+  'message-text': SolidMessageText,
+  tags: SolidTags,
+  printer: SolidPrinter,
+  lock: SolidLock,
+  clock: SolidClock,
+  'file-text': SolidFileText,
+  store: SolidStore,
+  phone: SolidPhone,
+  key: SolidKey,
+  sparkles: SolidSparkles,
+  zap: SolidZap,
+  'id-card': SolidIdCard,
+  'play-circle': SolidPlayCircle,
 } as const satisfies Record<string, LucideIcon>;
 
 // UI-ICONS-09: the solid drawings under the lucide names they replace. A screen imports these names from here
@@ -227,5 +352,35 @@ export const Gift = SolidGift;
 export const Smartphone = SolidSmartphone;
 export const LayoutDashboard = SolidDashboard;
 
+// UI-ICONS-10: more lucide names, now drawn solid.
+export const AlertTriangle = SolidAlert;
+export const TriangleAlert = SolidAlert;
+export const Bell = SolidBell;
+export const UserCheck = SolidUserCheck;
+export const UserRoundCheck = SolidUserCheck;
+export const ClipboardList = SolidClipboard;
+export const Archive = SolidArchive;
+export const CalendarClock = SolidCalendarClock;
+export const CalendarPlus = SolidCalendarPlus;
+export const Camera = SolidCamera;
+export const ImagePlus = SolidImagePlus;
+export const QrCode = SolidQrCode;
+export const BarChart3 = SolidBarChart;
+export const ShieldAlert = SolidShieldAlert;
+export const LayoutGrid = SolidLayoutGrid;
+export const MessageSquareText = SolidMessageText;
+export const Tags = SolidTags;
+export const Printer = SolidPrinter;
+export const Lock = SolidLock;
+export const Clock3 = SolidClock;
+export const FileText = SolidFileText;
+export const Store = SolidStore;
+export const Phone = SolidPhone;
+export const KeyRound = SolidKey;
+export const Sparkles = SolidSparkles;
+export const Zap = SolidZap;
+export const IdCard = SolidIdCard;
+export const PlayCircle = SolidPlayCircle;
+
 /** The lucide names that have a solid drawing here (for tests and the rules document). */
-export const SOLID_LUCIDE_NAMES: readonly string[] = ['AlertCircle', 'CircleAlert', 'CheckCircle2', 'CircleCheck', 'Info', 'Users', 'UserRound', 'UserPlus', 'Wallet', 'Banknote', 'CreditCard', 'Receipt', 'ReceiptText', 'ShieldCheck', 'CalendarDays', 'CalendarCheck', 'Building2', 'Package', 'Gift', 'Smartphone', 'LayoutDashboard'];
+export const SOLID_LUCIDE_NAMES: readonly string[] = ['AlertCircle', 'CircleAlert', 'CheckCircle2', 'CircleCheck', 'Info', 'Users', 'UserRound', 'UserPlus', 'Wallet', 'Banknote', 'CreditCard', 'Receipt', 'ReceiptText', 'ShieldCheck', 'CalendarDays', 'CalendarCheck', 'Building2', 'Package', 'Gift', 'Smartphone', 'LayoutDashboard', 'AlertTriangle', 'TriangleAlert', 'Bell', 'UserCheck', 'UserRoundCheck', 'ClipboardList', 'Archive', 'CalendarClock', 'CalendarPlus', 'Camera', 'ImagePlus', 'QrCode', 'BarChart3', 'ShieldAlert', 'LayoutGrid', 'MessageSquareText', 'Tags', 'Printer', 'Lock', 'Clock3', 'FileText', 'Store', 'Phone', 'KeyRound', 'Sparkles', 'Zap', 'IdCard', 'PlayCircle'];

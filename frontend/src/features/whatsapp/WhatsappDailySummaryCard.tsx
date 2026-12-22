@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, LoaderCircle, Save } from 'lucide-react';
+import { LoaderCircle, Save } from 'lucide-react';
+import { ClipboardList } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { InlineAlert, LoadingState } from '../../shared/ui/Primitives';
 import { systemRoleName } from '../roles/roleNames';

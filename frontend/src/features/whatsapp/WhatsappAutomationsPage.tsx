@@ -1,6 +1,7 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useState } from 'react';
-import { LoaderCircle, Zap } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { Zap } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatDate } from '../../shared/formatters';
 import { InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';

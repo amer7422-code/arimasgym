@@ -1,7 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { CalendarPlus, LoaderCircle, Pencil, QrCode, RefreshCw, RotateCcw } from 'lucide-react';
+import { LoaderCircle, Pencil, RefreshCw, RotateCcw } from 'lucide-react';
+import { CalendarPlus, QrCode } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatTime } from '../../shared/formatters';
 import { AttendanceCorrectionForm } from './AttendanceCorrections';

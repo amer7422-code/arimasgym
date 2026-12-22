@@ -69,6 +69,7 @@ import { ApiError } from './api/client';
 import StaffMenu from './shared/StaffMenu';
 import NotificationBell from './shared/NotificationBell';
 import { lazyScreen, prepareScreens } from './shared/liveSync/lazyScreen';
+import { startLayoutMotion } from './shared/liveSync/layoutMotion';
 import { activateLiveSyncFor, useLiveSync } from './shared/liveSync/liveSyncPreference';
 import { OfflineBanner, SyncIndicator } from './shared/liveSync/LiveSyncStatus';
 import { syncOfflineShell } from './shared/liveSync/offlineShell';
@@ -502,6 +503,8 @@ function DashboardShell() {
   useEffect(() => activateLiveSyncFor(signedInUserId), [signedInUserId]);
   const liveSync = useLiveSync();
   useEffect(() => startConnectionWatch(), []);
+  // UI-MOTION-02: sliding choice highlights and the settle after a reconnect, for the whole app.
+  useEffect(() => startLayoutMotion(), []);
   useEffect(() => (signedInUserId && liveSync.prepareScreens ? prepareScreens() : undefined), [signedInUserId, liveSync.prepareScreens]);
   // Owner's decision: the app's code only is kept on the device (no personal data), behind the same switch.
   useEffect(() => { if (signedInUserId) syncOfflineShell(liveSync.prepareScreens); }, [signedInUserId, liveSync.prepareScreens]);

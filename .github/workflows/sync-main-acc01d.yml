@@ -1,0 +1,24 @@
+name: Temporary ACC-01D main sync
+on:
+  push:
+    branches:
+      - chore/sync-main-acc01d-resolution
+permissions:
+  contents: write
+jobs:
+  merge-main:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: chore/sync-main-acc01d-resolution
+          fetch-depth: 0
+      - name: Merge latest main into ACC-01D using conflict-safe ours preference
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git merge --no-edit -X ours origin/main -m "merge: sync main into ACC-01D"
+          git push origin HEAD:refs/heads/chore/sync-main-acc01d-resolution

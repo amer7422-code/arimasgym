@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Clock3, LoaderCircle, Pencil, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
+import { LoaderCircle, Plus, SlidersHorizontal, X } from 'lucide-react';
+import { CheckCircle2, UserRound, Clock3, ShieldAlert, Pencil, Search } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { parseCheckInInput } from '../reception/parse-check-in';

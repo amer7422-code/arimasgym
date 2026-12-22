@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Settings2, RotateCcw, Save, X, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
+import { RotateCcw, X, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
+import { Settings2, Save } from '../../shared/ui/solidGlyphs';
 import { counterCustomizationApi, type CounterCardSetting, type CounterPage } from './counterCustomizationApi';
 import { AnimatedValue } from '../../shared/liveSync/AnimatedValue';
 import { useFlip } from '../../shared/liveSync/layoutMotion';

@@ -3270,8 +3270,8 @@ test('calm functional colours give every section its own colour within its group
   const sidebarColours = page.getByRole('group', { name: 'لون القائمة الجانبية' });
   await expect(sidebarColours).toBeVisible();
   await sidebarColours.getByRole('button', { name: 'فاتح' }).click();
-  await expect.poll(() => iconColour('الأعضاء')).toBe('rgb(35, 148, 139)');
-  await expect.poll(() => iconColour('الفواتير')).toBe('rgb(93, 143, 63)');
+  await expect.poll(() => iconColour('الأعضاء')).toBe('rgb(25, 140, 132)');
+  await expect.poll(() => iconColour('الفواتير')).toBe('rgb(83, 140, 45)');
   const lightColours = [];
   for (const name of sectionNames) lightColours.push(await iconColour(name));
   expect(new Set(lightColours).size).toBe(sectionNames.length);
@@ -3364,8 +3364,10 @@ test('liquid glass section icons come from one registry and can be turned to one
   expect(await box(generalTile)).toEqual(settingsTileSizeBefore);
   // The icons stay decorative: the button names them, the drawing is hidden from screen readers.
   await expect(membersTile).toHaveAttribute('aria-hidden', 'true');
-  // UI-ICONS-03: outline drawings on a tile are drawn bolder, to sit with the solid reference drawings.
-  await expect.poll(() => style(membersTile.locator('svg'), 'strokeWidth')).toBe('2.4px');
+  // UI-ICONS-09: the members tile now draws its solid drawing, while outline drawings on a tile (the general
+  // settings sliders) are drawn bolder, to sit with the solid ones (UI-ICONS-03).
+  await expect(membersTile.locator('svg')).toHaveClass(/app-solid-glyph/);
+  await expect.poll(() => style(generalTile.locator('svg'), 'strokeWidth')).toBe('2.4px');
 
   // The person's switch turns every section icon back to one colour, while the glass stays.
   const colourSwitch = page.getByRole('switch', { name: /أيقونات الأقسام الملوّنة/ });
@@ -3502,7 +3504,7 @@ test('settings hold the brand and identity: the club identity is generated from 
   await page.reload();
   await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'club');
   await page.getByRole('button', { name: 'استعادة المظهر الافتراضي' }).click();
-  await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'current');
+  await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'liquid');
   await expect(page.locator('aside')).toContainText('ARIMAS GYM');
 });
 

@@ -1,4 +1,4 @@
-import { RefreshCw } from 'lucide-react';
+import { AppIcon } from '../ui/AppIcon';
 import { REFRESH_INTERVALS, updateLiveSync, useLiveSync, type LiveSyncPreference, type RefreshIntervalSeconds } from './liveSyncPreference';
 
 // LIVE-SYNC-01: Settings > General > "Auto refresh and connection". Every behaviour of the automatic
@@ -30,7 +30,8 @@ export default function LiveSyncSettings({ isArabic }: { isArabic: boolean }) {
   return (
     <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
       <header className="flex items-start gap-3">
-        <span className="settings-card-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl"><RefreshCw aria-hidden="true" className="h-5 w-5" /></span>
+        {/* UI-ICONS-04: the panel header asks the registry for its icon, like every other settings panel. */}
+        <AppIcon className="settings-card-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl" iconClassName="h-5 w-5" name="liveSync" variant="badge" />
         <div>
           <h2 className="text-lg font-black text-slate-950">{isArabic ? 'التحديث التلقائي والاتصال' : 'Auto refresh and connection'}</h2>
           <p className="mt-1 text-sm leading-6 text-slate-500">{isArabic ? 'كيف تبقى بيانات الشاشات حديثة دون زر تحديث، وماذا يظهر عند انقطاع الاتصال. الاختيار لك على هذا الجهاز.' : 'How screens stay fresh without a refresh button, and what shows when the connection drops. Your choice, on this device.'}</p>

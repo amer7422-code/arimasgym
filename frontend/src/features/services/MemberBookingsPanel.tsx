@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarCheck } from 'lucide-react';
+import { CalendarCheck } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { fetchServiceSettings, query, STATUS_LABELS, type Booking } from './servicesShared';
 

@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react';
-import { Lock, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { Lock } from './ui/solidGlyphs';
 import { notifyPermissionDenied, PERMISSION_DENIED_EVENT, PERMISSION_DENIED_TEXT } from './permissionEvents';
 
 export const PERMISSION_NOTICE_MS = 4000;

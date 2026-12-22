@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Gift, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react';
+import { LoaderCircle, Plus } from 'lucide-react';
+import { Gift, Save, Trash2 } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { errorText, fetchServiceSettings, query, type PlanServices, type Service } from './servicesShared';

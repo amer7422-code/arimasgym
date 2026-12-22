@@ -54,7 +54,55 @@ are calm grey and drawings take the text colour.
 
 1. This batch: registry, solid drawings, IconFrame, contrast and depth rules, bolder outlines everywhere, sidebar and
    settings icons (through the registry), the notifications bell and its panel, the reference concepts for the KPI cards.
-2. Next: give the remaining standalone icons on each screen an IconFrame or registry name, screen by screen, starting
-   with the dashboard (after the motion work there is merged) and the KPI cards (they read the registry by alias).
-3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
+2. UI-ICONS-04 (22 Dec 2026, branch `claude/ui-icons-04-batch-2`): the remaining standalone icons inside the app shell.
+   - Empty states (`EmptyState` in `Primitives.tsx`) and the confirm window's header icon (`ConfirmDialog.tsx`) take the
+     white tile; one change covers every screen that uses them.
+   - Notification cards are alerts: their icon sits on a white tile with a hairline (CSS only, `appIcon.css`).
+   - WhatsApp settings card headers and the staff menu's "switch account" tile take the white tile.
+   - The auto refresh settings panel header asks the registry (`liveSync`), like the other settings panels.
+   - The four store page headers (categories, point of sale, products, orders) show their registry section badge, so
+     the header and the sidebar draw the same icon (products now shows the package drawing, as in the sidebar).
+   - Ten newer drawings get a job colour (award, heart, thumbs-up, smile: rewards; circle-help, map-pin, earth:
+     information; message-square, inbox: messages). lucide-react draws an import under its current name (HelpCircle
+     as circle-help, Globe2 as earth), so a job rule lists both names.
+   - Fix: the "coloured surface" rule matched `bg-emerald-50` and `bg-rose-50` through `bg-emerald-5` and `bg-rose-5`,
+     so drawings on pale tiles (the WhatsApp summary and automations headers) lost their job colour.
+   - Left as they are on purpose: the sign-in, choose-branch and change-password screens (they show before the app
+     shell, where the club's colour style is not applied yet); the reception and leads screens (open PRs #258 and #287
+     change those files; their icons follow in a later batch); the log-out tile (a solid red action); avatars and
+     photo placeholders; icons on dark or coloured surfaces such as the WhatsApp page hero.
+   - Everything follows the same Settings switch as before ("أيقونات الأقسام الملوّنة" in Settings > brand and identity),
+     and only in the liquid glass colour style. No size, spacing or layout changes; no new setting or database change.
+2b. UI-ICONS-05 (22 Dec 2026): the leads screen's "add a lead" card header takes the white tile, now that the screen
+   layout work (#287) on that file has merged. The reception screen follows once #258 is settled.
+2c. UI-ICONS-06 (22 Dec 2026): the reception screen's check-in card header takes the white tile (one line, outside the
+   lines #258 changes). The status dots in the check-in history are row icons and keep their colours.
+2d. UI-ICONS-07 (22 Dec 2026): secondary icons on white. `IconFrame` gets `variant` (`solid-surface`, the default, or
+   `white-surface`), `role` (the job colour from `SECONDARY_GLYPH_MAP`) and `badgeCount`. Every small icon button
+   (`.icon-button`, about 45 in the app) becomes a white squircle with a light slate hairline in the liquid glass style;
+   its size, corner and drawing stay. A new switch under the colour switch turns secondary tiles off for a person on a
+   device. Icons in table cells and list rows that are not buttons move screen by screen in the next batches.
+2e. UI-ICONS-08 (22 Dec 2026): section headings that start with an icon (24 today: add member, staff, roles, services,
+   payments and others) show that icon on a small white squircle with the light slate hairline, in its job colour. CSS
+   only (`appIcon.css`), so future headings follow it too. Icons inside text, labelled buttons, alerts and labels stay
+   plain drawings in their job colour: the owner's rule keeps tiles out of tight places. The sidebar, dark surfaces and
+   the "white tiles for secondary icons" switch turned off keep plain icons.
+2f. UI-ICONS-09 (22 Dec 2026): 18 new solid drawings in `solidGlyphs.tsx` (26 in all), in the same soft rounded
+   style, for the concepts the app uses most. 61 files now import them under their lucide names from
+   `solidGlyphs.tsx`, and the main section tiles (home, members, add member, cash, payroll, roles, bookings, shift
+   planner, products, orders, invite a friend, branches, WhatsApp numbers, subscriptions) use them too. Controls and
+   rarer drawings stay lucide outlines, drawn a little bolder.
+2g. UI-ICONS-10 (22 Dec 2026): 22 more solid drawings (48 in all) and 4 earlier ones under more lucide names; 43
+   files import them from `solidGlyphs.tsx`, and the follow-ups, plans, invoices, my attendance and WhatsApp
+   messages tiles use them. All icon colours are a little more vivid (see the rules document).
+2h. UI-ICONS-11 (22 Dec 2026): 27 more solid drawings (77 in all); 28 files import them, and every section tile
+   that stands for a thing (expiring, import, add package, categories, sale point, templates, WhatsApp settings,
+   add staff, shift templates, trainer, audit, administration, policies, services, branding) is now solid. Tiles
+   that stand for an action (leads handshake, sliders, repeat, activity, refresh, layout panels) stay outlines.
+2i. UI-ICONS-12 (22 Dec 2026): all 82 icon colours set to one lightness and one colour strength, so no tile or
+   job colour looks stronger or paler than another (see the rules document).
+2j. UI-ICONS-13 (22 Dec 2026): the last 50 drawings (131 lucide names in all), actions included (edit, delete,
+   save, search, download, upload, copy, view, sign in and out, pause, play). 64 files import them. Only stroke
+   controls stay lucide outlines, and a test fails any new icon that is not in the solid registry.
+3. Controls (arrows, chevrons, close, add, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

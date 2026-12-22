@@ -99,7 +99,8 @@ describe('UI-ICONS-03 IconFrame', () => {
     expect(frame.querySelector('.icon-frame-count')).toBeNull();
   });
 
-  it('shows the counter with even digits and a dark drawing on the notifications tile', async () => {
+  // UI-ICONS-12: every tile colour has the same lightness now, so the notifications tile takes a white drawing too.
+  it('shows the counter with even digits and a white drawing on the notifications tile', async () => {
     const container = await render(<IconFrame aria-label="Notifications: 3 unread" count={3} name="notifications" />);
     const frame = container.querySelector('.icon-frame')!;
     expect(frame.getAttribute('role')).toBe('img');
@@ -108,7 +109,7 @@ describe('UI-ICONS-03 IconFrame', () => {
     expect(counter.textContent).toBe('+3');
     expect(counter.classList.contains('tabular-nums')).toBe(true);
     expect(counter.getAttribute('aria-hidden')).toBe('true');
-    expect(frame.querySelector('.icon-frame-tile')!.getAttribute('data-ink')).toBe('dark');
+    expect(frame.querySelector('.icon-frame-tile')!.getAttribute('data-ink')).toBe('light');
   });
 
   it('caps the counter and hides it when there is nothing to count', () => {

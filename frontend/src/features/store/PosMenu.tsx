@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Boxes, CirclePause, LayoutGrid, ReceiptText, Wallet, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { ReceiptText, Wallet, AlertTriangle, LayoutGrid, CirclePause, Boxes } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { catalogApi } from './catalogApi';
 

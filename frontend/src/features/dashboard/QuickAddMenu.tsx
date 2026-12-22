@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Gift, Plus, Receipt, UserPlus } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { Gift, Receipt, UserPlus } from '../../shared/ui/solidGlyphs';
 
 // DASH-QA-001 (owner request, Dec 17): one "+" button on the dashboard opens the quick actions. Add member and
 // invite a friend (REF-001) work; add expense shows as "soon" until that feature exists.

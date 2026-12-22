@@ -77,6 +77,7 @@
 | `payment.allocate` | ✓ | ✓ | — | ✓ | — | — |
 | `cash.session` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `checkin.history.read` (branch and member visit history; no recording) | ✓ | ✓ | ✓ | — | — | — |
+| `checkin.history.all_branches` (organization-level; view attendance history across every branch; no recording or editing) | ✓ | — | — | — | — | — |
 | `attendance.analytics.read` (branch analytics; filtered cohorts below five and complementary gender groups suppressed; OWNER-only default) | ✓ | — | — | — | — | — |
 | `attendance.analytics.all_branches` (organization-level branch comparison; OWNER-only default) | ✓ | — | — | — | — | — |
 | `attendance.report.export` (branch export; OWNER-only default) | ✓ | — | — | — | — | — |
@@ -229,7 +230,9 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /payments/:id/refund` | `payment.refund` |
 | All `/invoices/*` reads | `invoice.read` |
 | `POST /check-ins` | `checkin.record` |
-| `GET /check-ins` and `GET /members/{id}/attendance-calendar` | `checkin.history.read` |
+| `GET /check-ins` with `branchId` | `checkin.history.read` within the requested branch scope |
+| `GET /check-ins` without `branchId` | `checkin.history.read` and `checkin.history.all_branches`, both held at organization level; returns all branches, including historical records for inactive branches |
+| `GET /members/{id}/attendance-calendar` | `checkin.history.read` |
 | `GET /attendance/analytics/summary`, `/by-gender`, `/trends`, `/period-comparison` | `attendance.analytics.read` (branch) |
 | `GET /attendance/analytics/branches` | `attendance.analytics.all_branches` (ORG; no branch-only grants) |
 | `GET /attendance/analytics/export` | `attendance.analytics.read` + `attendance.report.export` (both required; branch scope) |
@@ -357,3 +360,12 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 
 - No new staff permission. The six `/member/services` and `/member/service-bookings` routes take the member token only and act on that member; staff tokens are refused (401).
 - Confirming an app booking stays `service.booking.manage`; the payment taken with it is checked like any booking payment.
+
+
+## Unified Attendance Center — cross-branch history (owner approval 2026-12-19)
+
+- The existing Roles group is renamed from “الحضور” to “سجل الحضور”; it is extended in place, never duplicated.
+- `checkin.history.read` remains the independent BRANCH-level read permission. `checkin.record` remains separate and grants no history access.
+- `checkin.history.all_branches` is an ORG-level permission, not granted by default to any non-owner role and never kiosk-allowed. It must be explicitly granted through the existing organization-level role settings.
+- A cross-branch request (GET /check-ins without `branchId`) requires both `checkin.history.all_branches` and `checkin.history.read` at organization level. A branch-level assignment or branch override cannot widen the query.
+- Branch-specific requests continue to call `assertBranch`; all-branch results include branch identity and use each branch's timezone when filtering a local calendar day.

@@ -1,7 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { CircleAlert, LoaderCircle, QrCode, Send, Smartphone, Unlink } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { CircleAlert, Smartphone, QrCode, Send, Unlink } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { ACCOUNT_STATUS_LABELS, type WhatsappAccount, type WhatsappAccountList, type WhatsappLinkState } from './whatsappTypes';

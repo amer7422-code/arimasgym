@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, ImagePlus, LoaderCircle, Trash2, Upload, UserRound, X } from 'lucide-react';
+import { LoaderCircle, X } from 'lucide-react';
+import { UserRound, Camera, ImagePlus, Trash2, Upload } from '../../shared/ui/solidGlyphs';
 import { fileToPhoto, shrinkToDataUrl, type PhotoProblem } from './memberPhoto';
 
 // MEM-ADD-004: choose the member photo from a file (click or drag and drop) or take it with the camera.

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LoaderCircle, Snowflake } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { Snowflake } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { newIdempotencyKey } from '../hr/hrShared';

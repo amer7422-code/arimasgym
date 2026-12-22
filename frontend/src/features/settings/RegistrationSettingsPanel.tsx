@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
-import { AlertCircle, CheckCircle2, LoaderCircle, Save } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 
 // MEM-ADD-004: Settings → Customers and registration → Registration and identity. The rules that apply when a

@@ -51,3 +51,34 @@ function localStore(): Pick<Storage, 'getItem'> {
 export function useColorIcons(userId: string | null | undefined): boolean {
   return useSyncExternalStore(subscribe, () => readColorIcons(userId, localStore()), () => true);
 }
+
+// UI-ICONS-07 (owner, 22 Dec): secondary icons (small icon buttons, rows, tables) sit on a white squircle with a light
+// hairline, or stay as plain drawings where the person prefers less on screen. Kept on this device; tiles by default.
+
+export type SecondaryIconStyle = 'tile' | 'plain';
+
+export function secondaryIconsStorageKey(userId: string | null | undefined): string {
+  return `arimas.secondary-icons:${userId ?? 'anonymous'}`;
+}
+
+export function readSecondaryIconStyle(userId: string | null | undefined, storage: Pick<IconStorage, 'getItem'>): SecondaryIconStyle {
+  try {
+    return storage.getItem(secondaryIconsStorageKey(userId)) === 'plain' ? 'plain' : 'tile';
+  } catch {
+    return 'tile';
+  }
+}
+
+export function persistSecondaryIconStyle(userId: string | null | undefined, style: SecondaryIconStyle, storage: Pick<IconStorage, 'setItem'>): void {
+  try {
+    storage.setItem(secondaryIconsStorageKey(userId), style);
+  } catch {
+    // A full or blocked storage keeps the icons as they are on this visit.
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** How the signed-in person wants secondary icons drawn, kept in step with Settings and other tabs. */
+export function useSecondaryIconStyle(userId: string | null | undefined): SecondaryIconStyle {
+  return useSyncExternalStore(subscribe, () => readSecondaryIconStyle(userId, localStore()), () => 'tile');
+}

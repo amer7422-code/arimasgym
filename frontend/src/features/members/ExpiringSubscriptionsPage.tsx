@@ -1,6 +1,7 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useState } from 'react';
-import { LoaderCircle, Phone } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { Phone } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatDate } from '../../shared/formatters';

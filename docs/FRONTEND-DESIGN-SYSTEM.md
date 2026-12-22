@@ -154,7 +154,20 @@ Implemented (no database or API change):
 - `SettingToggleRow.tsx`: label, description, switch (a real checkbox with `role="switch"`), and an optional required/optional choice. Used by Staff screens settings.
 - Styles in `uiKit.css` (`kit-switch`, `kit-table`). ConfirmDialog and the DataTable pager use the UI-DS-02 `Button`.
 
-Planned: UI-KIT-02, a club-wide store for which buttons, fields and columns each screen shows and which fields are required (one migration, needs owner approval); UI-KIT-03 `FormField`, search and filter bar, saved-message toast, tabs, side panel, member chip and money/date values. Icons stay with the icon registry (`AppIcon` and its successor).
+Planned: UI-KIT-02, a club-wide store for which buttons, fields and columns each screen shows and which fields are required (one migration, needs owner approval); member chip and money/date values (money display waits for an owner decision on its rules). Icons stay with the icon registry (`AppIcon` and its successor).
+
+### UI-KIT-03 status
+
+Implemented (no database or API change):
+
+- `FormField`: not a new component. The UI-DS-02 fields in `Controls.tsx` (`TextField`, `SelectField`, `TextAreaField`, `CheckboxField`) already carry label, help text, error and required state; use them.
+- `Tabs.tsx`: `Tabs` (one Tab stop, arrow keys move and select and are mirrored in Arabic, Home and End, optional count, `hidden` and `disabled` per tab, `underline` or `pill` look) and `TabPanel` (the one panel linked to the selected tab). Used by Staff leave and Member follow-ups.
+- `SearchField.tsx`: `SearchField` (magnifier, clear button once typed, Escape clears, keeps `type="search"`) and `FilterBar` (`role="search"` box for a screen's search and filters, with one reset button that shows how many filters are set). SearchField is used by Packages, Categories, Products, Orders, WhatsApp templates and Services; FilterBar by Packages.
+- `Toast.tsx`: `notify(message, { tone, duration })` and `<ToastHost />` in the app shell. Success and info close after 5 s, warnings after 8 s, errors stay until closed; at most three show, and the same message is not shown twice. Without a host nothing shows, so keep errors inline on screens. Staff leave uses it for its saved messages.
+- `Drawer.tsx`: side panel (labelled dialog, optional description and pinned footer) that opens at the reading-end side and takes the full width on phones. It shares `dialogFocus.ts` (focus on open, Tab kept inside, Escape closes, focus returns) with `Modal`, whose behaviour is unchanged. Not yet used by a screen.
+- Styles in `uiKit.css` (`kit-search`, `kit-drawer`, `kit-toast`); the slide and rise animations are off under reduced motion.
+
+The `hidden` and `required` inputs on these components are where the UI-KIT-02 settings store will plug in, so a screen can drop a tab, filter or field that Settings switches off.
 
 ## 7. Motion rules
 

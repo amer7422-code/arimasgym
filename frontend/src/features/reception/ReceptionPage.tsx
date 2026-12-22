@@ -1,3 +1,4 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Keyboard, LoaderCircle, ScanLine, ShieldAlert } from 'lucide-react';
 import { apiRequest, ApiError } from '../../api/client';
@@ -374,9 +375,9 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                     <td className="whitespace-nowrap px-5 py-3 tabular-nums">{formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', branch?.timezone || undefined)}</td>
                     <td className="px-5 py-3">{row.member ? <bdi dir="auto">{row.member.memberNo} — {row.member.fullName}</bdi> : row.guestName ? <bdi dir="auto">{isArabic ? 'ضيف مدعو' : 'Invited guest'} — {row.guestName}</bdi> : '—'}</td>
                     <td className="px-5 py-3">
-                      <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${row.result === 'ALLOWED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                      <StatusBadge tone={row.result === 'ALLOWED' ? 'success' : 'danger'}>
                         {row.result === 'ALLOWED' ? text.allowedBadge : text.deniedBadge}
-                      </span>
+                      </StatusBadge>
                     </td>
                     <td className="px-5 py-3 text-slate-600">{row.reasonText}</td>
                   </tr>

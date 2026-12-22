@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { type BadgeTone } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Ban, Eye, LoaderCircle, ReceiptText, Search, ShoppingCart } from 'lucide-react';
 import { clearLoadError } from '../../shared/liveSync/loadError';
@@ -12,9 +14,9 @@ import { methodLabel, newIdempotencyKey, posApi, type SaleDetail, type SalePage,
 
 type Props = { isArabic: boolean; onOpenPos?: () => void };
 
-const STATUS_BADGE: Record<SaleStatus, string> = {
-  COMPLETED: 'bg-emerald-50 text-emerald-700',
-  CANCELLED: 'bg-rose-50 text-rose-700',
+const STATUS_BADGE: Record<SaleStatus, BadgeTone> = {
+  COMPLETED: 'success',
+  CANCELLED: 'danger',
 };
 const messageOf = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
 
@@ -271,7 +273,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
                     <span className="text-sm text-slate-600">{methodLabel(sale.method, isArabic)}</span>
                     <span className="text-sm font-bold text-slate-900" dir="ltr">{sale.total} {sale.currency}</span>
                     <span className="flex w-[7rem] items-center gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_BADGE[sale.status]}`}>{t.statusLabel(sale.status)}</span>
+                      <StatusBadge tone={STATUS_BADGE[sale.status]}>{t.statusLabel(sale.status)}</StatusBadge>
                       <button aria-label={`${t.view}: ${sale.invoiceNo}`} className="icon-button" disabled={detailBusy !== null} onClick={() => void open(sale.id)} title={t.view} type="button">
                         {detailBusy === sale.id ? <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
                       </button>
@@ -295,7 +297,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
         <Modal closeLabel={t.close} onClose={() => setDetail(null)} title={`${t.invoice} ${detail.invoiceNo}`} wide>
           <div className="grid gap-5">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className={`rounded-full px-3 py-1 font-bold ${STATUS_BADGE[detail.status]}`}>{t.statusLabel(detail.status)}</span>
+              <StatusBadge tone={STATUS_BADGE[detail.status]}>{t.statusLabel(detail.status)}</StatusBadge>
               <span className="text-slate-600">{when(detail.createdAt)}</span>
             </div>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">

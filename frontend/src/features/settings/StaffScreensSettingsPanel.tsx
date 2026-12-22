@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
+import { SettingToggleRow } from '../../shared/ui/SettingToggleRow';
 import { AlertCircle, CheckCircle2, LoaderCircle, Save } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { FILE_TAB_SETTINGS, REPORT_SETTINGS, type StaffScreenSettings } from '../hr/staffScreensShared';
@@ -43,12 +44,17 @@ export default function StaffScreensSettingsPanel({ isArabic }: { isArabic: bool
   }
 
   const group = (title: string, items: { key: keyof StaffScreenSettings; label: { ar: string; en: string } }[]) => draft && (
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-bold">{title}</legend>
-      {items.map((item) => <label className="flex items-center gap-3 text-sm" key={item.key}>
-        <input checked={draft[item.key]} onChange={(e) => change(item.key, e.target.checked)} type="checkbox" />
-        {isArabic ? item.label.ar : item.label.en}
-      </label>)}
+    <fieldset>
+      <legend className="text-sm font-bold text-slate-500">{title}</legend>
+      {items.map((item) => (
+        <SettingToggleRow
+          checked={draft[item.key]}
+          isArabic={isArabic}
+          key={item.key}
+          label={isArabic ? item.label.ar : item.label.en}
+          onChange={(value) => change(item.key, value)}
+        />
+      ))}
     </fieldset>
   );
 

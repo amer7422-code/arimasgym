@@ -1,3 +1,4 @@
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, Building2, CalendarClock, LoaderCircle, Plus, Users } from 'lucide-react';
 import { clearLoadError } from '../../shared/liveSync/loadError';
@@ -167,7 +168,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
     const form = new FormData(event.currentTarget);
     const isActive = String(form.get('isActive')) === 'true';
     const current = branches.find((item) => item.id === id);
-    if (current?.isActive && !isActive && !window.confirm(isArabic ? 'هل تريد تعطيل هذا الفرع؟' : 'Disable this branch?')) return;
+    if (current?.isActive && !isActive && !(await askConfirm(isArabic ? 'هل تريد تعطيل هذا الفرع؟' : 'Disable this branch?', 'danger'))) return;
     const body = {
       name: String(form.get('name') ?? '').trim(),
       address: String(form.get('address') ?? '').trim() || null,
@@ -223,7 +224,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
   }
 
   async function removeClosure(id: string) {
-    if (!schedule || !window.confirm(isArabic ? 'حذف يوم الإغلاق؟' : 'Remove this closure?')) return;
+    if (!schedule || !(await askConfirm(isArabic ? 'حذف يوم الإغلاق؟' : 'Remove this closure?', 'danger'))) return;
     await action(async () => {
       await apiRequest(`/branches/${schedule.branchId}/closures/${id}`, { method: 'DELETE' });
       setSchedule(await apiRequest<Schedule>(`/branches/${schedule.branchId}/schedule`));
@@ -291,7 +292,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
     if (!assignmentDrafts.length || new Set(keys).size !== keys.length) {
       setError(isArabic ? 'أضف تعييناً واحداً على الأقل دون تكرار الدور والفرع.' : 'Add at least one unique role/branch assignment.'); return;
     }
-    if (!window.confirm(isArabic ? 'سيتم استبدال جميع تعيينات الموظف الحالية. هل تريد المتابعة؟' : 'Replace all current staff assignments?')) return;
+    if (!(await askConfirm(isArabic ? 'سيتم استبدال جميع تعيينات الموظف الحالية. هل تريد المتابعة؟' : 'Replace all current staff assignments?', 'danger'))) return;
     await action(async () => {
       await apiRequest(`/staff/${staffMember.id}/assignments`, { method: 'PUT', body: { assignments: assignmentDrafts.map((item) => ({ role: item.role, branchId: item.branchId === 'ALL' ? null : item.branchId, customRoleId: item.customRoleId })) } });
       setNotice(isArabic ? 'تم حفظ الأدوار والفروع.' : 'Assignments saved.'); await load();
@@ -300,7 +301,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
 
   async function resetStaffPassword(staffMember: Staff) {
     if (temporaryPassword.length < 12) { setError(isArabic ? 'كلمة المرور المؤقتة يجب أن تكون 12 حرفاً على الأقل.' : 'Temporary password must be at least 12 characters.'); return; }
-    if (!window.confirm(isArabic ? 'سيتم إنهاء جلسات الموظف وإجباره على تغيير كلمة المرور بعد الدخول. متابعة؟' : 'This ends all staff sessions and requires a password change at next login. Continue?')) return;
+    if (!(await askConfirm(isArabic ? 'سيتم إنهاء جلسات الموظف وإجباره على تغيير كلمة المرور بعد الدخول. متابعة؟' : 'This ends all staff sessions and requires a password change at next login. Continue?', 'danger'))) return;
     await action(async () => {
       await apiRequest(`/staff/${staffMember.id}/password`, { method: 'POST', body: { password: temporaryPassword } });
       setTemporaryPassword(''); setNotice(isArabic ? 'تم تعيين كلمة مرور مؤقتة وإنهاء الجلسات.' : 'Temporary password set; sessions revoked.');
@@ -310,7 +311,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
   async function toggleStaff(staffMember: Staff) {
     if (staffMember.id === auth.user?.id) return;
     const enabling = staffMember.status !== 'ACTIVE';
-    if (!window.confirm(enabling ? (isArabic ? 'تفعيل هذا الموظف؟' : 'Enable this staff member?') : (isArabic ? 'تعطيل هذا الموظف وإنهاء جلساته؟' : 'Disable this staff member and revoke sessions?'))) return;
+    if (!(await askConfirm(enabling ? (isArabic ? 'تفعيل هذا الموظف؟' : 'Enable this staff member?') : (isArabic ? 'تعطيل هذا الموظف وإنهاء جلساته؟' : 'Disable this staff member and revoke sessions?'), enabling ? 'default' : 'danger'))) return;
     await action(async () => {
       await apiRequest(`/staff/${staffMember.id}/${enabling ? 'enable' : 'disable'}`, { method: 'POST' });
       setNotice(enabling ? (isArabic ? 'تم تفعيل الموظف.' : 'Staff enabled.') : (isArabic ? 'تم تعطيل الموظف وإنهاء جلساته.' : 'Staff disabled and sessions revoked.'));

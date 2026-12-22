@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, Ban, CalendarPlus, Check, LoaderCircle, Pencil, Plus, RotateCcw, Save, X } from 'lucide-react';
 import { clearLoadError } from '../../shared/liveSync/loadError';
@@ -133,13 +135,13 @@ export default function LeavesPage({ isArabic }: Props) {
                       <td className="p-3" dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</td>
                       <td className="p-3 font-bold">{r.days}</td>
                       <td className="p-3 text-xs">{r.reason}{r.decisionNote && <span className="block text-slate-500">{pick('ملاحظة القرار: ', 'Decision note: ')}{r.decisionNote}</span>}</td>
-                      <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${label.tone}`}>{isArabic ? label.ar : label.en}</span>
+                      <td className="p-3"><StatusBadge tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>
                         {(r.decidedByName || r.cancelledByName) && <span className="block text-xs text-slate-500">{r.cancelledByName ?? r.decidedByName}</span>}</td>
                       <td className="p-3">
                         {canApprove && !self && <div className="flex gap-1">
                           {r.status === 'PENDING' && <button aria-label={pick(`اعتماد إجازة ${r.employeeName}`, `Approve ${r.employeeName}'s leave`)} className="secondary-button" disabled={busy} onClick={() => void act(() => apiRequest(`/hr/leaves/${r.id}/approve`, { method: 'POST', body: {} }), pick(`اعتُمدت إجازة ${r.employeeName}.`, `${r.employeeName}'s leave was approved.`))} type="button"><Check className="h-4 w-4" /></button>}
                           {r.status === 'PENDING' && <button aria-label={pick(`رفض إجازة ${r.employeeName}`, `Refuse ${r.employeeName}'s leave`)} className="secondary-button" disabled={busy} onClick={() => { setRefusing(refusing === r.id ? null : r.id); setRefuseNote(''); }} type="button"><Ban className="h-4 w-4" /></button>}
-                          {(r.status === 'PENDING' || r.status === 'APPROVED') && <button aria-label={pick(`إلغاء إجازة ${r.employeeName}`, `Cancel ${r.employeeName}'s leave`)} className="secondary-button" disabled={busy} onClick={() => { if (window.confirm(pick(`إلغاء إجازة ${r.employeeName} (${r.days} يوم)؟`, `Cancel ${r.employeeName}'s leave (${r.days} days)?`))) void act(() => apiRequest(`/hr/leaves/${r.id}/cancel`, { method: 'POST' }), pick('أُلغيت الإجازة.', 'The leave was cancelled.')); }} type="button"><RotateCcw className="h-4 w-4" /></button>}
+                          {(r.status === 'PENDING' || r.status === 'APPROVED') && <button aria-label={pick(`إلغاء إجازة ${r.employeeName}`, `Cancel ${r.employeeName}'s leave`)} className="secondary-button" disabled={busy} onClick={() => { void askConfirm(pick(`إلغاء إجازة ${r.employeeName} (${r.days} يوم)؟`, `Cancel ${r.employeeName}'s leave (${r.days} days)?`), 'danger').then((ok) => { if (ok) void act(() => apiRequest(`/hr/leaves/${r.id}/cancel`, { method: 'POST' }), pick('أُلغيت الإجازة.', 'The leave was cancelled.')); }); }} type="button"><RotateCcw className="h-4 w-4" /></button>}
                         </div>}
                         {self && r.status === 'PENDING' && <span className="text-xs text-slate-500">{pick('طلبك: يقرره مدير آخر', 'Yours: another manager decides')}</span>}
                       </td>

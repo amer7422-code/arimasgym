@@ -1621,8 +1621,8 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   await expect(page.getByText('INV-1 · 500.00 SDG')).toBeVisible();
   await expect(page.getByText('تم تخصيص الدفعة.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payments/payment-1/allocations').headers['idempotency-key']).toBeTruthy();
-  page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'فك التخصيص' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect(page.getByRole('button', { name: 'فك التخصيص' })).toHaveCount(0);
   await expect(page.getByText('تم فك التخصيص.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payment-allocations/allocation-1/reverse').headers['idempotency-key']).toBeTruthy();
@@ -2026,14 +2026,16 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByRole('heading', { name: 'الإشعارات والتنبيهات لهذا الموظف' })).toBeVisible();
   await expect(page.getByLabel('استقبال الاشتراكات والتجديد')).toHaveValue('ROLE');
   const staffCard = page.locator('article').filter({ hasText: 'موظف محدث' });
-  page.on('dialog', (dialog) => dialog.accept());
   await staffCard.getByLabel('دور الموظف').first().selectOption('RECEPTIONIST');
   await staffCard.getByRole('button', { name: 'حفظ' }).last().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/staff/staff-1/assignments')).toBe(true);
   await page.getByLabel('كلمة مرور مؤقتة (12 حرفاً على الأقل)').fill('TemporaryPass123');
   await page.getByRole('button', { name: 'إعادة تعيين كلمة المرور' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/password')).toBe(true);
   await page.getByRole('button', { name: 'تعطيل' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/disable')).toBe(true);
   const createStaffForm = page.locator('form').filter({ has: page.locator('input[name="password"]') }).last();
   await createStaffForm.locator('input[name="fullName"]').fill('موظف جديد');

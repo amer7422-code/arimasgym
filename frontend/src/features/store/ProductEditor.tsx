@@ -1,3 +1,4 @@
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Barcode as BarcodeIcon, ImagePlus, LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { ApiError } from '../../api/client';
@@ -321,7 +322,7 @@ export default function ProductEditor({ isArabic, branchId, currency, units, cat
                       <span className="font-bold text-slate-500">{SYMBOLOGY_LABEL[barcode.symbology]}</span>
                       <span className="truncate font-mono text-slate-900" dir="ltr">{barcode.value}</span>
                     </span>
-                    <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => { if (window.confirm(t.retireConfirm)) void run(() => catalogApi.retireBarcode(product.id, barcode.id)); }} type="button">{t.retire}</button>
+                    <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => { void askConfirm(t.retireConfirm, 'danger').then((ok) => { if (ok) void run(() => catalogApi.retireBarcode(product.id, barcode.id)); }); }} type="button">{t.retire}</button>
                   </li>
                 ))}
               </ul>

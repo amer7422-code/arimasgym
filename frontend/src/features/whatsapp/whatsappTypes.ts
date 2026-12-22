@@ -1,3 +1,5 @@
+import { type BadgeTone } from '../../shared/ui/StatusBadge';
+
 // WA-001 phase 1: shapes returned by /whatsapp/templates and /whatsapp/settings.
 
 export type TemplateCategory = 'WELCOME' | 'PAYMENT_CONFIRMATION' | 'RENEWAL_REMINDER' | 'ATTENDANCE' | 'TRAINING_SESSIONS' | 'INVITATION' | 'DAILY_SUMMARY' | 'BOOKING' | 'GENERAL';
@@ -177,12 +179,12 @@ export type WhatsappConsent = {
   marketing: ConsentEntry | null;
 };
 
-export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, { ar: string; en: string; tone: string }> = {
-  NOT_LINKED: { ar: 'غير مربوط', en: 'Not linked', tone: 'bg-slate-100 text-slate-700' },
-  LINKING: { ar: 'بانتظار الربط', en: 'Waiting to link', tone: 'bg-amber-50 text-amber-800' },
-  CONNECTED: { ar: 'متصل', en: 'Connected', tone: 'bg-emerald-50 text-emerald-800' },
-  DISCONNECTED: { ar: 'منقطع', en: 'Disconnected', tone: 'bg-rose-50 text-rose-700' },
-  LOGGED_OUT: { ar: 'خرج من الهاتف', en: 'Logged out', tone: 'bg-rose-50 text-rose-700' },
+export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, { ar: string; en: string; tone: BadgeTone }> = {
+  NOT_LINKED: { ar: 'غير مربوط', en: 'Not linked', tone: 'neutral' },
+  LINKING: { ar: 'بانتظار الربط', en: 'Waiting to link', tone: 'warning' },
+  CONNECTED: { ar: 'متصل', en: 'Connected', tone: 'success' },
+  DISCONNECTED: { ar: 'منقطع', en: 'Disconnected', tone: 'danger' },
+  LOGGED_OUT: { ar: 'خرج من الهاتف', en: 'Logged out', tone: 'danger' },
 };
 
 // ---------- WA-003: send queue ----------
@@ -211,13 +213,13 @@ export type WhatsappMessageList = {
   items: WhatsappMessage[];
 };
 
-export const MESSAGE_STATUS_LABELS: Record<MessageStatus, { ar: string; en: string; tone: string }> = {
-  QUEUED: { ar: 'في الطابور', en: 'Queued', tone: 'bg-sky-50 text-sky-800' },
-  HELD: { ar: 'معلقة', en: 'Held', tone: 'bg-amber-50 text-amber-800' },
-  SENDING: { ar: 'يجري الإرسال', en: 'Sending', tone: 'bg-sky-50 text-sky-800' },
-  SENT: { ar: 'أُرسلت', en: 'Sent', tone: 'bg-emerald-50 text-emerald-800' },
-  FAILED: { ar: 'فشلت', en: 'Failed', tone: 'bg-rose-50 text-rose-700' },
-  CANCELLED: { ar: 'أُلغيت', en: 'Cancelled', tone: 'bg-slate-100 text-slate-700' },
+export const MESSAGE_STATUS_LABELS: Record<MessageStatus, { ar: string; en: string; tone: BadgeTone }> = {
+  QUEUED: { ar: 'في الطابور', en: 'Queued', tone: 'info' },
+  HELD: { ar: 'معلقة', en: 'Held', tone: 'warning' },
+  SENDING: { ar: 'يجري الإرسال', en: 'Sending', tone: 'info' },
+  SENT: { ar: 'أُرسلت', en: 'Sent', tone: 'success' },
+  FAILED: { ar: 'فشلت', en: 'Failed', tone: 'danger' },
+  CANCELLED: { ar: 'أُلغيت', en: 'Cancelled', tone: 'neutral' },
 };
 
 export const MESSAGE_REASON_LABELS: Record<string, { ar: string; en: string }> = {

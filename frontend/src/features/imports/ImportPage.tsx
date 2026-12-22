@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileUp, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import { DataTable } from '../../shared/ui/DataTable';
 
 type ImportSummary = { rows: number; withSubscription: number; openingBalanceTotal: string };
 type ImportRowError = { row: number; field: string; message: string };
@@ -118,7 +119,18 @@ export default function ImportPage({ isArabic }: Props) {
         <div className="flex items-center gap-2"><h2 className="font-extrabold">{t.summary}</h2>{result.ok ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <AlertCircle className="h-5 w-5 text-rose-600" />}</div>
         <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{t.rows}</p><p className="mt-1 text-xl font-black">{result.summary.rows}</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{t.subscriptions}</p><p className="mt-1 text-xl font-black">{result.summary.withSubscription}</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{t.openingBalance}</p><p className="mt-1 text-xl font-black" dir="ltr">{result.summary.openingBalanceTotal} {branch?.currency}</p></div></div>
         {result.ok && !result.dryRun && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{t.imported} {result.imported}</p>}
-        {!result.ok && <div className="space-y-2"><h3 className="font-bold text-rose-700">{t.errors} ({result.errors.length})</h3><div className="overflow-x-auto"><table className="w-full min-w-[480px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{t.row}</th><th className="p-2">{t.field}</th><th className="p-2">{t.issue}</th></tr></thead><tbody>{result.errors.map((item,index) => <tr className="border-t border-slate-100" key={item.row + item.field + index}><td className="p-2">{item.row}</td><td className="p-2">{item.field}</td><td className="p-2">{item.message}</td></tr>)}</tbody></table></div></div>}
+        {!result.ok && <div className="space-y-2"><h3 className="font-bold text-rose-700">{t.errors} ({result.errors.length})</h3><DataTable
+          columns={[
+            { key: 'row', header: t.row, cell: (item) => item.row, sortValue: (item) => item.row },
+            { key: 'field', header: t.field, cell: (item) => item.field, sortValue: (item) => item.field },
+            { key: 'issue', header: t.issue, cell: (item) => item.message },
+          ]}
+          isArabic={isArabic}
+          label={t.errors}
+          minWidth="480px"
+          rowKey={(item) => `${item.row}-${item.field}-${item.index}`}
+          rows={result.errors.map((item, index) => ({ ...item, index }))}
+        /></div>}
       </section>}
     </div>
   );

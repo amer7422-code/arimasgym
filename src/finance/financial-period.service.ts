@@ -5,12 +5,17 @@ import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-
 import { PrismaService } from '../prisma/prisma.service';
 import { toDbDate } from '../common/dates';
 import { localClock } from '../org/branch-schedule';
+import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 import type { FinancialPeriodResponse, FinancialPeriodSettingsResponse } from './financial-period.response';
 import type { CreateFinancialPeriodDto, PeriodReasonDto, UpdateFinancialPeriodSettingsDto } from './financial-period.dto';
 
 @Injectable()
 export class FinancialPeriodService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly calendarHistory: OperatingCalendarRevisionService,
+  ) {}
   async list(staff: StaffContext, branchId?: string): Promise<FinancialPeriodResponse[]> {
     if (branchId) assertBranch(staff, branchId);
     const where: Prisma.FinancialPeriodWhereInput = { ...(branchId ? { branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }) };
@@ -132,6 +137,12 @@ export class FinancialPeriodService {
         const effectiveDate = new Date(`${dto.effectiveFrom}T00:00:00.000Z`);
         if (Number.isNaN(effectiveDate.getTime()) || effectiveDate.toISOString().slice(0, 10) !== dto.effectiveFrom) throw new BadRequestException('effectiveFrom must be a valid calendar date');
         if (dto.effectiveFrom < localClock(branch.timezone).date) throw new BadRequestException('AUTO_DAILY cannot be activated retroactively; use audited historical reconciliation for past dates');
+        // Preserve an operational snapshot at activation, but do not use its hours or closures
+        // as a prerequisite for, or input to, the independent financial calendar.
+        await this.calendarHistory.appendCurrentSnapshot(
+          tx, branchId, dto.effectiveFrom, staff.userId, 'AUTO_DAILY_ACTIVATION',
+          'Initial operating-calendar snapshot captured for operational history at AUTO_DAILY activation.',
+        );
       }
       const updated = await tx.financialPeriodSettings.upsert({
         where: { branchId },

@@ -14,9 +14,9 @@ function createMemoryStorage(): Storage {
 }
 
 describe('per-user accent preference', () => {
-  it('defaults to the current style when no preference exists', () => {
+  it('defaults to liquid glass when no preference exists (owner, 22 Dec)', () => {
     const storage = createMemoryStorage();
-    expect(readAccentMode('user-a', storage)).toBe('current');
+    expect(readAccentMode('user-a', storage)).toBe('liquid');
   });
 
   it('persists and restores a preference for the same user', () => {
@@ -47,6 +47,6 @@ describe('per-user accent preference', () => {
     const storage = createMemoryStorage();
     storage.setItem('arimas.accent-mode:user-a', 'unexpected');
 
-    expect(readAccentMode('user-a', storage)).toBe('current');
+    expect(readAccentMode('user-a', storage)).toBe('liquid');
   });
 });

@@ -3504,7 +3504,7 @@ test('settings hold the brand and identity: the club identity is generated from 
   await page.reload();
   await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'club');
   await page.getByRole('button', { name: 'استعادة المظهر الافتراضي' }).click();
-  await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'current');
+  await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'liquid');
   await expect(page.locator('aside')).toContainText('ARIMAS GYM');
 });
 

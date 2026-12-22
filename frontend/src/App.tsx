@@ -53,7 +53,7 @@ import { DEFAULT_LAYOUT, fetchServiceSettings, type ServiceSettings } from './fe
 import { PermissionNoticeHost } from './shared/PermissionNotice';
 import { ConfirmHost } from './shared/ui/ConfirmDialog';
 import { ToastHost } from './shared/ui/Toast';
-import { readAccentMode, type AccentMode } from './shared/accentPreference';
+import { DEFAULT_ACCENT_MODE, readAccentMode, type AccentMode } from './shared/accentPreference';
 import { fetchBranding, readBrandingCache, saveBranding, writeBrandingCache, type ClubBranding } from './shared/clubBranding';
 import { ApiError } from './api/client';
 import StaffMenu from './shared/StaffMenu';
@@ -412,7 +412,7 @@ function DashboardShell() {
   const secondaryIcons = useSecondaryIconStyle(auth.user?.id);
   const clubIdentity = branding.identity;
   const accentMode: AccentMode = branding.accentMode ?? personalAccentMode;
-  const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? 'current' : accentMode;
+  const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? DEFAULT_ACCENT_MODE : accentMode;
   const clubStyleVariables = effectiveAccentMode === 'club' && clubIdentity
     ? paletteCssVariables(generateClubPalette(clubIdentity.primary, clubIdentity.secondary)) as CSSProperties
     : undefined;

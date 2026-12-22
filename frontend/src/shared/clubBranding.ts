@@ -1,5 +1,5 @@
 import { apiRequest } from '../api/client';
-import type { AccentMode } from './accentPreference';
+import { DEFAULT_ACCENT_MODE, type AccentMode } from './accentPreference';
 import type { ClubIdentity } from './clubIdentity';
 import { readClubIdentity } from './clubIdentity';
 
@@ -53,7 +53,7 @@ export async function fetchBranding(): Promise<ClubBranding> {
 /** Saves the whole branding (needs branding.manage) and returns what the server kept. next.updatedAt is the copy the
  * editor read: the server refuses with 409 when another device saved since. */
 export async function saveBranding(next: ClubBranding): Promise<ClubBranding> {
-  const accentMode = next.accentMode === 'club' && !next.identity ? 'current' : next.accentMode;
+  const accentMode = next.accentMode === 'club' && !next.identity ? DEFAULT_ACCENT_MODE : next.accentMode;
   const saved = await apiRequest<BrandingResponse>('/settings/branding', {
     method: 'PUT',
     body: {

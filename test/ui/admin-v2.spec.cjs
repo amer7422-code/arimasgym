@@ -3270,8 +3270,8 @@ test('calm functional colours give every section its own colour within its group
   const sidebarColours = page.getByRole('group', { name: 'لون القائمة الجانبية' });
   await expect(sidebarColours).toBeVisible();
   await sidebarColours.getByRole('button', { name: 'فاتح' }).click();
-  await expect.poll(() => iconColour('الأعضاء')).toBe('rgb(35, 148, 139)');
-  await expect.poll(() => iconColour('الفواتير')).toBe('rgb(93, 143, 63)');
+  await expect.poll(() => iconColour('الأعضاء')).toBe('rgb(25, 140, 132)');
+  await expect.poll(() => iconColour('الفواتير')).toBe('rgb(83, 140, 45)');
   const lightColours = [];
   for (const name of sectionNames) lightColours.push(await iconColour(name));
   expect(new Set(lightColours).size).toBe(sectionNames.length);

@@ -153,6 +153,38 @@ export class FinancialPeriodAutomationService {
         const existingMonth = await tx.financialMonthPeriod.findUnique({
           where: { branchId_year_month: { branchId: branch.id, year: monthYear, month: monthNumber } },
         });
+        if (isPastMonth) {
+          // Never mark a monthly financial period CLOSED while any financial
+          // date from activation through month-end is missing, duplicated,
+          // manual, multi-day, or not itself CLOSED.
+          const expectedStart = monthStart < activation ? activation : monthStart;
+          const dailyPeriods = await tx.financialPeriod.findMany({
+            where: {
+              branchId: branch.id,
+              startsOn: { lte: toDbDate(monthEnd) },
+              endsOn: { gte: toDbDate(expectedStart) },
+            },
+            select: { startsOn: true, endsOn: true, status: true, isAutomated: true },
+          });
+          const expectedDates: string[] = [];
+          for (let expectedDate = expectedStart; expectedDate <= monthEnd; expectedDate = addDays(expectedDate, 1)) {
+            expectedDates.push(expectedDate);
+          }
+          const completeDailyCoverage = expectedDates.every(expectedDate => {
+            const matches = dailyPeriods.filter(period =>
+              period.startsOn.toISOString().slice(0, 10) === expectedDate &&
+              period.endsOn.toISOString().slice(0, 10) === expectedDate,
+            );
+            return matches.length === 1 && matches[0].isAutomated && matches[0].status === 'CLOSED';
+          }) && dailyPeriods.every(period =>
+            period.startsOn.toISOString().slice(0, 10) === period.endsOn.toISOString().slice(0, 10) &&
+            period.isAutomated && period.status === 'CLOSED',
+          );
+          if (!completeDailyCoverage) {
+            monthStart = nextMonthStart;
+            continue;
+          }
+        }
         if (!existingMonth) {
           const monthPeriod = await tx.financialMonthPeriod.create({
             data: {

@@ -76,6 +76,18 @@ export interface SubscriptionSaleResponse extends SubscriptionResponse {
   balanceCurrency: string;
 }
 
+// SUB-FREEZE-01: the freeze rules the freeze form needs, for staff who may freeze (they may not open Settings).
+export interface FreezeRulesResponse {
+  reasonMode: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  reasons: string[];
+  backdateReasonRequired: boolean;
+  backdateMaxDays: number;
+  minDaysEnabled: boolean;
+  minDays: number;
+  maxCount: number;
+  blockLastDays: number;
+}
+
 export interface SubscriptionCancelResponse extends SubscriptionResponse {
   balance: string;
   balanceCurrency: string;

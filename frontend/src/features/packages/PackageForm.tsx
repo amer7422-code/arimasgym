@@ -89,6 +89,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     timeEnd: isArabic ? 'إلى' : 'To',
     unlimited: isArabic ? 'غير محدود' : 'Unlimited',
     freeze: isArabic ? 'أقصى أيام تجميد' : 'Maximum freeze days',
+    freezeDefault: isArabic ? 'من إعدادات الاشتراكات' : 'From the subscription settings',
     guestPasses: isArabic ? 'عدد الدعوات الممنوحة' : 'Invitations granted',
     guestPassesHint: isArabic ? 'عدد الأصدقاء الذين يدعوهم العضو خلال الاشتراك الواحد. صفر يعني بلا دعوات. يسري على الاشتراكات الجديدة.' : 'Friends a member may invite during one subscription. Zero means none. Applies to new subscriptions.',
     price: isArabic ? 'السعر الأساسي' : 'Base price',
@@ -143,7 +144,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [attendanceTimesEnabled, setAttendanceTimesEnabled] = useState(editing?.attendanceTimesEnabled ?? from?.attendanceTimesEnabled ?? false);
   const [attendanceTimesEnforced, setAttendanceTimesEnforced] = useState(editing?.attendanceTimesEnforced ?? from?.attendanceTimesEnforced ?? false);
   const [accessWindows, setAccessWindows] = useState<{ weekday: number; openMinute: number; closeMinute: number }[]>(editing?.accessWindows ?? from?.accessWindows ?? []);
-  const [freeze, setFreeze] = useState(String(editing?.maxFreezeDays ?? from?.maxFreezeDays ?? 30));
+  // SUB-FREEZE-01: a new package left empty starts with the freeze days of the subscription settings.
+  const [freeze, setFreeze] = useState(editing ? String(editing.maxFreezeDays) : from ? String(from.maxFreezeDays) : '');
   const [guestPasses, setGuestPasses] = useState(String(editing?.guestPasses ?? from?.guestPasses ?? 0));
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const startingDiscountCap = editing?.maxDiscountPercent ?? from?.maxDiscountPercent ?? '';
@@ -204,7 +206,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           price: price.trim(),
           currency: currency.trim().toUpperCase(),
           access,
-          maxFreezeDays: Number(freeze || 30),
+          ...(freeze.trim() ? { maxFreezeDays: Number(freeze) } : {}),
           ...(typeId ? { typeId } : {}),
           showInApp,
           guardianRequired,
@@ -388,7 +390,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
             <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceTimesEnforced} disabled={!attendanceTimesEnabled} onChange={(event) => setAttendanceTimesEnforced(event.target.checked)} type="checkbox" />{t.timesEnforced}</label>
           </div>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.freeze}
-            <input className="form-control" max={365} min={0} name="maxFreezeDays" onChange={(event) => setFreeze(event.target.value)} required type="number" value={freeze} />
+            <input className="form-control" max={365} min={0} name="maxFreezeDays" onChange={(event) => setFreeze(event.target.value)} placeholder={editing ? undefined : t.freezeDefault} required={Boolean(editing)} type="number" value={freeze} />
           </label>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.guestPasses}
             <input className="form-control" inputMode="numeric" max={100} min={0} name="guestPasses" onChange={(event) => setGuestPasses(event.target.value)} type="number" value={guestPasses} />

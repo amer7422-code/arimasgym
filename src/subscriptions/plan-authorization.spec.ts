@@ -41,6 +41,8 @@ function setup(existingPlanBranchId: string | null = null) {
     },
     branch: { findUnique: jest.fn().mockRejectedValue(REACHED) },
     planBranchPrice: { findUnique: jest.fn().mockRejectedValue(REACHED) },
+    // SUB-FREEZE-01: a plan created without a freeze limit reads the default from the subscription settings.
+    subscriptionSettings: { findUnique: jest.fn().mockResolvedValue(null) },
   };
   const prisma = {
     branch: { count: jest.fn().mockResolvedValue(1) },

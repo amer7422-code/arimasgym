@@ -207,6 +207,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'SubscriptionsController.get': { kind: 'permission', permissions: ['member.finance.read'] },
   'SubscriptionsController.freeze': { kind: 'permission', permissions: ['subscription.freeze'] },
   'SubscriptionsController.unfreeze': { kind: 'permission', permissions: ['subscription.freeze'] },
+  'SubscriptionsController.freezeRules': { kind: 'permission', permissions: ['subscription.freeze'] },
   'SubscriptionsController.cancel': { kind: 'permission', permissions: ['subscription.cancel'] },
   'SubscriptionsController.expiring': { kind: 'permission', permissions: ['subscription.expiring.manage'] },
   'SubscriptionsController.edit': { kind: 'permission', permissions: ['subscription.edit'] },

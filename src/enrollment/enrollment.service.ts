@@ -44,6 +44,8 @@ const DRAFT_MAX_BYTES = 60_000;
 const ENROLL_TX = { timeout: 20_000, maxWait: 10_000 } as const;
 // The registration sources the migration starts with; also used if the settings row has to be recreated.
 const DEFAULT_SOURCES = ['زيارة مباشرة', 'ترشيح من صديق', 'إنستغرام', 'فيسبوك', 'واتساب', 'تيك توك', 'جوجل', 'أخرى'];
+// SUB-FREEZE-01: the ready-made freeze reasons the migration starts with.
+const DEFAULT_FREEZE_REASONS = ['سفر', 'مرض', 'إصابة', 'عمل', 'دراسة', 'أخرى'];
 
 function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
   return {
@@ -69,6 +71,15 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     referralRewardDays: s.referralRewardDays,
     memberPhotoSelfService: s.memberPhotoSelfService,
     addMemberLayout: readLayout(s.addMemberLayout, s),
+    freezeDefaultMaxDays: s.freezeDefaultMaxDays,
+    freezeMinDaysEnabled: s.freezeMinDaysEnabled,
+    freezeMinDays: s.freezeMinDays,
+    freezeMaxCount: s.freezeMaxCount,
+    freezeBlockLastDays: s.freezeBlockLastDays,
+    freezeReasonMode: s.freezeReasonMode as SubscriptionSettingsResponse['freezeReasonMode'],
+    freezeReasons: s.freezeReasons,
+    freezeBackdateReasonRequired: s.freezeBackdateReasonRequired,
+    freezeExhaustedAlert: s.freezeExhaustedAlert,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -163,7 +174,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     const row = await db.subscriptionSettings.findUnique({ where: { id: 1 } });
     if (row) return row;
     // The migration inserts the row; recreate it with the same defaults if it was ever removed.
-    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1, sources: DEFAULT_SOURCES }, update: {} });
+    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1, sources: DEFAULT_SOURCES, freezeReasons: DEFAULT_FREEZE_REASONS }, update: {} });
   }
 
   async getSettings(staff: StaffContext): Promise<SubscriptionSettingsResponse> {
@@ -175,6 +186,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     assertOrganizationLevel(staff, 'subscription.settings.manage');
     const sources = dto.sources === undefined ? undefined : [...new Set(dto.sources.map((s) => s.trim()).filter(Boolean))];
     const ptPlanTypeIds = dto.ptPlanTypeIds === undefined ? undefined : [...new Set(dto.ptPlanTypeIds)];
+    const freezeReasons = dto.freezeReasons === undefined ? undefined : [...new Set(dto.freezeReasons.map((s) => s.trim()).filter(Boolean))];
     // MEM-ADD-005: a saved layout also sets the five "required" switches it covers.
     let layout: ReturnType<typeof writeLayout> | undefined;
     if (dto.addMemberLayout !== undefined) {
@@ -217,6 +229,15 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           referralRewardDays: dto.referralRewardDays,
           memberPhotoSelfService: dto.memberPhotoSelfService,
           ...(layout ? { addMemberLayout: layout.json, ...layout.required } : {}),
+          freezeDefaultMaxDays: dto.freezeDefaultMaxDays,
+          freezeMinDaysEnabled: dto.freezeMinDaysEnabled,
+          freezeMinDays: dto.freezeMinDays,
+          freezeMaxCount: dto.freezeMaxCount,
+          freezeBlockLastDays: dto.freezeBlockLastDays,
+          freezeReasonMode: dto.freezeReasonMode,
+          freezeReasons,
+          freezeBackdateReasonRequired: dto.freezeBackdateReasonRequired,
+          freezeExhaustedAlert: dto.freezeExhaustedAlert,
           updatedById: staff.userId,
         },
       });

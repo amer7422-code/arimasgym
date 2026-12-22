@@ -6,6 +6,9 @@ import type { EligibilityIssue } from './eligibility';
 
 // MEM-ADD-001 responses.
 
+// SUB-FREEZE-01: whether the freeze form shows a reason and whether it must be filled.
+export type FreezeReasonMode = 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+
 export interface SubscriptionSettingsResponse {
   subscriptionOptional: boolean;
   requireIdentity: boolean;
@@ -35,6 +38,16 @@ export interface SubscriptionSettingsResponse {
   memberPhotoSelfService: boolean;
   // MEM-ADD-005: every field and button of the add-member screen with its mode, and the extra rules.
   addMemberLayout: AddMemberLayout;
+  // SUB-FREEZE-01: the freeze section.
+  freezeDefaultMaxDays: number;
+  freezeMinDaysEnabled: boolean;
+  freezeMinDays: number;
+  freezeMaxCount: number;
+  freezeBlockLastDays: number;
+  freezeReasonMode: FreezeReasonMode;
+  freezeReasons: string[];
+  freezeBackdateReasonRequired: boolean;
+  freezeExhaustedAlert: boolean;
   updatedAt: string;
 }
 

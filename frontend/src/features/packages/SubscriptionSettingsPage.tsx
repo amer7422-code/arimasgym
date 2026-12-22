@@ -3,9 +3,10 @@ import { LoaderCircle, Plus, X } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { packagesApi, type PackageType } from './packagesApi';
+import FreezeSettingsPanel from './FreezeSettingsPanel';
 
-// MEM-ADD-001: organisation-wide rules for selling subscriptions. Section 1 (general rules) is live;
-// the other sections are listed so the owner can see what comes next, and open nothing yet.
+// MEM-ADD-001: organisation-wide rules for selling subscriptions. Section 1 (general rules) and, since SUB-FREEZE-01,
+// section 2 (freezing) are live; the other sections are listed so the owner can see what comes next, and open nothing yet.
 
 type Settings = {
   subscriptionOptional: boolean;
@@ -32,11 +33,11 @@ type Settings = {
 type Props = { isArabic: boolean };
 
 const LATER_SECTIONS_AR = [
-  'التجميد', 'التحويل بين الأعضاء', 'الترقية والتخفيض', 'الاسترداد والإلغاء', 'التجديد التلقائي', 'الأقساط والمديونية',
+  'التحويل بين الأعضاء', 'الترقية والتخفيض', 'الاسترداد والإلغاء', 'التجديد التلقائي', 'الأقساط والمديونية',
   'الحضور والدخول', 'الحصص والجلسات', 'العروض والخصومات', 'الإشعارات', 'الأجهزة والبوابات', 'التقارير',
 ];
 const LATER_SECTIONS_EN = [
-  'Freezing', 'Transfers between members', 'Upgrades and downgrades', 'Refunds and cancellations', 'Automatic renewal', 'Instalments and debt',
+  'Transfers between members', 'Upgrades and downgrades', 'Refunds and cancellations', 'Automatic renewal', 'Instalments and debt',
   'Attendance and entry', 'Classes and sessions', 'Offers and discounts', 'Notifications', 'Devices and gates', 'Reports',
 ];
 
@@ -48,12 +49,15 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // SUB-FREEZE-01: which section the page shows.
+  const [section, setSection] = useState<'general' | 'freeze'>('general');
 
   const t = {
     eyebrow: isArabic ? 'الباقات' : 'PACKAGES',
     title: isArabic ? 'إعدادات الاشتراكات' : 'Subscription settings',
     description: isArabic ? 'قواعد بيع الاشتراكات لكل الفروع. تُطبَّق عند إضافة عضو جديد.' : 'Rules for selling subscriptions in every branch. They apply when a new member is added.',
     general: isArabic ? 'القواعد العامة' : 'General rules',
+    freeze: isArabic ? 'التجميد' : 'Freezing',
     later: isArabic ? 'مرحلة لاحقة' : 'Later phase',
     subscriptionOptional: isArabic ? 'يمكن إضافة عضو بدون اشتراك' : 'A member can be added without a subscription',
     requireIdentity: isArabic ? 'إثبات الهوية إلزامي' : 'An identity document is required',
@@ -72,8 +76,6 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     followUpDaysHint: isArabic ? 'اتركه فارغاً لعدم الاقتراح.' : 'Leave empty to suggest none.',
     trainerCapacity: isArabic ? 'الحد الأقصى لمشتركي المدرب' : 'Most members per trainer',
     trainerCapacityHint: isArabic ? 'يُقترح المدرب الأقل انشغالاً ممن لم يصل لهذا الحد.' : 'The least busy trainer below this limit is suggested.',
-    backdate: isArabic ? 'أقصى عدد أيام للتجميد بأثر رجعي' : 'Most days a freeze may start in the past',
-    backdateHint: isArabic ? 'لمن لديه صلاحية التجميد بأثر رجعي. صفر يمنعه.' : 'For staff allowed to backdate freezes. Zero turns it off.',
     expiringWindow: isArabic ? 'قائمة الاشتراكات التي تنتهي قريباً تعرض (أيام)' : 'The expiring list looks ahead (days)',
     videoUrl: isArabic ? 'رابط فيديو الشرح للموظفين (https)' : 'Staff walkthrough video link (https)',
     savedOk: isArabic ? 'تم حفظ الإعدادات.' : 'Settings saved.',
@@ -131,7 +133,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
         subscriptionOptional, ptRequiresGymMembership, ptMinAge, ptPlanTypeIds, sources,
         healthProfileMode: settings.healthProfileMode, defaultFollowUpDays: settings.defaultFollowUpDays,
         helpVideoUrl: settings.helpVideoUrl ?? '', trainerCapacity: settings.trainerCapacity,
-        freezeBackdateMaxDays: settings.freezeBackdateMaxDays, expiringWindowDays: settings.expiringWindowDays,
+        expiringWindowDays: settings.expiringWindowDays,
       };
       const next = await apiRequest<Settings>('/subscription-settings', { method: 'PUT', body });
       setSettings(next);
@@ -156,11 +158,22 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
       <div className="grid items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <nav aria-label={t.title} className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm">
           <ol className="space-y-1 text-sm">
-            <li><span aria-current="page" className="flex items-center justify-between rounded-xl bg-slate-900 px-3 py-2 font-bold text-white">1. {t.general}</span></li>
+            {([['general', t.general], ['freeze', t.freeze]] as const).map(([id, name], index) => (
+              <li key={id}>
+                <button
+                  aria-current={section === id ? 'page' : undefined}
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-start font-bold ${section === id ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'}`}
+                  onClick={() => setSection(id)}
+                  type="button"
+                >
+                  {index + 1}. {name}
+                </button>
+              </li>
+            ))}
             {later.map((name, index) => (
               <li key={name}>
                 <span className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-slate-400">
-                  <span>{index + 2}. {name}</span>
+                  <span>{index + 3}. {name}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold">{t.later}</span>
                 </span>
               </li>
@@ -168,6 +181,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
           </ol>
         </nav>
 
+        {section === 'freeze' ? <FreezeSettingsPanel isArabic={isArabic} /> : (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           {loading ? (
             <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />{t.loading}</p>
@@ -206,11 +220,6 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
                   <span className="text-sm font-bold">{t.trainerCapacity}</span>
                   <input className="form-control" max={1000} min={1} onChange={(event) => patch({ trainerCapacity: Math.max(1, Math.min(1000, Number(event.target.value) || 1)) })} type="number" value={settings.trainerCapacity} />
                   <span className="text-xs text-slate-500">{t.trainerCapacityHint}</span>
-                </label>
-                <label className="block space-y-1.5">
-                  <span className="text-sm font-bold">{t.backdate}</span>
-                  <input className="form-control" max={60} min={0} onChange={(event) => patch({ freezeBackdateMaxDays: Math.max(0, Math.min(60, Number(event.target.value) || 0)) })} type="number" value={settings.freezeBackdateMaxDays} />
-                  <span className="text-xs text-slate-500">{t.backdateHint}</span>
                 </label>
                 <label className="block space-y-1.5">
                   <span className="text-sm font-bold">{t.expiringWindow}</span>
@@ -268,6 +277,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
             </form>
           )}
         </section>
+        )}
       </div>
     </div>
   );

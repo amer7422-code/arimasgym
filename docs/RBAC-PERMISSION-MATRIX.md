@@ -68,6 +68,7 @@
 | `subscription.seller.update` (MEM-ADD-003: change the seller with a reason) | ✓ | ✓ | — | — | — | — |
 | `subscription.activation` (MEM-ADD-003: suspend and resume; SUSPENDED gives no entry) | ✓ | ✓ | — | — | — | — |
 | `subscription.freeze.backdate` (MEM-ADD-003: freeze from a past date within the settings limit, no check-in since) | ✓ | — | — | — | — | — |
+| `subscription.freeze.override` (SUB-FREEZE-01: freeze past the count, last-days and minimum rules, with a written reason) | ✓ | — | — | — | — | — |
 | `subscription.expiring.manage` (MEM-ADD-003: expiring and expired subscriptions list) | ✓ | ✓ | ✓ | — | — | — |
 | `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `payment.refund` | ✓ | ✓ | — | ✓ | — | — |

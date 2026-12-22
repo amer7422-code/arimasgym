@@ -7,7 +7,7 @@ import {
   SubscriptionRegisterQueryDto, SuspendSubscriptionDto, UpdatePlanDto, UpdatePlanTypeDto, UpdateSellerDto,
 } from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
-import type { ExpiringSubscriptionsResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
+import type { ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 
 @Controller('plans')
 export class PlansController {
@@ -128,6 +128,13 @@ export class SubscriptionsController {
   @RequirePermission('member.read', { scope: 'branch' })
   stats(@CurrentStaff() staff: StaffContext, @Query() query: SubscriptionRegisterQueryDto) {
     return this.subs.registerStats(staff, query);
+  }
+
+  // SUB-FREEZE-01: the freeze rules from the subscription settings, for the freeze form.
+  @Get('freeze-rules')
+  @RequirePermission('subscription.freeze', { scope: 'branch' })
+  freezeRules(): Promise<FreezeRulesResponse> {
+    return this.subs.freezeRules();
   }
 
   @Get(':id')

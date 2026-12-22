@@ -660,6 +660,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                 canActivate={auth.hasPermission('subscription.activation')}
                 canOverrideRules={canOverrideRules}
                 canBackdateFreeze={auth.hasPermission('subscription.freeze.backdate')}
+                canOverrideFreeze={auth.hasPermission('subscription.freeze.override')}
                 canReadFinancials={canReadFinancials}
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}

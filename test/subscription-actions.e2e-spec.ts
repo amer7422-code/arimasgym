@@ -151,6 +151,46 @@ describe('subscription actions (e2e)', () => {
     await as(tok.owner).put('/subscription-settings', { freezeBackdateMaxDays: 7 }).expect(200);
   });
 
+  // SUB-FREEZE-01.
+  it('applies the freeze rules of the settings, and passes them only with the override permission and a reason', async () => {
+    const rules = await as(tok.rec).get('/subscriptions/freeze-rules').expect(200);
+    expect(rules.body).toMatchObject({ reasonMode: 'OPTIONAL', maxCount: 0, blockLastDays: 0, minDaysEnabled: false, backdateReasonRequired: false });
+    await as(tok.trainer).get('/subscriptions/freeze-rules').expect(403);
+    await as(tok.manager).put('/subscription-settings', { freezeMaxCount: 1 }).expect(403);
+    await as(tok.owner).put('/subscription-settings', { freezeReasonMode: 'SOMETIMES' }).expect(400);
+    const saved = await as(tok.owner)
+      .put('/subscription-settings', { freezeReasonMode: 'REQUIRED', freezeReasons: [' سفر ', 'سفر', 'مرض'], freezeMaxCount: 1, freezeBlockLastDays: 5, freezeMinDaysEnabled: true, freezeMinDays: 7, freezeDefaultMaxDays: 21 })
+      .expect(200);
+    expect(saved.body).toMatchObject({ freezeReasonMode: 'REQUIRED', freezeReasons: ['سفر', 'مرض'], freezeMaxCount: 1, freezeMinDays: 7 });
+
+    // A package created without a freeze limit takes the one from the settings.
+    const plan = await as(tok.owner).post('/plans', { name: 'شهري افتراضي', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH' }).expect(201);
+    expect(plan.body.maxFreezeDays).toBe(21);
+
+    const sub = await sell(await newMember('عضو قواعد التجميد'), addDays(today, -2));
+    await as(tok.manager).post(`/subscriptions/${sub.id}/freeze`, {}).expect(400);
+    await as(tok.manager).post(`/subscriptions/${sub.id}/freeze`, { reason: 'سفر' }).expect(200);
+    // Unfrozen the same day: the end date stays, and the minimum of 7 days is counted against the allowance.
+    const back = await as(tok.manager).post(`/subscriptions/${sub.id}/unfreeze`).expect(200);
+    expect(back.body).toMatchObject({ frozenDaysUsed: 7, endDate: sub.endDate });
+
+    // One freeze is the limit; the owner passes it only with an override reason.
+    await as(tok.manager).post(`/subscriptions/${sub.id}/freeze`, { reason: 'سفر', overrideReason: 'حالة خاصة' }).expect(409);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/freeze`, { reason: 'سفر' }).expect(409);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/freeze`, { reason: 'سفر', overrideReason: 'حالة خاصة' }).expect(200);
+    const audit = await prisma.auditLog.findFirst({ where: { action: 'SUBSCRIPTION_FROZEN', entityId: sub.id }, orderBy: { createdAt: 'desc' } });
+    expect(audit?.data).toMatchObject({ overriddenRules: ['maxCount'], overrideReason: 'حالة خاصة' });
+    await as(tok.owner).post(`/subscriptions/${sub.id}/unfreeze`).expect(200);
+
+    // No freeze in the last 5 days of the subscription.
+    const ending = await sell(await newMember('عضو آخر الاشتراك'), addDays(today, -27));
+    await as(tok.manager).post(`/subscriptions/${ending.id}/freeze`, { reason: 'سفر' }).expect(409);
+
+    await as(tok.owner)
+      .put('/subscription-settings', { freezeReasonMode: 'OPTIONAL', freezeMaxCount: 0, freezeBlockLastDays: 0, freezeMinDaysEnabled: false, freezeDefaultMaxDays: 30 })
+      .expect(200);
+  });
+
   it('lists subscriptions ending soon, leaving out members who renewed unless asked', async () => {
     const ending = await sell(await newMember('عضو ينتهي قريباً'), addDays(today, -27));
     const renewedMember = await newMember('عضو جدّد');

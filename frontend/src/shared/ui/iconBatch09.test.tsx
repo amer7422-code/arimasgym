@@ -40,7 +40,9 @@ const KEEPS_CLASS: ReadonlyArray<[string, string]> = [
 ];
 
 function exported(name: string): LucideIcon {
-  return (Solid as unknown as Record<string, LucideIcon>)[name];
+  const icon = (Solid as unknown as Record<string, LucideIcon | undefined>)[name];
+  if (!icon) throw new Error(`no solid drawing named ${name}`);
+  return icon;
 }
 
 // UI-ICONS-09 (owner, 22 Dec): solid drawings for the most used concepts, from the one registry, no new package.
@@ -88,7 +90,7 @@ describe('solid drawings, batch 9', () => {
     for (const file of files) {
       const match = readFileSync(file, 'utf8').match(/import \{([^}]*)\} from 'lucide-react'/);
       if (!match) continue;
-      const names = match[1].split(',').map((item) => item.trim().split(' as ')[0].trim());
+      const names = (match[1] ?? '').split(',').map((item) => (item.trim().split(' as ')[0] ?? '').trim());
       for (const name of SOLID_LUCIDE_NAMES) if (names.includes(name)) offenders.push(`${file}: ${name}`);
     }
     expect(offenders).toEqual([]);

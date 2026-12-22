@@ -57,6 +57,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     namePlaceholder: isArabic ? 'مثال: شهر VIP' : 'e.g. VIP month',
     packageType: isArabic ? 'نوع الباقة' : 'Package type',
     noType: isArabic ? 'بدون نوع' : 'No type',
+    loadingTypes: isArabic ? 'جارٍ تحميل أنواع الباقات…' : 'Loading package types…',
+    noTypesAvailable: isArabic ? 'لا توجد أنواع نشطة. أضف نوعاً من إدارة أنواع الباقات.' : 'No active types. Add one from Package types management.',
     showInApp: isArabic ? 'إظهار الباقة في تطبيق الأعضاء (عرض فقط)' : 'Show package in member app (display only)',
     guardianRequired: isArabic ? 'تتطلب بيانات ولي الأمر' : 'Needs a guardian',
     guardianRequiredHint: isArabic ? 'تظهر بيانات ولي الأمر عند اختيار الباقة ويلزم إدخال اسمه وهاتفه، مثل باقات الأطفال.' : "The guardian details open when this package is chosen, and a name and phone are needed, as for children's packages.",
@@ -67,8 +69,23 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     accessSelected: isArabic ? 'فروع محددة' : 'Selected branches',
     accessAll: isArabic ? 'كل الفروع' : 'All branches',
     allowedBranches: isArabic ? 'الفروع المسموحة' : 'Allowed branches',
-    sessions: isArabic ? 'عدد الجلسات' : 'Sessions',
-    sessionsHelp: isArabic ? 'اتركه فارغًا لدخول غير محدود طوال المدة.' : 'Leave empty for unlimited visits during the duration.',
+    sessions: isArabic ? 'عدد مرات الحضور' : 'Attendance count',
+    sessionsHelp: isArabic ? 'اتركه فارغًا لحضور غير محدود طوال مدة الاشتراك.' : 'Leave empty for unlimited check-ins during the subscription.',
+    attendanceLimitToggle: isArabic ? 'إيقاف تسجيل الحضور بعد الوصول إلى العدد المحدد' : 'Stop check-ins when this attendance count is reached',
+    trainerSessions: isArabic ? 'رصيد جلسات المدرب' : 'Trainer-session balance',
+    trainerSessionsHelp: isArabic ? 'رصيد مستقل عن مرات الحضور. اتركه فارغًا إذا لم تتضمن الباقة جلسات مدرب.' : 'Separate from attendance. Leave empty when no trainer sessions are included.',
+    trainerDeduction: isArabic ? 'متى تخصم جلسة المدرب؟' : 'When should a trainer session be deducted?',
+    eachCheckIn: isArabic ? 'عند كل تسجيل حضور' : 'On every check-in',
+    onCompletion: isArabic ? 'عند اكتمال جلسة التدريب' : 'When training is completed',
+    onceDaily: isArabic ? 'عند الحضور مرة واحدة يومياً' : 'Once per day on attendance',
+    attendanceDays: isArabic ? 'أيام الحضور الأسبوعية' : 'Weekly attendance days',
+    daysEnabled: isArabic ? 'تفعيل جدول أيام الحضور' : 'Enable attendance-day schedule',
+    daysEnforced: isArabic ? 'السماح بالحضور فقط في الأيام المجدولة' : 'Allow check-in only on scheduled days',
+    timesEnabled: isArabic ? 'تفعيل أوقات الجدول' : 'Enable attendance time schedule',
+    timesEnforced: isArabic ? 'السماح بالحضور فقط خلال الأوقات المحددة' : 'Allow check-in only during scheduled times',
+    weekdays: isArabic ? ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'] : ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],
+    timeStart: isArabic ? 'من' : 'From',
+    timeEnd: isArabic ? 'إلى' : 'To',
     unlimited: isArabic ? 'غير محدود' : 'Unlimited',
     freeze: isArabic ? 'أقصى أيام تجميد' : 'Maximum freeze days',
     guestPasses: isArabic ? 'عدد الدعوات الممنوحة' : 'Invitations granted',
@@ -115,13 +132,23 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [price, setPrice] = useState(editing?.price ?? copyPrice ?? '');
   const [currency, setCurrency] = useState((branchOwnedCopy ? branch?.currency : from?.currency) ?? branch?.currency ?? 'SDG');
   const [duration, setDuration] = useState(String(from?.durationDays ?? 30));
-  const [sessions, setSessions] = useState(from?.sessions ? String(from.sessions) : '');
+  const [sessions, setSessions] = useState(String(editing?.sessions ?? from?.sessions ?? ''));
+  const [attendanceLimitEnabled, setAttendanceLimitEnabled] = useState(typeof (editing?.sessions ?? from?.sessions) === 'number');
+  const [trainerSessions, setTrainerSessions] = useState(String(editing?.trainerSessions ?? from?.trainerSessions ?? ''));
+  const [trainerSessionDeductionMode, setTrainerSessionDeductionMode] = useState<'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY'>(editing?.trainerSessionDeductionMode ?? from?.trainerSessionDeductionMode ?? 'ON_TRAINING_COMPLETION');
+  const [attendanceDays, setAttendanceDays] = useState<number[]>(editing?.attendanceDays ?? from?.attendanceDays ?? []);
+  const [attendanceDaysEnabled, setAttendanceDaysEnabled] = useState(editing?.attendanceDaysEnabled ?? from?.attendanceDaysEnabled ?? false);
+  const [attendanceDaysEnforced, setAttendanceDaysEnforced] = useState(editing?.attendanceDaysEnforced ?? from?.attendanceDaysEnforced ?? false);
+  const [attendanceTimesEnabled, setAttendanceTimesEnabled] = useState(editing?.attendanceTimesEnabled ?? from?.attendanceTimesEnabled ?? false);
+  const [attendanceTimesEnforced, setAttendanceTimesEnforced] = useState(editing?.attendanceTimesEnforced ?? from?.attendanceTimesEnforced ?? false);
+  const [accessWindows, setAccessWindows] = useState<{ weekday: number; openMinute: number; closeMinute: number }[]>(editing?.accessWindows ?? from?.accessWindows ?? []);
   const [freeze, setFreeze] = useState(String(editing?.maxFreezeDays ?? from?.maxFreezeDays ?? 30));
   const [guestPasses, setGuestPasses] = useState(String(editing?.guestPasses ?? from?.guestPasses ?? 0));
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const startingDiscountCap = editing?.maxDiscountPercent ?? from?.maxDiscountPercent ?? '';
   const [discountCap, setDiscountCap] = useState(startingDiscountCap);
   const [types, setTypes] = useState<PackageType[]>([]);
+  const [typesLoading, setTypesLoading] = useState(true);
   const [typeId, setTypeId] = useState(editing?.typeId ?? from?.typeId ?? '');
   const [showInApp, setShowInApp] = useState(editing?.showInApp ?? from?.showInApp ?? false);
   const [guardianRequired, setGuardianRequired] = useState(editing?.guardianRequired ?? from?.guardianRequired ?? false);
@@ -134,12 +161,13 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [branchPrices, setBranchPrices] = useState(editing?.branchPrices ?? []);
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const heading = useRef<HTMLHeadingElement>(null);
+  const weekOrder = [6, 0, 1, 2, 3, 4, 5];
 
   useEffect(() => {
     let active = true;
     void packagesApi.types().then((result) => { if (active) setTypes(result); }).catch((cause) => {
       if (active) setError(messageOf(cause, t.failed));
-    });
+    }).finally(() => { if (active) setTypesLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -157,13 +185,21 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
       if (editing) {
         // The discount cap is sent only when it changed, so other edits leave it as it is.
         const capChanged = discountCap.trim() !== (editing.maxDiscountPercent ?? '');
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, guestPasses: Number(guestPasses || 0), ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}) });
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, guestPasses: Number(guestPasses || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}) });
         onSaved(t.updated);
       } else {
         await packagesApi.create({
           name: name.trim(),
           durationDays: Number(duration),
           ...(sessions.trim() ? { sessions: Number(sessions) } : {}),
+          ...(trainerSessions.trim() ? { trainerSessions: Number(trainerSessions) } : {}),
+          trainerSessionDeductionMode,
+          attendanceDays,
+          attendanceDaysEnabled,
+          attendanceDaysEnforced,
+          attendanceTimesEnabled,
+          attendanceTimesEnforced,
+          accessWindows,
           price: price.trim(),
           currency: currency.trim().toUpperCase(),
           access,
@@ -251,7 +287,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           </label>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.packageType}
             <select className="form-control" name="typeId" onChange={(event) => setTypeId(event.target.value)} value={typeId}>
-              <option value="">{t.noType}</option>
+              <option value="">{typesLoading ? t.loadingTypes : types.some((item) => item.isActive || item.id === typeId) ? t.noType : t.noTypesAvailable}</option>
               {types.filter((item) => item.isActive || item.id === typeId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
@@ -310,11 +346,46 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
               <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.sessions}</dt><dd className="font-bold">{editing.sessions ?? t.unlimited}</dd></div>
             </dl>
           ) : (
-            <label className="grid gap-1 text-sm font-bold text-slate-700">{t.sessions}
-              <input className="form-control" inputMode="numeric" max={10000} min={1} name="sessions" onChange={(event) => setSessions(event.target.value)} type="number" value={sessions} />
-              <span className="text-xs font-normal text-slate-500">{t.sessionsHelp}</span>
-            </label>
+            <>
+              <label className="flex items-center gap-3 text-sm font-bold text-slate-700">
+                <input checked={attendanceLimitEnabled} onChange={(event) => { setAttendanceLimitEnabled(event.target.checked); setSessions(event.target.checked ? (sessions || '1') : ''); }} type="checkbox" />
+                {t.attendanceLimitToggle}
+              </label>
+              {attendanceLimitEnabled && <label className="grid gap-1 text-sm font-bold text-slate-700">{t.sessions}
+                <input className="form-control" inputMode="numeric" max={10000} min={1} name="sessions" onChange={(event) => setSessions(event.target.value)} type="number" value={sessions} />
+                <span className="text-xs font-normal text-slate-500">{t.sessionsHelp}</span>
+              </label>}
+            </>
           )}
+          <label className="grid gap-1 text-sm font-bold text-slate-700">{t.trainerSessions}
+            <input className="form-control" inputMode="numeric" max={10000} min={1} name="trainerSessions" onChange={(event) => setTrainerSessions(event.target.value)} type="number" value={trainerSessions} />
+            <span className="text-xs font-normal text-slate-500">{t.trainerSessionsHelp}</span>
+          </label>
+          <label className="grid gap-1 text-sm font-bold text-slate-700">{t.trainerDeduction}
+            <select className="form-control" name="trainerSessionDeductionMode" onChange={(event) => setTrainerSessionDeductionMode(event.target.value as typeof trainerSessionDeductionMode)} value={trainerSessionDeductionMode}>
+              <option value="ON_EACH_CHECK_IN">{t.eachCheckIn}</option><option value="ON_TRAINING_COMPLETION">{t.onCompletion}</option><option value="ONCE_PER_DAY">{t.onceDaily}</option>
+            </select>
+          </label>
+          <div className="grid gap-3 rounded-xl border border-slate-200 p-3">
+            <h3 className="text-sm font-extrabold text-slate-800">{t.attendanceDays}</h3>
+            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceDaysEnabled} onChange={(event) => { setAttendanceDaysEnabled(event.target.checked); if (!event.target.checked) setAttendanceDaysEnforced(false); }} type="checkbox" />{t.daysEnabled}</label>
+            {attendanceDaysEnabled && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{weekOrder.map((weekday) => <label className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm" key={weekday}><span>{t.weekdays[weekday]}</span><span className="relative inline-flex h-6 w-11 shrink-0 items-center"><input aria-label={t.weekdays[weekday]} checked={attendanceDays.includes(weekday)} className="peer sr-only" onChange={(event) => setAttendanceDays((items) => event.target.checked ? [...items, weekday].sort() : items.filter((item) => item !== weekday))} type="checkbox" /><span className="absolute inset-0 rounded-full bg-slate-300 transition peer-checked:bg-emerald-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-slate-700" /><span className="absolute start-0.5 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5 rtl:peer-checked:-translate-x-5" /></span></label>)}</div>}
+            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceDaysEnforced} disabled={!attendanceDaysEnabled} onChange={(event) => setAttendanceDaysEnforced(event.target.checked)} type="checkbox" />{t.daysEnforced}</label>
+          </div>
+          <div className="grid gap-3 rounded-xl border border-slate-200 p-3">
+            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceTimesEnabled} onChange={(event) => { setAttendanceTimesEnabled(event.target.checked); if (!event.target.checked) setAttendanceTimesEnforced(false); }} type="checkbox" />{t.timesEnabled}</label>
+            {attendanceTimesEnabled && <div className="grid gap-2">{weekOrder.map((weekday) => {
+              const day = t.weekdays[weekday];
+              const window = accessWindows.find((item) => item.weekday === weekday);
+              const toTime = (minute: number | undefined) => minute === undefined ? '' : minute >= 1440 ? '23:59' : `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+              const toMinute = (value: string) => { const parts = value.split(':'); return Number(parts[0] ?? 0) * 60 + Number(parts[1] ?? 0); };
+              return <div className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_1fr]" key={weekday}><span className="text-sm font-semibold">{day}</span>
+                <label className="grid gap-1 text-xs text-slate-500">{t.timeStart}<input aria-label={`${day} ${t.timeStart}`} className="form-control" onChange={(event) => setAccessWindows((items) => { const current = items.find((item) => item.weekday === weekday); if (!event.target.value) return items.filter((item) => item.weekday !== weekday); return [...items.filter((item) => item.weekday !== weekday), { weekday, openMinute: toMinute(event.target.value), closeMinute: current?.closeMinute ?? 1439 }]; })} type="time" value={toTime(window?.openMinute)} /></label>
+                <label className="grid gap-1 text-xs text-slate-500">{t.timeEnd}<input aria-label={`${day} ${t.timeEnd}`} className="form-control" onChange={(event) => setAccessWindows((items) => { const current = items.find((item) => item.weekday === weekday); if (!event.target.value) return items.filter((item) => item.weekday !== weekday); return [...items.filter((item) => item.weekday !== weekday), { weekday, openMinute: current?.openMinute ?? 0, closeMinute: toMinute(event.target.value) }]; })} type="time" value={toTime(window?.closeMinute)} /></label>
+              </div>;
+            })}</div>}
+            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceTimesEnforced} disabled={!attendanceTimesEnabled} onChange={(event) => setAttendanceTimesEnforced(event.target.checked)} type="checkbox" />{t.timesEnforced}</label>
+          </div>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.freeze}
             <input className="form-control" max={365} min={0} name="maxFreezeDays" onChange={(event) => setFreeze(event.target.value)} required type="number" value={freeze} />
           </label>

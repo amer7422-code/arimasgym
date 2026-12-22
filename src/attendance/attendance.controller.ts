@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { Post } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
@@ -21,6 +21,7 @@ export class CheckInDto {
 export class ListCheckInsDto extends PaginationDto {
   @IsUUID() branchId!: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) date?: string;
+  @IsOptional() @IsUUID() memberId?: string;
 }
 
 @Controller('check-ins')
@@ -36,8 +37,30 @@ export class AttendanceController {
   }
 
   @Get()
-  @RequirePermission('checkin.record', { scope: 'branch' })
+  @RequirePermission('checkin.history.read', { scope: 'branch' })
   list(@CurrentStaff() staff: StaffContext, @Query() query: ListCheckInsDto): Promise<CheckInPageResponse> {
-    return this.attendance.list(staff, query.branchId, query.date, query);
+    return this.attendance.list(staff, query.branchId, query.date, query, query.memberId);
+  }
+}
+
+
+export class AttendanceCalendarQueryDto {
+  @IsUUID() branchId!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
+}
+
+@Controller('members')
+export class AttendanceCalendarController {
+  constructor(private readonly attendance: AttendanceService) {}
+
+  @Get(':id/attendance-calendar')
+  @RequirePermission('checkin.history.read', { scope: 'branch' })
+  calendar(
+    @CurrentStaff() staff: StaffContext,
+    @Param('id', ParseUUIDPipe) memberId: string,
+    @Query() query: AttendanceCalendarQueryDto,
+  ) {
+    return this.attendance.memberCalendar(staff, memberId, query.branchId, query.from, query.to);
   }
 }

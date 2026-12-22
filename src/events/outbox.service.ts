@@ -124,12 +124,13 @@ export class OutboxService {
 
   // Permanent contract failures must not consume transient retry attempts.
   // Lease fencing still applies so an expired worker cannot dead-letter a reclaimed event.
-  async markDeadLetter(eventId: string, leaseToken: string): Promise<boolean> {
+  async markDeadLetter(eventId: string, leaseToken: string, reasonCode = 'UnsupportedSchemaVersion'): Promise<boolean> {
+    if (!/^[A-Z][A-Za-z0-9]{0,79}$/.test(reasonCode)) throw new Error('Invalid dead-letter reason code');
     const result = await this.prisma.outboxEvent.updateMany({
       where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken, leaseExpiresAt: { gt: new Date() } },
       data: {
         status: 'DEAD_LETTER', lockedAt: null, leaseExpiresAt: null, lockedBy: null,
-        lastError: 'UnsupportedSchemaVersion: manual review required',
+        lastError: reasonCode + ': manual review required',
       },
     });
     return result.count === 1;
@@ -149,6 +150,167 @@ export class OutboxService {
         lockedAt: null, leaseExpiresAt: null, lockedBy: null, lastError: message },
     });
     return result.count === 1 ? (dead ? 'DEAD_LETTER' : 'PENDING') : null;
+  }
+
+  /**
+   * Claims delivery work for one consumer without consulting or mutating the
+   * global OutboxEvent status. A primary handler may therefore finish the
+   * source event while this consumer remains independently pending.
+   */
+  async claimConsumerBatch(
+    workerId: string,
+    consumerName: string,
+    eventTypes: string[],
+    requestedLimit = 25,
+    leaseSeconds = 60,
+  ): Promise<Array<ClaimedOutboxEvent & { consumerLeaseToken: string }>> {
+    if (!/^[A-Za-z0-9._:-]{1,120}$/.test(workerId)) throw new Error('Invalid workerId');
+    if (!/^[A-Za-z0-9._:-]{1,120}$/.test(consumerName)) throw new Error('Invalid consumerName');
+    if (eventTypes.length === 0) return [];
+    if (eventTypes.some((type) => !/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(type))) throw new Error('Invalid event type filter');
+    const limit = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(requestedLimit)));
+    const lease = Math.max(10, Math.min(MAX_LEASE_SECONDS, Math.floor(leaseSeconds)));
+    const leaseToken = workerId.slice(0, 60) + ':' + randomUUID();
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        `INSERT INTO outbox_consumer_deliveries (consumer_name, event_id, status, available_at)
+         SELECT $1, event.id, 'PENDING', NOW()
+         FROM outbox_events AS event
+         WHERE event.event_type = ANY($2::text[])
+           AND NOT EXISTS (SELECT 1 FROM outbox_consumer_deliveries AS existing
+             WHERE existing.consumer_name = $1 AND existing.event_id = event.id)
+           AND NOT EXISTS (SELECT 1 FROM consumer_inbox AS inbox
+             WHERE inbox.consumer_name = $1 AND inbox.event_id = event.id)
+         ORDER BY event.occurred_at ASC, event.created_at ASC
+         LIMIT $3
+         ON CONFLICT (consumer_name, event_id) DO NOTHING`,
+        consumerName, eventTypes, Math.min(MAX_BATCH_SIZE, limit * 4),
+      );
+      // A committed ConsumerInbox row proves the consumer side effect committed;
+      // reconcile a crash between that commit and the delivery acknowledgement.
+      await tx.$executeRawUnsafe(
+        `UPDATE outbox_consumer_deliveries AS delivery
+         SET status = 'DELIVERED', delivered_at = COALESCE(delivery.delivered_at, NOW()),
+             locked_at = NULL, lease_expires_at = NULL, locked_by = NULL, last_error = NULL
+         FROM outbox_events AS event
+         WHERE event.id = delivery.event_id AND event.event_type = ANY($2::text[])
+           AND delivery.consumer_name = $1
+           AND EXISTS (SELECT 1 FROM consumer_inbox AS inbox
+             WHERE inbox.consumer_name = delivery.consumer_name AND inbox.event_id = delivery.event_id)`,
+        consumerName, eventTypes,
+      );
+      await tx.$executeRawUnsafe(
+        `UPDATE outbox_consumer_deliveries AS delivery
+         SET status = 'DEAD_LETTER', locked_at = NULL, lease_expires_at = NULL,
+             locked_by = NULL, last_error = 'AttemptsExhaustedAfterLeaseExpiry'
+         FROM outbox_events AS event
+         WHERE delivery.event_id = event.id AND delivery.consumer_name = $1
+           AND event.event_type = ANY($2::text[])
+           AND delivery.status = 'PROCESSING' AND delivery.attempts >= $3
+           AND delivery.lease_expires_at <= NOW()`,
+        consumerName, eventTypes, MAX_ATTEMPTS,
+      );
+      return tx.$queryRawUnsafe<Array<ClaimedOutboxEvent & { consumerLeaseToken: string }>>(
+        `WITH candidates AS (
+          SELECT delivery.consumer_name, delivery.event_id
+          FROM outbox_consumer_deliveries AS delivery
+          JOIN outbox_events AS event ON event.id = delivery.event_id
+          WHERE delivery.consumer_name = $1
+            AND event.event_type = ANY($5::text[])
+            AND (
+              (delivery.status = 'PENDING' AND delivery.available_at <= NOW())
+              OR (delivery.status = 'PROCESSING' AND delivery.lease_expires_at <= NOW())
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM consumer_inbox AS inbox
+              WHERE inbox.consumer_name = delivery.consumer_name AND inbox.event_id = delivery.event_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM outbox_events AS prior
+              WHERE prior.aggregate_type = event.aggregate_type
+                AND prior.aggregate_id = event.aggregate_id
+                AND prior.aggregate_version < event.aggregate_version
+                AND prior.event_type = ANY($5::text[])
+                AND NOT EXISTS (
+                  SELECT 1 FROM consumer_inbox AS prior_inbox
+                  WHERE prior_inbox.consumer_name = delivery.consumer_name AND prior_inbox.event_id = prior.id
+                )
+            )
+          ORDER BY event.occurred_at ASC, event.created_at ASC
+          LIMIT $4 FOR UPDATE OF delivery SKIP LOCKED
+        )
+        UPDATE outbox_consumer_deliveries AS delivery
+        SET status = 'PROCESSING', attempts = delivery.attempts + 1,
+            locked_at = NOW(), lease_expires_at = NOW() + ($3 * INTERVAL '1 second'),
+            locked_by = $2, last_error = NULL
+        FROM candidates, outbox_events AS event
+        WHERE delivery.consumer_name = candidates.consumer_name
+          AND delivery.event_id = candidates.event_id
+          AND event.id = delivery.event_id
+        RETURNING event.id, event.event_type AS "eventType", event.schema_version AS "schemaVersion",
+          event.occurred_at AS "occurredAt", event.aggregate_type AS "aggregateType",
+          event.aggregate_id AS "aggregateId", event.aggregate_version AS "aggregateVersion",
+          event.branch_id AS "branchId", event.currency, event.payload,
+          delivery.attempts, delivery.locked_by AS "consumerLeaseToken",
+          delivery.lease_expires_at AS "leaseExpiresAt",
+          delivery.locked_by AS "leaseToken"`,
+        consumerName, leaseToken, lease, limit, eventTypes,
+      );
+    });
+  }
+
+  async markConsumerDelivered(consumerName: string, eventId: string, leaseToken: string): Promise<boolean> {
+    const result = await this.prisma.$executeRaw`
+      UPDATE outbox_consumer_deliveries
+      SET status = 'DELIVERED', delivered_at = NOW(), locked_at = NULL,
+          lease_expires_at = NULL, locked_by = NULL, last_error = NULL
+      WHERE consumer_name = ${consumerName} AND event_id = ${eventId}::uuid
+        AND status = 'PROCESSING' AND locked_by = ${leaseToken}
+        AND lease_expires_at > NOW()
+    `;
+    return result === 1;
+  }
+
+  async markConsumerDeadLetter(consumerName: string, eventId: string, leaseToken: string, reasonCode: string): Promise<boolean> {
+    if (!/^[A-Z][A-Za-z0-9]{0,79}$/.test(reasonCode)) throw new Error('Invalid dead-letter reason code');
+    const result = await this.prisma.$executeRaw`
+      UPDATE outbox_consumer_deliveries
+      SET status = 'DEAD_LETTER', locked_at = NULL, lease_expires_at = NULL,
+          locked_by = NULL, last_error = ${reasonCode}
+      WHERE consumer_name = ${consumerName} AND event_id = ${eventId}::uuid
+        AND status = 'PROCESSING' AND locked_by = ${leaseToken}
+        AND lease_expires_at > NOW()
+    `;
+    return result === 1;
+  }
+
+  async markConsumerFailed(consumerName: string, eventId: string, leaseToken: string, error: unknown): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ attempts: number }>>`
+        SELECT attempts FROM outbox_consumer_deliveries
+        WHERE consumer_name = ${consumerName} AND event_id = ${eventId}::uuid
+          AND status = 'PROCESSING' AND locked_by = ${leaseToken}
+          AND lease_expires_at > NOW()
+        FOR UPDATE
+      `;
+      if (rows.length === 0) return false;
+      const attempts = rows[0].attempts;
+      const dead = attempts >= MAX_ATTEMPTS;
+      const errorName = error instanceof Error ? error.name : 'Error';
+      const safeName = /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(errorName) ? errorName : 'Error';
+      const delay = retryDelayMs(attempts);
+      const result = await tx.$executeRaw`
+        UPDATE outbox_consumer_deliveries
+        SET status = ${dead ? 'DEAD_LETTER' : 'PENDING'},
+            available_at = ${new Date(Date.now() + delay)},
+            locked_at = NULL, lease_expires_at = NULL, locked_by = NULL,
+            last_error = ${safeName}
+        WHERE consumer_name = ${consumerName} AND event_id = ${eventId}::uuid
+          AND status = 'PROCESSING' AND locked_by = ${leaseToken}
+          AND lease_expires_at > NOW()
+      `;
+      return result === 1;
+    });
   }
 
   // Dead-letter replay is owner-only and audited in the same transaction as the state change.
@@ -183,6 +345,54 @@ export class OutboxService {
         actorRoles: actor.roles,
         branchId: event.branchId,
         data: { eventType: event.eventType, aggregateType: event.aggregateType, aggregateId: event.aggregateId, reasonCode },
+      }, tx);
+      return true;
+    });
+  }
+
+  async replayConsumerDeadLetter(
+    eventId: string,
+    consumerName: string,
+    actor: { userId: string; roles: string[] },
+    reasonCode: 'PROVIDER_RECOVERED' | 'CONFIGURATION_FIXED' | 'OPERATOR_REVIEWED',
+  ): Promise<boolean> {
+    if (!actor.userId || !actor.roles.includes('OWNER')) throw new ForbiddenException('Only an owner may replay dead-letter deliveries');
+    if (!/^[A-Za-z0-9._:-]{1,120}$/.test(consumerName)) throw new BadRequestException('Invalid consumerName');
+    if (!['PROVIDER_RECOVERED', 'CONFIGURATION_FIXED', 'OPERATOR_REVIEWED'].includes(reasonCode)) {
+      throw new BadRequestException('A valid replay reason code is required');
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const delivery = await tx.$queryRaw<Array<{
+        eventType: string; aggregateType: string; aggregateId: string; branchId: string | null;
+      }>>`
+        SELECT event.event_type AS "eventType", event.aggregate_type AS "aggregateType",
+          event.aggregate_id AS "aggregateId", event.branch_id AS "branchId"
+        FROM outbox_consumer_deliveries AS delivery
+        JOIN outbox_events AS event ON event.id = delivery.event_id
+        WHERE delivery.consumer_name = ${consumerName} AND delivery.event_id = ${eventId}::uuid
+          AND delivery.status = 'DEAD_LETTER'
+        FOR UPDATE OF delivery
+      `;
+      if (delivery.length === 0) return false;
+      const updated = await tx.$executeRaw`
+        UPDATE outbox_consumer_deliveries
+        SET status = 'PENDING', attempts = 0, available_at = NOW(),
+            locked_at = NULL, lease_expires_at = NULL, locked_by = NULL, last_error = NULL
+        WHERE consumer_name = ${consumerName} AND event_id = ${eventId}::uuid
+          AND status = 'DEAD_LETTER'
+      `;
+      if (updated !== 1) return false;
+      await this.audit.record({
+        action: 'OUTBOX_CONSUMER_DEAD_LETTER_REPLAYED',
+        entity: 'outbox_consumer_delivery',
+        entityId: eventId,
+        actorUserId: actor.userId,
+        actorRoles: actor.roles,
+        branchId: delivery[0].branchId,
+        data: {
+          consumerName, eventType: delivery[0].eventType,
+          aggregateType: delivery[0].aggregateType, aggregateId: delivery[0].aggregateId, reasonCode,
+        },
       }, tx);
       return true;
     });

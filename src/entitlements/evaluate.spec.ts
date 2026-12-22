@@ -28,6 +28,25 @@ describe('evaluateEntitlement: ENTER_BRANCH', () => {
     expect(evaluateEntitlement([terms({ remainingSessions: 3 })], 'ENTER_BRANCH', ctx)).toEqual({ granted: true, subscriptionId: 's1', consumesSession: true });
   });
 
+  it('fails closed when a saved enforcement switch has no enabled schedule', () => {
+    const invalid = terms({ attendanceDays: [1], attendanceDaysEnabled: false, attendanceDaysEnforced: true });
+    expect(evaluateEntitlement([invalid], 'ENTER_BRANCH', { ...ctx, weekday: 1, minute: 600 })).toMatchObject({ granted: false, reason: 'OUTSIDE_ALLOWED_TIME' });
+  });
+
+  it('fails closed for malformed saved attendance windows', () => {
+    const malformed = terms({ attendanceTimesEnabled: true, attendanceTimesEnforced: true, accessWindows: [null] });
+    expect(evaluateEntitlement([malformed], 'ENTER_BRANCH', { ...ctx, weekday: 1, minute: 600 })).toMatchObject({ granted: false, reason: 'OUTSIDE_ALLOWED_TIME' });
+  });
+
+  it('enforces configured attendance weekdays and times', () => {
+    const byDay = terms({ attendanceDays: [1, 3, 5], attendanceDaysEnabled: true, attendanceDaysEnforced: true });
+    expect(evaluateEntitlement([byDay], 'ENTER_BRANCH', { ...ctx, weekday: 2, minute: 600 })).toMatchObject({ granted: false, reason: 'OUTSIDE_ALLOWED_TIME' });
+    expect(evaluateEntitlement([byDay], 'ENTER_BRANCH', { ...ctx, weekday: 3, minute: 600 })).toMatchObject({ granted: true });
+    const byTime = terms({ attendanceTimesEnabled: true, attendanceTimesEnforced: true, accessWindows: [{ weekday: 5, openMinute: 480, closeMinute: 720 }] });
+    expect(evaluateEntitlement([byTime], 'ENTER_BRANCH', { ...ctx, weekday: 5, minute: 479 })).toMatchObject({ granted: false, reason: 'OUTSIDE_ALLOWED_TIME' });
+    expect(evaluateEntitlement([byTime], 'ENTER_BRANCH', { ...ctx, weekday: 5, minute: 480 })).toMatchObject({ granted: true });
+  });
+
   it.each<[string, SubscriptionTerms[], string]>([
     ['nothing bought', [], 'NO_VALID_SUBSCRIPTION'],
     ['expired', [terms({ endDate: toDbDate('2026-12-03') })], 'NO_VALID_SUBSCRIPTION'],

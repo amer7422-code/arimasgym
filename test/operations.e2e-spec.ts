@@ -652,6 +652,85 @@ describe('gym operations (e2e)', () => {
       expect(secondPage.body).toMatchObject({ total: firstPage.body.total, page: 2, pageSize: 1 });
       expect(firstPage.body.items[0].id).not.toBe(secondPage.body.items[0].id);
       await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&pageSize=101`).expect(400);
+      const memberHistory = await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&memberId=${ids.m1}&pageSize=100`).expect(200);
+      expect(memberHistory.body.items.length).toBeGreaterThanOrEqual(2);
+      await as(tok.kiosk1).get(`/check-ins?branchId=${ids.b1}&memberId=${ids.m1}`).expect(403);
+    });
+
+    it('returns a branch-local read-only member calendar and excludes duplicate-allowed scans', async () => {
+      const calendar = await as(tok.rec1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${addDays(today, -1)}&to=${today}`,
+      ).expect(200);
+      expect(calendar.body.summary.allowedEntries).toBe(1);
+      expect(calendar.body.summary.deniedAttempts).toBeGreaterThanOrEqual(1);
+      expect(calendar.body.days).toHaveLength(2);
+      expect(calendar.body.days[0]).toMatchObject({
+        date: addDays(today, -1), allowedEntries: 0, deniedAttempts: 0, status: 'NO_ACTIVITY',
+      });
+      expect(calendar.body.days[1]).toMatchObject({
+        date: today, allowedEntries: 1, hasAttendance: true, status: 'ATTENDED',
+      });
+      await as(tok.rec2).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(403);
+      await as(tok.kiosk1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(403);
+      await as(tok.rec1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=2026-02-30&to=${today}`,
+      ).expect(400);
+      await as(tok.rec1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${addDays(today, -93)}&to=${today}`,
+      ).expect(400);
+    });
+
+    it('keeps analytics, branch comparison and calendar export permissions separate', async () => {
+      await as(tok.rec1).get(`/attendance/analytics/summary?branchId=${ids.b1}&from=${today}&to=${today}`).expect(403);
+      await as(tok.rec1).get(`/attendance/analytics/branches?from=${today}&to=${today}`).expect(403);
+      const summary = await as(tok.owner).get(
+        `/attendance/analytics/summary?branchId=${ids.b1}&from=${addDays(today, -1)}&to=${today}`,
+      ).expect(200);
+      expect(summary.body.totals.successfulVisits).toBeGreaterThanOrEqual(1);
+      expect(summary.body.totals.uniqueMembers).toBeGreaterThanOrEqual(1);
+      expect(summary.body.genderBasis).toBe('CURRENT_MEMBER_PROFILE');
+      expect(summary.body.genderDistribution.some((row: { gender: string; suppressed: boolean }) =>
+        row.gender === 'UNSPECIFIED' && row.suppressed,
+      )).toBe(true);
+      const byGender = await as(tok.owner).get(
+        `/attendance/analytics/by-gender?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(200);
+      expect(byGender.body.genderDistribution).toBeDefined();
+      const trends = await as(tok.owner).get(
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(200);
+      expect(trends.body.trends).toHaveLength(1);
+      const monthlyTrends = await as(tok.owner).get(
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${today}&to=${today}&groupBy=MONTH`,
+      ).expect(200);
+      expect(monthlyTrends.body).toMatchObject({ groupBy: 'MONTH' });
+      expect(monthlyTrends.body.trends).toHaveLength(1);
+      const weeklyTrends = await as(tok.owner).get(
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${today}&to=${today}&groupBy=WEEK`,
+      ).expect(200);
+      expect(weeklyTrends.body).toMatchObject({ groupBy: 'WEEK' });
+      expect(weeklyTrends.body.trends).toHaveLength(1);
+      expect(weeklyTrends.body.trends[0].periodEnd).toBe(today);
+      const periodComparison = await as(tok.owner).get(
+        `/attendance/analytics/period-comparison?branchId=${ids.b1}&from=${today}&to=${today}&compareFrom=${addDays(today, -1)}&compareTo=${addDays(today, -1)}`,
+      ).expect(200);
+      expect(periodComparison.body.changes.successfulVisits.current).toBeGreaterThanOrEqual(1);
+      expect(periodComparison.body.changes.successfulVisits.difference).toBeDefined();
+      const comparison = await as(tok.owner).get(
+        `/attendance/analytics/branches?from=${today}&to=${today}`,
+      ).expect(200);
+      expect(comparison.body.branches.map((row: { branch: { id: string } }) => row.branch.id)).toContain(ids.b1);
+      await as(tok.accountant).get(
+        `/attendance/analytics/export?branchId=${ids.b1}&from=${today}&to=${today}&format=CSV`,
+      ).expect(403);
+      const exported = await as(tok.owner).get(
+        `/attendance/analytics/export?branchId=${ids.b1}&from=${today}&to=${today}&format=CSV`,
+      ).expect(200);
+      expect(exported.body).toMatchObject({ format: 'CSV', report: { branch: { id: ids.b1 } } });
     });
 
     it('a home-branch plan denies cross-branch access without disclosing member details', async () => {
@@ -668,6 +747,11 @@ describe('gym operations (e2e)', () => {
       const listed = history.body.items.find((row: { id: string }) => row.id === d.body.decisionId);
       expect(listed).toBeDefined();
       expect(listed.member).toBeNull();
+      const calendar = await as(tok.rec2).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b2}&from=${today}&to=${today}`,
+      ).expect(200);
+      expect(calendar.body.summary.deniedAttempts).toBe(0);
+      expect(calendar.body.days[0].status).toBe('NO_ACTIVITY');
     });
 
     it('an all-branches session pack works anywhere and counts down', async () => {
@@ -967,6 +1051,132 @@ describe('gym operations (e2e)', () => {
       const mgr = await as(tok.manager).get(`/reports/summary?from=${today}&to=${today}`).expect(200);
       expect(mgr.body.branches).toHaveLength(1);
       await as(tok.manager).get(`/reports/summary?from=${today}&to=${today}&branchId=${ids.b2}`).expect(403);
+    });
+
+    it('monthly statistics read revenue and expenses from posted ledger lines per currency', async () => {
+      await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'MONTHLY_REPORT_TEST',
+          postedAt: new Date('2025-02-15T12:00:00.000Z'),
+          lines: {
+            create: [
+              { accountCode: '1000', debit: new Prisma.Decimal('70.00') },
+              { accountCode: '4000', credit: new Prisma.Decimal('70.00') },
+            ],
+          },
+        },
+      });
+      await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'MONTHLY_REPORT_TEST',
+          postedAt: new Date('2025-02-15T12:00:00.000Z'),
+          lines: {
+            create: [
+              { accountCode: '5100', debit: new Prisma.Decimal('20.00') },
+              { accountCode: '1000', credit: new Prisma.Decimal('20.00') },
+            ],
+          },
+        },
+      });
+      const subscription = await prisma.subscription.findFirstOrThrow({ where: { memberId: ids.m1 } });
+      await prisma.subscription.update({ where: { id: subscription.id }, data: { sellerId: ids.owner } });
+      const subscriptionSaleEntry = await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'MONTHLY_SUBSCRIPTION_INVOICE_TEST',
+          postedAt: new Date('2025-02-15T12:00:00.000Z'),
+          lines: {
+            create: [
+              { accountCode: '1000', debit: new Prisma.Decimal('35.00') },
+              { accountCode: '4000', credit: new Prisma.Decimal('35.00') },
+            ],
+          },
+        },
+      });
+      await prisma.invoice.create({
+        data: {
+          invoiceNo: 'MONTHLY-SUBSCRIPTION-2025-02',
+          branchId: ids.b1,
+          memberId: ids.m1,
+          source: 'SUBSCRIPTION_SALE',
+          status: 'ISSUED',
+          issueDate: new Date('2025-02-15T00:00:00.000Z'),
+          dueDate: new Date('2025-02-15T00:00:00.000Z'),
+          currency: 'USD',
+          subtotal: new Prisma.Decimal('35.00'),
+          total: new Prisma.Decimal('35.00'),
+          journalEntryId: subscriptionSaleEntry.id,
+          lines: {
+            create: [{
+              lineNo: 1,
+              kind: 'SUBSCRIPTION',
+              description: 'Subscription monthly report test sale',
+              subscriptionId: subscription.id,
+              quantity: new Prisma.Decimal('1.000'),
+              unitPrice: new Prisma.Decimal('35.00'),
+              netAmount: new Prisma.Decimal('35.00'),
+              lineTotal: new Prisma.Decimal('35.00'),
+              revenueAccount: '4000',
+            }],
+          },
+        },
+      });
+      // Use an isolated historical month so earlier tests' posted entries cannot affect the expected totals.
+      const month = '2025-02';
+      const report = await as(tok.owner).get(`/reports/monthly?month=${month}`).expect(200);
+      const branch = report.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(branch.byCurrency.USD).toMatchObject({
+        revenue: '105.00', expenses: '20.00', net: '85.00', sales: '35.00', salesCount: 1,
+      });
+      expect(report.body.totalByCurrency.USD).toBeDefined();
+      const ownerOwnSales = await as(tok.owner).get(`/reports/monthly?month=${month}&salesView=own`).expect(200);
+      const ownerOwnBranch = ownerOwnSales.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(ownerOwnBranch.byCurrency.USD).toMatchObject({ sales: '35.00', salesCount: 1 });
+      expect(ownerOwnBranch.salesView).toBe('own');
+
+      // General report access never implies subscription-sales access.
+      const hidden = await as(tok.manager).get(`/reports/monthly?month=${month}`).expect(200);
+      const hiddenBranch = hidden.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(hiddenBranch.byCurrency.USD).not.toHaveProperty('sales');
+      expect(hiddenBranch).not.toHaveProperty('salesBySeller');
+
+      await prisma.rolePermissionSetting.create({
+        data: {
+          role: 'BRANCH_MANAGER', branchId: ids.b1, permission: 'report.sales.own',
+          granted: true, updatedById: ids.owner,
+        },
+      });
+      const ownOnly = await as(tok.manager).get(`/reports/monthly?month=${month}&salesView=all`).expect(200);
+      const ownBranch = ownOnly.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(ownBranch.salesView).toBe('own');
+      expect(ownBranch.byCurrency.USD).toMatchObject({ sales: '0.00', salesCount: 0 });
+      expect(ownBranch.salesBySeller).toEqual([]);
+
+      await prisma.rolePermissionSetting.create({
+        data: {
+          role: 'BRANCH_MANAGER', branchId: ids.b1, permission: 'report.sales.all',
+          granted: true, updatedById: ids.owner,
+        },
+      });
+      const allSales = await as(tok.manager).get(`/reports/monthly?month=${month}&salesView=all`).expect(200);
+      const allBranch = allSales.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(allBranch.salesView).toBe('all');
+      expect(allBranch.byCurrency.USD).toMatchObject({ sales: '35.00', salesCount: 1 });
+      expect(allBranch.salesBySeller).toEqual([
+        expect.objectContaining({ sellerId: ids.owner, sellerName: expect.any(String), currency: 'USD', sales: '35.00', salesCount: 1 }),
+      ]);
+      const switchedToOwn = await as(tok.manager).get(`/reports/monthly?month=${month}&salesView=own`).expect(200);
+      const ownAfterGrant = switchedToOwn.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(ownAfterGrant.byCurrency.USD).toMatchObject({ sales: '0.00', salesCount: 0 });
+      expect(allSales.body.salesViewOptions).toEqual(['all', 'own']);
+
+      await as(tok.manager).get(`/reports/monthly?month=${month}&branchId=${ids.b2}`).expect(403);
+      await as(tok.owner).get('/reports/monthly?month=2026-13').expect(400);
     });
 
     it('import checks every row first and writes nothing on errors', async () => {

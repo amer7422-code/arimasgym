@@ -25,6 +25,20 @@ The owner's examples also showed trainer choice, invitations and salary advances
 as a new card kind and chip when its feature exists. Buttons never approve or change anything from the bell; they
 open the screen where that is done, under that screen's own permission.
 
+## Recipient identity and ownership boundary
+
+Staff notification read state is owned by the authenticated staff principal: **`User.id`**. The persisted key is
+`staff_notification_reads.user_id = User.id` (composite primary key with `item_key`). Staff notification
+preferences use the same `User.id` key in `staff_notification_preferences.user_id`.
+
+There is no separate `Staff.id` identity in this notification contract. `EmployeeProfile.id` (HR employee record),
+branch assignments, and role/custom-role IDs are not notification owners and must never be substituted for
+`User.id`. Authentication resolves the signed-in staff principal to `User.id`; authorization and branch/permission
+scope are evaluated independently before returning or marking any alert read.
+
+This is deliberately distinct from member notifications: those are owned by `Member.id`, while `User.id` is only
+the member's optional authentication link. The two audiences do not share recipient keys or read-state tables.
+
 ## How it works
 
 - Cards are **computed from live data** when the bell loads (sign-in, window focus, every 5 minutes, and on

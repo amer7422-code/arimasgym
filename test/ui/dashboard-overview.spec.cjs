@@ -121,10 +121,11 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
   await expect(sidebar.locator('section.space-y-1 > button svg.h-5')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'ملخص اليوم' })).toBeVisible();
-  await expect(page.getByText('12', { exact: true })).toBeVisible();
-  await expect(page.getByText('2', { exact: true })).toBeVisible();
-  await expect(page.getByText('3', { exact: true })).toBeVisible();
-  await expect(page.getByText('4', { exact: true })).toBeVisible();
+  await expect(page.getByText('12', { exact: true }).first()).toBeVisible();
+  const deniedCheckInsCard = page.getByRole('article').filter({ hasText: 'دخول مرفوض' });
+  await expect(deniedCheckInsCard.getByText('2', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('3', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('4', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('1500.00 SDG')).toBeVisible();
   await expect(page.getByText('1200.00 SDG')).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toHaveCount(0);
@@ -135,7 +136,7 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   await expect.poll(() => requests.length).toBe(1);
   expect(requests).toEqual([{ method: 'GET', branchId: 'branch-1' }]);
 
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.evaluate(() => ({
       viewport: globalThis.document.documentElement.clientWidth,
@@ -182,14 +183,14 @@ test('dashboard does not request financial or operational KPIs without report.vi
 });
 
 
-test('reception is embedded in the dashboard and its visibility preference is saved per user', async ({ page }) => {
+test('dashboard keeps one unified search and preserves attendance history visibility preferences', async ({ page }) => {
   await mockAuth(page, {
     id: 'reception-custom-1',
     fullName: 'موظف استقبال',
     phone: '+249922222222',
     roles: ['RECEPTIONIST'],
-    permissions: ['checkin.record', 'member.read'],
-    branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record', 'member.read'] }],
+    permissions: ['checkin.record', 'checkin.history.read', 'member.read'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record', 'checkin.history.read', 'member.read'] }],
   });
   await page.route('**/check-ins**', (route) => route.fulfill({
     status: 200,
@@ -205,22 +206,21 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
-  await expect(page.getByRole('heading', { name: /الاستقبال وتسجيل الحضور/ }).first()).toBeVisible();
-  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' })).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
+  await expect(page.getByRole('textbox')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'تخصيص الداشبورد' }).click();
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
   await expect(page.locator('#dashboard-attendance')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'حركة الحضور' })).toBeVisible();
-  // Move the independent attendance-activity widget down; registration stays at the top.
+  // Attendance history remains independently customizable without a second check-in input.
   await page.locator('#dashboard-attendance').getByRole('button', { name: 'تحريك العنصر لأسفل' }).click();
-  await expect.poll(() => page.locator('#dashboard-reception').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('0');
-  await expect.poll(() => page.locator('#dashboard-attendance').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('2');
+  await expect.poll(() => page.locator('#dashboard-attendance').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('1');
   const attendanceOrder = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
-  expect(attendanceOrder.order).toEqual(['reception', 'summary', 'attendance', 'quick']);
+  expect(attendanceOrder.order).toEqual(['summary', 'attendance', 'quick']);
   const reordered = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
-  expect(reordered.order).toEqual(['reception', 'summary', 'attendance', 'quick']);
+  expect(reordered.order).toEqual(['summary', 'attendance', 'quick']);
   await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toHaveCount(0);
   const quickActionGroup = page.getByRole('group', { name: 'تخصيص الإجراءات السريعة' });
   await expect(quickActionGroup.getByLabel('إدارة الأعضاء')).toBeVisible();
@@ -231,10 +231,10 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   expect(quickActionsSaved).toContain('"members":false');
   await page.getByRole('button', { name: 'استعادة الإجراءات الافتراضية' }).click();
   await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
-  await page.getByLabel('الاستقبال وتسجيل الحضور').uncheck();
-  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+  await page.getByLabel('حركة الحضور').uncheck();
+  await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
   const saved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));
-  expect(saved).toContain('"reception":false');
+  expect(saved).toContain('"attendance":false');
 });
 
 test('dashboard global search is enabled by default, searches from the first character and opens only branch-scoped member results', async ({ page }) => {
@@ -283,10 +283,22 @@ test('dashboard global search is enabled by default, searches from the first cha
   const searchAgain = page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' });
   await searchAgain.fill('أ');
   await expect(page.getByRole('button', { name: /أحمد محمد/ })).toBeVisible();
-  await page.getByRole('button', { name: 'إيقاف البحث' }).click();
+  const settingsButton = page.getByRole('button', { name: 'إعدادات البحث', exact: true });
+  await settingsButton.click();
+  const settings = page.getByRole('dialog', { name: 'إعدادات البحث' });
+  await expect(settings).toBeVisible();
+  const allMethodsSwitch = settings.getByRole('switch', { name: /تفعيل جميع طرق البحث/ });
+  await expect(allMethodsSwitch).toHaveAttribute('aria-checked', 'true');
+  await allMethodsSwitch.click();
+  await expect(allMethodsSwitch).toHaveAttribute('aria-checked', 'false');
   await expect(searchAgain).toBeDisabled();
-  await page.getByRole('button', { name: 'تفعيل البحث' }).click();
+  await settingsButton.click();
+  await expect(settings).toBeHidden();
+  await settingsButton.click();
+  await settings.getByRole('switch', { name: /تفعيل جميع طرق البحث/ }).click();
   await expect(searchAgain).toBeEnabled();
+  await settings.getByRole('button', { name: 'إغلاق إعدادات البحث' }).click();
+  await expect(settings).toBeHidden();
   await searchAgain.fill('أ');
   await expect(page.getByRole('button', { name: /أحمد محمد/ })).toBeVisible();
   await page.getByRole('button', { name: 'مسح البحث' }).click();

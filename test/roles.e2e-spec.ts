@@ -3,6 +3,8 @@ import request from 'supertest';
 import { todayIn } from '../src/common/dates';
 import { loadStaffContext } from '../src/auth/staff-loader';
 import { OrgService } from '../src/org/org.service';
+import { lockRbac } from '../src/org/rbac-lock';
+import { RolesService } from '../src/roles/roles.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, PASSWORD, resetDatabase, staffWithToken } from './helpers';
 
@@ -237,4 +239,77 @@ describe('roles and permissions (e2e)', () => {
     await auth(tok.manager).post('/plans', { name: 'OMD monthly', durationDays: 30, price: '12000.00', access: 'HOME_BRANCH', branchId: ids.b2 }).expect(403);
     await auth(tok.manager).post('/plans', { name: 'Everywhere', durationDays: 30, price: '12000.00', access: 'ALL_BRANCHES' }).expect(403);
   });
+
+  it('rechecks role.manage after waiting for the shared RBAC lock', async () => {
+    const elevated = await staffWithToken(app, prisma, '+249900000215', [{ role: 'BRANCH_MANAGER', branchId: null }]);
+    await auth(tok.owner).put('/roles/BRANCH_MANAGER/permissions', {
+      changes: [{ permission: 'role.manage', granted: true }],
+      reason: 'Temporary role administration for race regression',
+    }).expect(200);
+    const actor = await loadStaffContext(prisma, elevated.userId);
+    const roles = app.get(RolesService);
+    let queued: Promise<unknown> | undefined;
+
+    await prisma.$transaction(async (tx) => {
+      await lockRbac(tx);
+      queued = roles.setPermissions(actor, 'TRAINER', {
+        changes: [{ permission: 'member.read', granted: true }],
+        reason: 'Must be rejected after role.manage is withdrawn',
+      });
+      let waiting = false;
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        const rows = await tx.$queryRaw<Array<{ count: bigint }>>`SELECT COUNT(*)::bigint AS count FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%pg_advisory_xact_lock%'`;
+        if (Number(rows[0]?.count ?? 0) > 0) { waiting = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(waiting).toBe(true);
+      await tx.rolePermissionSetting.updateMany({
+        where: { role: 'BRANCH_MANAGER', branchId: null, permission: 'role.manage' },
+        data: { granted: false, updatedById: ids.owner },
+      });
+    });
+
+    expect(queued).toBeDefined();
+    await expect(queued as Promise<unknown>).rejects.toThrow();
+    const setting = await prisma.rolePermissionSetting.findFirst({
+      where: { role: 'TRAINER', branchId: null, permission: 'member.read' },
+    });
+    expect(setting).toBeNull();
+  });
+
+  it('recomputes staff.manage before applying a staff assignment queued behind an RBAC change', async () => {
+    const actor = await loadStaffContext(prisma, ids.manager);
+    const org = app.get(OrgService);
+    let queued: Promise<unknown> | undefined;
+
+    await prisma.$transaction(async (tx) => {
+      await lockRbac(tx);
+      queued = org.setAssignments(actor, ids.trainer, [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
+      let waiting = false;
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        const rows = await tx.$queryRaw<Array<{ count: bigint }>>`SELECT COUNT(*)::bigint AS count FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%pg_advisory_xact_lock%'`;
+        if (Number(rows[0]?.count ?? 0) > 0) { waiting = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(waiting).toBe(true);
+      await tx.rolePermissionSetting.create({
+        data: {
+          role: 'BRANCH_MANAGER',
+          branchId: ids.b1,
+          permission: 'staff.manage',
+          granted: false,
+          updatedById: ids.owner,
+        },
+      });
+    });
+
+    expect(queued).toBeDefined();
+    await expect(queued as Promise<unknown>).rejects.toThrow();
+    const assignments = await prisma.staffAssignment.findMany({
+      where: { userId: ids.trainer },
+      select: { role: true, branchId: true, customRoleId: true },
+    });
+    expect(assignments).toEqual([{ role: 'TRAINER', branchId: ids.b1, customRoleId: null }]);
+  });
+
 });

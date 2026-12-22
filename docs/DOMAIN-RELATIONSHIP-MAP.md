@@ -29,6 +29,7 @@
 | FinanceModule | CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController | LedgerService, FinanceService, InvoicesService | Cash sessions, payments/refunds, invoice documents, credit notes, payment allocations and journal posting | Prisma; exported LedgerService and InvoicesService |
 | AttendanceModule | AttendanceController | AttendanceService | Manual/QR check-in, access decisions, QR nonce/replay validation | FinanceModule for balance-related decision context |
 | MemberAppModule | MemberAppController | MemberAppService, OTP sender adapter | Member OTP authentication, profile, QR and visit API | AuthModule, FinanceModule, AttendanceModule; OTP_SENDER provider |
+| NotificationsModule | NotificationsController; MemberNotificationsController (PR #266) | NotificationsService; MemberNotificationsService; MemberSubscriptionSoldHandler (PR #266) | Existing staff live-computed alert center; proposed durable Member-owned inbox | OutboxModule; Auth audience guards; Prisma |
 | ReportsModule | ReportsController, AuditLogsController | ReportsService | Summary, expiring subscriptions, debtors, trial balance, audit read surface | Prisma; ledger/reporting data |
 | ImportsModule | ImportsController | ImportsService | CSV dry-run/import workflow | FinanceModule for required shared financial contracts; member domain integration |
 
@@ -99,6 +100,8 @@ The diagram is conceptual. Exact optionality, delete behavior, compound uniquene
 | OtpChallenge | Member Identity | Hashed one-time code, expiry, attempts and consumption state |
 | IdempotencyKey | Platform Infrastructure | Actor/key/request hash and replay response for retry-safe operations |
 | Member | Members | Person record with home branch and optional User link |
+| MemberNotification | Notifications (NOT-002) | Durable member inbox record; required `Member.id` FK; scalar source event identity; immutable content key and read timestamp |
+| StaffNotificationRead / StaffNotificationPreference | Notifications | Existing staff live-alert read receipts and per-user receive overrides, keyed by authenticated `User.id` |
 | Lead | CRM | Branch-scoped prospect and optional conversion to Member |
 | LeadFollowUp | CRM | Follow-up history for a Lead |
 | Plan | Membership Products | Subscription product, price, duration/session rules and policy |
@@ -158,7 +161,7 @@ The diagram is conceptual. Exact optionality, delete behavior, compound uniquene
 | Procurement | Suppliers, purchase orders, receiving and supplier invoices | Inventory, Finance | Record supplier payment outside LedgerService |
 | HR | Employee profile, shifts, leave, payroll | Identity, Organization, Finance | Conflate employee and member attendance |
 | Events / Outbox | Versioned transactional domain events and delivery | Domain transaction owners | Emit an event before its DB transaction commits |
-| Notifications | Templates, consent, provider delivery and retries | Events, member/staff identity | Treat delivery as proof of payment or access |
+| Notifications | Existing staff live-computed alert center; NOT-002 Member-owned durable in-app inbox in draft PR #266 | Auth, domain sources, Outbox | Mix member/staff recipient ownership or treat delivery as proof of payment/access |
 | Device Bridge | Verified device adapters and bounded offline synchronization | Access API, Events, Auth | Make offline device state authoritative |
 | SaaS Control Plane | Future provisioning/billing/instance management | Explicit integration contracts | Add tenant ownership to this operational core |
 
@@ -214,3 +217,16 @@ The `feat/hr-02b-employment-history` branch adds:
 - Contract approval is independent from submission: the submitting user cannot approve that version.
 - PostgreSQL exclusion constraints prevent overlapping employment periods and overlapping primary placements; row locks serialize primary-placement checks. Placements may be backfilled into a closed period only when their dates remain within its recorded bounds; the database enforces those bounds.
 - Payroll, contract document storage, and an employment approval lifecycle are not introduced by this slice.
+
+
+### Notifications — shared engine with strict audience ownership (architecture decision)
+
+- Notifications remain an in-process domain/module inside the modular monolith; do not extract a microservice for this slice.
+- A single notification application engine may share templates, lifecycle, pagination, read-state mechanics and event-consumer infrastructure, but member and staff audiences are separate security domains. Every read, count, update, preference and administrative query must be audience-scoped and authorized independently.
+- **Member ownership key:** `Member.id`. `User.id` is only the login/authentication identity when a member has a linked account; it is never substituted for the member notification owner.
+- **Staff ownership key:** `User.id` for the staff login account. The current schema has no `Staff` model: staff identity and authorization are represented by `User` plus `StaffAssignment` rows. `StaffAssignment` is not a recipient identity because one user can have multiple role/branch assignments. `EmployeeProfile.id` is the durable HR employee record and is not the authenticated staff principal; its optional `userId` link may be absent or set null when the login is removed. Therefore staff notifications target an authenticated `User.id`, not `EmployeeProfile.id`.
+- Reuse the existing `NotificationsModule` as the domain boundary, but keep audience-specific persistence and adapters separate: the staff center remains live-computed with `StaffNotificationRead` / `StaffNotificationPreference` keyed by `User.id`; NOT-002 uses durable `MemberNotification.memberId` FK to `Member.id`. Do not add a polymorphic `recipientType + recipientId` table or combine the two lifecycles.
+- Do not add `tenantId`: this operational database represents one organization with multiple branches. An optional `branchId` is contextual metadata for branch-originated notifications, not a tenant boundary. Staff access must additionally enforce current `StaffAssignment` role and branch scope; a branch ID on a notification never grants access by itself.
+- Member endpoints resolve the recipient from the authenticated member context and never accept a client-supplied member ID. Staff endpoints resolve the recipient from the authenticated staff user and enforce staff permissions and branch scope. No member token may access staff notifications and no staff token may access a member's private inbox. The existing staff live-computed center is not rewritten as a durable staff inbox in NOT-002.
+- The event/outbox layer is shared infrastructure only. It does not make the member and staff inboxes one audience, and `ConsumerInbox` remains delivery/idempotency bookkeeping rather than a user-visible notification inbox.
+- Do not add staff notification delivery, new staff APIs, or new external channels as an accidental consequence of this decision. Each audience's event catalog, permissions, UX and acceptance tests must be explicitly approved in its own slice.

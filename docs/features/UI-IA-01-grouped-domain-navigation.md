@@ -14,7 +14,7 @@ Replace the flat workspace list with a collapsible, permission-filtered navigati
 |---|---|---|
 | Overview | Overview | Always available after authentication |
 | Club management | Members, Leads, Import members | `member.read`, `lead.manage`, `import.run` independently |
-| Daily operations | Reception & attendance | `checkin.record` |
+| Daily operations | Reception & attendance | `checkin.record` for recording; `checkin.history.read` for history |
 | Finance | Cash & payments, Invoices | `cash.session` or `payment.collect`; `invoice.read` independently |
 | Reports & analytics | Reports | `report.view` |
 | System & governance | Audit log, Administration, Membership policies | `audit.read`; any of `branch.manage`, `plan.manage`, `staff.manage` for Administration; `membership.policy.manage` for Membership policies (OWNER-only) |

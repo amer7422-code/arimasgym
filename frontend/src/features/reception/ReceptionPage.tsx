@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, LoaderCircle, ScanLine, ShieldAlert } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Keyboard, LoaderCircle, ScanLine, ShieldAlert } from 'lucide-react';
 import { apiRequest, ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { parseCheckInInput } from './parse-check-in';
@@ -42,7 +42,9 @@ type CheckInResponse = {
 type Props = { isArabic: boolean; mode?: 'both' | 'registration' | 'activity'; refreshKey?: number; onCheckInRecorded?: () => void };
 
 export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0, onCheckInRecorded }: Props) {
-  const { branchId, branches } = useAuth();
+  const auth = useAuth();
+  const { branchId, branches } = auth;
+  const canReadHistory = auth.hasPermission('checkin.history.read');
   const branch = branches.find((item) => item.id === branchId);
   const [input, setInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -87,6 +89,10 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
     balance: isArabic ? 'المستحق' : 'Balance due',
     allowedBadge: isArabic ? 'مسموح' : 'Allowed',
     deniedBadge: isArabic ? 'مرفوض' : 'Denied',
+    methodManual: isArabic ? 'تسجيل يدوي' : 'Manual',
+    methodQr: isArabic ? 'رمز QR' : 'QR code',
+    methodInvite: isArabic ? 'دعوة' : 'Invitation',
+    unavailableMember: isArabic ? 'بيانات العضو غير متاحة' : 'Member details unavailable',
     serverNotice: isArabic ? 'تُعرض النتيجة كما أعادها الخادم دون احتساب محلي لصلاحية الاشتراك.' : 'The result is displayed as returned by the server; subscription validity is never calculated in the browser.',
   };
 
@@ -100,6 +106,13 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
   }, [branchId]);
 
   const loadToday = useCallback(async (nextPage = 1) => {
+    if (!canReadHistory) {
+      setRows([]);
+      setTotal(0);
+      setLoading(false);
+      setListError(null);
+      return;
+    }
     if (!branchId) {
       setRows([]);
       setTotal(0);
@@ -124,14 +137,14 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
     } finally {
       if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false);
     }
-  }, [branchId, isArabic, text.branchMissing]);
+  }, [branchId, canReadHistory, isArabic, text.branchMissing]);
 
   useEffect(() => {
-    if (mode !== 'registration') void loadToday(1);
+    if (mode !== 'registration' && canReadHistory) void loadToday(1);
     return () => {
       requestVersion.current += 1;
     };
-  }, [loadToday, mode, refreshKey]);
+  }, [canReadHistory, loadToday, mode, refreshKey]);
 
   async function submitCheckIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -284,7 +297,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
       </section>
       )}
 
-      {mode !== 'registration' && (
+      {mode !== 'registration' && canReadHistory && (
       <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-7">
           <div>
@@ -305,6 +318,45 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
           </div>
         ) : rows.length === 0 ? (
           <p className="px-6 py-12 text-center text-sm text-slate-500">{text.empty}</p>
+        ) : mode === 'activity' ? (
+          <ol aria-label={text.today} className="space-y-0 px-5 py-4 sm:px-7" data-testid="attendance-timeline">
+            {rows.map((row, index) => {
+              const isAllowed = row.result === 'ALLOWED';
+              const MethodIcon = row.method === 'QR' ? ScanLine : row.method === 'INVITE' ? CheckCircle2 : Keyboard;
+              const methodLabel = row.method === 'QR' ? text.methodQr : row.method === 'INVITE' ? text.methodInvite : text.methodManual;
+              return (
+                <li className={`relative flex gap-3 ${index < rows.length - 1 ? 'pb-4' : ''}`} key={row.id}>
+                  {index < rows.length - 1 && <span aria-hidden="true" className="absolute start-[11px] top-7 bottom-0 w-px bg-slate-200" />}
+                  <span className={`relative z-10 mt-1 grid h-6 w-6 shrink-0 place-items-center rounded-full ring-4 ring-white ${isAllowed ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
+                    {isAllowed ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> : <ShieldAlert className="h-4 w-4" aria-hidden="true" />}
+                  </span>
+                  <article className="min-w-0 flex-1 rounded-2xl border border-slate-100 bg-slate-50/80 px-4 py-3">
+                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                      <p className="min-w-0 font-bold text-slate-900">
+                        {row.member
+                          ? <bdi dir="auto">{formatNumber(row.member.memberNo, isArabic ? 'ar-EG' : 'en-GB')} — {row.member.fullName}</bdi>
+                          : row.guestName
+                            ? <bdi dir="auto">{isArabic ? 'ضيف مدعو' : 'Invited guest'} — {row.guestName}</bdi>
+                            : <span className="text-slate-500">{text.unavailableMember}</span>}
+                      </p>
+                      <time className="shrink-0 text-xs font-semibold tabular-nums text-slate-500" dateTime={row.decidedAt}>
+                        {formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', branch?.timezone || undefined)}
+                      </time>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${isAllowed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                        {isAllowed ? text.allowedBadge : text.deniedBadge}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-slate-600">
+                        <MethodIcon className="h-3.5 w-3.5" aria-hidden="true" />{methodLabel}
+                      </span>
+                    </div>
+                    {!isAllowed && row.reasonText && <p className="mt-2 text-sm leading-6 text-rose-800">{row.reasonText}</p>}
+                  </article>
+                </li>
+              );
+            })}
+          </ol>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[620px] text-start text-sm">

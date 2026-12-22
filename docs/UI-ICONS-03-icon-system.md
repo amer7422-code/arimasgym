@@ -82,5 +82,10 @@ are calm grey and drawings take the text colour.
    (`.icon-button`, about 45 in the app) becomes a white squircle with a light slate hairline in the liquid glass style;
    its size, corner and drawing stay. A new switch under the colour switch turns secondary tiles off for a person on a
    device. Icons in table cells and list rows that are not buttons move screen by screen in the next batches.
+2e. UI-ICONS-08 (22 Dec 2026): section headings that start with an icon (24 today: add member, staff, roles, services,
+   payments and others) show that icon on a small white squircle with the light slate hairline, in its job colour. CSS
+   only (`appIcon.css`), so future headings follow it too. Icons inside text, labelled buttons, alerts and labels stay
+   plain drawings in their job colour: the owner's rule keeps tiles out of tight places. The sidebar, dark surfaces and
+   the "white tiles for secondary icons" switch turned off keep plain icons.
 3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

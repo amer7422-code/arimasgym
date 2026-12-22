@@ -17,6 +17,7 @@ one colour, as before.
 | Section or page icon (sidebar, phone menu, dashboard quick actions, settings rows, page headers) | Flat squircle in the section colour, one smooth gradient, white drawing, no glossy shine or glow | `<AppIcon name="…" variant="badge" />` |
 | Standalone icon (card or panel header, menu tile, empty state) | White squircle with a hairline, drawing in the colour of its job | `<AppIcon name="…" variant="tile" />`, or add the class `app-icon-tile` to an existing tile |
 | Secondary icon (small icon button, table cell, list row) | White squircle with a light slate hairline (`border-slate-200` at 90%) and a faint shadow; the drawing in the colour of its job (UI-ICONS-07, owner, 22 Dec) | `<IconFrame name="…" variant="white-surface" role="…" />`, or the `icon-button` class, which takes the white tile on its own |
+| Icon at the start of a section heading (h1 to h4, details summary) | Small white squircle with the same hairline, drawing in its job colour (UI-ICONS-08) | Nothing to write: `appIcon.css` draws the tile for any heading that starts with a lucide icon |
 | Icon inside text, a wide button with a label, or a place too tight for a tile | No tile and no size change; the drawing takes the colour of its job | Use the lucide icon as usual; `appIcon.css` colours it by its name |
 
 - Pick the drawing for what the item does: a bell for alerts, a triangle for warnings, a bin for deleting, a wallet

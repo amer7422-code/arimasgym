@@ -8,6 +8,7 @@ import { trackUiEvent } from '../../shared/analytics/uiAnalytics';
 import { PageHeader } from '../../shared/ui/Primitives';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatDate } from '../../shared/formatters';
+import { fieldRequired, fieldShown, isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 
 type LeadStatus = 'NEW' | 'CONTACTED' | 'TRIAL' | 'CONVERTED' | 'LOST';
 
@@ -51,6 +52,8 @@ function localDateTime(value: string): string | null {
 
 export default function LeadsPage({ isArabic }: Props) {
   const auth = useAuth();
+  // UI-KIT-02: what the club shows on this screen (Settings > Customers and registration).
+  const layout = useScreenLayout('leads');
   const branchId = auth.branchId;
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
@@ -244,9 +247,9 @@ export default function LeadsPage({ isArabic }: Props) {
   const leadColumns: DataTableColumn<Lead>[] = [
     { key: 'name', header: text.name, cell: (lead) => <span className="font-bold text-slate-900">{lead.fullName}</span>, sortValue: (lead) => lead.fullName },
     { key: 'phone', header: text.phone, cell: (lead) => <bdi dir="ltr">{lead.phone}</bdi>, sortValue: (lead) => lead.phone },
-    { key: 'source', header: text.source, cell: (lead) => <span className="text-slate-600">{lead.source || '—'}</span>, sortValue: (lead) => lead.source },
+    { key: 'source', header: text.source, cell: (lead) => <span className="text-slate-600">{lead.source || '—'}</span>, sortValue: (lead) => lead.source, hidden: !isShown(layout, 'columns', 'source') },
     { key: 'status', header: text.status, cell: (lead) => <StatusBadge tone={leadTone[lead.status] ?? 'neutral'}>{statusLabels[lead.status] ?? lead.status}</StatusBadge>, sortValue: (lead) => statusLabels[lead.status] ?? lead.status },
-    { key: 'followDate', header: text.followDate, cell: (lead) => <span className="text-slate-600">{lead.nextFollowUpAt ? formatDate(lead.nextFollowUpAt, locale) : '—'}</span>, sortValue: (lead) => lead.nextFollowUpAt },
+    { key: 'followDate', header: text.followDate, cell: (lead) => <span className="text-slate-600">{lead.nextFollowUpAt ? formatDate(lead.nextFollowUpAt, locale) : '—'}</span>, sortValue: (lead) => lead.nextFollowUpAt, hidden: !isShown(layout, 'columns', 'followDate') },
     {
       key: 'actions',
       header: text.actions,
@@ -254,9 +257,9 @@ export default function LeadsPage({ isArabic }: Props) {
         <>
           {lead.status !== 'CONVERTED' && lead.status !== 'LOST' && (
             <div className="flex flex-wrap gap-2">
-              <button className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50" disabled={actionBusy === lead.id} onClick={() => { setFollowUpLead(lead.id); setFollowUpNote(''); setActionError(null); }} type="button">{text.follow}</button>
-              {canConvert && <button className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700" disabled={actionBusy === lead.id} onClick={() => void convertLead(lead)} type="button">{text.convert}</button>}
-              <button className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50" disabled={actionBusy === lead.id} onClick={() => void markLost(lead)} type="button">{text.lost}</button>
+              {isShown(layout, 'buttons', 'followUp') && <button className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50" disabled={actionBusy === lead.id} onClick={() => { setFollowUpLead(lead.id); setFollowUpNote(''); setActionError(null); }} type="button">{text.follow}</button>}
+              {canConvert && isShown(layout, 'buttons', 'convert') && <button className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700" disabled={actionBusy === lead.id} onClick={() => void convertLead(lead)} type="button">{text.convert}</button>}
+              {isShown(layout, 'buttons', 'markLost') && <button className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50" disabled={actionBusy === lead.id} onClick={() => void markLost(lead)} type="button">{text.lost}</button>}
             </div>
           )}
           {followUpLead === lead.id && (
@@ -323,8 +326,8 @@ export default function LeadsPage({ isArabic }: Props) {
         <form className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" onSubmit={createLead}>
           <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.name}<input className="form-control" minLength={2} onChange={(event) => setForm((current) => ({ ...current, fullName: event.target.value }))} required value={form.fullName} /></label>
           <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.phone}<input className="form-control" dir="ltr" onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} required value={form.phone} /></label>
-          <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.source}<input className="form-control" onChange={(event) => setForm((current) => ({ ...current, source: event.target.value }))} value={form.source} /></label>
-          <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.followDate}<input className="form-control" onChange={(event) => setForm((current) => ({ ...current, nextFollowUpAt: event.target.value }))} type="datetime-local" value={form.nextFollowUpAt} /></label>
+          {fieldShown(layout, 'source') && <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.source}<input className="form-control" onChange={(event) => setForm((current) => ({ ...current, source: event.target.value }))} required={fieldRequired(layout, 'source')} value={form.source} /></label>}
+          {fieldShown(layout, 'nextFollowUpAt') && <label className="block space-y-2 text-sm font-semibold text-slate-700">{text.followDate}<input className="form-control" onChange={(event) => setForm((current) => ({ ...current, nextFollowUpAt: event.target.value }))} required={fieldRequired(layout, 'nextFollowUpAt')} type="datetime-local" value={form.nextFollowUpAt} /></label>}
           {formError && <p className="md:col-span-2 xl:col-span-4 text-sm text-rose-700" role="alert">{formError}</p>}
           <div className="md:col-span-2 xl:col-span-4"><button className="primary-button" disabled={saving} type="submit">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{saving ? text.saving : text.save}</button></div>
         </form>

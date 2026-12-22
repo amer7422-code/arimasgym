@@ -154,7 +154,17 @@ Implemented (no database or API change):
 - `SettingToggleRow.tsx`: label, description, switch (a real checkbox with `role="switch"`), and an optional required/optional choice. Used by Staff screens settings.
 - Styles in `uiKit.css` (`kit-switch`, `kit-table`). ConfirmDialog and the DataTable pager use the UI-DS-02 `Button`.
 
-Planned: UI-KIT-02, a club-wide store for which buttons, fields and columns each screen shows and which fields are required (one migration, needs owner approval); member chip and money/date values (money display waits for an owner decision on its rules). Icons stay with the icon registry (`AppIcon` and its successor).
+Planned: member chip and money/date values (money display waits for an owner decision on its rules). Icons stay with the icon registry (`AppIcon` and its successor).
+
+### UI-KIT-02 status (screen layouts)
+
+Owner's rule (Dec 17): every button and field can be turned on or off, and every field made required or optional, from Settings, now and in later features. Implemented with one migration (`screen_layouts`, one row per screen, needs the owner's approval before it reaches production):
+
+- Server: `src/screen-layouts/screen-layouts.ts` is the registry. Each screen lists its fields (`HIDDEN` / `OPTIONAL` / `REQUIRED`, with the modes it allows), buttons and table columns (`SHOWN` / `HIDDEN`), their defaults, and the existing organization-level settings permission that may change it. No permission is added. `GET /screen-layouts` is open to all staff and returns every screen with `canManage`; `PUT /screen-layouts/:screen` checks that permission and every key, and is audited (`SCREEN_LAYOUT_UPDATED`). A missing row or key is the default, so an empty table changes nothing. A screen's own service enforces what is required by calling `loadScreenLayout()` in its transaction.
+- App: `shared/screenLayout/screenLayouts.ts` (`useScreenLayout(screen)`, `isShown`, `fieldShown`, `fieldRequired`, and the labels Settings shows) and `features/settings/ScreenLayoutPanel.tsx`, one Settings page per screen drawn from those labels.
+- First screen: Leads. Source and follow-up date fields (hidden, optional or required, with required enforced by `POST /leads` for the screen's own form, not for invitations), the follow-up, convert and lost buttons, and the source and follow-up date columns. Settings > Customers and registration > Customise the leads screen, with `subscription.settings.manage`.
+- To add a screen: add its items to the server registry and its labels to `SCREEN_CATALOG`, read `useScreenLayout()` on the screen, enforce required fields in its service, and add its Settings entry.
+- The add-member screen keeps its earlier layout (`subscription_settings.add_member_layout`, MEM-ADD-005).
 
 ### UI-KIT-03 status
 

@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { loadScreenLayout } from '../screen-layouts/screen-layouts';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
@@ -27,6 +28,15 @@ export class LeadsService {
     const phone = normalizePhone(dto.phone);
     if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
     return this.prisma.$transaction(async (tx) => {
+      // UI-KIT-02: the leads screen's own form (not an invitation, which has its own screen) must fill what the
+      // club made required in Settings.
+      if (!dto.referredByMemberId) {
+        const layout = await loadScreenLayout(tx, 'leads');
+        const missing: string[] = [];
+        if (layout.fields.source === 'REQUIRED' && !dto.source?.trim()) missing.push('source is required on the leads screen');
+        if (layout.fields.nextFollowUpAt === 'REQUIRED' && !dto.nextFollowUpAt) missing.push('nextFollowUpAt is required on the leads screen');
+        if (missing.length > 0) throw new BadRequestException(missing);
+      }
       // REF-001: an invited friend uses one invitation of the inviter's current subscription and gets a one-visit pass.
       let invite: { code: string; expiresAt: Date; subscriptionId: string } | null = null;
       if (dto.referredByMemberId) {

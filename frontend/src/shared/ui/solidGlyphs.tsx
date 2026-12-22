@@ -309,9 +309,6 @@ const SHAPES_PARTS: readonly GlyphPart[] = [
 const SNOWFLAKE_PARTS: readonly GlyphPart[] = [
   { kind: 'line', d: 'M12 21.4L12 2.6M20.14 16.7L3.86 7.3M20.14 7.3L3.86 16.7M14.6 20.6L12 18.4L9.4 20.6M20.75 14.05L17.54 15.2L18.15 18.55M18.15 5.45L17.54 8.8L20.75 9.95M9.4 3.4L12 5.6L14.6 3.4M3.25 9.95L6.46 8.8L5.85 5.45M5.85 18.55L6.46 15.2L3.25 14.05' },
 ];
-const TICKET_PARTS: readonly GlyphPart[] = [
-  { kind: 'evenodd', d: 'M4 5h16a2 2 0 0 1 2 2v2.6a2.4 2.4 0 0 0 0 4.8V17a2 2 0 0 1 -2 2H4a2 2 0 0 1 -2 -2v-2.6a2.4 2.4 0 0 0 0 -4.8V7a2 2 0 0 1 2 -2zM15 7.4h0a0.8 0.8 0 0 1 0.8 0.8v0.4a0.8 0.8 0 0 1 -0.8 0.8h0a0.8 0.8 0 0 1 -0.8 -0.8v-0.4a0.8 0.8 0 0 1 0.8 -0.8zM15 11h0a0.8 0.8 0 0 1 0.8 0.8v0.4a0.8 0.8 0 0 1 -0.8 0.8h0a0.8 0.8 0 0 1 -0.8 -0.8v-0.4a0.8 0.8 0 0 1 0.8 -0.8zM15 14.6h0a0.8 0.8 0 0 1 0.8 0.8v0.4a0.8 0.8 0 0 1 -0.8 0.8h0a0.8 0.8 0 0 1 -0.8 -0.8v-0.4a0.8 0.8 0 0 1 0.8 -0.8z' },
-];
 const MOON_PARTS: readonly GlyphPart[] = [
   { kind: 'round', d: 'M20.4 14.7A8.8 8.8 0 1 1 9.3 3.6a7 7 0 0 0 11.1 11.1z' },
 ];
@@ -518,7 +515,7 @@ export const SolidBulb = solidGlyph('bulb', BULB_PARTS);
 export const SolidStar = solidGlyph('star', STAR_PARTS, ['star']);
 export const SolidTrend = solidGlyph('trend', TREND_PARTS);
 export const SolidUserCheck = solidGlyph('user-check', USERCHECK_PARTS, ['user-check']);
-export const SolidTicket = solidGlyph('ticket', TICKET_PARTS);
+export const SolidTicket = solidGlyph('ticket', TICKET_PARTS, ['ticket']);
 export const SolidAlertCircle = solidGlyph('alert-circle', ALERT_CIRCLE_PARTS, ['circle-exclamation-point', 'alert-circle', 'circle-alert']);
 export const SolidCheckCircle = solidGlyph('check-circle', CHECK_CIRCLE_PARTS, ['circle-check', 'check-circle-2']);
 export const SolidInfo = solidGlyph('info', INFO_PARTS, ['info']);
@@ -588,7 +585,6 @@ export const SolidConciergeBell = solidGlyph('concierge-bell', CONCIERGE_BELL_PA
 export const SolidPlusCircle = solidGlyph('plus-circle', PLUS_CIRCLE_PARTS, ['circle-plus', 'plus-circle']);
 export const SolidShapes = solidGlyph('shapes', SHAPES_PARTS, ['shapes']);
 export const SolidSnowflake = solidGlyph('snowflake', SNOWFLAKE_PARTS, ['snowflake']);
-export const SolidTicket = solidGlyph('ticket', TICKET_PARTS, ['ticket']);
 export const SolidMoon = solidGlyph('moon', MOON_PARTS, ['moon']);
 export const SolidCircleDollarSign = solidGlyph('circle-dollar-sign', CIRCLE_DOLLAR_SIGN_PARTS, ['circle-dollar-sign']);
 export const SolidFlower = solidGlyph('flower', FLOWER_PARTS, ['flower-2']);
@@ -717,7 +713,6 @@ export const SOLID_GLYPHS = {
   'plus-circle': SolidPlusCircle,
   shapes: SolidShapes,
   snowflake: SolidSnowflake,
-  ticket: SolidTicket,
   moon: SolidMoon,
   'circle-dollar-sign': SolidCircleDollarSign,
   flower: SolidFlower,

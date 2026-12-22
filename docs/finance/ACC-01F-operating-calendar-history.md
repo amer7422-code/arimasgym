@@ -17,7 +17,7 @@ ACC-01F preserves immutable, effective-dated operating-calendar history for oper
 4. Effective ranges for a branch must not overlap. Gaps in operating-calendar coverage remain unknown; they must never be inferred as open or closed, but do not block financial period creation or month-end completeness.
 5. Capture a revision whenever branch hours, timezone, or closure configuration changes. All write paths (API, admin workflows, imports, future integrations) must use one service; direct writes that bypass history are not acceptable.
 6. A revision's closure snapshot is authoritative for the dates in its effective range. A closure added/removed later creates a new revision from its effective date; it must not rewrite the past snapshot.
-7. A transition to AUTO_DAILY requires an explicit, non-retroactive effective-from date only. It does not require opening hours, closure evidence, or an operating-calendar revision.
+7. A transition to AUTO_DAILY requires an explicit, non-retroactive effective-from date. Capture the current operating-calendar snapshot for operational history, including an empty-hours snapshot when no hours are configured; this snapshot is not a prerequisite for financial automation and its hours/closures are never used to decide financial dates.
 8. No fabricated backfill. Legacy history can be introduced only through a separately authorized, audited reconciliation record with actor, reason, evidence reference, affected date range, and explicit confirmation. It must never infer historical hours/closures from today's configuration.
 
 9. Financial calendar records are independent from the operating calendar:
@@ -81,5 +81,5 @@ For each candidate completed branch-local month, derive the expected financial d
 
 ### Effective-date safety rules added during implementation review
 - A live schedule, closure, or timezone edit is recorded from the next branch-local calendar date. It must not rewrite the operating-day evidence for the day already in progress.
-- Operating-calendar revisions remain append-only for operational history. AUTO_DAILY activation does not create or depend on an operating-calendar revision.
+- Operating-calendar revisions remain append-only for operational history. AUTO_DAILY activation captures a snapshot, but financial automation does not depend on or consult its opening hours or closures.
 - An empty weekly-hours snapshot retains its operational meaning. Whether the branch has no hours, is closed, or is operating does not affect daily/monthly financial calendar creation or month-end completeness.

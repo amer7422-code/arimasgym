@@ -1,4 +1,5 @@
-import { CalendarClock, ChevronDown, HeartPulse, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { CalendarClock, HeartPulse } from '../../shared/ui/solidGlyphs';
 import { healthAnswered, type FollowUpChannel, type FollowUpStep, type HealthStep, type SubscriptionStep, type TimeOfDay } from './enrollmentForm';
 
 // MEM-ADD-002: the parts of the add-member screen below the payment: extra preferences for the trainer,

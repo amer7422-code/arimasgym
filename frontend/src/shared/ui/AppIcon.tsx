@@ -1,13 +1,7 @@
 import type { CSSProperties } from 'react';
-import {
-  Activity, BadgeCheck, Banknote, Building2, CalendarCheck, CalendarClock, CalendarDays, CalendarPlus, CalendarRange,
-  ConciergeBell, CreditCard, Dumbbell, FileText, FileUp, FolderTree, Gift, Handshake, Hourglass, IdCard,
-  LayoutDashboard, LayoutGrid, LayoutPanelTop, Library, MessageSquareText, Package, Palette, PanelsTopLeft, PlugZap, PlusCircle,
-  QrCode, ReceiptText, RefreshCw, Repeat, ScrollText, Settings, Shapes, ShieldCheck, ShoppingCart, SlidersHorizontal, Smartphone, Tags,
-  UserCheck, UserPlus, UserRoundCheck, UserRoundPlus, Users, Wallet, type LucideIcon,
-} from 'lucide-react';
+import { LayoutPanelTop, PanelsTopLeft, RefreshCw, Repeat, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
-import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck } from './solidGlyphs';
+import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake } from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the
@@ -35,7 +29,7 @@ const ENTRIES = {
   memberCreate: { icon: UserPlus, tone: 'var(--acc-memberCreate)' },
   followUps: { icon: CalendarClock, tone: 'var(--acc-followUps)' },
   expiring: { icon: Hourglass, tone: 'var(--acc-expiring)' },
-  subscriptions: { icon: SolidTicket, tone: '#6d46dc' },
+  subscriptions: { icon: SolidTicket, tone: '#796ac7' },
   leads: { icon: Handshake, tone: 'var(--acc-leads)' },
   import: { icon: FileUp, tone: 'var(--acc-import)' },
   plans: { icon: Tags, tone: 'var(--acc-plans)' },
@@ -47,23 +41,23 @@ const ENTRIES = {
   orders: { icon: ReceiptText, tone: 'var(--acc-orders)' },
   whatsappTemplates: { icon: Library, tone: 'var(--acc-whatsappTemplates)' },
   whatsappAccounts: { icon: Smartphone, tone: 'var(--acc-whatsappAccounts)' },
-  whatsappMessages: { icon: MessageSquareText, tone: '#b8607f' },
+  whatsappMessages: { icon: MessageSquareText, tone: '#ba5279' },
   whatsappConsents: { icon: UserCheck, tone: 'var(--acc-whatsappConsents)' },
   whatsappSettings: { icon: PlugZap, tone: 'var(--acc-whatsappSettings)' },
   cash: { icon: Wallet, tone: 'var(--acc-cash)' },
   invoices: { icon: FileText, tone: 'var(--acc-invoices)' },
-  reports: { icon: SolidClipboard, tone: '#5546d8' },
-  staffUsers: { icon: UserRoundCheck, tone: '#4f6fa8' },
-  staffCreate: { icon: UserRoundPlus, tone: '#5a7cc2' },
-  staffAttendance: { icon: SolidUserCheck, tone: '#0b8780' },
-  shiftPlanner: { icon: CalendarDays, tone: '#3f7fc9' },
-  shiftTemplates: { icon: CalendarRange, tone: '#5a6fc4' },
-  shiftRotation: { icon: Repeat, tone: '#6d68bd' },
-  staffLeaves: { icon: CalendarPlus, tone: '#3a9474' },
-  payroll: { icon: Banknote, tone: '#4a8a4f' },
-  staffReports: { icon: Activity, tone: '#a2782a' },
-  trainerWorkspace: { icon: Dumbbell, tone: '#c0684c' },
-  myAttendance: { icon: QrCode, tone: '#2f86a8' },
+  reports: { icon: SolidClipboard, tone: '#6c6ecb' },
+  staffUsers: { icon: UserRoundCheck, tone: '#4978cc' },
+  staffCreate: { icon: UserRoundPlus, tone: '#4e77cd' },
+  staffAttendance: { icon: SolidUserCheck, tone: '#1a8c85' },
+  shiftPlanner: { icon: CalendarDays, tone: '#367cca' },
+  shiftTemplates: { icon: CalendarRange, tone: '#5d73cc' },
+  shiftRotation: { icon: Repeat, tone: '#726cc9' },
+  staffLeaves: { icon: CalendarPlus, tone: '#1a8f6b' },
+  payroll: { icon: Banknote, tone: '#398f43' },
+  staffReports: { icon: Activity, tone: '#9e7115' },
+  trainerWorkspace: { icon: Dumbbell, tone: '#be5836' },
+  myAttendance: { icon: QrCode, tone: '#1886ac' },
   audit: { icon: ScrollText, tone: 'var(--acc-audit)' },
   administration: { icon: Settings, tone: 'var(--acc-administration)' },
   roles: { icon: ShieldCheck, tone: 'var(--acc-roles)' },
@@ -72,28 +66,28 @@ const ENTRIES = {
   serviceBookings: { icon: CalendarCheck, tone: 'var(--acc-serviceBookings)' },
 
   // Settings groups and the settings that have no page of their own.
-  settings: { icon: SlidersHorizontal, tone: '#64748b' },
-  subscriptionsGroup: { icon: CreditCard, tone: '#6d46dc' },
-  branding: { icon: Palette, tone: '#c2577a' },
-  branches: { icon: Building2, tone: '#5d7894' },
-  liveSync: { icon: RefreshCw, tone: '#2f8fb0' },
+  settings: { icon: SlidersHorizontal, tone: '#6b7c93' },
+  subscriptionsGroup: { icon: CreditCard, tone: '#796ac7' },
+  branding: { icon: Palette, tone: '#bb5174' },
+  branches: { icon: Building2, tone: '#627d99' },
+  liveSync: { icon: RefreshCw, tone: '#1886a9' },
   dashboardSettings: { icon: LayoutGrid, tone: 'var(--acc-home)' },
-  staffScreens: { icon: LayoutPanelTop, tone: '#6b7fb0' },
-  registration: { icon: IdCard, tone: '#24857c' },
-  addMemberLayout: { icon: PanelsTopLeft, tone: '#2d9a8a' },
-  inviteFriend: { icon: Gift, tone: '#c76b4a' },
+  staffScreens: { icon: LayoutPanelTop, tone: '#5575cd' },
+  registration: { icon: IdCard, tone: '#1a8c83' },
+  addMemberLayout: { icon: PanelsTopLeft, tone: '#1a8d7e' },
+  inviteFriend: { icon: Gift, tone: '#bd5833' },
 
   // UI-ICONS-03: the eight reference concepts from the owner's image, for KPI cards, alerts, menus and badges.
   // Colours are checked so the drawing keeps at least 3:1 contrast with the middle of its tile (WCAG 1.4.11).
-  notes: { icon: SolidClipboard, tone: '#5546d8' },
-  notifications: { icon: SolidBell, tone: '#f5a524', ink: 'dark' },
-  complaints: { icon: SolidAlert, tone: '#e23a4d' },
-  suggestions: { icon: SolidBulb, tone: '#2273da' },
-  ratings: { icon: SolidStar, tone: '#d4540a' },
-  growth: { icon: SolidTrend, tone: '#168747' },
-  checkins: { icon: SolidUserCheck, tone: '#0b8780' },
+  notes: { icon: SolidClipboard, tone: '#6c6ecb' },
+  notifications: { icon: SolidBell, tone: '#a46d14' },
+  complaints: { icon: SolidAlert, tone: '#bf5257' },
+  suggestions: { icon: SolidBulb, tone: '#3f7acb' },
+  ratings: { icon: SolidStar, tone: '#bc592d' },
+  growth: { icon: SolidTrend, tone: '#20914f' },
+  checkins: { icon: SolidUserCheck, tone: '#1a8c85' },
   // The safe fallback for a name the registry does not know yet: a neutral grey tile.
-  fallback: { icon: Shapes, tone: '#64748b' },
+  fallback: { icon: Shapes, tone: '#6b7c93' },
 } satisfies Record<string, AppIconEntry>;
 
 export type AppIconName = keyof typeof ENTRIES;
@@ -182,10 +176,47 @@ export function clubIconAccent(name: AppIconName, clubId: string | null | undefi
   return clubAccents.get(clubId)?.[name] ?? null;
 }
 
+// UI-ICONS-07 (owner, 22 Dec): the jobs an icon can do, and the drawing colour for each job on a white tile. The same
+// colours as the job rules in appIcon.css (--fn-*); each keeps at least 3:1 contrast on white (WCAG 1.4.11).
+export type IconRole =
+  | 'danger' | 'warning' | 'success' | 'money' | 'info' | 'star' | 'records' | 'people' | 'time' | 'message' | 'security' | 'neutral';
+
+export const SECONDARY_GLYPH_MAP: Readonly<Record<IconRole, string>> = {
+  danger: '#bf5449',
+  warning: '#a76b15',
+  success: '#19905f',
+  money: '#198d80',
+  info: '#1883b8',
+  star: '#bb5b26',
+  records: '#746bc9',
+  people: '#198d7c',
+  time: '#4679cc',
+  message: '#b9527b',
+  security: '#637c9e',
+  neutral: '#6d7b91',
+};
+
+export const ICON_ROLES = Object.keys(SECONDARY_GLYPH_MAP) as IconRole[];
+
+export function isIconRole(value: string): value is IconRole {
+  return Object.prototype.hasOwnProperty.call(SECONDARY_GLYPH_MAP, value);
+}
+
+/** The drawing colour on a white tile: the club's own colour for this concept when it reads on white, then the
+ * colour of the icon's job, then the registry colour. */
+export function secondaryGlyphColour(name: AppIconName, role?: IconRole | null, clubAccent?: string | null): string {
+  const accent = clubAccent ? normalizeHex(clubAccent) : null;
+  if (accent && contrastRatio(accent, '#ffffff') >= 3) return accent;
+  if (role) return SECONDARY_GLYPH_MAP[role];
+  return APP_ICONS[name].tone;
+}
+
 // UI-ICONS-02, the owner's rule for every icon, now and in future features (docs/UI-ICONS-02-icon-rules.md):
 // a section or page icon is a badge (section-colour tile, white drawing); a standalone icon such as a card header
-// is a tile (white tile, drawing in the colour of its job); an icon in a button, row or table is a glyph, with no
-// tile, and appIcon.css colours it by its job. Pick the drawing for what the item does.
+// is a tile (white tile, drawing in the colour of its job). UI-ICONS-07 (owner, 22 Dec): a secondary icon (tables,
+// rows, small icon buttons) sits on a white squircle with a light hairline, the drawing in the colour of its job
+// (IconFrame variant="white-surface", or the .icon-button rule in appIcon.css); where space is tight it stays a
+// glyph with no tile, and appIcon.css colours it by its job. Pick the drawing for what the item does.
 export type AppIconVariant = 'glyph' | 'badge' | 'tile' | 'duotone';
 
 type AppIconProps = {

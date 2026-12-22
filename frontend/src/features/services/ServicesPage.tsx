@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Tags, Users } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { Users, Tags, Pencil } from '../../shared/ui/solidGlyphs';
 import { SearchField } from '../../shared/ui/SearchField';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';

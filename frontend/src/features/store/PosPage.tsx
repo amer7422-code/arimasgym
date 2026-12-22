@@ -1,6 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, CirclePause, LoaderCircle, Menu, Minus, Plus, ReceiptText, Search, ShoppingCart, Trash2, UserRound, X } from 'lucide-react';
+import { LoaderCircle, Menu, Minus, Plus, X } from 'lucide-react';
+import { CheckCircle2, ReceiptText, UserRound, CirclePause, Search, Trash2 } from '../../shared/ui/solidGlyphs';
+import { AppIcon } from '../../shared/ui/AppIcon';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
@@ -793,7 +795,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       <section aria-label={t.title} className="relative overflow-hidden rounded-3xl border border-slate-800 bg-linear-to-br from-slate-950 via-slate-900 to-slate-800 px-5 py-6 text-white sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="flex min-w-0 flex-[1_1_320px] items-start gap-4">
-            <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900"><ShoppingCart className="h-7 w-7" /></span>
+            <AppIcon className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900" iconClassName="h-7 w-7" name="pos" variant="badge" />
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-400">{t.eyebrow}{branch ? ` · ${branch.name}` : ''}</p>
               <h1 className="mt-1 text-2xl font-black sm:text-3xl">{t.title}</h1>

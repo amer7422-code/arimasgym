@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Ban, Pencil, PlayCircle, UserCheck } from 'lucide-react';
+import { PlayCircle, UserCheck, Ban, Pencil } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 
 // MEM-ADD-003: per-subscription actions beyond freeze and cancel. Each button shows only with its permission;

@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, LoaderCircle, PauseCircle, PlayCircle, Plus, RefreshCw, XCircle } from 'lucide-react';
+import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
+import { AlertCircle, PlayCircle, PauseCircle, XCircle } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 import { clearPending, isDefiniteRefusal, isSameRequest, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';

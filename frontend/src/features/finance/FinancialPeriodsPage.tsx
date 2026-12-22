@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { CalendarDays, LockKeyhole, Plus, RefreshCw, RotateCcw, Send, Settings2 } from 'lucide-react';
+import { Plus, RefreshCw, RotateCcw } from 'lucide-react';
+import { CalendarDays, LockKeyhole, Send, Settings2 } from '../../shared/ui/solidGlyphs';
 import { apiRequest, ApiError } from '../../api/client';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';

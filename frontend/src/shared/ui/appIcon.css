@@ -24,7 +24,7 @@
   button[data-section] .dashboard-action-icon,
   .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile
 ) {
-  background: linear-gradient(145deg, color-mix(in oklab, var(--lg-tile) 68%, #fff) 0%, var(--lg-tile) 100%);
+  background: linear-gradient(145deg, color-mix(in oklab, var(--lg-tile) 84%, #fff) 0%, var(--lg-tile) 100%);
   color: #fff;
   box-shadow: var(--icon-depth, none);
 }
@@ -75,42 +75,50 @@
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 0 0 1px rgba(15, 23, 42, 0.07);
 }
 
+/* UI-ICONS-04: notification cards are alerts, so their icon stands on its own: a white tile with a hairline, as in
+   the rule for standalone icons. The card's own colour stays on a drawing that has no job colour. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .notification-icon {
+  background: #fff;
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 0 0 1px rgba(15, 23, 42, 0.07);
+}
+
 /* UI-ICONS-02: every other icon (in buttons, rows, tables, alerts) keeps its size and no tile, and takes the colour
    of its job. The job is read from the drawing's own name, which lucide puts on every icon as a class, so new icons
    anywhere in the app follow the rule with no extra code. An icon that already has its own text colour, or sits on
    a dark or coloured surface, keeps its colour. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) {
-  --fn-danger: #d83a31;
-  --fn-warning: #b97400;
-  --fn-success: #0f9460;
-  --fn-money: #0d8a7d;
-  --fn-info: #0f86bd;
-  --fn-star: #d65d0d;
-  --fn-records: #6a4fe0;
-  --fn-people: #1f8a7a;
-  --fn-time: #3f72c4;
-  --fn-message: #c0457a;
-  --fn-security: #546a87;
+  --fn-danger: #bf5449;
+  --fn-warning: #a76b15;
+  --fn-success: #19905f;
+  --fn-money: #198d80;
+  --fn-info: #1883b8;
+  --fn-star: #bb5b26;
+  --fn-records: #746bc9;
+  --fn-people: #198d7c;
+  --fn-time: #4679cc;
+  --fn-message: #b9527b;
+  --fn-security: #637c9e;
 }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-alert, .lucide-circle-alert, .lucide-alert-circle, .lucide-triangle-alert, .lucide-alert-triangle, .lucide-circle-x, .lucide-x-circle, .lucide-trash-2, .lucide-ban, .lucide-shield-alert, .lucide-user-x, .lucide-circle-slash, .lucide-message-square-warning, .lucide-wifi-off, .lucide-cloud-off, .lucide-timer-off, .lucide-unlink, .lucide-log-out) { color: var(--fn-danger); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-bell, .lucide-bell, .lucide-bell-ring, .lucide-hourglass, .lucide-pause, .lucide-circle-pause, .lucide-pause-circle) { color: var(--fn-warning); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-trend, .lucide-solid-user-check, .lucide-check, .lucide-check-check, .lucide-circle-check, .lucide-check-circle-2, .lucide-circle-check-big, .lucide-badge-check, .lucide-user-check, .lucide-user-round-check, .lucide-play, .lucide-circle-play, .lucide-play-circle, .lucide-activity, .lucide-archive-restore, .lucide-chart-column, .lucide-bar-chart-3, .lucide-trending-up) { color: var(--fn-success); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-trend, .lucide-solid-user-check, .lucide-check, .lucide-check-check, .lucide-circle-check, .lucide-check-circle-2, .lucide-circle-check-big, .lucide-badge-check, .lucide-user-check, .lucide-user-round-check, .lucide-play, .lucide-circle-play, .lucide-play-circle, .lucide-activity, .lucide-archive-restore, .lucide-chart-column, .lucide-bar-chart-3, .lucide-trending-up, .lucide-save) { color: var(--fn-success); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-banknote, .lucide-wallet, .lucide-circle-dollar-sign, .lucide-credit-card, .lucide-receipt, .lucide-receipt-text, .lucide-calculator, .lucide-badge-percent, .lucide-shopping-cart, .lucide-shopping-bag, .lucide-store) { color: var(--fn-money); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-bulb, .lucide-info, .lucide-lightbulb, .lucide-sparkles, .lucide-wand-2, .lucide-wand-sparkles, .lucide-scan-line, .lucide-qr-code, .lucide-barcode, .lucide-snowflake) { color: var(--fn-info); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-star, .lucide-solid-ticket, .lucide-star, .lucide-crown, .lucide-gift, .lucide-ticket, .lucide-zap, .lucide-flower-2, .lucide-dumbbell, .lucide-heart-pulse) { color: var(--fn-star); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-clipboard, .lucide-clipboard-list, .lucide-file-text, .lucide-file-plus, .lucide-file-up, .lucide-scroll-text, .lucide-library, .lucide-layers, .lucide-folder-tree, .lucide-archive, .lucide-tags, .lucide-package, .lucide-box, .lucide-boxes) { color: var(--fn-records); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-bulb, .lucide-info, .lucide-lightbulb, .lucide-sparkles, .lucide-wand-2, .lucide-wand-sparkles, .lucide-scan-line, .lucide-qr-code, .lucide-barcode, .lucide-snowflake, .lucide-circle-help, .lucide-help-circle, .lucide-map-pin, .lucide-earth, .lucide-globe-2, .lucide-search, .lucide-eye, .lucide-download, .lucide-upload, .lucide-log-in) { color: var(--fn-info); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-star, .lucide-solid-ticket, .lucide-star, .lucide-crown, .lucide-gift, .lucide-ticket, .lucide-zap, .lucide-flower-2, .lucide-dumbbell, .lucide-heart-pulse, .lucide-award, .lucide-heart, .lucide-thumbs-up, .lucide-smile) { color: var(--fn-star); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-solid-clipboard, .lucide-clipboard-list, .lucide-file-text, .lucide-file-plus, .lucide-file-up, .lucide-scroll-text, .lucide-library, .lucide-layers, .lucide-folder-tree, .lucide-archive, .lucide-tags, .lucide-package, .lucide-box, .lucide-boxes, .lucide-pencil, .lucide-copy, .lucide-type, .lucide-keyboard, .lucide-eraser) { color: var(--fn-records); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-users, .lucide-user-plus, .lucide-user-round, .lucide-user-round-plus, .lucide-handshake, .lucide-briefcase, .lucide-id-card, .lucide-concierge-bell) { color: var(--fn-people); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-calendar-check, .lucide-calendar-clock, .lucide-calendar-days, .lucide-calendar-plus, .lucide-calendar-range, .lucide-clock, .lucide-clock-3, .lucide-timer, .lucide-repeat, .lucide-repeat-2) { color: var(--fn-time); }
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-message-circle, .lucide-message-square-text, .lucide-phone, .lucide-phone-call, .lucide-send, .lucide-mail, .lucide-smartphone, .lucide-plug-zap) { color: var(--fn-message); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-calendar-check, .lucide-calendar-clock, .lucide-calendar-days, .lucide-calendar-plus, .lucide-calendar-range, .lucide-clock, .lucide-clock-3, .lucide-timer, .lucide-repeat, .lucide-repeat-2, .lucide-moon) { color: var(--fn-time); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-message-circle, .lucide-message-square-text, .lucide-phone, .lucide-phone-call, .lucide-send, .lucide-mail, .lucide-smartphone, .lucide-plug-zap, .lucide-message-square, .lucide-inbox) { color: var(--fn-message); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-lock, .lucide-lock-keyhole, .lucide-key-round, .lucide-shield-check) { color: var(--fn-security); }
 /* On dark or coloured surfaces, and inside registry icons (which carry their own section colour), an icon keeps
    the colour it had. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
-  .app-sidebar, .app-icon-badge, .app-icon-toned, .nav-icon-tile, .dashboard-action-icon, .staff-menu-head, .staff-avatar,
+  .app-sidebar, .app-icon-badge, .app-icon-toned, .icon-frame-white, .nav-icon-tile, .dashboard-action-icon, .staff-menu-head, .staff-avatar,
   .primary-button, .danger-button, .nav-item-active,
   [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-slate-7"], [class*="bg-slate-500"],
-  [class*="bg-teal-7"], [class*="bg-teal-8"], [class*="bg-rose-5"], [class*="bg-rose-7"], [class*="bg-rose-8"],
-  [class*="bg-amber-7"], [class*="bg-emerald-5"], [class*="bg-emerald-6"], [class*="bg-indigo-6"]
+  [class*="bg-teal-7"], [class*="bg-teal-8"], [class*="bg-rose-500"], [class*="bg-rose-7"], [class*="bg-rose-8"],
+  [class*="bg-amber-7"], [class*="bg-emerald-500"], [class*="bg-emerald-6"], [class*="bg-indigo-6"]
 ) svg.lucide:not([class*="text-"]) { color: inherit; }
 
 /* UI-ICONS-03: every outline drawing in the app (buttons, rows, tables, menus) is drawn a little bolder, so it sits
@@ -155,6 +163,59 @@
 .icon-frame-lg .icon-frame-count { min-width: 24px; height: 24px; font-size: 13px; line-height: 24px; }
 .icon-frame-sm .icon-frame-count { min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; inset-block-start: -5px; inset-inline-end: -6px; }
 
+/* UI-ICONS-07 (owner, 22 Dec): IconFrame's white surface for secondary icons. A white squircle with a light slate
+   hairline (slate-200 at 90%) and a faint shadow; the drawing takes the colour of its job (--icon-glyph) in the liquid
+   glass style with the colour switch on, and a calm slate elsewhere. The size is the tile's own: no layout change. */
+.icon-frame-white {
+  background: #fff;
+  border: 1px solid rgb(226 232 240 / 0.9);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  color: #334155;
+}
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .icon-frame-white { color: var(--icon-glyph, #475569); }
+/* On white the counter is near-black for clear contrast. */
+.icon-frame-count-white { background: #0f172a; }
+
+/* UI-ICONS-07: small icon buttons (.icon-button) in pages, tables and rows become white squircles with the same hairline,
+   unless the person turned secondary tiles off. Only the background, the hairline and the shadow change: the button
+   keeps its size, its corner radius and its drawing, which the job rules above colour. The sidebar keeps its own look. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) .icon-button:not(.app-sidebar *) {
+  background: #fff;
+  border-color: rgb(226 232 240 / 0.9);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) .icon-button:not(.app-sidebar *):hover {
+  background: #f8fafc;
+}
+
+/* UI-ICONS-08 (owner, 22 Dec): a section heading that starts with an icon (h1 to h4, or a details summary) shows that
+   icon on a small white squircle with the light slate hairline, like the other secondary icons. The drawing keeps its
+   own size; the tile adds 5px around it, so new headings follow the rule with no extra code. Headings in the sidebar
+   or on dark surfaces keep a plain icon, and so does everyone who turned secondary tiles off. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *) {
+  box-sizing: content-box;
+  flex-shrink: 0;
+  padding: 5px;
+  border: 1px solid rgb(226 232 240 / 0.9);
+  border-radius: 30%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  vertical-align: middle;
+}
+/* On a heading tile the drawing takes the colour of its job even when the screen gave it its own text colour; a
+   drawing with no job keeps the colour it had. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-solid-alert, .lucide-circle-alert, .lucide-alert-circle, .lucide-triangle-alert, .lucide-alert-triangle, .lucide-circle-x, .lucide-x-circle, .lucide-trash-2, .lucide-ban, .lucide-shield-alert, .lucide-user-x, .lucide-circle-slash, .lucide-message-square-warning, .lucide-wifi-off, .lucide-cloud-off, .lucide-timer-off, .lucide-unlink, .lucide-log-out) { color: var(--fn-danger); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-solid-bell, .lucide-bell, .lucide-bell-ring, .lucide-hourglass, .lucide-pause, .lucide-circle-pause, .lucide-pause-circle) { color: var(--fn-warning); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-solid-trend, .lucide-solid-user-check, .lucide-check, .lucide-check-check, .lucide-circle-check, .lucide-check-circle-2, .lucide-circle-check-big, .lucide-badge-check, .lucide-user-check, .lucide-user-round-check, .lucide-play, .lucide-circle-play, .lucide-play-circle, .lucide-activity, .lucide-archive-restore, .lucide-chart-column, .lucide-bar-chart-3, .lucide-trending-up, .lucide-save) { color: var(--fn-success); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-banknote, .lucide-wallet, .lucide-circle-dollar-sign, .lucide-credit-card, .lucide-receipt, .lucide-receipt-text, .lucide-calculator, .lucide-badge-percent, .lucide-shopping-cart, .lucide-shopping-bag, .lucide-store) { color: var(--fn-money); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-solid-bulb, .lucide-info, .lucide-lightbulb, .lucide-sparkles, .lucide-wand-2, .lucide-wand-sparkles, .lucide-scan-line, .lucide-qr-code, .lucide-barcode, .lucide-snowflake, .lucide-circle-help, .lucide-help-circle, .lucide-map-pin, .lucide-earth, .lucide-globe-2, .lucide-search, .lucide-eye, .lucide-download, .lucide-upload, .lucide-log-in) { color: var(--fn-info); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-solid-star, .lucide-solid-ticket, .lucide-star, .lucide-crown, .lucide-gift, .lucide-ticket, .lucide-zap, .lucide-flower-2, .lucide-dumbbell, .lucide-heart-pulse, .lucide-award, .lucide-heart, .lucide-thumbs-up, .lucide-smile) { color: var(--fn-star); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-solid-clipboard, .lucide-clipboard-list, .lucide-file-text, .lucide-file-plus, .lucide-file-up, .lucide-scroll-text, .lucide-library, .lucide-layers, .lucide-folder-tree, .lucide-archive, .lucide-tags, .lucide-package, .lucide-box, .lucide-boxes, .lucide-pencil, .lucide-copy, .lucide-type, .lucide-keyboard, .lucide-eraser) { color: var(--fn-records); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-users, .lucide-user-plus, .lucide-user-round, .lucide-user-round-plus, .lucide-handshake, .lucide-briefcase, .lucide-id-card, .lucide-concierge-bell) { color: var(--fn-people); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-calendar-check, .lucide-calendar-clock, .lucide-calendar-days, .lucide-calendar-plus, .lucide-calendar-range, .lucide-clock, .lucide-clock-3, .lucide-timer, .lucide-repeat, .lucide-repeat-2, .lucide-moon) { color: var(--fn-time); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-message-circle, .lucide-message-square-text, .lucide-phone, .lucide-phone-call, .lucide-send, .lucide-mail, .lucide-smartphone, .lucide-plug-zap, .lucide-message-square, .lucide-inbox) { color: var(--fn-message); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *):is(.lucide-lock, .lucide-lock-keyhole, .lucide-key-round, .lucide-shield-check) { color: var(--fn-security); }
+
 /* UI-ICONS-03: the unread counter on the notifications bell takes the reference image's dark counter, with even digits. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) .notification-badge {
   background: #3b2f0b;
@@ -195,4 +256,29 @@
 @media (forced-colors: active) {
   .app-icon-badge, .app-icon-duotone { forced-color-adjust: auto; }
   .app-icon-badge::after { content: none; }
+}
+
+/* UI-ICONS-12 (owner, 22 Dec, "رفع حيوية التدرج فيها قليلاً جداً"): the light end of each tile's gradient is the tile's own
+   colour, lighter (--icon-glow-l) and a little stronger (--icon-glow-c), instead of the colour washed with white,
+   so the gradient looks a very little livelier while the drawing keeps its contrast. Older browsers mix 84% colour.
+   UI-ICONS-10 (owner, 22 Dec, "زد حدة اللون قليلاً"): every icon colour a little more vivid. --icon-vivid raises the
+   colour's chroma at the same lightness, so a glyph on a white tile keeps its contrast; the browser keeps the result
+   inside the screen's colours. It works from each tile's own colour, so a club's own section colours and any future
+   section get the same lift. Older browsers without relative colours keep the colours as they were. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) { --icon-vivid: 1; --icon-l: 0.58; --icon-glow-l: 0.05; --icon-glow-c: 1.08; }
+@supports (color: oklch(from red l c h)) {
+  [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
+    .app-icon-badge,
+    button[data-section] .dashboard-action-icon,
+    .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile
+  ) {
+    background: linear-gradient(
+      145deg,
+      oklch(from var(--lg-tile) calc(var(--icon-l) + var(--icon-glow-l)) calc(c * var(--icon-vivid) * var(--icon-glow-c)) h) 0%,
+      oklch(from var(--lg-tile) var(--icon-l) calc(c * var(--icon-vivid)) h) 100%
+    );
+  }
+  [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(.app-icon-tile, .settings-card-icon:not(.app-icon-badge)) {
+    color: oklch(from var(--icon-tone, var(--fn-records)) var(--icon-l) calc(c * var(--icon-vivid)) h);
+  }
 }

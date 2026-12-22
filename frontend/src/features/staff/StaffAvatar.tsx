@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { UserRound } from 'lucide-react';
+import { UserRound } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 
 // HR-STAFF-02: a staff member's photo in the staff list. Photos are loaded one by one, only for staff who have one,

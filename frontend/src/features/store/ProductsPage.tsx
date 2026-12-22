@@ -1,7 +1,9 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, Eye, FolderTree, LoaderCircle, Package, Pencil, Plus, ShoppingBag, Store } from 'lucide-react';
+import { LoaderCircle, Plus } from 'lucide-react';
+import { Package, Archive, Store, ArchiveRestore, FolderTree, Eye, Pencil } from '../../shared/ui/solidGlyphs';
+import { AppIcon } from '../../shared/ui/AppIcon';
 import { SearchField } from '../../shared/ui/SearchField';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { runOptimistic } from '../../shared/liveSync/optimistic';
@@ -196,7 +198,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
       <section aria-label={t.title} className="relative overflow-hidden rounded-3xl border border-slate-800 bg-linear-to-br from-slate-950 via-slate-900 to-slate-800 px-5 py-6 text-white sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="flex min-w-0 flex-[1_1_320px] items-start gap-4">
-            <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900"><ShoppingBag className="h-7 w-7" /></span>
+            <AppIcon className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900" iconClassName="h-7 w-7" name="products" variant="badge" />
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-400">{t.eyebrow}{branch ? ` · ${branch.name}` : ''}</p>
               <h1 className="mt-1 text-2xl font-black sm:text-3xl">{t.title}</h1>

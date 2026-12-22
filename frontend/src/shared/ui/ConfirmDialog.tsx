@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, HelpCircle } from 'lucide-react';
+import { AlertTriangle, HelpCircle } from './solidGlyphs';
 import { Button } from './Controls';
 
 // UI-KIT-01: the app's own "are you sure?" window, in place of the browser's grey confirm box. Any screen asks
@@ -91,7 +91,9 @@ export function ConfirmHost({ isArabic }: { isArabic: boolean }) {
         role="alertdialog"
       >
         <div className="flex items-start gap-3">
-          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${danger ? 'bg-danger-subtle text-danger' : 'bg-info-subtle text-info'}`}>
+          {/* UI-ICONS-04: the header icon stands on its own: white tile in the liquid glass style, the drawing red for a
+              danger step and blue for a question. Other styles keep the soft tile. */}
+          <span className={`app-icon-tile grid h-10 w-10 shrink-0 place-items-center rounded-xl ${danger ? 'bg-danger-subtle text-danger' : 'bg-info-subtle text-info'}`}>
             <Icon aria-hidden="true" className="h-5 w-5" />
           </span>
           <div className="min-w-0">

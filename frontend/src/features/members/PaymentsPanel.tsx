@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Banknote, CheckCircle2, CreditCard, LoaderCircle, Plus, Receipt, RefreshCw, Wallet } from 'lucide-react';
+import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
+import { AlertCircle, Banknote, CheckCircle2, CreditCard, Receipt, Wallet } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate } from '../../shared/formatters';
 

@@ -1,17 +1,6 @@
 import { Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import {
-  Activity,
-  ChevronDown,
-  Pin,
-  PinOff,
-  ArrowLeft,
-  Building2,
-  Globe2,
-  LoaderCircle,
-  Menu,
-  LockKeyhole,
-  ShieldCheck,
-} from 'lucide-react';
+import { ChevronDown, Pin, PinOff, ArrowLeft, LoaderCircle, Menu } from 'lucide-react';
+import { Building2, ShieldCheck, Activity, Globe2, LockKeyhole } from './shared/ui/solidGlyphs';
 import {
   AuthProvider,
   useAuth,
@@ -65,7 +54,7 @@ import { DEFAULT_LAYOUT, fetchServiceSettings, type ServiceSettings } from './fe
 import { PermissionNoticeHost } from './shared/PermissionNotice';
 import { ConfirmHost } from './shared/ui/ConfirmDialog';
 import { ToastHost } from './shared/ui/Toast';
-import { readAccentMode, type AccentMode } from './shared/accentPreference';
+import { DEFAULT_ACCENT_MODE, readAccentMode, type AccentMode } from './shared/accentPreference';
 import { fetchBranding, readBrandingCache, saveBranding, writeBrandingCache, type ClubBranding } from './shared/clubBranding';
 import { ApiError } from './api/client';
 import StaffMenu from './shared/StaffMenu';
@@ -86,7 +75,7 @@ import {
   type SidebarSide,
   type SidebarTheme,
 } from './shared/sidebarPreference';
-import { useColorIcons } from './shared/iconStylePreference';
+import { useColorIcons, useSecondaryIconStyle } from './shared/iconStylePreference';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
 type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'financialPeriods' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics';
@@ -422,9 +411,10 @@ function DashboardShell() {
   const [personalAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
   // UI-ICONS-01: this person's switch for the coloured section icons of the liquid glass style.
   const colorIcons = useColorIcons(auth.user?.id);
+  const secondaryIcons = useSecondaryIconStyle(auth.user?.id);
   const clubIdentity = branding.identity;
   const accentMode: AccentMode = branding.accentMode ?? personalAccentMode;
-  const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? 'current' : accentMode;
+  const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? DEFAULT_ACCENT_MODE : accentMode;
   const clubStyleVariables = effectiveAccentMode === 'club' && clubIdentity
     ? paletteCssVariables(generateClubPalette(clubIdentity.primary, clubIdentity.secondary)) as CSSProperties
     : undefined;
@@ -930,7 +920,7 @@ function DashboardShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} data-secondary-icons={secondaryIcons} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
       <PermissionNoticeHost isArabic={isArabic} />
       <ConfirmHost isArabic={isArabic} />
       <ToastHost isArabic={isArabic} />

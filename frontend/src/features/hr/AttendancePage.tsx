@@ -1,6 +1,7 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, LoaderCircle, LogIn, LogOut, Pencil } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { Download, LogIn, LogOut, Pencil } from '../../shared/ui/solidGlyphs';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmployeeFileLink } from './EmployeeFileLink';

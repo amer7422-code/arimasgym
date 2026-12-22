@@ -1,11 +1,12 @@
 import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
-import { ImagePlus, Lock, Palette, PanelsTopLeft, RotateCcw, Sparkles, Type, Wand2 } from 'lucide-react';
+import { PanelsTopLeft, RotateCcw } from 'lucide-react';
+import { ImagePlus, Lock, Sparkles, Palette, Type, Wand2 } from '../../shared/ui/solidGlyphs';
 import AccentModeSelector from '../../shared/AccentModeSelector';
 import SidebarAppearanceSelector from '../../shared/SidebarAppearanceSelector';
 import VisualEffectsSettings from '../../shared/VisualEffectsSettings';
 import ColorIconsSetting from '../../shared/ColorIconsSetting';
 import { useAuth } from '../../auth/AuthProvider';
-import type { AccentMode } from '../../shared/accentPreference';
+import { DEFAULT_ACCENT_MODE, type AccentMode } from '../../shared/accentPreference';
 import type { SidebarSide, SidebarTheme } from '../../shared/sidebarPreference';
 import { generateClubPalette, normalizeHex, prepareLogo, type ClubIdentity } from '../../shared/clubIdentity';
 import type { ClubBranding } from '../../shared/clubBranding';
@@ -176,7 +177,7 @@ export default function BrandIdentityPanel(props: Props) {
 
   async function restoreDefault() {
     const cleared = await save(
-      { identity: null, accentMode: props.clubAccentMode === 'club' ? 'current' : props.clubAccentMode },
+      { identity: null, accentMode: props.clubAccentMode === 'club' ? DEFAULT_ACCENT_MODE : props.clubAccentMode },
       isArabic ? 'عاد المظهر الافتراضي في كل الأجهزة.' : 'The default look is back on every device.',
     );
     if (!cleared) return;

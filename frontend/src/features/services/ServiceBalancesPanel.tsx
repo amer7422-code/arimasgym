@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Gift, LoaderCircle, RotateCcw } from 'lucide-react';
+import { LoaderCircle, RotateCcw } from 'lucide-react';
+import { Gift } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { newIdempotencyKey } from '../hr/hrShared';
 import { BLOCK_LABELS, errorText, query, type MemberServiceBalances, type ServiceUse } from './servicesShared';

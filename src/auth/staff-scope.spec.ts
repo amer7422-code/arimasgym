@@ -3,6 +3,7 @@ import {
   branchFilter,
   canAccessBranch,
   hasPermission,
+  holdsAtOrganizationLevel,
   narrowScopeToPermissions,
   permissionsInBranch,
   resolveStaffContext,
@@ -82,6 +83,21 @@ describe('resolveStaffContext', () => {
     expect(scopeForPermissions(mixed, ['member.read'])).toEqual({ kind: 'all' });
     expect(scopeForPermissions(mixed, ['member.write'])).toEqual({ kind: 'some', branchIds: ['b2'] });
     expect(hasPermission(mixed, 'member.read', 'b7')).toBe(true);
+  });
+
+  it('requires an organization-level grant for cross-branch attendance history', () => {
+    const branchOnly = resolveStaffContext('b', [{ role: 'BRANCH_MANAGER', branchId: 'b1' }], {
+      settings: [{ role: 'BRANCH_MANAGER', customRoleId: null, branchId: 'b1', permission: 'checkin.history.all_branches', granted: true }],
+    });
+    expect(hasPermission(branchOnly, 'checkin.history.all_branches')).toBe(false);
+    expect(holdsAtOrganizationLevel(branchOnly, 'checkin.history.all_branches')).toBe(false);
+
+    const organizationGrant = resolveStaffContext('o', [{ role: 'BRANCH_MANAGER', branchId: null }], {
+      settings: [{ role: 'BRANCH_MANAGER', customRoleId: null, branchId: null, permission: 'checkin.history.all_branches', granted: true }],
+    });
+    expect(hasPermission(organizationGrant, 'checkin.history.all_branches')).toBe(true);
+    expect(holdsAtOrganizationLevel(organizationGrant, 'checkin.history.all_branches')).toBe(true);
+    expect(holdsAtOrganizationLevel(organizationGrant, 'checkin.history.read')).toBe(true);
   });
 
   it('derives permissions from roles', () => {

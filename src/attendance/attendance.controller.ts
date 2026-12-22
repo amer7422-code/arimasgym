@@ -19,7 +19,7 @@ export class CheckInDto {
 }
 
 export class ListCheckInsDto extends PaginationDto {
-  @IsUUID() branchId!: string;
+  @IsOptional() @IsUUID() branchId?: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) date?: string;
   @IsOptional() @IsUUID() memberId?: string;
 }

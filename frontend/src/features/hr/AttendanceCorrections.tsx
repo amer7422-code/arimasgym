@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Check, Send, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
+import { Send } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { formatDate, formatTime } from '../../shared/formatters';
 import { errorText, type AttendanceCorrection, type AttendanceEvent, type CorrectionAction } from './hrShared';

@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
-import { Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { Search } from './solidGlyphs';
 
 export type SearchFieldProps = {
   // Read by screen readers; shown as the placeholder too unless one is given.

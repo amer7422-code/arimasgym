@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { AlertCircle, CalendarDays } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 
 type CalendarDay = {

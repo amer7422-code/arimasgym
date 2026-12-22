@@ -1,6 +1,7 @@
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Copy, Info, Plus, RotateCcw, Save, ShieldCheck, Trash2 } from 'lucide-react';
+import { Plus, RotateCcw } from 'lucide-react';
+import { Info, ShieldCheck, Copy, Save, Trash2 } from '../../shared/ui/solidGlyphs';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';

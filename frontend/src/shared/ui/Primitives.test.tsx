@@ -70,6 +70,7 @@ describe('shared dashboard interface primitives', () => {
     expect(container.querySelector('h2')?.textContent).toBe('لا توجد نتائج');
     expect(container.textContent).toContain('جرّب تغيير كلمات البحث');
     expect(container.querySelector('[aria-hidden="true"]')?.textContent).toBe('○');
+    expect(container.querySelector('[aria-hidden="true"]')?.className).toContain('app-icon-tile');
     expect(container.querySelector('button')?.textContent).toBe('مسح الفلاتر');
   });
 });

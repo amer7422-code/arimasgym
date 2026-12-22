@@ -1,7 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { ArrowRightLeft, Check, LoaderCircle, Send, UserRound } from 'lucide-react';
+import { ArrowRightLeft, Check, LoaderCircle } from 'lucide-react';
+import { UserRound, Send } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { durationText, errorText, isoDay, LEAVE_STATUS_LABELS, STATUS_LABELS } from './hrShared';

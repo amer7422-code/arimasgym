@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, Download, LoaderCircle, MessageCircle, Search, X } from 'lucide-react';
+import { LoaderCircle, X } from 'lucide-react';
+import { CheckCircle2, Download, MessageCircle, Search } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { INVITE_SOURCE, inviteBlocker, inviteMessage, passLastDay, whatsappLink, type InviteAllowance } from './inviteFriend';
 

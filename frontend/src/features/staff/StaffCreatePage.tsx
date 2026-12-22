@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
-import { AlertCircle, ArrowRight, Briefcase, Camera, IdCard, LoaderCircle, ShieldCheck, UserPlus, Users, Wand2 } from 'lucide-react';
+import { ArrowRight, LoaderCircle } from 'lucide-react';
+import { AlertCircle, ShieldCheck, UserPlus, Users, Camera, IdCard, Briefcase, Wand2 } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { NoPermission } from '../../shared/PermissionNotice';

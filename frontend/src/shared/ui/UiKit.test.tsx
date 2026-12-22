@@ -7,6 +7,8 @@ import { DataTable, type DataTableColumn } from './DataTable';
 import { SettingToggleRow } from './SettingToggleRow';
 import { StatusBadge, statusTone } from './StatusBadge';
 
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
 type Member = { id: string; name: string; days: number | null };
 
 const columns: DataTableColumn<Member>[] = [

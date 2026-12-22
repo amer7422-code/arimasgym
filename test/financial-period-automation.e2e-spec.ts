@@ -466,8 +466,10 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       where: { branchId_year_month: { branchId: closed.id, year, month } },
     });
     expect(activationMonth).toMatchObject({ status: 'OPEN', year, month });
+    const monthStart = `${year}-${String(month).padStart(2, '0')}-01`;
+    const expectedMonthOpenDate = monthStart < activationDate ? activationDate : monthStart;
     expect(activationMonth.openedAt.toISOString()).toBe(
-      localMidnightUtc(`${year}-${String(month).padStart(2, '0')}-01`, 'Africa/Khartoum').toISOString(),
+      localMidnightUtc(expectedMonthOpenDate, 'Africa/Khartoum').toISOString(),
     );
     await prisma.financialPeriodSettings.update({ where: { branchId: closed.id }, data: { mode: 'DISABLED' } });
   });

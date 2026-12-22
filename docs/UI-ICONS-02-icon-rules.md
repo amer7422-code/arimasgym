@@ -86,7 +86,9 @@ sit on a white squircle with a light hairline, the drawing in the colour of its 
   low colour and only take the same lightness. `--icon-l: 0.58` holds a club's own colours at the same lightness
   too. Every tile has a white drawing now (the amber notifications tile no longer needs dark ink), and every colour
   keeps at least 4:1 contrast on white. A new colour follows the same rule: its own hue, lightness 0.58, and
-  chroma 0.14 or the most that hue allows.
+  chroma 0.14 or the most that hue allows. The gradient of a tile (owner, same day, "رفع حيوية التدرج قليلاً")
+  starts from the tile's own colour, 0.09 lighter and 18% stronger, instead of the colour washed with white, so
+  every tile is equally lively. Browsers without relative colours mix less white (88% colour).
 - Settings > brand and identity has a second switch under the colour switch: "مربعات بيضاء للأيقونات الثانوية"
   (white tiles for secondary icons). It is kept per person on the device, on by default; turned off, secondary icons
   stay plain drawings in their job colour.

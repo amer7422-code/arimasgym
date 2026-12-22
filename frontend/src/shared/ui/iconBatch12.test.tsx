@@ -49,6 +49,13 @@ describe('icon colours of equal strength', () => {
     for (const hex of all) expect(contrastOnWhite(hex), hex).toBeGreaterThanOrEqual(3);
   });
 
+  it('starts each tile gradient from its own lighter, stronger colour, not from white', () => {
+    const css = readSource('src/shared/ui/appIcon.css');
+    expect(css).toContain('--icon-glow-l: 0.09; --icon-glow-c: 1.18;');
+    expect(css).toContain('calc(var(--icon-l) + var(--icon-glow-l))');
+    expect(css).toContain('var(--lg-tile) 88%, #fff');
+  });
+
   it('draws every tile in white, with no dark-ink exception', () => {
     for (const name of APP_ICON_NAMES) expect(APP_ICONS[name].ink, name).not.toBe('dark');
   });

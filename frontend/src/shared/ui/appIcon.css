@@ -24,7 +24,7 @@
   button[data-section] .dashboard-action-icon,
   .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile
 ) {
-  background: linear-gradient(145deg, color-mix(in oklab, var(--lg-tile) 80%, #fff) 0%, var(--lg-tile) 100%);
+  background: linear-gradient(145deg, color-mix(in oklab, var(--lg-tile) 88%, #fff) 0%, var(--lg-tile) 100%);
   color: #fff;
   box-shadow: var(--icon-depth, none);
 }
@@ -258,11 +258,14 @@
   .app-icon-badge::after { content: none; }
 }
 
-/* UI-ICONS-10 (owner, 22 Dec, "زد حدة اللون قليلاً"): every icon colour a little more vivid. --icon-vivid raises the
+/* UI-ICONS-12 (owner, 22 Dec, "رفع حيوية التدرج قليلاً"): the light end of each tile's gradient is the tile's own
+   colour, lighter (--icon-glow-l) and a little stronger (--icon-glow-c), instead of the colour washed with white,
+   so the gradient looks livelier while the drawing area keeps its contrast. Older browsers mix less white (88%).
+   UI-ICONS-10 (owner, 22 Dec, "زد حدة اللون قليلاً"): every icon colour a little more vivid. --icon-vivid raises the
    colour's chroma at the same lightness, so a glyph on a white tile keeps its contrast; the browser keeps the result
    inside the screen's colours. It works from each tile's own colour, so a club's own section colours and any future
    section get the same lift. Older browsers without relative colours keep the colours as they were. */
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) { --icon-vivid: 1; --icon-l: 0.58; }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) { --icon-vivid: 1; --icon-l: 0.58; --icon-glow-l: 0.09; --icon-glow-c: 1.18; }
 @supports (color: oklch(from red l c h)) {
   [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
     .app-icon-badge,
@@ -271,7 +274,7 @@
   ) {
     background: linear-gradient(
       145deg,
-      color-mix(in oklab, oklch(from var(--lg-tile) var(--icon-l) calc(c * var(--icon-vivid)) h) 80%, #fff) 0%,
+      oklch(from var(--lg-tile) calc(var(--icon-l) + var(--icon-glow-l)) calc(c * var(--icon-vivid) * var(--icon-glow-c)) h) 0%,
       oklch(from var(--lg-tile) var(--icon-l) calc(c * var(--icon-vivid)) h) 100%
     );
   }

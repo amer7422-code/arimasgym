@@ -1,3 +1,4 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { apiRequest } from '../../api/client';
@@ -59,7 +60,7 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
         {members.map((m) => <li className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm" key={m.subscriptionId}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <a className="font-bold text-indigo-700 underline" href={`#/members/${encodeURIComponent(m.memberId)}`}>{m.memberName}</a>
-            <span className={`rounded-full px-2 py-0.5 text-xs ${m.expiringSoon ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`} dir="ltr">{m.endDate}</span>
+            <StatusBadge tone={m.expiringSoon ? 'warning' : 'neutral'}><bdi dir="ltr">{m.endDate}</bdi></StatusBadge>
           </div>
           <p className="text-sm text-slate-500">
             #{m.memberNo} · {m.planName} · {m.branchName}

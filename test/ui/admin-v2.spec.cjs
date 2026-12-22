@@ -137,6 +137,9 @@ async function openAppearanceSettings(page) {
 
 // Opens one settings item (for example the staff list) from the settings menus.
 async function openSettingsItem(page, group, item) {
+  // The click that opened settings leaves the pointer on the sidebar, which then stays hover-expanded over
+  // the start of the content, where the settings menus are. Move the pointer to the content, as a user would.
+  await page.mouse.move(640, 400);
   await page.getByRole('navigation', { name: 'مجموعات الإعدادات' }).getByRole('button', { name: group, exact: true }).click();
   await page.getByRole('navigation', { name: 'عناصر الإعدادات' }).getByRole('button', { name: item, exact: true }).click();
 }
@@ -1618,8 +1621,8 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   await expect(page.getByText('INV-1 · 500.00 SDG')).toBeVisible();
   await expect(page.getByText('تم تخصيص الدفعة.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payments/payment-1/allocations').headers['idempotency-key']).toBeTruthy();
-  page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'فك التخصيص' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect(page.getByRole('button', { name: 'فك التخصيص' })).toHaveCount(0);
   await expect(page.getByText('تم فك التخصيص.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payment-allocations/allocation-1/reverse').headers['idempotency-key']).toBeTruthy();
@@ -1739,6 +1742,9 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
     const request = route.request();
     const url = new URL(request.url());
     queries.push({ path: url.pathname, query: url.searchParams.toString(), method: request.method() });
+    if (url.pathname === '/reports/monthly') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ month: '2026-12', branches: [], totalByCurrency: {} }) });
+    }
     if (url.pathname === '/reports/summary') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
         from: url.searchParams.get('from'), to: url.searchParams.get('to'), total: null,
@@ -1989,6 +1995,7 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByText('تم تحديث الباقة.')).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'إضافة باقة' }).click();
+  await page.mouse.move(640, 400);
   await expect(page).toHaveURL(/#\/plans\/new$/);
   await expect(page.getByRole('heading', { name: 'إنشاء باقة' })).toBeVisible();
   await page.getByLabel('اسم الباقة').fill('باقة تجريبية');
@@ -2019,14 +2026,16 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByRole('heading', { name: 'الإشعارات والتنبيهات لهذا الموظف' })).toBeVisible();
   await expect(page.getByLabel('استقبال الاشتراكات والتجديد')).toHaveValue('ROLE');
   const staffCard = page.locator('article').filter({ hasText: 'موظف محدث' });
-  page.on('dialog', (dialog) => dialog.accept());
   await staffCard.getByLabel('دور الموظف').first().selectOption('RECEPTIONIST');
   await staffCard.getByRole('button', { name: 'حفظ' }).last().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/staff/staff-1/assignments')).toBe(true);
   await page.getByLabel('كلمة مرور مؤقتة (12 حرفاً على الأقل)').fill('TemporaryPass123');
   await page.getByRole('button', { name: 'إعادة تعيين كلمة المرور' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/password')).toBe(true);
   await page.getByRole('button', { name: 'تعطيل' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/disable')).toBe(true);
   const createStaffForm = page.locator('form').filter({ has: page.locator('input[name="password"]') }).last();
   await createStaffForm.locator('input[name="fullName"]').fill('موظف جديد');
@@ -2139,6 +2148,9 @@ test('late reports response from the previous branch cannot overwrite active bra
         from: '2026-12-01', to: '2026-12-08', total: null,
         branches: [{ branch: { id: branchId, code: branchId === 'branch-1' ? 'KRT1' : 'OMD1', name: branchId === 'branch-1' ? 'الخرطوم' : 'أم درمان', currency }, revenueByCurrency: { [currency]: value }, collectionsByCurrency: { [currency]: { net: value } }, checkInsAllowed: 1, checkInsDenied: 0, newMembers: 0, newSubscriptions: 0 }],
       }) });
+    }
+    if (url.pathname === '/reports/monthly') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ month: '2026-12', branches: [], totalByCurrency: {} }) });
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
   });
@@ -3352,6 +3364,8 @@ test('liquid glass section icons come from one registry and can be turned to one
   expect(await box(generalTile)).toEqual(settingsTileSizeBefore);
   // The icons stay decorative: the button names them, the drawing is hidden from screen readers.
   await expect(membersTile).toHaveAttribute('aria-hidden', 'true');
+  // UI-ICONS-03: outline drawings on a tile are drawn bolder, to sit with the solid reference drawings.
+  await expect.poll(() => style(membersTile.locator('svg'), 'strokeWidth')).toBe('2.4px');
 
   // The person's switch turns every section icon back to one colour, while the glass stays.
   const colourSwitch = page.getByRole('switch', { name: /أيقونات الأقسام الملوّنة/ });

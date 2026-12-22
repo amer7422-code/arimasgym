@@ -10,19 +10,38 @@ function setup(status: string = 'OPEN') {
   const tx = {
     $executeRaw: jest.fn().mockResolvedValue(1),
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'period-1' }]),
+    branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1', isActive: true }) },
+    financialPeriodSettings: { findUnique: jest.fn().mockResolvedValue({ mode: 'MANUAL' }) },
     financialPeriod: {
       findUniqueOrThrow: jest.fn().mockResolvedValue({ ...period, status }),
       findFirst: jest.fn().mockResolvedValue({ id: 'period-1' }),
+      create: jest.fn().mockResolvedValue({ ...period, status: 'OPEN' }),
       update: jest.fn().mockResolvedValue({ ...period, status: 'CLOSED' }),
     },
     financialMonthEndFinalization: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const calendarHistory = { appendCurrentSnapshot: jest.fn().mockResolvedValue({ id: 'revision-1' }) };
   const prisma = { $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)) };
-  return { service: new FinancialPeriodService(prisma as never, audit as never), tx, audit, prisma };
+  return { service: new FinancialPeriodService(prisma as never, audit as never, calendarHistory as never), tx, audit, prisma };
 }
 
 describe('FinancialPeriodService', () => {
+
+  it('does not create a manual period intersecting an already finalized month', async () => {
+    const { service, tx } = setup();
+    tx.financialMonthEndFinalization.findFirst.mockResolvedValue({ id: 'month-end-1', year: 2026, month: 1 });
+    await expect(service.create(staff, {
+      branchId: 'branch-1', name: 'Late manual period',
+      startsOn: '2026-01-10', endsOn: '2026-01-10',
+    })).rejects.toThrow('A financial period intersecting a finalized month cannot be created');
+    expect(tx.financialMonthEndFinalization.findFirst).toHaveBeenCalledWith({
+      where: { branchId: 'branch-1', startsOn: { lte: new Date('2026-01-10T00:00:00.000Z') }, endsOn: { gte: new Date('2026-01-10T00:00:00.000Z') } },
+      select: { id: true, year: true, month: true },
+    });
+    expect(tx.financialPeriod.create).not.toHaveBeenCalled();
+  });
+
   it('closes a branch period with actor, reason, audit and branch-lock serialization', async () => {
     const { service, tx, audit, prisma } = setup();
     await service.close(staff, 'period-1', { reason: 'Month-end review completed' });

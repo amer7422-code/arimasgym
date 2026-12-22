@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CircleAlert, LoaderCircle, QrCode, Send, Smartphone, Unlink } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
@@ -175,7 +177,7 @@ export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props)
   }
 
   async function runAction(account: WhatsappAccount, action: 'unlink' | 'archive') {
-    if (!window.confirm(action === 'unlink' ? t.confirmUnlink : t.confirmArchive)) return;
+    if (!(await askConfirm(action === 'unlink' ? t.confirmUnlink : t.confirmArchive, 'danger'))) return;
     setActionError(null);
     try {
       await apiRequest<WhatsappAccount>(`/whatsapp/accounts/${account.id}/${action}`, { method: 'POST' });
@@ -276,7 +278,7 @@ export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props)
                     <p className="font-extrabold text-slate-900">{account.label}</p>
                     <p className="text-sm text-slate-500" dir="ltr">{account.phoneNumber ?? '—'}</p>
                   </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${status.tone}`}>{isArabic ? status.ar : status.en}</span>
+                  <StatusBadge tone={status.tone}>{isArabic ? status.ar : status.en}</StatusBadge>
                   {account.isAutoSend && <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">{t.autoTag}</span>}
                   <span className="text-xs text-slate-500" data-testid="whatsapp-account-usage">{account.sentToday} / {account.dailyLimit} {t.sentToday}</span>
                   {branches.length > 0 && (

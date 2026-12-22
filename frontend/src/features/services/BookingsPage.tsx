@@ -1,3 +1,6 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { type BadgeTone } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Ban, CalendarCheck, CalendarDays, Check, ChevronLeft, ChevronRight, CircleDollarSign, Flower2, Plus, UserX } from 'lucide-react';
 import { apiRequest } from '../../api/client';
@@ -18,12 +21,12 @@ import {
 
 type Props = { isArabic: boolean; layout: ServiceLayout; onOpenServices: () => void };
 
-const STATUS_TONE: Record<BookingStatus, string> = {
-  PENDING: 'bg-amber-50 text-amber-800',
-  CONFIRMED: 'bg-sky-50 text-sky-800',
-  COMPLETED: 'bg-emerald-50 text-emerald-800',
-  CANCELLED: 'bg-slate-100 text-slate-600',
-  NO_SHOW: 'bg-rose-50 text-rose-700',
+const STATUS_TONE: Record<BookingStatus, BadgeTone> = {
+  PENDING: 'warning',
+  CONFIRMED: 'info',
+  COMPLETED: 'success',
+  CANCELLED: 'neutral',
+  NO_SHOW: 'danger',
 };
 
 export default function BookingsPage({ isArabic, layout, onOpenServices }: Props) {
@@ -153,7 +156,7 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-extrabold">{b.service.name}</p>
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_TONE[b.status]}`}>{label(STATUS_LABELS[b.status])}</span>
+                      <StatusBadge tone={STATUS_TONE[b.status]}>{label(STATUS_LABELS[b.status])}</StatusBadge>
                       {b.source === 'MEMBER_APP' && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-bold text-violet-700">{pick('من التطبيق', 'From the app')}</span>}
                       {b.freeUnit && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">{pick(`مجاني من ${b.freeUnit.planName}`, `Free from ${b.freeUnit.planName}`)}</span>}
                     </div>
@@ -177,7 +180,7 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
                     {b.status === 'PENDING' && canManage && <button className="secondary-button" disabled={busy === b.id} onClick={() => (layout.rules.paymentAtBooking && Number(b.total) > 0 && !b.invoiceNo ? setConfirming(b) : void act(b, 'confirm', {}, pick('تم تأكيد الحجز.', 'Booking confirmed.')))} type="button"><CalendarCheck className="h-4 w-4" />{pick('تأكيد', 'Confirm')}</button>}
                     {(b.status === 'PENDING' || b.status === 'CONFIRMED') && Number(b.due) > 0 && canManage && <button className="secondary-button" onClick={() => setPaying(b)} type="button"><CircleDollarSign className="h-4 w-4" />{pick('دفع', 'Pay')}</button>}
                     {mayComplete(b) && Number(b.due) === 0 && <button className="primary-button" disabled={busy === b.id} onClick={() => void act(b, 'complete', {}, pick('سُجّل الحضور.', 'Marked done.'))} type="button"><Check className="h-4 w-4" />{pick('حضر', 'Done')}</button>}
-                    {mayComplete(b) && <button className="secondary-button" disabled={busy === b.id} onClick={() => { if (window.confirm(pick('تسجيل عدم الحضور؟ تُستهلك الوحدة المجانية إن وُجدت، ويُلغى المبلغ غير المدفوع.', 'Mark as no-show? A free unit is still used, and an unpaid amount is cancelled.'))) void act(b, 'complete', { noShow: true }, pick('سُجّل عدم الحضور.', 'Marked as no-show.')); }} type="button"><UserX className="h-4 w-4" />{pick('لم يحضر', 'No-show')}</button>}
+                    {mayComplete(b) && <button className="secondary-button" disabled={busy === b.id} onClick={() => { void askConfirm(pick('تسجيل عدم الحضور؟ تُستهلك الوحدة المجانية إن وُجدت، ويُلغى المبلغ غير المدفوع.', 'Mark as no-show? A free unit is still used, and an unpaid amount is cancelled.'), 'danger').then((ok) => { if (ok) void act(b, 'complete', { noShow: true }, pick('سُجّل عدم الحضور.', 'Marked as no-show.')); }); }} type="button"><UserX className="h-4 w-4" />{pick('لم يحضر', 'No-show')}</button>}
                     {mayCancel(b) && <button className="secondary-button" onClick={() => setCancelling(b)} type="button"><Ban className="h-4 w-4" />{pick('إلغاء', 'Cancel')}</button>}
                   </div>
                 </li>

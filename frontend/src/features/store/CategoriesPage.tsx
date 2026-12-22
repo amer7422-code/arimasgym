@@ -1,5 +1,7 @@
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Archive, FolderTree, LoaderCircle, Package, Pencil, Plus, Search } from 'lucide-react';
+import { Archive, FolderTree, LoaderCircle, Package, Pencil, Plus } from 'lucide-react';
+import { SearchField } from '../../shared/ui/SearchField';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
@@ -112,7 +114,7 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
   }
 
   async function archive(category: Category) {
-    if (!window.confirm(t.removeConfirm(category.name))) return;
+    if (!(await askConfirm(t.removeConfirm(category.name), 'danger'))) return;
     setBusy(true);
     setError(null);
     try {
@@ -156,11 +158,7 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
       {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
         <>
           <div className="rounded-2xl border border-slate-200 bg-white p-4" role="search">
-            <label className="relative block">
-              <span className="sr-only">{t.search}</span>
-              <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-              <input className="form-control ps-11!" onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" value={search} />
-            </label>
+            <SearchField clearLabel={isArabic ? 'مسح البحث' : 'Clear search'} label={t.search} onChange={setSearch} value={search} />
           </div>
 
           {error && <InlineAlert message={error} />}

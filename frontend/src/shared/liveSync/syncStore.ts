@@ -132,7 +132,27 @@ export function reportNetworkSuccess(): void {
   const wasOffline = snapshot.offline;
   clearRetry();
   set({ offline: false, attempt: 0, nextRetryAt: null, lastSyncedAt: Date.now() });
+  if (wasOffline) markReconnected();
   if (wasOffline && getLiveSync().refreshOnReconnect) void refreshAll();
+}
+
+// UI-MOTION-02: for a moment after the connection returns, html[data-reconnected="true"] lets the screen
+// settle back into place (liveSync.css). Nothing else reads it.
+export const RECONNECT_MOTION_MS = 900;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+function markReconnected() {
+  if (typeof document === 'undefined' || !getLiveSync().reconnectMotion) return;
+  const flags = document.documentElement.dataset;
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  // Removing and setting again restarts the motion when the connection comes back twice in a row.
+  delete flags.reconnected;
+  void document.documentElement.offsetWidth;
+  flags.reconnected = 'true';
+  reconnectTimer = setTimeout(() => {
+    delete flags.reconnected;
+    reconnectTimer = null;
+  }, RECONNECT_MOTION_MS);
 }
 
 function onBrowserOffline() {
@@ -162,6 +182,9 @@ export function startConnectionWatch(): () => void {
 // For tests: back to a fresh, online state with nothing registered.
 export function resetSyncForTests(): void {
   clearRetry();
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  if (typeof document !== 'undefined') delete document.documentElement.dataset.reconnected;
   refreshers.clear();
   listeners.clear();
   snapshot = { activeCount: 0, offline: false, attempt: 0, nextRetryAt: null, lastSyncedAt: null };

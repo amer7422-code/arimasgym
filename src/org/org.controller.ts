@@ -28,8 +28,8 @@ export class BranchesController {
 
   @Patch(':id')
   @RequirePermission('branch.manage', { scope: 'org' })
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateBranchDto): Promise<BranchResponse> {
-    return this.org.updateBranch(id, dto);
+  update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateBranchDto): Promise<BranchResponse> {
+    return this.org.updateBranch(id, dto, staff.userId);
   }
 
   // F-52: weekly hours and upcoming closures, for any staff member with the branch in scope.

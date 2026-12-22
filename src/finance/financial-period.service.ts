@@ -5,12 +5,17 @@ import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-
 import { PrismaService } from '../prisma/prisma.service';
 import { toDbDate } from '../common/dates';
 import { localClock } from '../org/branch-schedule';
+import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 import type { FinancialPeriodResponse, FinancialPeriodSettingsResponse } from './financial-period.response';
 import type { CreateFinancialPeriodDto, PeriodReasonDto, UpdateFinancialPeriodSettingsDto } from './financial-period.dto';
 
 @Injectable()
 export class FinancialPeriodService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly calendarHistory: OperatingCalendarRevisionService,
+  ) {}
   async list(staff: StaffContext, branchId?: string): Promise<FinancialPeriodResponse[]> {
     if (branchId) assertBranch(staff, branchId);
     const where: Prisma.FinancialPeriodWhereInput = { ...(branchId ? { branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }) };
@@ -28,6 +33,13 @@ export class FinancialPeriodService {
         const settings = await tx.financialPeriodSettings.findUnique({ where: { branchId: dto.branchId }, select: { mode: true } });
         if (settings && settings.mode !== 'MANUAL') {
           throw new ConflictException('Manual financial periods can only be created when the branch is in MANUAL mode');
+        }
+        const finalizedMonth = await tx.financialMonthEndFinalization.findFirst({
+          where: { branchId: dto.branchId, startsOn: { lte: endsOn }, endsOn: { gte: startsOn } },
+          select: { id: true, year: true, month: true },
+        });
+        if (finalizedMonth) {
+          throw new ConflictException('A financial period intersecting a finalized month cannot be created');
         }
         const created = await tx.financialPeriod.create({ data: { branchId: dto.branchId, name: dto.name.trim(), startsOn, endsOn, createdById: staff.userId } });
         await this.audit.record({ action: 'FINANCIAL_PERIOD_CREATED', entity: 'financial_period', entityId: created.id, branchId: created.branchId, data: { name: created.name, startsOn: dto.startsOn, endsOn: dto.endsOn } }, tx);
@@ -95,7 +107,7 @@ export class FinancialPeriodService {
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true } });
     if (!branch) throw new NotFoundException('Branch not found');
     const settings = await this.prisma.financialPeriodSettings.findUnique({ where: { branchId } });
-    return settings ?? { branchId, mode: 'MANUAL' as const, updatedById: null, createdAt: null, updatedAt: null };
+    return settings ?? { branchId, mode: 'MANUAL' as const, autoDailyEffectiveFrom: null, updatedById: null, createdAt: null, updatedAt: null };
   }
 
   async updateSettings(staff: StaffContext, branchId: string, dto: UpdateFinancialPeriodSettingsDto): Promise<FinancialPeriodSettingsResponse> {
@@ -106,6 +118,7 @@ export class FinancialPeriodService {
       if (!branch) throw new NotFoundException('Branch not found');
       const before = await tx.financialPeriodSettings.findUnique({ where: { branchId } });
       const currentMode = before?.mode ?? 'MANUAL';
+      const needsActivationDate = dto.mode === 'AUTO_DAILY' && (!before || currentMode !== 'AUTO_DAILY' || !before.autoDailyEffectiveFrom);
       if (currentMode !== dto.mode && dto.mode !== 'DISABLED') {
         const activePeriods = await tx.financialPeriod.count({ where: { branchId, status: { in: ['OPEN', 'REVIEW'] } } });
         if (activePeriods > 0) {
@@ -119,14 +132,22 @@ export class FinancialPeriodService {
           throw new ConflictException('Resolve all current and future financial periods before enabling AUTO_DAILY');
         }
       }
-      if (dto.mode === 'AUTO_DAILY') {
-        const scheduledIntervals = await tx.branchOpeningHours.count({ where: { branchId } });
-        if (scheduledIntervals === 0) throw new BadRequestException('AUTO_DAILY requires explicit branch opening hours; an always-open schedule has no safe closing boundary');
+      if (dto.mode === 'AUTO_DAILY' && needsActivationDate) {
+        if (!dto.effectiveFrom) throw new BadRequestException('effectiveFrom (YYYY-MM-DD) is required when enabling AUTO_DAILY');
+        const effectiveDate = new Date(`${dto.effectiveFrom}T00:00:00.000Z`);
+        if (Number.isNaN(effectiveDate.getTime()) || effectiveDate.toISOString().slice(0, 10) !== dto.effectiveFrom) throw new BadRequestException('effectiveFrom must be a valid calendar date');
+        if (dto.effectiveFrom < localClock(branch.timezone).date) throw new BadRequestException('AUTO_DAILY cannot be activated retroactively; use audited historical reconciliation for past dates');
+        // Preserve an operational snapshot at activation, but do not use its hours or closures
+        // as a prerequisite for, or input to, the independent financial calendar.
+        await this.calendarHistory.appendCurrentSnapshot(
+          tx, branchId, dto.effectiveFrom, staff.userId, 'AUTO_DAILY_ACTIVATION',
+          'Initial operating-calendar snapshot captured for operational history at AUTO_DAILY activation.',
+        );
       }
       const updated = await tx.financialPeriodSettings.upsert({
         where: { branchId },
-        create: { branchId, mode: dto.mode, updatedById: staff.userId },
-        update: { mode: dto.mode, updatedById: staff.userId },
+        create: { branchId, mode: dto.mode, updatedById: staff.userId, autoDailyEffectiveFrom: dto.mode === 'AUTO_DAILY' ? toDbDate(dto.effectiveFrom!) : null },
+        update: { mode: dto.mode, updatedById: staff.userId, ...(needsActivationDate ? { autoDailyEffectiveFrom: toDbDate(dto.effectiveFrom!) } : dto.mode !== 'AUTO_DAILY' ? { autoDailyEffectiveFrom: null } : {}) },
       });
       await this.audit.record({
         action: 'FINANCIAL_PERIOD_SETTINGS_UPDATED', entity: 'financial_period_settings', entityId: branchId, branchId,

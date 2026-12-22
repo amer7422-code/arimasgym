@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowRightLeft, Check, LoaderCircle, Send, UserRound } from 'lucide-react';
 import { apiRequest } from '../../api/client';
@@ -133,7 +135,7 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
             {file.attendance.data.rows.length === 0 && <li className="py-3 text-slate-500">{pick('لا ورديات ولا حضور في آخر 30 يوماً.', 'No shifts or attendance in the last 30 days.')}</li>}
             {file.attendance.data.rows.map((r) => <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={`${r.branchId}-${r.workDate}`}>
               <span dir="ltr">{r.workDate}</span>
-              <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_LABELS[r.status].tone}`}>{isArabic ? STATUS_LABELS[r.status].ar : STATUS_LABELS[r.status].en}</span>
+              <StatusBadge tone={STATUS_LABELS[r.status].tone}>{isArabic ? STATUS_LABELS[r.status].ar : STATUS_LABELS[r.status].en}</StatusBadge>
               <span dir="ltr">{clock(r.firstIn)} – {clock(r.lastOut)}</span>
               {r.lateMinutes > 0 && <span className="text-amber-700">{pick(`تأخير ${r.lateMinutes} د`, `${r.lateMinutes} min late`)}</span>}
             </li>)}
@@ -162,7 +164,7 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
             {file.leaves.data.requests.length === 0 && <li className="py-3 text-slate-500">{pick('لا طلبات إجازة هذا العام.', 'No leave requests this year.')}</li>}
             {file.leaves.data.requests.map((r) => <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={r.id}>
               <span>{r.typeName} · <span dir="ltr">{r.startsOn} → {r.endsOn}</span> ({r.days})</span>
-              <span className={`rounded-full px-2 py-0.5 text-xs ${LEAVE_STATUS_LABELS[r.status].tone}`}>{isArabic ? LEAVE_STATUS_LABELS[r.status].ar : LEAVE_STATUS_LABELS[r.status].en}</span>
+              <StatusBadge tone={LEAVE_STATUS_LABELS[r.status].tone}>{isArabic ? LEAVE_STATUS_LABELS[r.status].ar : LEAVE_STATUS_LABELS[r.status].en}</StatusBadge>
             </li>)}
           </ul>
         </div>}
@@ -171,7 +173,7 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
           {file.payslips.data.slips.length === 0 && <li className="py-3 text-slate-500">{pick('لا قسائم معتمدة بعد.', 'No approved payslips yet.')}</li>}
           {file.payslips.data.slips.map((s) => <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={s.id}>
             <span>{monthName(s.month, isArabic)} {s.year} · {s.branchName}</span>
-            <span className={`rounded-full px-2 py-0.5 text-xs ${PAYROLL_STATUS_LABELS[s.status].tone}`}>{s.paid ? pick('مصروفة', 'Paid') : pick('لم تُصرف', 'Not paid')}</span>
+            <StatusBadge tone={PAYROLL_STATUS_LABELS[s.status].tone}>{s.paid ? pick('مصروفة', 'Paid') : pick('لم تُصرف', 'Not paid')}</StatusBadge>
             <span className="font-black" dir="ltr">{moneyText(s.net, s.currency)}</span>
           </li>)}
         </ul>}
@@ -211,10 +213,10 @@ function EmploymentTab({ periods, canManage, employeeId, primaryBranchId, branch
     );
   }
 
-  function endEmployment(event: FormEvent) {
+  async function endEmployment(event: FormEvent) {
     event.preventDefault();
     if (!openPeriod) return;
-    if (!window.confirm(pick('إنهاء التوظيف لا يحذف الحساب ولا السجل. متابعة؟', 'Ending employment keeps the account and the history. Continue?'))) return;
+    if (!(await askConfirm(pick('إنهاء التوظيف لا يحذف الحساب ولا السجل. متابعة؟', 'Ending employment keeps the account and the history. Continue?'), 'danger'))) return;
     void onAct(
       () => apiRequest(`/hr/employment-periods/${openPeriod.id}/close`, { method: 'PATCH', body: { endsOn } }),
       pick('انتهى التوظيف في هذا التاريخ.', 'Employment ends on that date.'),

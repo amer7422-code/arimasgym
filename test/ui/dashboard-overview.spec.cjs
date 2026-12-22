@@ -211,11 +211,15 @@ test('dashboard keeps one unified search and preserves attendance history visibi
   await expect(page.getByRole('textbox')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
 
+  // DASH-DND-01: the six-dot handles show only after "تخصيص الداشبورد" is pressed, and the up/down buttons are gone.
+  await expect(page.getByRole('button', { name: 'اسحب لتحريك العنصر' })).toHaveCount(0);
   await page.getByRole('button', { name: 'تخصيص الداشبورد' }).click();
   await expect(page.locator('#dashboard-attendance')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'حركة الحضور' })).toBeVisible();
-  // Attendance history remains independently customizable without a second check-in input.
-  await page.locator('#dashboard-attendance').getByRole('button', { name: 'تحريك العنصر لأسفل' }).click();
+  await expect(page.getByRole('button', { name: /تحريك العنصر لأ(على|سفل)/ })).toHaveCount(0);
+  await expect(page.getByRole('main').locator('button[data-section="members"] svg.lucide-arrow-left')).toHaveCount(0);
+  // Attendance history remains independently customizable without a second check-in input; its handle moves it by keyboard.
+  await page.locator('#dashboard-attendance').getByRole('button', { name: 'اسحب لتحريك العنصر' }).press('ArrowDown');
   await expect.poll(() => page.locator('#dashboard-attendance').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('1');
   const attendanceOrder = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
   expect(attendanceOrder.order).toEqual(['summary', 'attendance', 'quick']);
@@ -225,12 +229,17 @@ test('dashboard keeps one unified search and preserves attendance history visibi
   const quickActionGroup = page.getByRole('group', { name: 'تخصيص الإجراءات السريعة' });
   await expect(quickActionGroup.getByLabel('إدارة الأعضاء')).toBeVisible();
   await expect(quickActionGroup.getByLabel('التقارير والتحليلات')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('button', { name: 'اسحب لتحريك إدارة الأعضاء' })).toBeVisible();
   await quickActionGroup.getByLabel('إدارة الأعضاء').uncheck();
-  await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toHaveCount(0);
+  await expect(page.getByRole('main').locator('button[data-section="members"]')).toHaveCount(0);
   const quickActionsSaved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.quick-actions.v1.reception-custom-1'));
   expect(quickActionsSaved).toContain('"members":false');
   await page.getByRole('button', { name: 'استعادة الإجراءات الافتراضية' }).click();
-  await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
+  await expect(page.getByRole('main').locator('button[data-section="members"]')).toBeVisible();
+  // Closing the customize panel hides every six-dot handle again.
+  await page.getByRole('button', { name: 'تخصيص الداشبورد' }).click();
+  await expect(page.getByRole('button', { name: /اسحب لتحريك/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'تخصيص الداشبورد' }).click();
   await page.getByLabel('حركة الحضور').uncheck();
   await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
   const saved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));

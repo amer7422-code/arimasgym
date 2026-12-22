@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BadgeCheck, Building2, ChevronDown, KeyRound, LogOut, Phone, Repeat2, UserRound } from 'lucide-react';
+import { BadgeCheck, ChevronDown, KeyRound, LogOut, Phone, Repeat2 } from 'lucide-react';
+import { Building2, UserRound } from './ui/solidGlyphs';
 import type { AuthenticatedUser } from '../auth/AuthProvider';
 import { systemRoleName } from '../features/roles/roleNames';
 

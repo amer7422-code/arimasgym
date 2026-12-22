@@ -11,7 +11,8 @@
  * - No inline style attributes (strict same-origin CSP).
  */
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Building2, CalendarDays, Pause, Play, Settings2 } from 'lucide-react';
+import { Pause, Play, Settings2 } from 'lucide-react';
+import { Building2, CalendarDays } from '../../shared/ui/solidGlyphs';
 import type { WelcomeSceneId } from './WelcomeScenes';
 
 // The drawings are a separate chunk so they do not grow the main bundle.

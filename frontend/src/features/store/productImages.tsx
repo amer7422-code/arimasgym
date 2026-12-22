@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Package } from 'lucide-react';
+import { Package } from '../../shared/ui/solidGlyphs';
 import { catalogApi } from './catalogApi';
 
 // Image bytes come through the authenticated API and are shown as data: URLs (the CSP allows img-src data:).

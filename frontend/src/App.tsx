@@ -1,17 +1,6 @@
 import { Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import {
-  Activity,
-  ChevronDown,
-  Pin,
-  PinOff,
-  ArrowLeft,
-  Building2,
-  Globe2,
-  LoaderCircle,
-  Menu,
-  LockKeyhole,
-  ShieldCheck,
-} from 'lucide-react';
+import { Activity, ChevronDown, Pin, PinOff, ArrowLeft, Globe2, LoaderCircle, Menu, LockKeyhole } from 'lucide-react';
+import { Building2, ShieldCheck } from './shared/ui/solidGlyphs';
 import {
   AuthProvider,
   useAuth,

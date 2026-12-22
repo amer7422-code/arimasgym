@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Camera, LoaderCircle, UserRound, X } from 'lucide-react';
+import { Camera, LoaderCircle, X } from 'lucide-react';
+import { UserRound } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import MemberPhotoPicker from './MemberPhotoPicker';
 

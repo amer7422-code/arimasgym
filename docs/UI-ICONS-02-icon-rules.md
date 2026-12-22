@@ -59,8 +59,13 @@ sit on a white squircle with a light hairline, the drawing in the colour of its 
   near-black counter on a white tile.
 - Every job colour keeps at least 3:1 contrast on white. A club's own colour for a concept applies only when it also
   reads on white.
-- Drawings come from the registry: the solid reference drawings in `solidGlyphs.tsx` and the lucide drawings, drawn a
-  little bolder. No icon package is added; a solid drawing for another concept is added to `solidGlyphs.tsx`.
+- Drawings come from the registry: the solid drawings in `solidGlyphs.tsx` and the lucide drawings, drawn a little
+  bolder. No icon package is added. UI-ICONS-09 (owner, 22 Dec, "ارسمها") added solid drawings for the most used
+  concepts (alert, done, information, people, person, add person, wallet, banknote, card, receipt, shield, calendar,
+  booked date, building, package, gift, phone, dashboard). They are exported from `solidGlyphs.tsx` under the lucide
+  names they replace (`AlertCircle`, `Users`, `Wallet`...), so a screen imports those names from there, never from
+  `lucide-react`; a test fails if a screen goes back to the outline. Each keeps the lucide class of the outline, so
+  the job colours still apply. A solid drawing for another concept is added the same way.
 - Settings > brand and identity has a second switch under the colour switch: "مربعات بيضاء للأيقونات الثانوية"
   (white tiles for secondary icons). It is kept per person on the device, on by default; turned off, secondary icons
   stay plain drawings in their job colour.

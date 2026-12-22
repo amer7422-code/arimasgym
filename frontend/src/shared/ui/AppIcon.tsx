@@ -1,13 +1,16 @@
 import type { CSSProperties } from 'react';
 import {
-  Activity, BadgeCheck, Banknote, Building2, CalendarCheck, CalendarClock, CalendarDays, CalendarPlus, CalendarRange,
-  ConciergeBell, CreditCard, Dumbbell, FileText, FileUp, FolderTree, Gift, Handshake, Hourglass, IdCard,
-  LayoutDashboard, LayoutGrid, LayoutPanelTop, Library, MessageSquareText, Package, Palette, PanelsTopLeft, PlugZap, PlusCircle,
-  QrCode, ReceiptText, RefreshCw, Repeat, ScrollText, Settings, Shapes, ShieldCheck, ShoppingCart, SlidersHorizontal, Smartphone, Tags,
-  UserCheck, UserPlus, UserRoundCheck, UserRoundPlus, Users, Wallet, type LucideIcon,
+  Activity, BadgeCheck, CalendarClock, CalendarPlus, CalendarRange, ConciergeBell, Dumbbell, FileText, FileUp,
+  FolderTree, Handshake, Hourglass, IdCard, LayoutGrid, LayoutPanelTop, Library, MessageSquareText, Palette,
+  PanelsTopLeft, PlugZap, PlusCircle, QrCode, RefreshCw, Repeat, ScrollText, Settings, Shapes, ShoppingCart,
+  SlidersHorizontal, Tags, UserCheck, UserRoundCheck, UserRoundPlus, type LucideIcon,
 } from 'lucide-react';
 import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
-import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck } from './solidGlyphs';
+import {
+  SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote,
+  Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, ReceiptText, ShieldCheck,
+  Smartphone, UserPlus, Users, Wallet,
+} from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the

@@ -106,6 +106,33 @@ describe('FinancialMonthEndFinalizationService', () => {
   });
 
 
+  it.each([
+    ['a missing date', (periods: any[]) => periods.filter(period => period.startsOn.toISOString().slice(0, 10) !== '2026-01-12')],
+    ['a duplicate date', (periods: any[]) => [...periods, { ...periods[4], id: 'period-duplicate' }]],
+    ['a manual substitute', (periods: any[]) => periods.map(period =>
+      period.startsOn.toISOString().slice(0, 10) === '2026-01-12' ? { ...period, isAutomated: false } : period,
+    )],
+    ['an overlapping multi-day period', (periods: any[]) => [...periods, {
+      id: 'period-multiday',
+      startsOn: new Date('2026-01-12T00:00:00Z'),
+      endsOn: new Date('2026-01-13T00:00:00Z'),
+      status: 'CLOSED',
+      isAutomated: false,
+    }]],
+  ])('blocks finalization with %s', async (_caseName, mutate) => {
+    const { service, tx, audit } = setup();
+    const complete = Array.from({ length: 31 }, (_, index) => {
+      const day = String(index + 1).padStart(2, '0');
+      const date = new Date(`2026-01-${day}T00:00:00Z`);
+      return { id: `period-${day}`, startsOn: date, endsOn: date, status: 'CLOSED', isAutomated: true };
+    });
+    tx.financialPeriod.findMany.mockResolvedValue(mutate(complete));
+    const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
+    expect(result).toEqual({ branches: 1, finalized: 0, blocked: 1 });
+    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
   it('finalizes only when all 31 calendar dates have one closed automated daily period', async () => {
     const { service, tx, audit } = setup();
     tx.financialPeriod.findMany.mockResolvedValue(Array.from({ length: 31 }, (_, index) => {

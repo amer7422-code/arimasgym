@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { Activity, ChevronDown, ChevronUp, GripVertical, LoaderCircle, type LucideIcon } from 'lucide-react';
-import { AlertCircle } from '../../shared/ui/solidGlyphs';
+import { ChevronDown, ChevronUp, GripVertical, LoaderCircle, type LucideIcon } from 'lucide-react';
+import { AlertCircle, Activity } from '../../shared/ui/solidGlyphs';
 import { APP_ICONS } from '../../shared/ui/AppIcon';
 import { apiRequest } from '../../api/client';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';

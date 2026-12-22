@@ -72,8 +72,17 @@ sit on a white squircle with a light hairline, the drawing in the colour of its 
   (owner, 22 Dec, "استمر") drew 27 more (send, block, restore, library, folder tree, scroll, palette, verified
   badge, date range, remove person, add staff, dumbbell, upload file, new file, plug, heart pulse, pause, cart, crown,
   call, calculator, briefcase, settings gear, hourglass, service bell, add, shapes) and gave the star its lucide
-  name. Controls and actions (arrows, refresh, repeat, sliders, undo, log out, layout panels, activity line) stay
-  lucide outlines on purpose.
+  name. UI-ICONS-13 (owner, 22 Dec, "استمر بنفس النهج الان و مستقبلا") drew the last 50 (snowflake, ticket,
+  moon, coin, flower, discount badge, box, layers, map pin, barcode, crates, chat bubbles, award, heart, inbox,
+  light bulb, smile, thumbs up, trend, ringing bell, timers, offline marks, globe, keyboard, scanner, handshake,
+  activity, broken link, text, wand, question, cancel, no entry, and the actions edit, delete, save, search,
+  download, upload, copy, view, sign in, sign out, pause, play and eraser) and gave clock, pause circle, keyhole
+  lock and settings their lucide names.
+- Only stroke controls stay lucide outlines: the loading spinner, add, remove, close, tick, arrows and chevrons,
+  menu and drag handles, pins, side panels, refresh, undo, repeat and sliders. The test
+  `frontend/src/shared/ui/iconBatch13.test.tsx` keeps it that way for future screens: any other icon imported
+  from `lucide-react` fails it until it gets a solid drawing in `solidGlyphs.tsx`, with its colour by the rules
+  below.
 - Colour strength (UI-ICONS-10, owner, 22 Dec, "زد حدة اللون قليلاً"): the job colours in the table above carry
   about 15% more colour than before at the same lightness, so their contrast on white is unchanged. The gradient
   tiles start from a less washed light end (80% of the tile colour instead of 68%), and `--icon-vivid` (1.2 in

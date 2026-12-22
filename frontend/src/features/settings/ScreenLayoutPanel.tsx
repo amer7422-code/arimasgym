@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LoaderCircle, Save } from 'lucide-react';
-import { AlertCircle } from '../../shared/ui/solidGlyphs';
+import { LoaderCircle } from 'lucide-react';
+import { AlertCircle, Save } from '../../shared/ui/solidGlyphs';
 import { ApiError } from '../../api/client';
 import { AppIcon, type AppIconName } from '../../shared/ui/AppIcon';
 import { SettingToggleRow } from '../../shared/ui/SettingToggleRow';

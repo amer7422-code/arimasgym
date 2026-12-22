@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Search } from 'lucide-react';
-import { ShieldCheck } from '../../shared/ui/solidGlyphs';
+import { ShieldCheck, Search } from '../../shared/ui/solidGlyphs';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { DataTable, type DataTableColumn } from '../../shared/ui/DataTable';
 import { InlineAlert, PageHeader, Panel } from '../../shared/ui/Primitives';

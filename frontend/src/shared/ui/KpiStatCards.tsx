@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { Award, Heart, Inbox, Lightbulb, MessageSquare, Smile, ThumbsUp, TrendingUp, type LucideIcon } from 'lucide-react';
-import { CalendarCheck, Users, Wallet, AlertTriangle, BarChart3, Bell, ClipboardList, Star } from './solidGlyphs';
+import { type LucideIcon } from 'lucide-react';
+import { CalendarCheck, Users, Wallet, AlertTriangle, BarChart3, Bell, ClipboardList, Star, Award, Heart, Inbox, Lightbulb, MessageSquare, Smile, ThumbsUp, TrendingUp } from './solidGlyphs';
 import { formatNumber } from '../formatters';
 import './kpiStatCards.css';
 

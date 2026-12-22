@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Save, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { Save } from '../../shared/ui/solidGlyphs';
 import { clockToMinute, minuteToClock, orderedWeekdays, SHIFT_COLORS, weekdayName, type ShiftKind, type ShiftTemplate } from './hrShared';
 
 // HR-SHIFTS-03: the fields of one shift template. Times are the branch's local clock; an end at or before the start

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
-import { LoaderCircle, Save } from 'lucide-react';
-import { AlertCircle, CheckCircle2 } from '../../shared/ui/solidGlyphs';
+import { LoaderCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 
 // REF-001: Settings → Customers and registration → Invite a friend. Off until the owner turns it on. Stored with

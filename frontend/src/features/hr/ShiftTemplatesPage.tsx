@@ -1,8 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Clock, Copy, LoaderCircle, Moon, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { Users, Archive, ArchiveRestore, CalendarRange } from '../../shared/ui/solidGlyphs';
+import { LoaderCircle, Plus } from 'lucide-react';
+import { Users, Archive, ArchiveRestore, CalendarRange, Clock, Copy, Moon, Pencil, Search, Trash2 } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import ShiftTemplateForm, { type ShiftTemplateDraft } from './ShiftTemplateForm';

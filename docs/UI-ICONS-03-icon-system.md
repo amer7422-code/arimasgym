@@ -101,5 +101,8 @@ are calm grey and drawings take the text colour.
    that stand for an action (leads handshake, sliders, repeat, activity, refresh, layout panels) stay outlines.
 2i. UI-ICONS-12 (22 Dec 2026): all 82 icon colours set to one lightness and one colour strength, so no tile or
    job colour looks stronger or paler than another (see the rules document).
-3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
+2j. UI-ICONS-13 (22 Dec 2026): the last 50 drawings (131 lucide names in all), actions included (edit, delete,
+   save, search, download, upload, copy, view, sign in and out, pause, play). 64 files import them. Only stroke
+   controls stay lucide outlines, and a test fails any new icon that is not in the solid registry.
+3. Controls (arrows, chevrons, close, add, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

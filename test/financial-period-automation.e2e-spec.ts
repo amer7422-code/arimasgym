@@ -439,7 +439,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await request(app.getHttpServer())
       .put(`/finance/periods/settings/${closed.id}`).set('Authorization', `Bearer ${ownerToken}`)
       .send({ mode: 'AUTO_DAILY', effectiveFrom: localDate }).expect(200);
-    expect(await prisma.operatingCalendarRevision.count({ where: { branchId: closed.id } })).toBe(0);
+    expect(await prisma.operatingCalendarRevision.count({ where: { branchId: closed.id } })).toBe(1);
     const result = await automation.runOnce(new Date(`${localDate}T10:00:00.000Z`));
     expect(result.opened).toBe(1);
     expect(await prisma.financialPeriod.count({ where: { branchId: closed.id } })).toBe(1);

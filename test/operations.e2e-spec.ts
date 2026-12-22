@@ -735,6 +735,7 @@ describe('gym operations (e2e)', () => {
 
     it('a home-branch plan denies cross-branch access without disclosing member details', async () => {
       const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m1 }).expect(201);
+      ids.crossBranchDecision = d.body.decisionId;
       expect(d.body).toMatchObject({
         result: 'DENIED',
         reason: 'BRANCH_NOT_ALLOWED',
@@ -752,6 +753,23 @@ describe('gym operations (e2e)', () => {
       ).expect(200);
       expect(calendar.body.summary.deniedAttempts).toBe(0);
       expect(calendar.body.days[0].status).toBe('NO_ACTIVITY');
+    });
+
+    it('requires organization-level permissions for all-branch history and returns branch identity', async () => {
+      await as(tok.rec1).get('/check-ins').expect(403);
+      await as(tok.manager).get('/check-ins').expect(403);
+      await as(tok.kiosk1).get('/check-ins').expect(403);
+
+      const all = await as(tok.owner).get(`/check-ins?date=${today}&page=1&pageSize=100`).expect(200);
+      const crossBranchDenial = all.body.items.find((row: { id: string }) => row.id === ids.crossBranchDecision);
+      expect(all.body.items.every((row: { branch: { id: string; timezone: string } }) => Boolean(row.branch?.id && row.branch?.timezone))).toBe(true);
+      expect(all.body.items.some((row: { branch: { id: string } }) => row.branch.id === ids.b1)).toBe(true);
+      expect(all.body.items.some((row: { branch: { id: string } }) => row.branch.id === ids.b2)).toBe(true);
+      expect(crossBranchDenial).toMatchObject({
+        result: 'DENIED',
+        member: null,
+        branch: { id: ids.b2, code: 'OMD1', timezone: 'Africa/Khartoum' },
+      });
     });
 
     it('an all-branches session pack works anywhere and counts down', async () => {

@@ -43,6 +43,8 @@ export const PERMISSIONS = [
   'cash.session',
   'checkin.record',
   'checkin.history.read',
+  // Organization-level permission: allows reading the existing attendance history across all branches.
+  'checkin.history.all_branches',
   'attendance.analytics.read',
   'attendance.analytics.all_branches',
   'attendance.report.export',
@@ -219,6 +221,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'cash.session': 'BRANCH',
   'checkin.record': 'BRANCH',
   'checkin.history.read': 'BRANCH',
+  'checkin.history.all_branches': 'ORG',
   'attendance.analytics.read': 'BRANCH',
   'attendance.analytics.all_branches': 'ORG',
   'attendance.report.export': 'BRANCH',

@@ -7536,7 +7536,7 @@
       },
       "get": {
         "operationId": "get_check_ins",
-        "summary": "List check-ins for a branch, or a member's full branch-scoped history",
+        "summary": "List check-ins for a branch, or across all branches with explicit organization-level permissions",
         "tags": [
           "Access"
         ],
@@ -7548,8 +7548,8 @@
           {
             "name": "branchId",
             "in": "query",
-            "required": true,
-            "description": "Required branch UUID",
+            "required": false,
+            "description": "Optional branch UUID. When omitted, requires checkin.history.all_branches and organization-wide checkin.history.read.",
             "schema": {
               "type": "string"
             }
@@ -7696,7 +7696,7 @@
             "StaffBearer": []
           }
         ],
-        "x-branch-scope": "Required branchId is checked against staff branch scope; optional memberId filters the branch's access decisions; omitting date with memberId returns the member's full history"
+        "x-branch-scope": "When branchId is supplied, it is checked against staff branch scope. When omitted, both checkin.history.all_branches and checkin.history.read must be held at organization level; results cover all branches and include branch identity."
       }
     },
     "/reports/summary": {
@@ -39862,6 +39862,9 @@
               "string",
               "null"
             ]
+          },
+          "branch": {
+            "$ref": "#/components/schemas/CheckInBranchSummary"
           }
         }
       },
@@ -41206,7 +41209,8 @@
           "reasonText",
           "method",
           "member",
-          "guestName"
+          "guestName",
+          "branch"
         ],
         "properties": {
           "id": {
@@ -54239,6 +54243,31 @@
           "canManage": {
             "type": "boolean",
             "description": "Whether the reader may change this screen's layout"
+          }
+        }
+      },
+      "CheckInBranchSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "code",
+          "timezone"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
           }
         }
       }

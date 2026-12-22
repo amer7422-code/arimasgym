@@ -197,6 +197,12 @@ const PLAY_CIRCLE_PARTS: readonly GlyphPart[] = [
   { kind: 'evenodd', d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM10 7.9c0-.6.66-.96 1.16-.64l5.4 3.88c.45.32.45 1 0 1.32l-5.4 3.88c-.5.32-1.16-.04-1.16-.64z' },
 ];
 
+const USER_ROUND_CHECK_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M4.6 7.6a4.3 4.3 0 1 0 8.6 0a4.3 4.3 0 1 0 -8.6 0z' },
+  { kind: 'fill', d: 'M1 20.6c0-4.1 3.6-7 7.9-7s7.9 2.9 7.9 7c0 .5-.4.9-.9.9H1.9c-.5 0-.9-.4-.9-.9z' },
+  { kind: 'line', d: 'M15.9 10.4l2.2 2.2 4.3-4.3' },
+];
+
 function GlyphShape({ part, color }: { part: GlyphPart; color: string }) {
   if (part.kind === 'evenodd') return <path d={part.d} fill={color} fillRule="evenodd" clipRule="evenodd" />;
   if (part.kind === 'fill') return <path d={part.d} fill={color} />;
@@ -233,7 +239,7 @@ export const SolidAlert = solidGlyph('alert', ALERT_PARTS, ['triangle-exclamatio
 export const SolidBulb = solidGlyph('bulb', BULB_PARTS);
 export const SolidStar = solidGlyph('star', STAR_PARTS);
 export const SolidTrend = solidGlyph('trend', TREND_PARTS);
-export const SolidUserCheck = solidGlyph('user-check', USERCHECK_PARTS, ['user-check', 'user-round-check', 'user-check-2']);
+export const SolidUserCheck = solidGlyph('user-check', USERCHECK_PARTS, ['user-check']);
 export const SolidTicket = solidGlyph('ticket', TICKET_PARTS);
 export const SolidAlertCircle = solidGlyph('alert-circle', ALERT_CIRCLE_PARTS, ['circle-exclamation-point', 'alert-circle', 'circle-alert']);
 export const SolidCheckCircle = solidGlyph('check-circle', CHECK_CIRCLE_PARTS, ['circle-check', 'check-circle-2']);
@@ -253,6 +259,7 @@ export const SolidPackage = solidGlyph('package', PACKAGE_PARTS, ['package']);
 export const SolidGift = solidGlyph('gift', GIFT_PARTS, ['gift']);
 export const SolidSmartphone = solidGlyph('smartphone', SMARTPHONE_PARTS, ['smartphone']);
 export const SolidDashboard = solidGlyph('dashboard', DASHBOARD_PARTS, ['layout-dashboard']);
+export const SolidUserRoundCheck = solidGlyph('user-round-check', USER_ROUND_CHECK_PARTS, ['user-round-check', 'user-check-2']);
 export const SolidArchive = solidGlyph('archive', ARCHIVE_PARTS, ['archive']);
 export const SolidCalendarClock = solidGlyph('calendar-clock', CALENDAR_CLOCK_PARTS, ['calendar-clock']);
 export const SolidCalendarPlus = solidGlyph('calendar-plus', CALENDAR_PLUS_PARTS, ['calendar-plus']);
@@ -304,6 +311,7 @@ export const SOLID_GLYPHS = {
   gift: SolidGift,
   smartphone: SolidSmartphone,
   dashboard: SolidDashboard,
+  'user-round-check': SolidUserRoundCheck,
   archive: SolidArchive,
   'calendar-clock': SolidCalendarClock,
   'calendar-plus': SolidCalendarPlus,
@@ -357,7 +365,7 @@ export const AlertTriangle = SolidAlert;
 export const TriangleAlert = SolidAlert;
 export const Bell = SolidBell;
 export const UserCheck = SolidUserCheck;
-export const UserRoundCheck = SolidUserCheck;
+export const UserRoundCheck = SolidUserRoundCheck;
 export const ClipboardList = SolidClipboard;
 export const Archive = SolidArchive;
 export const CalendarClock = SolidCalendarClock;

@@ -15,7 +15,7 @@ function setup(mode: 'AUTO_DAILY' | 'MANUAL' | 'DISABLED', activePeriods: number
     $executeRaw: jest.fn().mockResolvedValue(1),
     branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1', timezone: 'Africa/Cairo' }) },
     financialPeriodSettings: {
-      findUnique: jest.fn().mockResolvedValue({ branchId: 'branch-1', mode }),
+      findUnique: jest.fn().mockResolvedValue({ branchId: 'branch-1', mode, autoDailyEffectiveFrom: mode === 'AUTO_DAILY' ? new Date('2099-12-20T00:00:00.000Z') : null }),
       upsert: jest.fn().mockImplementation(async ({ create, update }) => ({ ...create, ...update })),
     },
     financialPeriod: { count: jest.fn().mockImplementation(({ where }: { where: Record<string, unknown> }) => Promise.resolve('status' in where ? activePeriods : currentOrFuturePeriods)) },

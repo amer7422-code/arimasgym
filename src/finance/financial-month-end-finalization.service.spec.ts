@@ -21,7 +21,7 @@ describe('FinancialMonthEndFinalizationService', () => {
     const prisma = { financialPeriodSettings: { findMany: jest.fn().mockResolvedValue([{ branch }]) }, $transaction: jest.fn((fn: (client: unknown) => unknown) => fn(tx)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const calendarHistory = {
-      expectedOperatingDates: jest.fn((_tx: unknown, _branchId: string, startsOn: Date, endsOn: Date) => {
+      expectedOperatingDates: jest.fn().mockImplementation((_tx: unknown, _branchId: string, startsOn: Date, endsOn: Date): Promise<string[] | null> => {
         const count = Math.round((endsOn.getTime() - startsOn.getTime()) / 86_400_000) + 1;
         return Promise.resolve(Array.from({ length: count }, (_, index) =>
           new Date(startsOn.getTime() + index * 86_400_000).toISOString().slice(0, 10),

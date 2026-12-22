@@ -31,6 +31,9 @@ function actionText(action: string, isArabic: boolean): string {
     MEMBER_CREATED: ['تم إنشاء ملف العضو', 'Member profile created'],
     MEMBER_UPDATED: ['تم تحديث بيانات العضو', 'Member profile updated'],
     MEMBER_TRANSFERRED: ['تم نقل العضو بين الفروع', 'Member transferred between branches'],
+    // SUB-TRANSFER-01.
+    SUBSCRIPTION_TRANSFERRED_OUT: ['حوّل اشتراكه إلى عضو آخر', 'Gave their subscription to another member'],
+    SUBSCRIPTION_TRANSFERRED_IN: ['استلم اشتراكاً محوَّلاً من عضو آخر', 'Received a subscription from another member'],
   };
   const label = labels[action];
   return label ? label[isArabic ? 0 : 1] : action;

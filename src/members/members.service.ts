@@ -214,7 +214,15 @@ export class MembersService {
       where: { id },
       include: {
         homeBranch: { select: { code: true, name: true, timezone: true, currency: true } },
-        subscriptions: { include: { plan: { select: { name: true } } }, orderBy: { startDate: 'desc' } },
+        subscriptions: {
+          include: {
+            plan: { select: { name: true } },
+            // SUB-TRANSFER-01: who a subscription went to, or came from.
+            transferredOut: { select: { toMember: { select: { id: true, memberNo: true, fullName: true } } } },
+            transferredIn: { select: { fromMember: { select: { id: true, memberNo: true, fullName: true } } } },
+          },
+          orderBy: { startDate: 'desc' },
+        },
         photo: { select: { updatedAt: true } },
       },
     });
@@ -261,6 +269,8 @@ export class MembersService {
         source: s.source,
         preferredTime: s.preferredTime,
         trainerNote: s.trainerNote,
+        transferredTo: s.transferredOut?.toMember ?? null,
+        transferredFrom: s.transferredIn?.fromMember ?? null,
       })),
       createdAt: member.createdAt,
     };

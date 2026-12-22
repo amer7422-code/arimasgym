@@ -86,7 +86,18 @@ export const TRIGGERS: Record<WhatsappAutomationTrigger, TriggerDefinition> = {
   // on the day before. Walk-ins get none: only members' numbers are sent to.
   BOOKING_CONFIRMED: { kind: 'EVENT', eventType: 'services.booking.confirmed', category: WhatsappTemplateCategory.BOOKING },
   BOOKING_REMINDER: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.BOOKING, consentKind: WhatsappConsentKind.SERVICE },
+  // SUB-TRANSFER-01: a subscription moved between members: a message to the member who gave it, and one to the
+  // member who got it, each with its own template.
+  SUBSCRIPTION_TRANSFERRED_OUT: { kind: 'EVENT', eventType: 'membership.subscription.transferred_out', category: WhatsappTemplateCategory.GENERAL },
+  SUBSCRIPTION_TRANSFERRED_IN: { kind: 'EVENT', eventType: 'membership.subscription.transferred_in', category: WhatsappTemplateCategory.GENERAL },
 };
+
+// The event automations whose message speaks of the subscription in the event (package and dates).
+const SUBSCRIPTION_EVENT_TRIGGERS: readonly WhatsappAutomationTrigger[] = [
+  WhatsappAutomationTrigger.SUBSCRIPTION_SOLD,
+  WhatsappAutomationTrigger.SUBSCRIPTION_TRANSFERRED_OUT,
+  WhatsappAutomationTrigger.SUBSCRIPTION_TRANSFERRED_IN,
+];
 
 const TRIGGER_ORDER = Object.keys(TRIGGERS) as WhatsappAutomationTrigger[];
 
@@ -300,8 +311,8 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     }
     const memberId = stringField(event.payload, 'memberId');
     if (!memberId) return;
-    const subscriptionId = trigger === WhatsappAutomationTrigger.SUBSCRIPTION_SOLD ? stringField(event.payload, 'subscriptionId') : null;
-    if (trigger === WhatsappAutomationTrigger.SUBSCRIPTION_SOLD && !subscriptionId) return;
+    const subscriptionId = SUBSCRIPTION_EVENT_TRIGGERS.includes(trigger) ? stringField(event.payload, 'subscriptionId') : null;
+    if (SUBSCRIPTION_EVENT_TRIGGERS.includes(trigger) && !subscriptionId) return;
     let booking: { extra: Record<string, string>; branchId: string } | null = null;
     if (trigger === WhatsappAutomationTrigger.BOOKING_CONFIRMED) {
       const bookingId = stringField(event.payload, 'bookingId');

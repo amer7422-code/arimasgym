@@ -78,6 +78,8 @@ const ENTRIES = {
   inviteFriend: { icon: Gift, tone: '#bd5833' },
   // SUB-FREEZE-01: Subscription settings → Freezing.
   freezeSettings: { icon: Snowflake, tone: '#1886a9' },
+  // SUB-TRANSFER-01: Subscription settings → Transfers between members.
+  transferSettings: { icon: Handshake, tone: '#1a8c83' },
 
   // UI-ICONS-03: the eight reference concepts from the owner's image, for KPI cards, alerts, menus and badges.
   // Colours are checked so the drawing keeps at least 3:1 contrast with the middle of its tile (WCAG 1.4.11).

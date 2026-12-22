@@ -5,7 +5,7 @@ import { addDays, fromDbDate, isDateString, localMidnightUtc, todayIn, toDbDate 
 import { fmt, ZERO } from '../common/money';
 import { ACCOUNTS } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
-import type { CurrencyCollectionSummary, DebtorReportRow, ExpiringSubscriptionReportRow, MonthlyCurrencySummary, MonthlyReportBranch, MonthlyReportResponse, ReportSummaryBranch, ReportSummaryResponse, ReportSummaryTotal, TrialBalanceReportRow } from './reports.response';
+import type { CurrencyCollectionSummary, DebtorReportRow, ExpiringSubscriptionReportRow, MonthlyCurrencySummary, MonthlyReportBranch, MonthlyReportResponse, MonthlySalesSeller, ReportSummaryBranch, ReportSummaryResponse, ReportSummaryTotal, TrialBalanceReportRow } from './reports.response';
 
 
 // Branch reports and the whole-gym report come from the same queries over the
@@ -137,6 +137,10 @@ export class ReportsService {
     const to = `${toDate.getUTCFullYear()}-${String(toDate.getUTCMonth() + 1).padStart(2, '0')}-01`;
     const branches = await this.branches(staff, branchId);
     const result: MonthlyReportBranch[] = [];
+    // SUB-TRANSFER-01: transfer fees show in the sales report only when the subscription settings say so.
+    const feeSettings = await this.prisma.subscriptionSettings.findUnique({ where: { id: 1 }, select: { transferFeeInSalesTotal: true, transferFeeBySeller: true } });
+    const feesInTotal = feeSettings?.transferFeeInSalesTotal ?? false;
+    const feesBySeller = feeSettings?.transferFeeBySeller ?? false;
     for (const b of branches) {
       const start = localMidnightUtc(from, b.timezone);
       const end = localMidnightUtc(to, b.timezone);
@@ -186,30 +190,58 @@ export class ReportsService {
             `
           : Promise.resolve([]),
       ]);
-      const currencies = new Set<string>([b.currency, ...ledgerRows.map((r) => r.currency), ...paymentRows.map((r) => r.currency), ...sellerRows.map((r) => r.currency)]);
+      const feeRows = salesView && (feesInTotal || feesBySeller)
+        ? await this.prisma.$queryRaw<Array<{ currency: string; sellerId: string | null; sellerName: string | null; amount: Prisma.Decimal; count: number }>>`
+            SELECT t."currency" AS "currency",
+                   t."credited_seller_id" AS "sellerId",
+                   u."full_name" AS "sellerName",
+                   COALESCE(SUM(t."fee"), 0)::numeric AS "amount",
+                   COUNT(*)::int AS "count"
+            FROM "subscription_transfers" t
+            LEFT JOIN "users" u ON u."id" = t."credited_seller_id"
+            WHERE t."branch_id" = ${b.id}::uuid
+              AND t."created_at" >= ${start} AND t."created_at" < ${end}
+              AND t."fee" > 0
+              ${salesView === 'own' ? Prisma.sql`AND t."credited_seller_id" = ${staff.userId}::uuid` : Prisma.empty}
+            GROUP BY t."currency", t."credited_seller_id", u."full_name"
+            ORDER BY t."currency", u."full_name"
+          `
+        : [];
+      const currencies = new Set<string>([b.currency, ...ledgerRows.map((r) => r.currency), ...paymentRows.map((r) => r.currency), ...sellerRows.map((r) => r.currency), ...feeRows.map((r) => r.currency)]);
       const byCurrency: Record<string, MonthlyCurrencySummary> = {};
       for (const currency of currencies) {
         const revenue = ledgerRows.filter((r) => r.currency === currency && r.type === 'REVENUE').reduce((s, r) => s.plus(r.amount), ZERO);
         const expenses = ledgerRows.filter((r) => r.currency === currency && r.type === 'EXPENSE').reduce((s, r) => s.plus(r.amount), ZERO);
-        const sales = sellerRows.filter((r) => r.currency === currency).reduce((s, r) => s.plus(r.amount), ZERO);
+        const fees = feeRows.filter((r) => r.currency === currency).reduce((s, r) => s.plus(r.amount), ZERO);
+        const sales = sellerRows.filter((r) => r.currency === currency).reduce((s, r) => s.plus(r.amount), ZERO).plus(feesInTotal ? fees : ZERO);
         const salesCount = sellerRows.filter((r) => r.currency === currency).reduce((s, r) => s + r.salesCount, 0);
         const payments = paymentRows.filter((r) => r.currency === currency && r.kind === 'PAYMENT').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
         const refunds = paymentRows.filter((r) => r.currency === currency && r.kind === 'REFUND').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
         byCurrency[currency] = {
           revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)),
           ...(salesView ? { sales: fmt(sales), salesCount } : {}),
+          ...(salesView && feesInTotal ? { transferFees: fmt(fees) } : {}),
           payments: fmt(payments), refunds: fmt(refunds), collectionsNet: fmt(payments.minus(refunds)),
         };
+      }
+      // A seller who only earned transfer fees this month still gets a row.
+      const sellerList = sellerRows.map((row) => ({
+        sellerId: row.sellerId, sellerName: row.sellerName, currency: row.currency,
+        sales: fmt(row.amount), salesCount: row.salesCount,
+      })) as MonthlySalesSeller[];
+      if (feesBySeller) {
+        for (const fee of feeRows) {
+          const row = sellerList.find((s) => s.sellerId === fee.sellerId && s.currency === fee.currency);
+          if (row) row.transferFees = fmt(fee.amount);
+          else sellerList.push({ sellerId: fee.sellerId, sellerName: fee.sellerName, currency: fee.currency, sales: '0.00', salesCount: 0, transferFees: fmt(fee.amount) });
+        }
       }
       result.push({
         branch: { id: b.id, code: b.code, name: b.name, currency: b.currency },
         byCurrency,
         ...(salesView ? {
           salesView,
-          salesBySeller: sellerRows.map((row) => ({
-            sellerId: row.sellerId, sellerName: row.sellerName, currency: row.currency,
-            sales: fmt(row.amount), salesCount: row.salesCount,
-          })),
+          salesBySeller: sellerList,
         } : {}),
       });
     }
@@ -232,6 +264,9 @@ export class ReportsService {
         revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)),
         ...(commonSalesView && current.sales !== undefined && value.sales !== undefined
           ? { sales: fmt(add(current.sales, value.sales)), salesCount: (current.salesCount ?? 0) + (value.salesCount ?? 0) }
+          : {}),
+        ...(commonSalesView && (current.transferFees !== undefined || value.transferFees !== undefined)
+          ? { transferFees: fmt(add(current.transferFees ?? '0.00', value.transferFees ?? '0.00')) }
           : {}),
         payments: fmt(payments), refunds: fmt(refunds), collectionsNet: fmt(payments.minus(refunds)),
       };

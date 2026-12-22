@@ -22,8 +22,9 @@ type Expiring = { branch: string; member: { id: string; memberNo: number; fullNa
 type Debtor = { member: { memberNo: number; fullName: string; phone: string; homeBranch: { code: string } } | null; currency: string; balance: string };
 type TrialLine = { account: string; debit: string; credit: string };
 type TrialBalance = { branch: string; currency: string; lines: TrialLine[]; totalDebit: string; totalCredit: string; balanced: boolean };
-type MonthlyCurrency = { revenue: string; expenses: string; net: string; sales?: string; salesCount?: number; payments: string; refunds: string; collectionsNet: string };
-type MonthlySeller = { sellerId: string | null; sellerName: string | null; currency: string; sales: string; salesCount: number };
+// SUB-TRANSFER-01: transferFees appear only when the subscription settings show transfer fees in the report.
+type MonthlyCurrency = { revenue: string; expenses: string; net: string; sales?: string; salesCount?: number; transferFees?: string; payments: string; refunds: string; collectionsNet: string };
+type MonthlySeller = { sellerId: string | null; sellerName: string | null; currency: string; sales: string; salesCount: number; transferFees?: string };
 type Monthly = { month: string; branches: { branch: { id: string; code: string; name: string; currency: string }; byCurrency: Record<string, MonthlyCurrency>; salesView?: 'own' | 'all'; salesBySeller?: MonthlySeller[] }[]; totalByCurrency: Record<string, MonthlyCurrency>; salesViewOptions?: Array<'own' | 'all'> };
 type ReportData = { summary: Summary; monthly: Monthly; expiring: Expiring[]; debtors: Debtor[]; trialBalance: TrialBalance[] };
 type Props = { isArabic: boolean };
@@ -61,6 +62,8 @@ export default function ReportsPage({ isArabic }: Props) {
     allSales: isArabic ? 'كل المبيعات' : 'All sales',
     seller: isArabic ? 'البائع' : 'Seller',
     salesCount: isArabic ? 'عدد المبيعات' : 'Sales count',
+    transferFees: isArabic ? 'منها رسوم تحويل' : 'Of which transfer fees',
+    transferFeesColumn: isArabic ? 'رسوم التحويل' : 'Transfer fees',
     net: isArabic ? 'صافي النتيجة' : 'Net result',
     payments: isArabic ? 'المدفوعات' : 'Payments',
     refunds: isArabic ? 'المرتجعات' : 'Refunds',
@@ -157,7 +160,7 @@ export default function ReportsPage({ isArabic }: Props) {
           {Object.entries(data.monthly.totalByCurrency).map(([currency, value]) => <article className="rounded-xl border border-slate-100 p-4" key={currency}>
             <h3 className="font-bold">{currency}</h3>
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-              {value.sales !== undefined && <p>{t.sales}<strong className="mt-1 block" dir="ltr">{value.sales} ({value.salesCount ?? 0})</strong></p>}
+              {value.sales !== undefined && <p>{t.sales}<strong className="mt-1 block" dir="ltr">{value.sales} ({value.salesCount ?? 0})</strong>{value.transferFees !== undefined && <span className="block text-xs text-slate-500">{t.transferFees}: <span dir="ltr">{value.transferFees}</span></span>}</p>}
               <p>{t.revenue}<strong className="mt-1 block" dir="ltr">{value.revenue}</strong></p>
               <p>{t.expenses}<strong className="mt-1 block" dir="ltr">{value.expenses}</strong></p>
               <p>{t.net}<strong className="mt-1 block" dir="ltr">{value.net}</strong></p>
@@ -173,11 +176,12 @@ export default function ReportsPage({ isArabic }: Props) {
           {row.salesBySeller && row.salesBySeller.length > 0 && (
             <div className="mt-2 overflow-x-auto">
               <table className="w-full min-w-[360px] text-start text-xs">
-                <thead className="text-slate-500"><tr><th className="p-2">{t.seller}</th><th className="p-2">{t.sales}</th><th className="p-2">{t.salesCount}</th></tr></thead>
+                <thead className="text-slate-500"><tr><th className="p-2">{t.seller}</th><th className="p-2">{t.sales}</th><th className="p-2">{t.salesCount}</th>{row.salesBySeller.some((s) => s.transferFees !== undefined) && <th className="p-2">{t.transferFeesColumn}</th>}</tr></thead>
                 <tbody>{row.salesBySeller.map((seller, index) => <tr className="border-t border-slate-100" key={seller.sellerId ?? `unassigned-${seller.currency}-${index}`}>
                   <td className="p-2">{seller.sellerName ?? (isArabic ? 'غير محدد' : 'Unassigned')} · {seller.currency}</td>
                   <td className="p-2" dir="ltr">{seller.sales}</td>
                   <td className="p-2" dir="ltr">{seller.salesCount}</td>
+                  {(row.salesBySeller ?? []).some((s) => s.transferFees !== undefined) && <td className="p-2" dir="ltr">{seller.transferFees ?? '0.00'}</td>}
                 </tr>)}</tbody>
               </table>
             </div>

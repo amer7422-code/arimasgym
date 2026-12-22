@@ -43,6 +43,8 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
       MEMBER_BIRTHDAY: isArabic ? 'تهنئة عيد الميلاد' : 'Birthday greeting',
       BOOKING_CONFIRMED: isArabic ? 'تأكيد حجز خدمة' : 'Service booking confirmed',
       BOOKING_REMINDER: isArabic ? 'تذكير بموعد الخدمة غداً' : "Reminder of tomorrow's service booking",
+      SUBSCRIPTION_TRANSFERRED_OUT: isArabic ? 'تحويل الاشتراك: لصاحب الاشتراك' : 'Subscription transfer: to the member who gave it',
+      SUBSCRIPTION_TRANSFERRED_IN: isArabic ? 'تحويل الاشتراك: للعضو المستلم' : 'Subscription transfer: to the member who got it',
     } as Record<string, string>,
     when: {
       MEMBER_CREATED: isArabic ? 'عند تسجيل عضو جديد.' : 'When a new member is registered.',
@@ -54,6 +56,8 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
       MEMBER_BIRTHDAY: isArabic ? 'في يوم ميلاد العضو، إن كان تاريخ ميلاده مسجلاً.' : "On the member's birthday, when it is recorded.",
       BOOKING_CONFIRMED: isArabic ? 'عند تأكيد حجز خدمة لعضو، من الاستقبال أو بعد تأكيد حجز من التطبيق.' : 'When a service booking for a member is confirmed, at reception or after an app booking is confirmed.',
       BOOKING_REMINDER: isArabic ? 'في ساعة الإرسال، لكل عضو له حجز مؤكد في اليوم التالي.' : 'At the sending hour, to each member with a confirmed booking the next day.',
+      SUBSCRIPTION_TRANSFERRED_OUT: isArabic ? 'عند تحويل اشتراك إلى عضو آخر، للعضو الذي حوّل اشتراكه.' : 'When a subscription is transferred, to the member who gave it.',
+      SUBSCRIPTION_TRANSFERRED_IN: isArabic ? 'عند تحويل اشتراك إلى عضو آخر، للعضو الذي استلمه، مع باقته وتواريخه.' : 'When a subscription is transferred, to the member who got it, with its package and dates.',
     } as Record<string, string>,
     sent: isArabic ? 'أُرسلت خلال 30 يوماً' : 'Sent in 30 days',
     waiting: isArabic ? 'تنتظر الإرسال' : 'Waiting',

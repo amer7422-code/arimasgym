@@ -11,6 +11,19 @@ export interface DefaultTemplate {
 }
 
 export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
+  // SUB-TRANSFER-01: for the two transfer automations (to the giver and to the receiver).
+  {
+    key: 'subscription_transfer_out',
+    name: 'تحويل الاشتراك إلى عضو آخر',
+    category: 'GENERAL',
+    body: 'مرحباً {name}، تم تحويل ما تبقى من اشتراكك في {package} إلى عضو آخر حسب طلبك. شكراً لك من {gym_name}.',
+  },
+  {
+    key: 'subscription_transfer_in',
+    name: 'استلام اشتراك محوَّل',
+    category: 'GENERAL',
+    body: 'مرحباً {name}، تم تحويل اشتراك {package} إليك، من {start_date} إلى {end_date}. رقم عضويتك: {barcode}. أهلاً بك في {gym_name} - {branch_name}!',
+  },
   {
     key: 'welcome',
     name: 'رسالة ترحيبية',

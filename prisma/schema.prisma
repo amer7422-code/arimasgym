@@ -315,6 +315,7 @@ model Branch {
   serviceSales                       ServiceSale[]
   serviceBranchPrices                ServiceBranchPrice[]
   serviceUses                        ServiceUse[]
+  subscriptionTransfers              SubscriptionTransfer[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -1202,6 +1203,9 @@ model Member {
   healthProfile   MemberHealthProfile?
   photo           MemberPhoto?
   notifications   MemberNotification[]
+  // SUB-TRANSFER-01: subscriptions this member gave to another member, and received from one.
+  transfersOut    SubscriptionTransfer[] @relation("MemberTransfersOut")
+  transfersIn     SubscriptionTransfer[] @relation("MemberTransfersIn")
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -1441,6 +1445,9 @@ model Subscription {
   serviceBookings ServiceBooking[]
   trainerSessionConsumptions TrainerSessionConsumption[]
   serviceSales    ServiceSale[]
+  // SUB-TRANSFER-01: the transfer that closed this subscription, and the one that created it.
+  transferredOut  SubscriptionTransfer?         @relation("SubscriptionTransferFrom")
+  transferredIn   SubscriptionTransfer?         @relation("SubscriptionTransferTo")
 
   @@index([trainerId])
   @@index([memberId, status, endDate])
@@ -1462,6 +1469,41 @@ model SubscriptionFreeze {
 
   @@index([subscriptionId])
   @@map("subscription_freezes")
+}
+
+// SUB-TRANSFER-01: one subscription moved from one member to another. The giver's subscription is closed (status
+// CANCELLED, its sale stays as it was) and the receiver gets a new one at price 0 with what was left. A transfer fee,
+// when there is one, is charged to the payer's account and counted for the credited seller in the sales report.
+model SubscriptionTransfer {
+  id                 String   @id @default(uuid()) @db.Uuid
+  fromSubscriptionId String   @unique @map("from_subscription_id") @db.Uuid
+  toSubscriptionId   String   @unique @map("to_subscription_id") @db.Uuid
+  fromMemberId       String   @map("from_member_id") @db.Uuid
+  toMemberId         String   @map("to_member_id") @db.Uuid
+  // The branch that sold the subscription; the fee is posted there.
+  branchId           String   @map("branch_id") @db.Uuid
+  remainingDays      Int      @map("remaining_days")
+  fee                Decimal  @default(0) @db.Decimal(12, 2)
+  currency           String   @db.Char(3)
+  feePayerMemberId   String?  @map("fee_payer_member_id") @db.Uuid
+  creditedSellerId   String?  @map("credited_seller_id") @db.Uuid
+  journalEntryId     String?  @map("journal_entry_id") @db.Uuid
+  reason             String?  @db.VarChar(500)
+  overrideReason     String?  @map("override_reason") @db.VarChar(500)
+  overriddenRules    String[] @default([]) @map("overridden_rules") @db.VarChar(40)
+  createdById        String?  @map("created_by_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  fromSubscription Subscription @relation("SubscriptionTransferFrom", fields: [fromSubscriptionId], references: [id], onDelete: Restrict)
+  toSubscription   Subscription @relation("SubscriptionTransferTo", fields: [toSubscriptionId], references: [id], onDelete: Restrict)
+  fromMember       Member       @relation("MemberTransfersOut", fields: [fromMemberId], references: [id], onDelete: Restrict)
+  toMember         Member       @relation("MemberTransfersIn", fields: [toMemberId], references: [id], onDelete: Restrict)
+  branch           Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([fromMemberId])
+  @@index([toMemberId])
+  @@index([branchId, createdAt])
+  @@map("subscription_transfers")
 }
 
 // Membership Policy owns policy identity and immutable draft-version snapshots.
@@ -2522,6 +2564,9 @@ enum WhatsappAutomationTrigger {
   // SRV-03: a booking confirmed, and a reminder the day before.
   BOOKING_CONFIRMED
   BOOKING_REMINDER
+  // SUB-TRANSFER-01: a subscription moved between members: to the member who gave it, and to the one who got it.
+  SUBSCRIPTION_TRANSFERRED_OUT
+  SUBSCRIPTION_TRANSFERRED_IN
 }
 
 // WA-004: automatic messages on events. Off until the owner turns one on with a template; events that happened
@@ -2625,6 +2670,36 @@ model SubscriptionSettings {
   freezeBackdateReasonRequired Boolean  @default(false) @map("freeze_backdate_reason_required")
   // A notification card when a frozen subscription has used up its freeze days.
   freezeExhaustedAlert         Boolean  @default(false) @map("freeze_exhausted_alert")
+  // SUB-TRANSFER-01: the transfers-between-members section. Off until the owner turns it on.
+  transferEnabled              Boolean  @default(false) @map("transfer_enabled")
+  // The receiver may belong to another branch than the giver.
+  transferOtherBranch          Boolean  @default(false) @map("transfer_other_branch")
+  // No transfer when fewer days are left than this; 0 = any.
+  transferMinRemainingDays     Int      @default(0) @map("transfer_min_remaining_days") @db.SmallInt
+  // No transfer while the giver owes money.
+  transferBlockDebt            Boolean  @default(true) @map("transfer_block_debt")
+  // A subscription that came by transfer cannot be transferred again.
+  transferNoRetransfer         Boolean  @default(false) @map("transfer_no_retransfer")
+  // When the receiver has a subscription now, the transferred one starts the day after it ends.
+  transferQueueAfterActive     Boolean  @default(false) @map("transfer_queue_after_active")
+  transferReasonMode           String   @default("OPTIONAL") @map("transfer_reason_mode") @db.VarChar(10)
+  transferReasons              String[] @default([]) @map("transfer_reasons") @db.VarChar(60)
+  // What moves besides the days and entry sessions, which always move.
+  transferMoveTrainerSessions  Boolean  @default(true) @map("transfer_move_trainer_sessions")
+  transferMoveGuestPasses      Boolean  @default(true) @map("transfer_move_guest_passes")
+  transferMoveFreeze           Boolean  @default(true) @map("transfer_move_freeze")
+  transferMoveServices         Boolean  @default(true) @map("transfer_move_services")
+  transferKeepTrainer          Boolean  @default(false) @map("transfer_keep_trainer")
+  // The fee: FIXED amount or PERCENT of the subscription's price, who pays it (RECEIVER or GIVER), whose sales
+  // it counts for (ORIGINAL_SELLER or TRANSFER_STAFF), and whether staff may change it in the transfer form.
+  transferFeeType              String   @default("FIXED") @map("transfer_fee_type") @db.VarChar(10)
+  transferFeeValue             Decimal  @default(0) @map("transfer_fee_value") @db.Decimal(12, 2)
+  transferFeeLocked            Boolean  @default(false) @map("transfer_fee_locked")
+  transferFeePayer             String   @default("RECEIVER") @map("transfer_fee_payer") @db.VarChar(10)
+  transferFeeCredit            String   @default("ORIGINAL_SELLER") @map("transfer_fee_credit") @db.VarChar(16)
+  // The sales report: transfer fees in the sales total, and per seller.
+  transferFeeInSalesTotal      Boolean  @default(false) @map("transfer_fee_in_sales_total")
+  transferFeeBySeller          Boolean  @default(false) @map("transfer_fee_by_seller")
   updatedById             String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

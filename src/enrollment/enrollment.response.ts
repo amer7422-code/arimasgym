@@ -8,6 +8,10 @@ import type { EligibilityIssue } from './eligibility';
 
 // SUB-FREEZE-01: whether the freeze form shows a reason and whether it must be filled.
 export type FreezeReasonMode = 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+// SUB-TRANSFER-01: how the transfer fee is set, who pays it and whose sales it counts for.
+export type TransferFeeType = 'FIXED' | 'PERCENT';
+export type TransferFeePayer = 'RECEIVER' | 'GIVER';
+export type TransferFeeCredit = 'ORIGINAL_SELLER' | 'TRANSFER_STAFF';
 
 export interface SubscriptionSettingsResponse {
   subscriptionOptional: boolean;
@@ -48,6 +52,28 @@ export interface SubscriptionSettingsResponse {
   freezeReasons: string[];
   freezeBackdateReasonRequired: boolean;
   freezeExhaustedAlert: boolean;
+  // SUB-TRANSFER-01: the transfers-between-members section.
+  transferEnabled: boolean;
+  transferOtherBranch: boolean;
+  transferMinRemainingDays: number;
+  transferBlockDebt: boolean;
+  transferNoRetransfer: boolean;
+  transferQueueAfterActive: boolean;
+  transferReasonMode: FreezeReasonMode;
+  transferReasons: string[];
+  transferMoveTrainerSessions: boolean;
+  transferMoveGuestPasses: boolean;
+  transferMoveFreeze: boolean;
+  transferMoveServices: boolean;
+  transferKeepTrainer: boolean;
+  transferFeeType: TransferFeeType;
+  /** An amount for FIXED, a percent of the subscription's price for PERCENT. */
+  transferFeeValue: string;
+  transferFeeLocked: boolean;
+  transferFeePayer: TransferFeePayer;
+  transferFeeCredit: TransferFeeCredit;
+  transferFeeInSalesTotal: boolean;
+  transferFeeBySeller: boolean;
   updatedAt: string;
 }
 

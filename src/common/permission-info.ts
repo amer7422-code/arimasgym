@@ -65,6 +65,8 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'subscription.activation': { group: 'SUBSCRIPTIONS', label: 'تفعيل / تعطيل الاشتراك', description: 'إيقاف الاشتراك مؤقتاً (لا دخول ولا أيام إضافية) ثم إعادة تفعيله، مع كتابة السبب.' },
   'subscription.freeze.backdate': { group: 'SUBSCRIPTIONS', label: 'تجميد الاشتراكات بأثر رجعي', description: 'بدء التجميد من تاريخ سابق ضمن الحد في إعدادات الاشتراكات، بشرط عدم وجود حضور بعد ذلك التاريخ.' },
   'subscription.freeze.override': { group: 'SUBSCRIPTIONS', label: 'تجاوز قواعد التجميد', description: 'تجميد اشتراك رغم قواعد التجميد في إعدادات الاشتراكات (عدد المرات، آخر أيام الاشتراك، الحد الأدنى للرصيد)، مع كتابة السبب. يُسجَّل في سجل التدقيق.' },
+  'subscription.transfer': { group: 'SUBSCRIPTIONS', label: 'تحويل الاشتراك لعضو آخر', description: 'نقل ما بقي من اشتراك عضو إلى عضو آخر حسب قواعد التحويل في إعدادات الاشتراكات، مع رسوم التحويل إن وُجدت. يُسجَّل في سجل العضوين.' },
+  'subscription.transfer.override': { group: 'SUBSCRIPTIONS', label: 'تجاوز قواعد التحويل', description: 'تحويل اشتراك رغم قواعد التحويل في إعدادات الاشتراكات (الفرع، الأيام المتبقية، الدين، منع إعادة التحويل)، مع كتابة السبب. يُسجَّل في سجل التدقيق.' },
   'subscription.expiring.manage': { group: 'SUBSCRIPTIONS', label: 'إدارة الاشتراكات المنتهية', description: 'عرض الاشتراكات القريبة من الانتهاء والمنتهية ومتابعة تجديدها.' },
   'payment.collect': { group: 'FINANCE', label: 'تحصيل المدفوعات', description: 'استلام دفعات الأعضاء وتسجيلها.' },
   'payment.refund': { group: 'FINANCE', label: 'استرداد المدفوعات', description: 'إرجاع مبلغ مدفوع إلى العضو.' },

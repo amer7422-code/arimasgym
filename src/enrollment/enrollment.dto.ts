@@ -164,4 +164,26 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) freezeReasons?: string[];
   @IsOptional() @IsBoolean() freezeBackdateReasonRequired?: boolean;
   @IsOptional() @IsBoolean() freezeExhaustedAlert?: boolean;
+  // SUB-TRANSFER-01: the transfers-between-members section. 0 turns the remaining-days rule off.
+  @IsOptional() @IsBoolean() transferEnabled?: boolean;
+  @IsOptional() @IsBoolean() transferOtherBranch?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) transferMinRemainingDays?: number;
+  @IsOptional() @IsBoolean() transferBlockDebt?: boolean;
+  @IsOptional() @IsBoolean() transferNoRetransfer?: boolean;
+  @IsOptional() @IsBoolean() transferQueueAfterActive?: boolean;
+  @IsOptional() @IsIn(['HIDDEN', 'OPTIONAL', 'REQUIRED']) transferReasonMode?: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) transferReasons?: string[];
+  @IsOptional() @IsBoolean() transferMoveTrainerSessions?: boolean;
+  @IsOptional() @IsBoolean() transferMoveGuestPasses?: boolean;
+  @IsOptional() @IsBoolean() transferMoveFreeze?: boolean;
+  @IsOptional() @IsBoolean() transferMoveServices?: boolean;
+  @IsOptional() @IsBoolean() transferKeepTrainer?: boolean;
+  @IsOptional() @IsIn(['FIXED', 'PERCENT']) transferFeeType?: 'FIXED' | 'PERCENT';
+  // A decimal string like "25000.00"; with PERCENT it must be 100 or less.
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'transferFeeValue must be a decimal string like "25000.00"' }) transferFeeValue?: string;
+  @IsOptional() @IsBoolean() transferFeeLocked?: boolean;
+  @IsOptional() @IsIn(['RECEIVER', 'GIVER']) transferFeePayer?: 'RECEIVER' | 'GIVER';
+  @IsOptional() @IsIn(['ORIGINAL_SELLER', 'TRANSFER_STAFF']) transferFeeCredit?: 'ORIGINAL_SELLER' | 'TRANSFER_STAFF';
+  @IsOptional() @IsBoolean() transferFeeInSalesTotal?: boolean;
+  @IsOptional() @IsBoolean() transferFeeBySeller?: boolean;
 }

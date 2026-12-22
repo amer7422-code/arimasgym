@@ -20193,7 +20193,9 @@
                 "SUBSCRIPTION_EXPIRED",
                 "MEMBER_WIN_BACK",
                 "MEMBER_INACTIVE",
-                "MEMBER_BIRTHDAY"
+                "MEMBER_BIRTHDAY",
+                "SUBSCRIPTION_TRANSFERRED_OUT",
+                "SUBSCRIPTION_TRANSFERRED_IN"
               ]
             }
           }
@@ -37183,6 +37185,203 @@
           }
         ]
       }
+    },
+    "/subscriptions/transfer-rules": {
+      "get": {
+        "operationId": "get_subscriptions_transfer_rules",
+        "summary": "SUB-TRANSFER-01: the transfer rules of the subscription settings, for the transfer form",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.transfer"
+        ],
+        "responses": {
+          "200": {
+            "description": "The transfer rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferRulesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ]
+      }
+    },
+    "/subscriptions/{id}/transfer": {
+      "post": {
+        "operationId": "post_subscriptions_id_transfer",
+        "summary": "SUB-TRANSFER-01: move what is left of a subscription to another member",
+        "description": "Closes the giver's subscription (CANCELLED; its sale and payments stay) and creates one for the receiver at price 0 with the days and entry sessions left, plus trainer sessions, invitations, freeze days and service balances as the subscription settings say. A transfer fee, when there is one, is charged to the payer's account. Refused while transfers are off in the settings.",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.transfer"
+        ],
+        "x-idempotency": "required",
+        "x-branch-scope": "Both members must be in the caller's branch scope; subscription.transfer is checked in the giver's home branch",
+        "x-concurrency-control": "Both members' rows are locked, in id order, before the subscriptions are read and written.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferSubscriptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The transfer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionTransferResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, DTO validation failure, a required transfer reason is missing, the receiver is the giver, or a fee differs from a locked fee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscription or receiving member not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Transfers are off, the subscription is not active or upcoming, the receiver is not active or has a frozen or overlapping subscription, upcoming service bookings hold it, a transfer rule refuses it without an override, or the subscription changed concurrently",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -39254,7 +39453,9 @@
           "trainerId",
           "source",
           "preferredTime",
-          "trainerNote"
+          "trainerNote",
+          "transferredTo",
+          "transferredFrom"
         ],
         "properties": {
           "id": {
@@ -39365,6 +39566,28 @@
           },
           "currency": {
             "type": "string"
+          },
+          "transferredTo": {
+            "description": "SUB-TRANSFER-01: the member this subscription was transferred to",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transferredFrom": {
+            "description": "SUB-TRANSFER-01: the member this subscription was transferred from",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MemberRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -47703,7 +47926,9 @@
               "SUBSCRIPTION_EXPIRED",
               "MEMBER_WIN_BACK",
               "MEMBER_INACTIVE",
-              "MEMBER_BIRTHDAY"
+              "MEMBER_BIRTHDAY",
+              "SUBSCRIPTION_TRANSFERRED_OUT",
+              "SUBSCRIPTION_TRANSFERRED_IN"
             ]
           },
           "kind": {
@@ -47975,7 +48200,27 @@
           "freezeReasonMode",
           "freezeReasons",
           "freezeBackdateReasonRequired",
-          "freezeExhaustedAlert"
+          "freezeExhaustedAlert",
+          "transferEnabled",
+          "transferOtherBranch",
+          "transferMinRemainingDays",
+          "transferBlockDebt",
+          "transferNoRetransfer",
+          "transferQueueAfterActive",
+          "transferReasonMode",
+          "transferReasons",
+          "transferMoveTrainerSessions",
+          "transferMoveGuestPasses",
+          "transferMoveFreeze",
+          "transferMoveServices",
+          "transferKeepTrainer",
+          "transferFeeType",
+          "transferFeeValue",
+          "transferFeeLocked",
+          "transferFeePayer",
+          "transferFeeCredit",
+          "transferFeeInSalesTotal",
+          "transferFeeBySeller"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -48135,6 +48380,102 @@
           "freezeExhaustedAlert": {
             "type": "boolean",
             "description": "Notification card when a frozen subscription used up its freeze days"
+          },
+          "transferEnabled": {
+            "type": "boolean",
+            "description": "SUB-TRANSFER-01: subscriptions may be transferred between members"
+          },
+          "transferOtherBranch": {
+            "type": "boolean",
+            "description": "The receiver may belong to another branch"
+          },
+          "transferMinRemainingDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "No transfer with fewer days left; 0 = off"
+          },
+          "transferBlockDebt": {
+            "type": "boolean",
+            "description": "No transfer while the giver owes money"
+          },
+          "transferNoRetransfer": {
+            "type": "boolean",
+            "description": "A subscription that came by transfer cannot be transferred again"
+          },
+          "transferQueueAfterActive": {
+            "type": "boolean",
+            "description": "The transferred subscription starts after the receiver's current one"
+          },
+          "transferReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "transferReasons": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          "transferMoveTrainerSessions": {
+            "type": "boolean"
+          },
+          "transferMoveGuestPasses": {
+            "type": "boolean"
+          },
+          "transferMoveFreeze": {
+            "type": "boolean"
+          },
+          "transferMoveServices": {
+            "type": "boolean"
+          },
+          "transferKeepTrainer": {
+            "type": "boolean"
+          },
+          "transferFeeType": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "PERCENT"
+            ]
+          },
+          "transferFeeValue": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "An amount for FIXED, a percent (at most 100) for PERCENT"
+          },
+          "transferFeeLocked": {
+            "type": "boolean",
+            "description": "Staff cannot change the fee in the transfer form"
+          },
+          "transferFeePayer": {
+            "type": "string",
+            "enum": [
+              "RECEIVER",
+              "GIVER"
+            ]
+          },
+          "transferFeeCredit": {
+            "type": "string",
+            "enum": [
+              "ORIGINAL_SELLER",
+              "TRANSFER_STAFF"
+            ]
+          },
+          "transferFeeInSalesTotal": {
+            "type": "boolean",
+            "description": "Transfer fees are added to the sales total of the monthly report"
+          },
+          "transferFeeBySeller": {
+            "type": "boolean",
+            "description": "Transfer fees are shown per seller in the monthly report"
           }
         }
       },
@@ -48320,6 +48661,102 @@
           "freezeExhaustedAlert": {
             "type": "boolean",
             "description": "Notification card when a frozen subscription used up its freeze days"
+          },
+          "transferEnabled": {
+            "type": "boolean",
+            "description": "SUB-TRANSFER-01: subscriptions may be transferred between members"
+          },
+          "transferOtherBranch": {
+            "type": "boolean",
+            "description": "The receiver may belong to another branch"
+          },
+          "transferMinRemainingDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365,
+            "description": "No transfer with fewer days left; 0 = off"
+          },
+          "transferBlockDebt": {
+            "type": "boolean",
+            "description": "No transfer while the giver owes money"
+          },
+          "transferNoRetransfer": {
+            "type": "boolean",
+            "description": "A subscription that came by transfer cannot be transferred again"
+          },
+          "transferQueueAfterActive": {
+            "type": "boolean",
+            "description": "The transferred subscription starts after the receiver's current one"
+          },
+          "transferReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "transferReasons": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          "transferMoveTrainerSessions": {
+            "type": "boolean"
+          },
+          "transferMoveGuestPasses": {
+            "type": "boolean"
+          },
+          "transferMoveFreeze": {
+            "type": "boolean"
+          },
+          "transferMoveServices": {
+            "type": "boolean"
+          },
+          "transferKeepTrainer": {
+            "type": "boolean"
+          },
+          "transferFeeType": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "PERCENT"
+            ]
+          },
+          "transferFeeValue": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "An amount for FIXED, a percent (at most 100) for PERCENT"
+          },
+          "transferFeeLocked": {
+            "type": "boolean",
+            "description": "Staff cannot change the fee in the transfer form"
+          },
+          "transferFeePayer": {
+            "type": "string",
+            "enum": [
+              "RECEIVER",
+              "GIVER"
+            ]
+          },
+          "transferFeeCredit": {
+            "type": "string",
+            "enum": [
+              "ORIGINAL_SELLER",
+              "TRANSFER_STAFF"
+            ]
+          },
+          "transferFeeInSalesTotal": {
+            "type": "boolean",
+            "description": "Transfer fees are added to the sales total of the monthly report"
+          },
+          "transferFeeBySeller": {
+            "type": "boolean",
+            "description": "Transfer fees are shown per seller in the monthly report"
           }
         }
       },
@@ -54162,6 +54599,10 @@
           "collectionsNet": {
             "type": "string",
             "description": "Payments minus refunds"
+          },
+          "transferFees": {
+            "type": "string",
+            "description": "SUB-TRANSFER-01: transfer fees already inside sales; only when the settings add them to the sales total"
           }
         }
       },
@@ -54274,6 +54715,10 @@
           "salesCount": {
             "type": "integer",
             "minimum": 0
+          },
+          "transferFees": {
+            "type": "string",
+            "description": "SUB-TRANSFER-01: transfer fees counted for this seller; only when the settings show them per seller"
           }
         }
       },
@@ -54484,6 +54929,204 @@
           },
           "blockLastDays": {
             "type": "integer"
+          }
+        }
+      },
+      "MemberRef": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "memberNo",
+          "fullName"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberNo": {
+            "type": "integer"
+          },
+          "fullName": {
+            "type": "string"
+          }
+        }
+      },
+      "TransferSubscriptionDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "toMemberId"
+        ],
+        "properties": {
+          "toMemberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "fee": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The fee to charge; left out, the settings' default applies. Refused when the settings lock the fee"
+          },
+          "overrideReason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "With subscription.transfer.override, transfer past the branch, remaining-days, debt and no-retransfer rules"
+          }
+        }
+      },
+      "TransferRulesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "otherBranch",
+          "minRemainingDays",
+          "blockDebt",
+          "noRetransfer",
+          "queueAfterActive",
+          "reasonMode",
+          "reasons",
+          "feeType",
+          "feeValue",
+          "feeLocked",
+          "feePayer"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "otherBranch": {
+            "type": "boolean"
+          },
+          "minRemainingDays": {
+            "type": "integer"
+          },
+          "blockDebt": {
+            "type": "boolean"
+          },
+          "noRetransfer": {
+            "type": "boolean"
+          },
+          "queueAfterActive": {
+            "type": "boolean"
+          },
+          "reasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "feeType": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "PERCENT"
+            ]
+          },
+          "feeValue": {
+            "type": "string"
+          },
+          "feeLocked": {
+            "type": "boolean"
+          },
+          "feePayer": {
+            "type": "string",
+            "enum": [
+              "RECEIVER",
+              "GIVER"
+            ]
+          }
+        }
+      },
+      "SubscriptionTransferResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "transferId",
+          "fromSubscriptionId",
+          "toSubscriptionId",
+          "fromMember",
+          "toMember",
+          "startDate",
+          "endDate",
+          "remainingDays",
+          "fee",
+          "currency",
+          "feePayerMemberId",
+          "overriddenRules"
+        ],
+        "properties": {
+          "transferId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromSubscriptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toSubscriptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromMember": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "toMember": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "remainingDays": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "fee": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "feePayerMemberId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "overriddenRules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "otherBranch",
+                "noRetransfer",
+                "debt",
+                "minRemainingDays"
+              ]
+            }
           }
         }
       }

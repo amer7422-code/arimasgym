@@ -19,7 +19,6 @@ import {
 } from 'class-validator';
 import type { Gender, IdentityDocumentType, PaymentMethod } from '@prisma/client';
 import { MONEY_PATTERN } from '../common/money';
-import { MONEY_PATTERN } from '../common/money';
 import { IDENTITY_TYPES } from '../members/members.dto';
 import { CreateFollowUpDto, HealthProfileDto, TIMES_OF_DAY, type TimeOfDay } from '../member-care/member-care.dto';
 import { PERCENT_PATTERN } from '../subscriptions/subscriptions.dto';

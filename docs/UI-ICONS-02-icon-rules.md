@@ -16,7 +16,8 @@ one colour, as before.
 |---|---|---|
 | Section or page icon (sidebar, phone menu, dashboard quick actions, settings rows, page headers) | Flat squircle in the section colour, one smooth gradient, white drawing, no glossy shine or glow | `<AppIcon name="…" variant="badge" />` |
 | Standalone icon (card or panel header, menu tile, empty state) | White squircle with a hairline, drawing in the colour of its job | `<AppIcon name="…" variant="tile" />`, or add the class `app-icon-tile` to an existing tile |
-| Icon inside a button, row, table, alert or text | No tile and no size change; the drawing takes the colour of its job | Use the lucide icon as usual; `appIcon.css` colours it by its name |
+| Secondary icon (small icon button, table cell, list row) | White squircle with a light slate hairline (`border-slate-200` at 90%) and a faint shadow; the drawing in the colour of its job (UI-ICONS-07, owner, 22 Dec) | `<IconFrame name="…" variant="white-surface" role="…" />`, or the `icon-button` class, which takes the white tile on its own |
+| Icon inside text, a wide button with a label, or a place too tight for a tile | No tile and no size change; the drawing takes the colour of its job | Use the lucide icon as usual; `appIcon.css` colours it by its name |
 
 - Pick the drawing for what the item does: a bell for alerts, a triangle for warnings, a bin for deleting, a wallet
   for cash, a calendar for dates.
@@ -44,6 +45,24 @@ one colour, as before.
 
 A drawing not in this table keeps the text colour around it (chevrons, arrows, plus, pencil, search and the like).
 To give a new drawing a job colour, add its lucide name to the matching rule in `appIcon.css`.
+
+## UI-ICONS-07: secondary icons on white (owner, 22 Dec 2026)
+
+The owner asked for every current and future icon to follow the "Gradient Squircle Icon System" (iOS-style filled
+app icon badges): main cards keep the coloured gradient tile, and secondary icons (tables, small buttons, list rows)
+sit on a white squircle with a light hairline, the drawing in the colour of its job.
+
+- `IconFrame` (`frontend/src/shared/ui/IconFrame.tsx`) is the one component for both: `variant="solid-surface"` (the
+  default, gradient tile) or `variant="white-surface"` (white tile). `role` picks the job colour from
+  `SECONDARY_GLYPH_MAP` in `AppIcon.tsx`; left out, the registry colour is used. `count` (or `badgeCount`) shows a
+  near-black counter on a white tile.
+- Every job colour keeps at least 3:1 contrast on white. A club's own colour for a concept applies only when it also
+  reads on white.
+- Drawings come from the registry: the solid reference drawings in `solidGlyphs.tsx` and the lucide drawings, drawn a
+  little bolder. No icon package is added; a solid drawing for another concept is added to `solidGlyphs.tsx`.
+- Settings > brand and identity has a second switch under the colour switch: "مربعات بيضاء للأيقونات الثانوية"
+  (white tiles for secondary icons). It is kept per person on the device, on by default; turned off, secondary icons
+  stay plain drawings in their job colour.
 
 ## Accessibility
 

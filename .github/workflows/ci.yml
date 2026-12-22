@@ -78,6 +78,15 @@ jobs:
         run: for file in admin-v2/assets/*.js; do node --check "$file"; done
       - name: Run dashboard browser tests
         run: npm run test:ui
+      # The page as it stood when a browser test failed (mocked test data only), readable in the log itself.
+      - name: Show failed browser test pages
+        if: failure()
+        run: |
+          for file in test-results/*/error-context.md; do
+            [ -f "$file" ] || continue
+            echo "=== $file"
+            head -c 20000 "$file"
+          done
       # Mocked test data only: traces and screenshots of failed browser tests, kept for a few days.
       - name: Keep failed browser test results
         if: failure()

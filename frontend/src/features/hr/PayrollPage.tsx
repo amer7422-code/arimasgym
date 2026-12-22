@@ -1,8 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { Calculator, Check, ChevronDown, ChevronUp, CircleSlash, LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
-import { Banknote, ShieldCheck, Wallet } from '../../shared/ui/solidGlyphs';
+import { Check, ChevronDown, ChevronUp, CircleSlash, LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
+import { Banknote, ShieldCheck, Wallet, Calculator } from '../../shared/ui/solidGlyphs';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmployeeFileLink } from './EmployeeFileLink';

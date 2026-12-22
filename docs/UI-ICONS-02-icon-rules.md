@@ -68,7 +68,12 @@ sit on a white squircle with a light hairline, the drawing in the colour of its 
   the job colours still apply. A solid drawing for another concept is added the same way. UI-ICONS-10 (owner,
   22 Dec, "استمر") drew 22 more (archive, calendar with clock, add date, camera, add picture, QR code, chart, shield
   alert, grid, message, tags, printer, lock, clock, document, store, phone, key, sparkles, lightning, ID card, play)
-  and gave the warning triangle, bell, checked person and list clipboard their lucide names too.
+  and gave the warning triangle, bell, checked person and list clipboard their lucide names too. UI-ICONS-11
+  (owner, 22 Dec, "استمر") drew 27 more (send, block, restore, library, folder tree, scroll, palette, verified
+  badge, date range, remove person, add staff, dumbbell, upload file, new file, plug, heart pulse, pause, cart, crown,
+  call, calculator, briefcase, settings gear, hourglass, service bell, add, shapes) and gave the star its lucide
+  name. Controls and actions (arrows, refresh, repeat, sliders, undo, log out, layout panels, activity line) stay
+  lucide outlines on purpose.
 - Colour strength (UI-ICONS-10, owner, 22 Dec, "زد حدة اللون قليلاً"): the job colours in the table above carry
   about 15% more colour than before at the same lightness, so their contrast on white is unchanged. The gradient
   tiles start from a less washed light end (80% of the tile colour instead of 68%), and `--icon-vivid` (1.2 in

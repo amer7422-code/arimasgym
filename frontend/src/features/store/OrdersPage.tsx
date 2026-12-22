@@ -1,7 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { type BadgeTone } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Ban, Eye, LoaderCircle, ShoppingCart } from 'lucide-react';
+import { Eye, LoaderCircle } from 'lucide-react';
+import { Ban, ShoppingCart } from '../../shared/ui/solidGlyphs';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { SearchField } from '../../shared/ui/SearchField';
 import { clearLoadError } from '../../shared/liveSync/loadError';

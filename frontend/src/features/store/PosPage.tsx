@@ -1,7 +1,7 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { CirclePause, LoaderCircle, Menu, Minus, Plus, Search, Trash2, X } from 'lucide-react';
-import { CheckCircle2, ReceiptText, UserRound } from '../../shared/ui/solidGlyphs';
+import { LoaderCircle, Menu, Minus, Plus, Search, Trash2, X } from 'lucide-react';
+import { CheckCircle2, ReceiptText, UserRound, CirclePause } from '../../shared/ui/solidGlyphs';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';

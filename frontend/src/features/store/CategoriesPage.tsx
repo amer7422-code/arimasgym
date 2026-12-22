@@ -1,7 +1,7 @@
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { FolderTree, LoaderCircle, Pencil, Plus } from 'lucide-react';
-import { Package, Archive } from '../../shared/ui/solidGlyphs';
+import { LoaderCircle, Pencil, Plus } from 'lucide-react';
+import { Package, Archive, FolderTree } from '../../shared/ui/solidGlyphs';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { SearchField } from '../../shared/ui/SearchField';
 import { ApiError } from '../../api/client';

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./shared/ui/design-tokens.css";
 
 :root {
   font-family: Inter, "Noto Sans Arabic", "Noto Sans", Tahoma, Arial, sans-serif;
@@ -876,3 +877,106 @@ select:focus-visible {
 .notification-panel-phone .notification-chip { min-height: 2.25rem; padding: 0.3rem 0.65rem; font-size: 0.8rem; }
 .notification-panel-phone .notification-action { min-height: 2.5rem; font-size: 0.8rem; }
 .notification-panel-phone .notification-card { padding: 0.7rem; }
+
+/* UI-DS-05: mobile containment, touch targets and low-cost navigation surfaces.
+   Keep intentional wide tables inside their own scroll containers; never let them widen the page. */
+@media (max-width: 767px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    overscroll-behavior-x: none;
+  }
+
+  #root {
+    width: 100%;
+    min-width: 320px;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  main {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  main > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .overflow-x-auto {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  :is(.icon-button, .notification-square-button, .permission-notice-close, .nav-item) {
+    min-height: 44px;
+  }
+
+  .icon-button,
+  .notification-square-button,
+  .permission-notice-close {
+    min-width: 44px;
+  }
+
+  /* Blur is decorative on phones and expensive when a drawer overlays a scrolling page. */
+  .app-sidebar[data-sidebar-theme="glass"] {
+    background: rgba(255, 255, 255, 0.96);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .app-sidebar[data-sidebar-theme="glass"] .nav-item-active {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  [data-accent-mode="liquid"] header.sticky {
+    background: rgba(255, 255, 255, 0.96);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Keep the mobile layout usable at the narrowest supported viewport. */
+@media (max-width: 359px) {
+  .form-control {
+    padding-inline: 0.7rem;
+  }
+
+  .primary-button {
+    gap: 0.4rem;
+    padding-inline: 0.8rem;
+  }
+
+  .permission-notice-layer {
+    padding-inline: 0.5rem;
+  }
+}
+
+/* UI-DS-06: keep keyboard focus visible for every native form control, including multiline fields. */
+textarea:focus-visible {
+  outline: 3px solid var(--ui-focus-ring, #64748b);
+  outline-offset: 2px;
+}
+
+/* Respect operating-system high-contrast palettes instead of forcing decorative brand colours. */
+@media (forced-colors: active) {
+  :where(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+    forced-color-adjust: auto;
+  }
+
+  .app-sidebar .nav-item,
+  .app-sidebar .sidebar-group-toggle {
+    forced-color-adjust: auto;
+  }
+}

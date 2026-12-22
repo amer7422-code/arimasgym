@@ -78,6 +78,9 @@
 | `cash.session` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `checkin.history.read` (branch and member visit history; no recording) | ✓ | ✓ | ✓ | — | — | — |
 | `checkin.history.all_branches` (organization-level; view attendance history across every branch; no recording or editing) | ✓ | — | — | — | — | — |
+| `attendance.analytics.read` (branch analytics; filtered cohorts below five and complementary gender groups suppressed; OWNER-only default) | ✓ | — | — | — | — | — |
+| `attendance.analytics.all_branches` (organization-level branch comparison; OWNER-only default) | ✓ | — | — | — | — | — |
+| `attendance.report.export` (branch export; OWNER-only default) | ✓ | — | — | — | — | — |
 | `checkin.record` | ✓ | ✓ | ✓ | — | — | ✓ |
 | `report.view` | ✓ | ✓ | — | ✓ | — | — |
 | `import.run` | ✓ | ✓ | — | — | — | — |
@@ -229,6 +232,10 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /check-ins` | `checkin.record` |
 | `GET /check-ins` with `branchId` | `checkin.history.read` within the requested branch scope |
 | `GET /check-ins` without `branchId` | `checkin.history.read` and `checkin.history.all_branches`, both held at organization level; returns all branches, including historical records for inactive branches |
+| `GET /members/{id}/attendance-calendar` | `checkin.history.read` |
+| `GET /attendance/analytics/summary`, `/by-gender`, `/trends`, `/period-comparison` | `attendance.analytics.read` (branch) |
+| `GET /attendance/analytics/branches` | `attendance.analytics.all_branches` (ORG; no branch-only grants) |
+| `GET /attendance/analytics/export` | `attendance.analytics.read` + `attendance.report.export` (both required; branch scope) |
 | All `/reports/*` operations | `report.view` |
 | `GET /audit-logs` | `audit.read` |
 | `POST /imports/members` | `import.run` |

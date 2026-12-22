@@ -11,6 +11,14 @@ export interface PlanResponse {
   name: string;
   durationDays: number;
   sessions: number | null;
+  trainerSessions: number | null;
+  trainerSessionDeductionMode: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY';
+  attendanceDays: number[];
+  attendanceDaysEnabled: boolean;
+  attendanceDaysEnforced: boolean;
+  attendanceTimesEnabled: boolean;
+  attendanceTimesEnforced: boolean;
+  accessWindows: unknown;
   price: string;
   currency: string;
   access: BranchAccess;
@@ -45,6 +53,14 @@ export interface SubscriptionResponse {
   access: BranchAccess;
   allowedBranchIds: string[];
   remainingSessions: number | null;
+  remainingTrainerSessions: number | null;
+  trainerSessionDeductionMode: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY';
+  attendanceDays: number[];
+  attendanceDaysEnabled: boolean;
+  attendanceDaysEnforced: boolean;
+  attendanceTimesEnabled: boolean;
+  attendanceTimesEnforced: boolean;
+  accessWindows: unknown;
   frozenDaysUsed: number;
   maxFreezeDays: number;
   // MEM-ADD-001.

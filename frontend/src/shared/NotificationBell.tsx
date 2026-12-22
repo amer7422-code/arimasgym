@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Banknote, Bell, BellRing, CalendarCheck, CalendarClock, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
-  ClipboardList, MessageSquareWarning, Package, PhoneCall, ScrollText, Store, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
+  Banknote, Bell, CalendarCheck, CalendarClock, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
+  ClipboardList, MessageSquareWarning, Package, PhoneCall, ScrollText, Store, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, Search, type LucideIcon,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
+import { APP_ICONS } from './ui/AppIcon';
+import IconFrame from './ui/IconFrame';
 
 // The kinds this screen has words for. NOTIF-HUB-01: the server may send a kind added after this screen was built;
 // the bell then shows a plain card for it instead of breaking, until its words are added here.
@@ -65,15 +67,38 @@ export const NOTIFICATION_REFRESH_MS = 5 * 60_000;
 /** Cards shown in the dropdown before "show all". */
 export const NOTIFICATION_PREVIEW_COUNT = 8;
 
-type Filter = 'all' | NotificationCategory;
+type Filter = 'all' | 'subscriptions' | 'members' | 'finance' | 'hr' | 'messages' | 'services' | 'store';
+type ReadFilter = 'all' | 'unread' | 'read';
+
+const READ_FILTERS: { id: ReadFilter; ar: string; en: string }[] = [
+  { id: 'all', ar: 'الكل', en: 'All' },
+  { id: 'unread', ar: 'غير المقروء', en: 'Unread' },
+  { id: 'read', ar: 'المقروء', en: 'Read' },
+];
 
 const FILTERS: { id: Filter; ar: string; en: string; icon: LucideIcon }[] = [
   { id: 'all', ar: 'الكل', en: 'All', icon: LayoutGrid },
   { id: 'subscriptions', ar: 'الاشتراكات والتجديد', en: 'Subscriptions and renewals', icon: Crown },
-  { id: 'team', ar: 'الفريق والصندوق', en: 'Team and cash', icon: Users },
-  { id: 'messages', ar: 'الرسائل والتنبيهات', en: 'Messages and reminders', icon: MessageSquareText },
+  { id: 'members', ar: 'الأعضاء والمتابعات', en: 'Members and follow-ups', icon: Users },
+  { id: 'finance', ar: 'المالية والصندوق', en: 'Finance and cash', icon: Wallet },
+  { id: 'hr', ar: 'الموظفون والموارد البشرية', en: 'Staff and HR', icon: CalendarDays },
+  { id: 'messages', ar: 'الرسائل والاتصال', en: 'Messages and communication', icon: MessageSquareText },
+  { id: 'services', ar: 'الخدمات والحجوزات', en: 'Services and bookings', icon: CalendarCheck },
   { id: 'store', ar: 'المتجر والمخزون', en: 'Store and stock', icon: Store },
 ];
+
+function matchesNotificationFilter(item: NotificationItem, filter: Filter): boolean {
+  if (filter === 'all') return true;
+  switch (filter) {
+    case 'subscriptions': return item.kind.startsWith('subscriptions.');
+    case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.');
+    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('payroll.');
+    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.');
+    case 'messages': return item.kind.startsWith('whatsapp.');
+    case 'services': return item.kind.startsWith('bookings.');
+    case 'store': return item.kind.startsWith('stock.');
+  }
+}
 
 const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'subscriptions.expiring': Timer,
@@ -154,13 +179,18 @@ function dayDiff(fromDay: string, toDay: string): number {
 
 /** One relative time in the app's language with Latin digits; Arabic past times read "منذ …" as in the owner's examples. */
 function formatRelative(value: number, unit: Intl.RelativeTimeFormatUnit, isArabic: boolean): string {
+  if (!Number.isFinite(value)) return isArabic ? 'وقت غير متاح' : 'Time unavailable';
   const text = new Intl.RelativeTimeFormat(isArabic ? 'ar-u-nu-latn' : 'en', { numeric: 'auto' }).format(value, unit);
   return isArabic ? text.replace(/^قبل /, 'منذ ') : text;
 }
 
 /** "2 hours ago", "in 3 days", "yesterday". */
 export function relativeTime(at: string, now: Date, isArabic: boolean): string {
-  const minutes = Math.round((Date.parse(at) - now.getTime()) / 60_000);
+  const timestamp = Date.parse(at);
+  if (!Number.isFinite(timestamp) || !Number.isFinite(now.getTime())) {
+    return isArabic ? 'وقت غير متاح' : 'Time unavailable';
+  }
+  const minutes = Math.round((timestamp - now.getTime()) / 60_000);
   if (Math.abs(minutes) < 60) return formatRelative(minutes, 'minute', isArabic);
   const hours = Math.round(minutes / 60);
   if (Math.abs(hours) < 24) return formatRelative(hours, 'hour', isArabic);
@@ -329,6 +359,9 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
+  const [readFilter, setReadFilter] = useState<ReadFilter>('all');
+  const [branchFilter, setBranchFilter] = useState('all');
+  const [search, setSearch] = useState('');
   const [data, setData] = useState<NotificationsResponse | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [busy, setBusy] = useState(false);
@@ -455,14 +488,42 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
   const now = new Date();
   const unread = data?.unreadCount ?? 0;
   const items = data?.items ?? [];
-  const shown = filter === 'all' ? items : items.filter((item) => item.category === filter);
+  const sortedItems = items
+    .map((item, sourceIndex) => ({ item, sourceIndex, timestamp: Date.parse(item.at) }))
+    .sort((a, b) => {
+      const aValid = Number.isFinite(a.timestamp);
+      const bValid = Number.isFinite(b.timestamp);
+      if (aValid !== bValid) return aValid ? -1 : 1;
+      if (aValid && bValid && a.timestamp !== b.timestamp) return b.timestamp - a.timestamp;
+      // Invalid/equal timestamps retain the server's source order deterministically.
+      return a.sourceIndex - b.sourceIndex;
+    })
+    .map(({ item }) => item);
+  const branches = [...new Map(items.filter((item) => item.branchId && item.branchName)
+    .map((item) => [item.branchId as string, item.branchName as string])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], isArabic ? 'ar' : 'en'));
+  const query = search.trim().toLocaleLowerCase(isArabic ? 'ar' : 'en');
+  const shown = sortedItems.filter((item) => {
+    if (!matchesNotificationFilter(item, filter)) return false;
+    if (readFilter === 'unread' && item.read) return false;
+    if (readFilter === 'read' && !item.read) return false;
+    if (branchFilter !== 'all' && item.branchId !== branchFilter) return false;
+    if (query) {
+      const copy = notificationCopy(item, isArabic, now);
+      const haystack = [copy.title, copy.body, item.branchName ?? ''].join(' ').toLocaleLowerCase(isArabic ? 'ar' : 'en');
+      if (!haystack.includes(query)) return false;
+    }
+    return true;
+  });
   const visible = expanded ? shown : shown.slice(0, NOTIFICATION_PREVIEW_COUNT);
-  const countOf = (id: Filter) => (id === 'all' ? items.length : items.filter((item) => item.category === id).length);
+  const countOf = (id: Filter) => items.filter((item) => matchesNotificationFilter(item, id)).length;
+  const visibleUnreadKeys = visible.filter((item) => !item.read).map((item) => item.key);
   const badge = unread > 99 ? '99+' : String(unread);
   const label = isArabic
     ? (unread > 0 ? `الإشعارات: ${unread} غير مقروء` : 'الإشعارات')
     : (unread > 0 ? `Notifications: ${unread} unread` : 'Notifications');
-  const BellIcon = unread > 0 ? BellRing : Bell;
+  // UI-ICONS-03: the solid bell from the icon registry; the counter beside it already says whether anything is unread.
+  const BellIcon = APP_ICONS.notifications.icon;
   const More = isArabic ? ChevronLeft : ChevronRight;
 
   // Nothing to show until the server says this reader receives some kind of alert.
@@ -485,7 +546,7 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
         type="button"
       >
         <BellIcon className="h-5 w-5" aria-hidden="true" />
-        {unread > 0 && <span aria-hidden="true" className="notification-badge">{badge}</span>}
+        {unread > 0 && <span aria-hidden="true" className="notification-badge tabular-nums">{badge}</span>}
       </button>
 
       {open && createPortal(
@@ -499,13 +560,23 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
           style={panelStyle(placement, expanded)}
         >
           <div className="notification-head flex items-center gap-3 px-4 py-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center"><Bell className="h-5 w-5" aria-hidden="true" /></span>
+            <IconFrame name="notifications" size="md" />
             <div className="min-w-0 flex-1">
               <p className="text-lg font-extrabold">{isArabic ? 'الإشعارات' : 'Notifications'}</p>
               <p className="text-sm text-slate-500"><span className="notification-unread-count font-extrabold">{unread}</span> {isArabic ? 'غير مقروء' : 'unread'}</p>
             </div>
             <button
-              aria-label={isArabic ? 'تعليم الكل كمقروء' : 'Mark all read'}
+              aria-label={isArabic ? 'تحديث الإشعارات' : 'Refresh notifications'}
+              className="notification-square-button"
+              disabled={status === 'loading' || busy}
+              onClick={() => { setStatus('loading'); void load(); }}
+              title={isArabic ? 'تحديث الإشعارات' : 'Refresh notifications'}
+              type="button"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              aria-label={isArabic ? 'تعليم الكل كمقروء' : 'Mark all read'} 
               className="notification-square-button"
               disabled={busy || unread === 0}
               onClick={() => void mark('/notifications/read-all')}
@@ -516,8 +587,8 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
             </button>
           </div>
 
-          <div aria-label={isArabic ? 'تصنيف الإشعارات' : 'Notification categories'} className="flex flex-wrap gap-2 border-y border-slate-100 bg-white px-4 py-3" role="group">
-            {FILTERS.filter((option) => option.id !== 'store' || filter === 'store' || countOf('store') > 0).map((option) => {
+          <div aria-label={isArabic ? 'تصنيف الإشعارات' : 'Notification categories'}  className="flex flex-wrap gap-2 border-y border-slate-100 bg-white px-4 py-3" role="group">
+            {FILTERS.filter((option) => option.id === 'all' || filter === option.id || countOf(option.id) > 0).map((option) => {
               const Icon = option.icon;
               const active = filter === option.id;
               return (
@@ -530,11 +601,48 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
             })}
           </div>
 
+          <div className="grid gap-2 border-b border-slate-100 bg-white px-4 py-3">
+            <label className="relative block">
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
+                aria-label={isArabic ? 'البحث في الإشعارات' : 'Search notifications'}
+                className="form-control w-full ps-9"
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={isArabic ? 'ابحث في العنوان أو التفاصيل أو الفرع…' : 'Search title, details or branch…'}
+                type="search"
+                value={search}
+              />
+            </label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
+              <div aria-label={isArabic ? 'حالة القراءة' : 'Read status'} className="flex flex-wrap gap-2" role="group">
+                {READ_FILTERS.map((option) => (
+                  <button aria-pressed={readFilter === option.id} className="notification-chip" data-active={readFilter === option.id ? 'true' : 'false'} key={option.id} onClick={() => setReadFilter(option.id)} type="button">
+                    {isArabic ? option.ar : option.en}
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                <span>{isArabic ? 'الفرع' : 'Branch'}</span>
+                <select aria-label={isArabic ? 'تصفية حسب الفرع' : 'Filter by branch'} className="form-control min-w-32" onChange={(event) => setBranchFilter(event.target.value)} value={branchFilter}>
+                  <option value="all">{isArabic ? 'كل الفروع' : 'All branches'}</option>
+                  {branches.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>
+            </div>
+            {visibleUnreadKeys.length > 0 && (
+              <div className="flex justify-end">
+                <button className="text-xs font-bold text-slate-600 underline-offset-4 hover:underline disabled:opacity-50" disabled={busy} onClick={() => void mark('/notifications/read', visibleUnreadKeys)} type="button">
+                  {isArabic ? 'تعليم الظاهر كمقروء' : 'Mark visible as read'}
+                </button>
+              </div>
+            )}
+          </div>
+
           <div className="notification-list min-h-0 flex-1 overflow-y-auto px-3 pb-3">
             <p className="px-2 py-3 text-sm font-bold text-slate-600">{isArabic ? 'يحتاج انتباهك' : 'Needs your attention'}</p>
             {status === 'loading' && !data && <p className="px-3 py-6 text-center text-sm text-slate-500" role="status">{isArabic ? 'جارٍ تحميل الإشعارات…' : 'Loading notifications…'}</p>}
             {status === 'failed' && (
-              <div className="px-3 py-6 text-center text-sm text-slate-600" role="alert">
+              <div className="px-3 py-4 text-center text-sm text-rose-700" role="alert">
                 <p>{isArabic ? 'تعذر تحميل الإشعارات.' : 'Notifications could not be loaded.'}</p>
                 <button className="mt-3 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold hover:bg-slate-50" onClick={() => { setStatus('loading'); void load(); }} type="button">
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
@@ -542,10 +650,13 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
                 </button>
               </div>
             )}
-            {status === 'ready' && shown.length === 0 && (
+            {status === 'ready' && items.length === 0 && (
               <p className="px-3 py-6 text-center text-sm text-slate-500">{isArabic ? 'لا توجد إشعارات هنا الآن.' : 'Nothing here right now.'}</p>
             )}
-            {status !== 'failed' && visible.length > 0 && (
+            {status === 'ready' && items.length > 0 && shown.length === 0 && (
+              <p className="px-3 py-6 text-center text-sm text-slate-500">{isArabic ? 'لا توجد نتائج تطابق عوامل التصفية.' : 'No notifications match these filters.'}</p>
+            )}
+            {data && visible.length > 0 && (
               <ul className="space-y-2">
                 {visible.map((item) => {
                   const Icon = notificationIcon(item);

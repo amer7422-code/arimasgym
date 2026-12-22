@@ -40,6 +40,7 @@ const ProductsPage = lazyScreen(() => import('./features/store/ProductsPage'));
 const CategoriesPage = lazyScreen(() => import('./features/store/CategoriesPage'));
 const PosPage = lazyScreen(() => import('./features/store/PosPage'));
 const OrdersPage = lazyScreen(() => import('./features/store/OrdersPage'));
+const AttendanceAnalyticsPage = lazyScreen(() => import('./features/attendance/AttendanceAnalyticsPage'));
 const WhatsappTemplatesPage = lazyScreen(() => import('./features/whatsapp/WhatsappTemplatesPage'));
 const WhatsappSettingsPage = lazyScreen(() => import('./features/whatsapp/WhatsappSettingsPage'));
 const WhatsappAccountsPage = lazyScreen(() => import('./features/whatsapp/WhatsappAccountsPage'));
@@ -58,14 +59,18 @@ const TrainerWorkspacePage = lazyScreen(() => import('./features/hr/TrainerWorks
 const ServicesPage = lazyScreen(() => import('./features/services/ServicesPage'));
 const BookingsPage = lazyScreen(() => import('./features/services/BookingsPage'));
 import { notifyPermissionDenied } from './shared/permissionEvents';
+import { trackUiEvent } from './shared/analytics/uiAnalytics';
 import { DEFAULT_LAYOUT, fetchServiceSettings, type ServiceSettings } from './features/services/servicesShared';
 import { PermissionNoticeHost } from './shared/PermissionNotice';
+import { ConfirmHost } from './shared/ui/ConfirmDialog';
+import { ToastHost } from './shared/ui/Toast';
 import { readAccentMode, type AccentMode } from './shared/accentPreference';
 import { fetchBranding, readBrandingCache, saveBranding, writeBrandingCache, type ClubBranding } from './shared/clubBranding';
 import { ApiError } from './api/client';
 import StaffMenu from './shared/StaffMenu';
 import NotificationBell from './shared/NotificationBell';
 import { lazyScreen, prepareScreens } from './shared/liveSync/lazyScreen';
+import { startLayoutMotion } from './shared/liveSync/layoutMotion';
 import { activateLiveSyncFor, useLiveSync } from './shared/liveSync/liveSyncPreference';
 import { OfflineBanner, SyncIndicator } from './shared/liveSync/LiveSyncStatus';
 import { syncOfflineShell } from './shared/liveSync/offlineShell';
@@ -83,7 +88,7 @@ import {
 import { useColorIcons } from './shared/iconStylePreference';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 // UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
@@ -105,6 +110,7 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   invoices: '#/finance/invoices',
   audit: '#/system/audit',
   reports: '#/reports',
+  attendanceAnalytics: '#/attendance/analytics',
   import: '#/club/import',
   administration: '#/system/administration',
   staffUsers: '#/system/users',
@@ -434,6 +440,11 @@ function DashboardShell() {
   const sidebarExpanded = sidebarPinned || sidebarHovered || sidebarKeyboardFocused || sidebarTouchOpen;
   const sidebarCollapsed = !sidebarExpanded;
   const [activeSection, setActiveSection] = useState<DashboardSection>(() => dashboardSectionFromHash(window.location.hash));
+
+  useEffect(() => {
+    if (!auth.user?.id) return;
+    trackUiEvent('screen_viewed', { screen: activeSection });
+  }, [activeSection, auth.user?.id]);
   // Counts navigation clicks, so a page can return to its list when its own menu item is clicked again.
   const [navigationRequest, setNavigationRequest] = useState(0);
   const [currentHash, setCurrentHash] = useState(() => window.location.hash || DASHBOARD_SECTION_HASHES.home);
@@ -457,6 +468,7 @@ function DashboardShell() {
   const canOpenInvoices = auth.hasPermission('invoice.read');
   const canOpenAudit = auth.hasPermission('audit.read');
   const canOpenReports = auth.hasPermission('report.view');
+  const canOpenAttendanceAnalytics = auth.hasPermission('attendance.analytics.read');
   const canOpenImport = auth.hasPermission('import.run');
   // Settings open with settings.view (owner decision 2026-12-16); the parts inside check their own permissions.
   const canOpenAdministration = auth.hasPermission('settings.view');
@@ -492,6 +504,8 @@ function DashboardShell() {
   useEffect(() => activateLiveSyncFor(signedInUserId), [signedInUserId]);
   const liveSync = useLiveSync();
   useEffect(() => startConnectionWatch(), []);
+  // UI-MOTION-02: sliding choice highlights and the settle after a reconnect, for the whole app.
+  useEffect(() => startLayoutMotion(), []);
   useEffect(() => (signedInUserId && liveSync.prepareScreens ? prepareScreens() : undefined), [signedInUserId, liveSync.prepareScreens]);
   // Owner's decision: the app's code only is kept on the device (no personal data), behind the same switch.
   useEffect(() => { if (signedInUserId) syncOfflineShell(liveSync.prepareScreens); }, [signedInUserId, liveSync.prepareScreens]);
@@ -531,6 +545,7 @@ function DashboardShell() {
   const showingInvoices = activeSection === 'invoices' && canOpenInvoices;
   const showingAudit = activeSection === 'audit' && canOpenAudit;
   const showingReports = activeSection === 'reports' && canOpenReports;
+  const showingAttendanceAnalytics = activeSection === 'attendanceAnalytics' && canOpenAttendanceAnalytics;
   const showingImport = activeSection === 'import' && canOpenImport;
   const showingAdministration = activeSection === 'administration' && canOpenAdministration;
   const showingStaffUsers = activeSection === 'staffUsers' && canOpenUsers;
@@ -618,6 +633,7 @@ function DashboardShell() {
       label: isArabic ? 'التقارير والتحليلات' : 'Reports & analytics',
       items: [
         { id: 'reports', label: isArabic ? 'التقارير' : 'Reports', icon: 'reports', allowed: canOpenReports },
+        { id: 'attendanceAnalytics', label: isArabic ? 'تحليلات الحضور' : 'Attendance analytics', icon: 'reports', allowed: canOpenAttendanceAnalytics },
       ],
     },
     {
@@ -730,6 +746,7 @@ function DashboardShell() {
         invoices: canOpenInvoices,
         audit: canOpenAudit,
         reports: canOpenReports,
+        attendanceAnalytics: canOpenAttendanceAnalytics,
         import: canOpenImport,
         administration: canOpenAdministration,
         staffUsers: canOpenUsers,
@@ -779,7 +796,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
 
   // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
   // when their role may open it. A link to any other screen is left alone.
@@ -855,6 +872,7 @@ function DashboardShell() {
   }
 
   function navigate(section: DashboardSection) {
+    trackUiEvent('navigation_selected', { screen: section });
     const groupForSection: Partial<Record<DashboardSection, DashboardGroupId>> = {
       members: 'club',
       memberCreate: 'club',
@@ -907,6 +925,8 @@ function DashboardShell() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
       <PermissionNoticeHost isArabic={isArabic} />
+      <ConfirmHost isArabic={isArabic} />
+      <ToastHost isArabic={isArabic} />
       {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className={`fixed inset-0 z-30 lg:hidden ${sidebarTheme === 'glass' ? 'bg-slate-900/15' : 'bg-slate-950/40'}`} onClick={() => setMobileNavigationOpen(false)} type="button" />}
       <aside
         className={`app-sidebar fixed inset-y-0 z-40 flex w-72 max-w-[85vw] flex-col p-5 transition-[width,transform] duration-300 ease-in-out lg:max-w-none lg:translate-x-0 ${sidebarSide === 'end' ? 'end-0 border-s' : 'start-0 border-e'} ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : sidebarSide === 'end' ? 'max-lg:ltr:translate-x-full max-lg:rtl:-translate-x-full' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}
@@ -1064,6 +1084,8 @@ function DashboardShell() {
             <AuditPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingReports ? (
             <ReportsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingAttendanceAnalytics ? (
+            <Suspense fallback={<PageSkeleton />}><AttendanceAnalyticsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
           ) : showingImport ? (
             <ImportPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingProducts ? (

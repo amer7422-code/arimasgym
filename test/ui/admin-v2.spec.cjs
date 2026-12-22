@@ -137,6 +137,9 @@ async function openAppearanceSettings(page) {
 
 // Opens one settings item (for example the staff list) from the settings menus.
 async function openSettingsItem(page, group, item) {
+  // The click that opened settings leaves the pointer on the sidebar, which then stays hover-expanded over
+  // the start of the content, where the settings menus are. Move the pointer to the content, as a user would.
+  await page.mouse.move(640, 400);
   await page.getByRole('navigation', { name: 'مجموعات الإعدادات' }).getByRole('button', { name: group, exact: true }).click();
   await page.getByRole('navigation', { name: 'عناصر الإعدادات' }).getByRole('button', { name: item, exact: true }).click();
 }
@@ -1618,8 +1621,8 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   await expect(page.getByText('INV-1 · 500.00 SDG')).toBeVisible();
   await expect(page.getByText('تم تخصيص الدفعة.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payments/payment-1/allocations').headers['idempotency-key']).toBeTruthy();
-  page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'فك التخصيص' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect(page.getByRole('button', { name: 'فك التخصيص' })).toHaveCount(0);
   await expect(page.getByText('تم فك التخصيص.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payment-allocations/allocation-1/reverse').headers['idempotency-key']).toBeTruthy();
@@ -1739,6 +1742,9 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
     const request = route.request();
     const url = new URL(request.url());
     queries.push({ path: url.pathname, query: url.searchParams.toString(), method: request.method() });
+    if (url.pathname === '/reports/monthly') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ month: '2026-12', branches: [], totalByCurrency: {} }) });
+    }
     if (url.pathname === '/reports/summary') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
         from: url.searchParams.get('from'), to: url.searchParams.get('to'), total: null,
@@ -1989,6 +1995,7 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByText('تم تحديث الباقة.')).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'إضافة باقة' }).click();
+  await page.mouse.move(640, 400);
   await expect(page).toHaveURL(/#\/plans\/new$/);
   await expect(page.getByRole('heading', { name: 'إنشاء باقة' })).toBeVisible();
   await page.getByLabel('اسم الباقة').fill('باقة تجريبية');
@@ -2019,14 +2026,16 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByRole('heading', { name: 'الإشعارات والتنبيهات لهذا الموظف' })).toBeVisible();
   await expect(page.getByLabel('استقبال الاشتراكات والتجديد')).toHaveValue('ROLE');
   const staffCard = page.locator('article').filter({ hasText: 'موظف محدث' });
-  page.on('dialog', (dialog) => dialog.accept());
   await staffCard.getByLabel('دور الموظف').first().selectOption('RECEPTIONIST');
   await staffCard.getByRole('button', { name: 'حفظ' }).last().click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/staff/staff-1/assignments')).toBe(true);
   await page.getByLabel('كلمة مرور مؤقتة (12 حرفاً على الأقل)').fill('TemporaryPass123');
   await page.getByRole('button', { name: 'إعادة تعيين كلمة المرور' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/password')).toBe(true);
   await page.getByRole('button', { name: 'تعطيل' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'تأكيد' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/disable')).toBe(true);
   const createStaffForm = page.locator('form').filter({ has: page.locator('input[name="password"]') }).last();
   await createStaffForm.locator('input[name="fullName"]').fill('موظف جديد');
@@ -2139,6 +2148,9 @@ test('late reports response from the previous branch cannot overwrite active bra
         from: '2026-12-01', to: '2026-12-08', total: null,
         branches: [{ branch: { id: branchId, code: branchId === 'branch-1' ? 'KRT1' : 'OMD1', name: branchId === 'branch-1' ? 'الخرطوم' : 'أم درمان', currency }, revenueByCurrency: { [currency]: value }, collectionsByCurrency: { [currency]: { net: value } }, checkInsAllowed: 1, checkInsDenied: 0, newMembers: 0, newSubscriptions: 0 }],
       }) });
+    }
+    if (url.pathname === '/reports/monthly') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ month: '2026-12', branches: [], totalByCurrency: {} }) });
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
   });
@@ -2370,7 +2382,11 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
 
   const sidebar = page.locator('aside');
   await expect(sidebar).not.toBeInViewport();
-  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  const rtlMenuTrigger = page.getByRole('button', { name: 'فتح القائمة' });
+  const rtlMenuBox = await rtlMenuTrigger.boundingBox();
+  expect(rtlMenuBox.width).toBeGreaterThanOrEqual(44);
+  expect(rtlMenuBox.height).toBeGreaterThanOrEqual(44);
+  await rtlMenuTrigger.click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
   await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
@@ -2390,6 +2406,8 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
   const ltrMenuTrigger = page.getByRole('button', { name: 'Open navigation' });
   await expect(ltrMenuTrigger.locator('svg.lucide-menu')).toBeVisible();
   const ltrMenuBox = await ltrMenuTrigger.boundingBox();
+  expect(ltrMenuBox.width).toBeGreaterThanOrEqual(44);
+  expect(ltrMenuBox.height).toBeGreaterThanOrEqual(44);
   expect(ltrMenuBox.x).toBeLessThan(40);
   await ltrMenuTrigger.click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
@@ -2941,7 +2959,7 @@ test('subscription register table stays inside the viewport on phone and tablet 
     .getByRole('button', { name: 'سجل الاشتراكات' }).click();
   await expect(page.getByTestId('subscription-register-row-subscription-responsive')).toBeVisible();
 
-  for (const width of [320, 390, 768]) {
+  for (const width of [320, 375, 390, 430, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.locator('table').evaluate((table) => {
       const scroller = table.parentElement;
@@ -3133,7 +3151,7 @@ test('plans workspace remains responsive and switches Arabic RTL and English LTR
     .getByRole('button', { name: 'قائمة الباقات' }).click();
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
-  for (const width of [320, 390, 768]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.evaluate(() => ({
       documentWidth: globalThis.document.documentElement.scrollWidth,
@@ -3346,6 +3364,8 @@ test('liquid glass section icons come from one registry and can be turned to one
   expect(await box(generalTile)).toEqual(settingsTileSizeBefore);
   // The icons stay decorative: the button names them, the drawing is hidden from screen readers.
   await expect(membersTile).toHaveAttribute('aria-hidden', 'true');
+  // UI-ICONS-03: outline drawings on a tile are drawn bolder, to sit with the solid reference drawings.
+  await expect.poll(() => style(membersTile.locator('svg'), 'strokeWidth')).toBe('2.4px');
 
   // The person's switch turns every section icon back to one colour, while the glass stays.
   const colourSwitch = page.getByRole('switch', { name: /أيقونات الأقسام الملوّنة/ });
@@ -3684,15 +3704,19 @@ test('the notification centre lists alert cards by category, opens their screens
   await expect(panel.getByText('منذ ساعتين')).toBeVisible();
 
   // Categories filter the cards and show their counts.
-  await panel.getByRole('button', { name: /الفريق والصندوق/ }).click();
+  await panel.getByRole('button', { name: /المالية والصندوق/ }).click();
   await expect(panel.locator('.notification-card')).toHaveCount(1);
   await expect(panel.getByText('صندوق لم يُغلق')).toBeVisible();
   await panel.getByRole('button', { name: 'تعليم كمقروء: صندوق لم يُغلق' }).click();
   await expect(page.getByRole('button', { name: 'الإشعارات: 2 غير مقروء' })).toBeVisible();
 
   // A card's button opens its screen and marks it read.
-  await panel.getByRole('button', { name: /^الكل/ }).click();
-  await panel.getByRole('button', { name: 'قائمة التجديد' }).click();
+  // Reset both independent filters: changing read status must not leave the finance category active.
+  await panel.locator('[role="group"][aria-label="تصنيف الإشعارات"] button').first().click();
+  await panel.getByRole('group', { name: 'حالة القراءة' }).getByRole('button', { name: 'الكل', exact: true }).click();
+  const renewalCard = panel.locator('.notification-card[data-kind="subscriptions.expiring"]');
+  await expect(renewalCard).toBeVisible();
+  await renewalCard.getByRole('button', { name: 'قائمة التجديد', exact: true }).click();
   await expect(page).toHaveURL(/#\/club\/expiring$/);
   await expect(panel).toHaveCount(0);
   expect(notifications.reads).toEqual([

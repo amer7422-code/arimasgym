@@ -73,6 +73,12 @@ enum BranchAccess {
   ALL_BRANCHES
 }
 
+enum TrainerSessionDeductionMode {
+  ON_EACH_CHECK_IN
+  ON_TRAINING_COMPLETION
+  ONCE_PER_DAY
+}
+
 enum SubscriptionStatus {
   ACTIVE
   FROZEN
@@ -161,6 +167,12 @@ enum LeadStatus {
   LOST
 }
 
+enum FinancialPeriodStatus {
+  OPEN
+  REVIEW
+  CLOSED
+}
+
 enum AccountType {
   ASSET
   LIABILITY
@@ -174,6 +186,11 @@ enum OutboxStatus {
   PROCESSING
   DELIVERED
   DEAD_LETTER
+}
+
+enum ConsumerInboxOutcome {
+  PROCESSED
+  SKIPPED
 }
 
 enum MembershipPolicyKind {
@@ -217,6 +234,31 @@ enum EmployeeContractVersionStatus {
 
 // ---------- Organisation ----------
 
+model FinancialPeriod {
+  id             String                @id @default(uuid()) @db.Uuid
+  branchId       String                @map("branch_id") @db.Uuid
+  name           String                @db.VarChar(120)
+  startsOn       DateTime              @map("starts_on") @db.Date
+  endsOn         DateTime              @map("ends_on") @db.Date
+  status         FinancialPeriodStatus @default(OPEN)
+  closedAt       DateTime?             @map("closed_at") @db.Timestamptz(6)
+  closedById     String?               @map("closed_by_id") @db.Uuid
+  closeReason    String?               @map("close_reason") @db.VarChar(500)
+  reopenedAt     DateTime?             @map("reopened_at") @db.Timestamptz(6)
+  reopenedById   String?               @map("reopened_by_id") @db.Uuid
+  reopenReason   String?               @map("reopen_reason") @db.VarChar(500)
+  createdById    String?               @map("created_by_id") @db.Uuid
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, startsOn], map: "financial_periods_branch_start_key")
+  @@index([branchId, status, startsOn], map: "financial_periods_branch_status_starts_idx")
+  @@map("financial_periods")
+}
+
+
 model Branch {
   id        String   @id @default(uuid()) @db.Uuid
   code      String   @unique
@@ -235,6 +277,7 @@ model Branch {
   plans                              Plan[]
   planBranches                       PlanBranch[]
   subscriptions                      Subscription[]
+  trainerSessionConsumptions         TrainerSessionConsumption[]
   payments                           Payment[]
   accessDecisions                    AccessDecision[]
   leads                              Lead[]
@@ -274,6 +317,7 @@ model Branch {
   serviceUses                        ServiceUse[]
 
   @@map("branches")
+  financialPeriods                   FinancialPeriod[]
 }
 
 // F-52 weekly opening hours, in branch-local minutes of the day. A branch with no rows is open at all times.
@@ -772,6 +816,17 @@ model StaffScreenSettings {
   @@map("staff_screen_settings")
 }
 
+// UI-KIT-02: which fields, buttons and table columns each screen shows, and which fields must be filled. One row
+// per screen; the code holds each screen's items and defaults, so a missing row or key is today's screen.
+model ScreenLayout {
+  screenKey   String   @id @map("screen_key") @db.VarChar(64)
+  layout      Json     @default("{}")
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("screen_layouts")
+}
+
 // One month of one paying branch, in that branch's currency.
 model PayrollPeriod {
   id             String              @id @default(uuid()) @db.Uuid
@@ -1146,10 +1201,31 @@ model Member {
   followUps       MemberFollowUp[]
   healthProfile   MemberHealthProfile?
   photo           MemberPhoto?
+  notifications   MemberNotification[]
 
   @@index([homeBranchId])
   @@index([fullName])
   @@map("members")
+}
+
+// Durable Member-owned in-app notices. sourceEventId is scalar by design so outbox retention
+// cannot own or cascade-delete the member's notification history.
+model MemberNotification {
+  id            String   @id @default(uuid()) @db.Uuid
+  memberId      String   @map("member_id") @db.Uuid
+  sourceEventId String   @map("source_event_id") @db.Uuid
+  category      String   @db.VarChar(32)
+  contentKey    String   @map("content_key") @db.VarChar(120)
+  branchId      String?  @map("branch_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt        DateTime? @map("read_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([memberId, sourceEventId, category], map: "member_notifications_member_event_category_key")
+  @@index([memberId, createdAt, id], map: "member_notifications_member_created_idx")
+  @@index([memberId, readAt, createdAt], map: "member_notifications_member_read_idx")
+  @@map("member_notifications")
 }
 
 model Lead {
@@ -1215,7 +1291,14 @@ model Plan {
   typeId                String?                @map("type_id") @db.Uuid
   name                  String
   durationDays          Int                    @map("duration_days")
-  sessions              Int? // null = unlimited visits within the duration
+  sessions              Int? // null = unlimited check-ins within the duration
+  trainerSessions       Int?                       @map("trainer_sessions")
+  trainerSessionDeductionMode TrainerSessionDeductionMode @default(ON_TRAINING_COMPLETION) @map("trainer_session_deduction_mode")
+  attendanceDays        Int[]                      @default([]) @map("attendance_days") @db.SmallInt
+  attendanceDaysEnabled Boolean                    @default(false) @map("attendance_days_enabled")
+  attendanceDaysEnforced Boolean                   @default(false) @map("attendance_days_enforced")
+  attendanceTimesEnabled Boolean                  @default(false) @map("attendance_times_enabled")
+  attendanceTimesEnforced Boolean                 @default(false) @map("attendance_times_enforced")
   price                 Decimal                @db.Decimal(12, 2)
   currency              String                 @default("SDG") @db.Char(3)
   access                BranchAccess           @default(HOME_BRANCH)
@@ -1316,6 +1399,13 @@ model Subscription {
   access               BranchAccess
   allowedBranchIds     String[]               @map("allowed_branch_ids") @db.Uuid
   remainingSessions    Int?                   @map("remaining_sessions")
+  remainingTrainerSessions Int?                @map("remaining_trainer_sessions")
+  trainerSessionDeductionMode TrainerSessionDeductionMode @default(ON_TRAINING_COMPLETION) @map("trainer_session_deduction_mode")
+  attendanceDays        Int[]                  @default([]) @map("attendance_days") @db.SmallInt
+  attendanceDaysEnabled Boolean                @default(false) @map("attendance_days_enabled")
+  attendanceDaysEnforced Boolean               @default(false) @map("attendance_days_enforced")
+  attendanceTimesEnabled Boolean               @default(false) @map("attendance_times_enabled")
+  attendanceTimesEnforced Boolean              @default(false) @map("attendance_times_enforced")
   frozenDaysUsed       Int                    @default(0) @map("frozen_days_used")
   maxFreezeDays        Int                    @map("max_freeze_days")
   accessWindows        Json?                  @map("access_windows") @db.JsonB
@@ -1349,6 +1439,7 @@ model Subscription {
   serviceBalances SubscriptionServiceBalance[]
   serviceUses     ServiceUse[]
   serviceBookings ServiceBooking[]
+  trainerSessionConsumptions TrainerSessionConsumption[]
   serviceSales    ServiceSale[]
 
   @@index([trainerId])
@@ -1458,13 +1549,21 @@ model MembershipPolicyCapabilitySettingVersion {
 
 // Fixed chart of accounts, seeded by migration.
 model LedgerAccount {
-  code String      @id
-  name String
-  type AccountType
+  code       String      @id
+  name       String
+  type       AccountType
+  parentCode String?     @map("parent_code")
+  isPosting  Boolean     @default(true) @map("is_posting")
+  isActive   Boolean     @default(true) @map("is_active")
+  sortOrder  Int         @default(0) @map("sort_order")
 
-  lines        JournalLine[]
+  parent      LedgerAccount?  @relation("LedgerAccountHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
+  children    LedgerAccount[] @relation("LedgerAccountHierarchy")
+  lines       JournalLine[]
   invoiceLines InvoiceLine[]
 
+  @@index([parentCode, sortOrder])
+  @@index([type, isActive])
   @@map("ledger_accounts")
 }
 
@@ -1711,11 +1810,30 @@ model AccessDecision {
   member       Member?       @relation(fields: [memberId], references: [id], onDelete: Restrict)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   lead         Lead?         @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  trainerSessionConsumption TrainerSessionConsumption?
 
   @@index([branchId, decidedAt])
   @@index([memberId, decidedAt])
   @@index([leadId])
   @@map("access_decisions")
+}
+
+// Separate audit of personal-training session deductions. Check-in history remains AccessDecision.
+model TrainerSessionConsumption {
+  id               String   @id @default(uuid()) @db.Uuid
+  subscriptionId   String   @map("subscription_id") @db.Uuid
+  branchId         String   @map("branch_id") @db.Uuid
+  accessDecisionId String?  @unique @map("access_decision_id") @db.Uuid
+  idempotencyKey   String   @unique @map("idempotency_key") @db.VarChar(200)
+  sourceType       String   @map("source_type") @db.VarChar(32)
+  sourceReference  String?  @map("source_reference") @db.VarChar(128)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  subscription   Subscription   @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  branch         Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  accessDecision AccessDecision? @relation(fields: [accessDecisionId], references: [id], onDelete: Restrict)
+  @@index([subscriptionId, createdAt])
+  @@index([branchId, createdAt])
+  @@map("trainer_session_consumptions")
 }
 
 // QR nonces already used, so a scanned code cannot be replayed.
@@ -1777,6 +1895,7 @@ model OutboxEvent {
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   inboxEntries ConsumerInbox[]
+  consumerDeliveries OutboxConsumerDelivery[]
 
   @@unique([aggregateType, aggregateId, aggregateVersion], map: "outbox_events_aggregate_version_key")
   @@index([status, availableAt, createdAt], map: "outbox_events_dispatch_idx")
@@ -1784,11 +1903,39 @@ model OutboxEvent {
   @@map("outbox_events")
 }
 
+model FeatureActivation {
+  key         String   @id @db.VarChar(120)
+  activatedAt DateTime @default(now()) @map("activated_at") @db.Timestamptz(6)
+
+  @@map("feature_activations")
+}
+
+model OutboxConsumerDelivery {
+  consumerName   String   @map("consumer_name") @db.VarChar(120)
+  eventId        String   @map("event_id") @db.Uuid
+  status         String   @default("PENDING") @db.VarChar(20)
+  attempts       Int      @default(0)
+  availableAt    DateTime @default(now()) @map("available_at") @db.Timestamptz(6)
+  lockedAt       DateTime? @map("locked_at") @db.Timestamptz(6)
+  leaseExpiresAt DateTime? @map("lease_expires_at") @db.Timestamptz(6)
+  lockedBy       String?  @map("locked_by") @db.VarChar(120)
+  deliveredAt    DateTime? @map("delivered_at") @db.Timestamptz(6)
+  lastError      String?  @map("last_error") @db.VarChar(1000)
+
+  event OutboxEvent @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "outbox_consumer_deliveries_event_fkey")
+
+  @@id([consumerName, eventId], map: "outbox_consumer_deliveries_pkey")
+  @@index([consumerName, status, availableAt], map: "outbox_consumer_deliveries_claim_idx")
+  @@index([eventId], map: "outbox_consumer_deliveries_event_idx")
+  @@map("outbox_consumer_deliveries")
+}
+
 model ConsumerInbox {
-  id           String   @id @default(uuid()) @db.Uuid
-  consumerName String   @map("consumer_name") @db.VarChar(120)
-  eventId      String   @map("event_id") @db.Uuid
-  processedAt  DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
+  id           String               @id @default(uuid()) @db.Uuid
+  consumerName String               @map("consumer_name") @db.VarChar(120)
+  eventId      String               @map("event_id") @db.Uuid
+  outcome      ConsumerInboxOutcome @default(PROCESSED)
+  processedAt  DateTime             @default(now()) @map("processed_at") @db.Timestamptz(6)
 
   event OutboxEvent @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "consumer_inbox_event_fkey")
 

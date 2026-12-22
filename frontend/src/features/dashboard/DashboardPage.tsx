@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { Activity, AlertCircle, ArrowLeft, ChevronDown, ChevronUp, GripVertical, LoaderCircle, type LucideIcon } from 'lucide-react';
+import { Activity, AlertCircle, ChevronDown, ChevronUp, GripVertical, LoaderCircle, type LucideIcon } from 'lucide-react';
 import { APP_ICONS } from '../../shared/ui/AppIcon';
 import { apiRequest } from '../../api/client';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
@@ -12,9 +12,11 @@ import { NoPermission } from '../../shared/PermissionNotice';
 import { BlurFade } from '../../shared/magic-ui/BlurFade';
 import { BorderBeam } from '../../shared/magic-ui/BorderBeam';
 import { NumberTicker } from '../../shared/magic-ui/NumberTicker';
+import { AnimatedValue } from '../../shared/liveSync/AnimatedValue';
 import { isEffectActive, useVisualEffects, type VisualEffectId } from '../../shared/visualEffectsPreference';
 import ServicesDashboardCard from '../services/ServicesDashboardCard';
 import DashboardGlobalSearch from './DashboardGlobalSearch';
+import DashboardActionCard from './DashboardActionCard';
 
 type SummaryBranch = {
   branch: { id: string; code: string; name: string; currency: string };
@@ -331,8 +333,8 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
             </div>}
             {branchRows.map((row) => <article className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5" key={row.branch.id}>
               <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-extrabold">{row.branch.name} · {row.branch.code}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{row.branch.currency}</span></div>
-              {!totals && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[[t.allowed, row.checkInsAllowed], [t.denied, row.checkInsDenied], [t.members, row.newMembers], [t.subscriptions, row.newSubscriptions]].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-black tabular-nums">{value}</p></div>)}
+              {!totals && <div className="cascade-list grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[[t.allowed, row.checkInsAllowed], [t.denied, row.checkInsDenied], [t.members, row.newMembers], [t.subscriptions, row.newSubscriptions]].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-black tabular-nums"><AnimatedValue value={value ?? ''} /></p></div>)}
               </div>}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div><p className="text-xs font-semibold text-slate-500">{t.revenue}</p>{Object.entries(row.revenueByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{amount} {currency}</p>)}</div>
@@ -352,7 +354,18 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
           {visibleActions.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {visibleActions.map((action, index) => {
               const Icon = action.icon;
-              return <BlurFade active={effectOn('blurFade')} className="h-full" delay={index * 0.04} key={action.id}><button data-section={action.id} className="group flex h-full min-h-28 w-full items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-start transition hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" onClick={() => onNavigate(action.id)} type="button"><span className="dashboard-action-icon grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Icon className="h-6 w-6" aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block font-bold text-slate-900">{action.label}</span><span className="mt-1 block text-sm leading-6 text-slate-500">{action.description}</span></span><ArrowLeft className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:-translate-x-1 rtl:rotate-0 ltr:rotate-180" aria-hidden="true" /></button></BlurFade>;
+              return (
+                <BlurFade active={effectOn('blurFade')} className="h-full" delay={index * 0.04} key={action.id}>
+                  <DashboardActionCard
+                    description={action.description}
+                    icon={<Icon aria-hidden="true" className="h-6 w-6" />}
+                    onClick={() => onNavigate(action.id)}
+                    section={action.id}
+                    showArrow={false}
+                    title={action.label}
+                  />
+                </BlurFade>
+              );
             })}
           </div> : <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{isArabic ? 'لا توجد إجراءات متاحة لحسابك.' : 'No actions are available for your account.'}</p>}
         </section>

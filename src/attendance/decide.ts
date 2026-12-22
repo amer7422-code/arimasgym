@@ -4,6 +4,8 @@ import { evaluateEntitlement, type SubscriptionTerms } from '../entitlements/eva
 export interface DecisionInput {
   branchId: string;
   today: string;
+  weekday?: number;
+  minute?: number;
   member: { status: MemberStatus } | null;
   balanceOwed: boolean; // receivable balance > 0
   allowedRecently: boolean; // an ALLOWED decision at this branch in the last few minutes
@@ -25,7 +27,7 @@ export function decideAccess(input: DecisionInput): Decision {
   if (input.allowedRecently) return { result: 'ALLOWED', reason: 'DUPLICATE_RECENT' };
   if (input.balanceOwed) return { result: 'DENIED', reason: 'OUTSTANDING_BALANCE' };
 
-  const e = evaluateEntitlement(input.subscriptions, 'ENTER_BRANCH', { today: input.today, branchId: input.branchId });
+  const e = evaluateEntitlement(input.subscriptions, 'ENTER_BRANCH', { today: input.today, branchId: input.branchId, weekday: input.weekday, minute: input.minute });
   if (e.granted) return { result: 'ALLOWED', reason: 'OK', subscriptionId: e.subscriptionId, consumesSession: e.consumesSession };
   return e.subscriptionId === undefined ? { result: 'DENIED', reason: e.reason } : { result: 'DENIED', reason: e.reason, subscriptionId: e.subscriptionId };
 }

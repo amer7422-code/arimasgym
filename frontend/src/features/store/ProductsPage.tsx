@@ -1,5 +1,9 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, Eye, FolderTree, LoaderCircle, Package, Pencil, Plus, Search, ShoppingBag, Store } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, FolderTree, LoaderCircle, Package, Pencil, Plus, Store } from 'lucide-react';
+import { AppIcon } from '../../shared/ui/AppIcon';
+import { SearchField } from '../../shared/ui/SearchField';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { runOptimistic } from '../../shared/liveSync/optimistic';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
@@ -193,7 +197,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
       <section aria-label={t.title} className="relative overflow-hidden rounded-3xl border border-slate-800 bg-linear-to-br from-slate-950 via-slate-900 to-slate-800 px-5 py-6 text-white sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="flex min-w-0 flex-[1_1_320px] items-start gap-4">
-            <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900"><ShoppingBag className="h-7 w-7" /></span>
+            <AppIcon className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900" iconClassName="h-7 w-7" name="products" variant="badge" />
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-400">{t.eyebrow}{branch ? ` · ${branch.name}` : ''}</p>
               <h1 className="mt-1 text-2xl font-black sm:text-3xl">{t.title}</h1>
@@ -228,11 +232,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
             onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }}
             role="search"
           >
-            <label className="relative">
-              <span className="sr-only">{t.search}</span>
-              <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-              <input className="form-control ps-11!" onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" value={search} />
-            </label>
+            <SearchField clearLabel={isArabic ? 'مسح البحث' : 'Clear search'} label={t.search} onChange={setSearch} value={search} />
             <label>
               <span className="sr-only">{t.category}</span>
               <select className="form-control" onChange={(event) => setCategoryId(event.target.value)} value={categoryId}>
@@ -283,9 +283,9 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
                         <p className="truncate font-extrabold text-slate-900">{item.name}</p>
                         <p className="truncate text-xs text-slate-500" dir="auto">{item.code ?? t.none}</p>
                         {item.stock !== undefined && (
-                          <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${item.stock ? STOCK_BADGE[item.stock.status] : 'bg-slate-100 text-slate-500'}`}>
+                          <StatusBadge className="mt-1" tone={item.stock ? STOCK_BADGE[item.stock.status] : 'neutral'}>
                             {item.stock ? stockLabel(item.stock, isArabic) : t.notTracked}
-                          </span>
+                          </StatusBadge>
                         )}
                       </div>
                     </div>
@@ -300,7 +300,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
                         <button aria-label={`${t.edit}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => void open(item.id, 'edit')} title={t.edit} type="button"><Pencil aria-hidden="true" className="h-5 w-5" /></button>
                       )}
                       {status === 'ACTIVE' && can.remove && (
-                        <button aria-label={`${t.remove}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => { if (window.confirm(t.removeConfirm(item.name))) void moveOut(item, () => catalogApi.archiveProduct(item.id)); }} title={t.remove} type="button"><Archive aria-hidden="true" className="h-5 w-5" /></button>
+                        <button aria-label={`${t.remove}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => { void askConfirm(t.removeConfirm(item.name), 'danger').then((ok) => { if (ok) void moveOut(item, () => catalogApi.archiveProduct(item.id)); }); }} title={t.remove} type="button"><Archive aria-hidden="true" className="h-5 w-5" /></button>
                       )}
                       {status === 'ARCHIVED' && can.remove && (
                         <button aria-label={`${t.restore}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => void moveOut(item, () => catalogApi.restoreProduct(item.id))} title={t.restore} type="button"><ArchiveRestore aria-hidden="true" className="h-5 w-5" /></button>

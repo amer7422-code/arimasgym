@@ -4,6 +4,7 @@ import App from './App';
 import './styles.css';
 import './shared/liveSync/liveSync.css';
 import './shared/ui/appIcon.css';
+import './shared/ui/uiKit.css';
 
 const rootElement = document.getElementById('root');
 

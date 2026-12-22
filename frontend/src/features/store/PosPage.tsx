@@ -1,5 +1,7 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, CirclePause, LoaderCircle, Menu, Minus, Plus, ReceiptText, Search, ShoppingCart, Trash2, UserRound, X } from 'lucide-react';
+import { CheckCircle2, CirclePause, LoaderCircle, Menu, Minus, Plus, ReceiptText, Search, Trash2, UserRound, X } from 'lucide-react';
+import { AppIcon } from '../../shared/ui/AppIcon';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
@@ -21,6 +23,7 @@ import {
   type SaleSummary,
 } from './posApi';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
+import { trackPosSaleCompleted } from '../../shared/analytics/uiAnalytics';
 import { MAX_HELD_ORDERS, newHeldOrderId, heldOrderRecoveryStorageKey, readHeldOrderRecovery, newHeldOrderClaimToken, readUnresumedClaim, saveUnresumedClaim, clearUnresumedClaim, readPendingHold, writePendingHold, clearPendingHold, sameHoldContent, type HeldOrder, type HeldOrderRecovery, type HeldOrdersRead, type HoldRequest } from './heldOrders';
 import PosMenu from './PosMenu';
 
@@ -718,6 +721,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     try {
       const result = await posApi.resolveAttempt(pending.key, pending.branchId);
       if (result.outcome === 'SOLD') {
+        trackPosSaleCompleted(result.sale.id);
         setCompleted(result.sale);
         if (await resetCart(true)) clearPendingSale(pending);
         else setError(t.heldStorageFailed);
@@ -770,6 +774,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     setNotSold(false);
     try {
       const sale = await posApi.sell(pending.body, pending.key);
+      trackPosSaleCompleted(sale.id);
       setCompleted(sale);
       if (await resetCart(true)) clearPendingSale(pending);
       else setError(t.heldStorageFailed);
@@ -789,7 +794,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       <section aria-label={t.title} className="relative overflow-hidden rounded-3xl border border-slate-800 bg-linear-to-br from-slate-950 via-slate-900 to-slate-800 px-5 py-6 text-white sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="flex min-w-0 flex-[1_1_320px] items-start gap-4">
-            <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900"><ShoppingCart className="h-7 w-7" /></span>
+            <AppIcon className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900" iconClassName="h-7 w-7" name="pos" variant="badge" />
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-400">{t.eyebrow}{branch ? ` · ${branch.name}` : ''}</p>
               <h1 className="mt-1 text-2xl font-black sm:text-3xl">{t.title}</h1>
@@ -863,9 +868,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                         <span className="line-clamp-2 font-extrabold text-slate-900">{product.name}</span>
                         <span className="text-sm font-bold text-slate-700">{product.price} {product.currency} <span className="text-xs font-normal text-slate-500">/ {unitName(product.baseUnit, isArabic)}</span></span>
                         {product.stock && (
-                          <span className={`self-start rounded-full px-2 py-0.5 text-xs font-bold ${STOCK_BADGE[product.stock.status]}`}>
+                          <StatusBadge className="self-start" tone={STOCK_BADGE[product.stock.status]}>
                             {out ? t.out : stockLabel(product.stock, isArabic)}
-                          </span>
+                          </StatusBadge>
                         )}
                       </button>
                     </li>

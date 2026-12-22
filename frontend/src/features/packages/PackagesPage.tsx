@@ -1,6 +1,9 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
-import { AlertCircle, CalendarDays, Copy, Eye, LoaderCircle, Pencil, Plus, Printer, Search, Snowflake, Ticket } from 'lucide-react';
+import { AlertCircle, CalendarDays, Copy, Eye, LoaderCircle, Pencil, Plus, Printer, Snowflake, Ticket } from 'lucide-react';
+import { FilterBar, SearchField } from '../../shared/ui/SearchField';
 import { ApiError } from '../../api/client';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { useAuth } from '../../auth/AuthProvider';
@@ -241,7 +244,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   }
 
   async function archivePackage(pkg: Package) {
-    if (!pkg.archivedAt && !window.confirm(t.archiveConfirm)) return;
+    if (!pkg.archivedAt && !(await askConfirm(t.archiveConfirm, 'danger'))) return;
     setArchiving(pkg.id);
     setError(null);
     try {
@@ -403,12 +406,8 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
         ]}
       />
 
-      <section aria-label={isArabic ? 'البحث والفلاتر' : 'Search and filters'} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_12rem_12rem]">
-        <label className="relative">
-          <span className="sr-only">{t.searchLabel}</span>
-          <Search aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input className="form-control ps-11!" onChange={(event) => setSearch(event.target.value)} placeholder={t.searchLabel} type="search" value={search} />
-        </label>
+      <FilterBar activeCount={(search ? 1 : 0) + (status !== 'all' ? 1 : 0) + (ownership !== 'all' ? 1 : 0)} label={isArabic ? 'البحث والفلاتر' : 'Search and filters'} onReset={() => { setSearch(''); setStatus('all'); setOwnership('all'); }} resetLabel={isArabic ? 'مسح الفلاتر' : 'Clear filters'}>
+        <SearchField clearLabel={isArabic ? 'مسح البحث' : 'Clear search'} label={t.searchLabel} onChange={setSearch} value={search} />
         <label className="grid gap-1 text-xs font-bold text-slate-500">{t.status}
           <select className="form-control" onChange={(event) => setStatus(event.target.value as StatusFilter)} value={status}>
             <option value="all">{t.all}</option><option value="active">{t.active}</option><option value="inactive">{t.inactive}</option>
@@ -419,7 +418,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
             <option value="all">{t.all}</option><option value="branch">{t.branchOwned}</option><option value="organization">{t.orgOwned}</option>
           </select>
         </label>
-      </section>
+      </FilterBar>
 
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500" role="status"><LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />{t.loading}</p>}
       {!loading && !error && packages.length === 0 && branch && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{t.empty}</p>}
@@ -436,7 +435,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
                   {pkg.typeName && <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700">{pkg.typeName}</span>}
                   {pkg.showInApp && <span className="rounded-full bg-sky-50 px-2 py-0.5 font-bold text-sky-700">{t.inApp}</span>}
                   {pkg.archivedAt && <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-800">{t.archived}</span>}
-                  <span className={`rounded-full px-2 py-0.5 font-bold ${pkg.isActive ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{pkg.isActive ? t.active : t.inactive}</span>
+                  <StatusBadge tone={pkg.isActive ? 'success' : 'neutral'}>{pkg.isActive ? t.active : t.inactive}</StatusBadge>
                 </p>
               </div>
               {canEdit(pkg) && !pkg.archivedAt && (

@@ -55,7 +55,7 @@ A navigation label, API route, database model, design document or successful tes
 | API client | frontend/src/api/client.ts | Same-origin requests, session tokens, refresh and unauthorized handling |
 | Overview | frontend/src/features/dashboard/DashboardPage.tsx | Branch/date-scoped summary and permission-filtered shortcuts |
 | Members | frontend/src/features/members/MembersPage.tsx | Member list/profile, edit/create/transfer, statement and linked profile panels |
-| Member profile panels | frontend/src/features/members/SubscriptionsPanel.tsx; PaymentsPanel.tsx; MemberActivityTimeline.tsx | Related subscription/payment/activity context within the canonical member profile |
+| Member profile panels | frontend/src/features/members/SubscriptionsPanel.tsx; PaymentsPanel.tsx; MemberActivityTimeline.tsx; frontend/src/features/attendance/MemberAttendanceCalendar.tsx | Related subscription/payment/activity and branch-local attendance calendar within the canonical member profile |
 | Reception | frontend/src/features/reception/ReceptionPage.tsx | Check-in input, history and server access decision |
 | Subscription register and plans | frontend/src/features/subscriptions/* | Subscription register and plan/pricing workspace |
 | Leads | frontend/src/features/leads/LeadsPage.tsx | Leads, follow-ups and conversion |
@@ -496,3 +496,11 @@ This PR is documentation only. It does not:
 
 ---
 **Audit status:** Current-state UI-00 rebuilt from main @ 9c4af27. Target domains remain proposals unless explicitly marked owner-approved. No implementation beyond the code already present on that main commit is claimed.
+
+
+## ATT-CAL-01 — Attendance calendar and analytics UI
+
+- Member profile: `frontend/src/features/attendance/MemberAttendanceCalendar.tsx` renders a read-only monthly/weekly calendar under `checkin.history.read`.
+- Analytics workspace: `frontend/src/features/attendance/AttendanceAnalyticsPage.tsx` renders branch analytics, gender distribution, grouped trends, period-over-period comparison, and authorized branch comparison.
+- Navigation and route authorization are registered in `frontend/src/App.tsx` and require `attendance.analytics.read`.
+- CSV, Excel-compatible XLS, and print-to-PDF actions are visible only with `attendance.report.export` in addition to analytics read.

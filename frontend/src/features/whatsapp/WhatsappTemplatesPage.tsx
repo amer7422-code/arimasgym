@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Archive, CheckCheck, Copy, Library, LoaderCircle, Pencil, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { Archive, CheckCheck, Copy, Library, LoaderCircle, Pencil, Plus, RotateCcw, X } from 'lucide-react';
+import { SearchField } from '../../shared/ui/SearchField';
 import { ApiError, apiRequest } from '../../api/client';
 import { EmptyState, InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { formatDate, formatNumber } from '../../shared/formatters';
@@ -354,11 +355,7 @@ export default function WhatsappTemplatesPage({ isArabic }: Props) {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm font-bold text-slate-700">{t.count(total)}</p>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="relative block">
-              <span className="sr-only">{t.search}</span>
-              <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input className="form-control ps-9" onChange={(e) => setSearch(e.target.value)} placeholder={t.search} type="search" value={search} />
-            </label>
+            <SearchField clearLabel={isArabic ? 'مسح البحث' : 'Clear search'} label={t.search} onChange={setSearch} value={search} />
             <label className="flex items-center gap-2 text-sm text-slate-600">
               <input checked={includeArchived} onChange={(e) => setIncludeArchived(e.target.checked)} type="checkbox" />
               {t.showArchived}

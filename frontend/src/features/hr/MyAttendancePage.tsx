@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarPlus, LoaderCircle, Pencil, QrCode, RefreshCw, RotateCcw } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
@@ -64,7 +66,7 @@ export default function MyAttendancePage({ isArabic }: Props) {
   useEffect(() => { void loadCode(); void loadMine(); void loadLeaves(); }, [loadCode, loadMine, loadLeaves]);
 
   async function withdraw(request: LeaveRequest) {
-    if (!window.confirm(pick(`سحب طلب ${request.typeName} (${request.days} يوم)؟`, `Withdraw the ${request.typeName} request (${request.days} days)?`))) return;
+    if (!(await askConfirm(pick(`سحب طلب ${request.typeName} (${request.days} يوم)؟`, `Withdraw the ${request.typeName} request (${request.days} days)?`), 'danger'))) return;
     setError(null);
     try {
       await apiRequest(`/hr/leaves/${request.id}/cancel`, { method: 'POST' });
@@ -147,7 +149,7 @@ export default function MyAttendancePage({ isArabic }: Props) {
                 <span><span className="font-semibold">{r.typeName}</span> <span dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</span> · {pick(`${r.days} يوم`, `${r.days} days`)}
                   {r.decisionNote && <span className="block text-xs text-slate-500">{r.decisionNote}</span>}</span>
                 <span className="flex items-center gap-2">
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${label.tone}`}>{isArabic ? label.ar : label.en}</span>
+                  <StatusBadge tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>
                   {r.status === 'PENDING' && <button aria-label={pick('سحب الطلب', 'Withdraw the request')} className="secondary-button" onClick={() => void withdraw(r)} type="button"><RotateCcw className="h-4 w-4" /></button>}
                 </span>
               </li>
@@ -175,7 +177,7 @@ export default function MyAttendancePage({ isArabic }: Props) {
                     <td className="p-3">{r.shift ? <>{r.shift.name}<span className="block text-xs text-slate-500" dir="ltr">{t(r.shift.startsAt)}–{t(r.shift.endsAt)}</span></> : '—'}</td>
                     <td className="p-3" dir="ltr">{t(r.firstIn)}</td>
                     <td className="p-3" dir="ltr">{t(r.lastOut)}</td>
-                    <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${label.tone}`}>{isArabic ? label.ar : label.en}</span>{r.lateMinutes > 0 && <span className="block text-xs text-amber-700">{pick(`تأخير ${durationText(r.lateMinutes, true)}`, `Late ${durationText(r.lateMinutes, false)}`)}</span>}</td>
+                    <td className="p-3"><StatusBadge tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>{r.lateMinutes > 0 && <span className="block text-xs text-amber-700">{pick(`تأخير ${durationText(r.lateMinutes, true)}`, `Late ${durationText(r.lateMinutes, false)}`)}</span>}</td>
                     <td className="p-3 text-xs font-bold">{r.workedMinutes ? durationText(r.workedMinutes, isArabic) : '—'}</td>
                     <td className="p-3"><button aria-label={pick(`طلب تصحيح ${r.workDate}`, `Ask to correct ${r.workDate}`)} className="secondary-button" onClick={() => setCorrecting(correcting === key ? null : key)} type="button"><Pencil className="h-4 w-4" /></button></td>
                   </tr>

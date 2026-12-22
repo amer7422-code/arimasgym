@@ -1,5 +1,8 @@
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Archive, FolderTree, LoaderCircle, Package, Pencil, Plus, Search } from 'lucide-react';
+import { Archive, FolderTree, LoaderCircle, Package, Pencil, Plus } from 'lucide-react';
+import { AppIcon } from '../../shared/ui/AppIcon';
+import { SearchField } from '../../shared/ui/SearchField';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
@@ -112,7 +115,7 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
   }
 
   async function archive(category: Category) {
-    if (!window.confirm(t.removeConfirm(category.name))) return;
+    if (!(await askConfirm(t.removeConfirm(category.name), 'danger'))) return;
     setBusy(true);
     setError(null);
     try {
@@ -132,7 +135,7 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
       <section aria-label={t.title} className="rounded-3xl border border-slate-800 bg-linear-to-br from-slate-950 via-slate-900 to-slate-800 px-5 py-6 text-white sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="flex min-w-0 flex-[1_1_320px] items-start gap-4">
-            <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900"><FolderTree className="h-7 w-7" /></span>
+            <AppIcon className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900" iconClassName="h-7 w-7" name="categories" variant="badge" />
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-400">{t.eyebrow}{branch ? ` · ${branch.name}` : ''}</p>
               <h1 className="mt-1 text-2xl font-black sm:text-3xl">{t.title}</h1>
@@ -156,11 +159,7 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
       {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
         <>
           <div className="rounded-2xl border border-slate-200 bg-white p-4" role="search">
-            <label className="relative block">
-              <span className="sr-only">{t.search}</span>
-              <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-              <input className="form-control ps-11!" onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" value={search} />
-            </label>
+            <SearchField clearLabel={isArabic ? 'مسح البحث' : 'Clear search'} label={t.search} onChange={setSearch} value={search} />
           </div>
 
           {error && <InlineAlert message={error} />}

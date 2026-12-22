@@ -45,7 +45,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 0.5rem;
-  background: rgb(226 232 240);
+  background: var(--ui-surface-muted, rgb(226 232 240));
 }
 
 .skeleton-block::after {
@@ -112,6 +112,116 @@
 /* The small "syncing" dot in the top bar. */
 .sync-dot {
   animation: live-sync-pulse 1.2s ease-in-out infinite;
+}
+
+/*
+ * UI-MOTION-02: kinetic motion. Replaces the plain fades above (Settings: "Kinetic motion"; off goes back
+ * to the fades). Things arrive with a short glide, a slight scale settle and a soft blur that clears while
+ * they move, on a spring-like curve, and never move more than 14 px.
+ * - A screen that opens glides in from the reading direction: from the right in Arabic, from the left in
+ *   English (--motion-glide).
+ * - Rows, cards and figures (.cascade-list) rise into place one after another, 60 ms apart.
+ * - Data that replaces a loading placeholder (also when a screen opens offline) rises into place.
+ * - When the connection returns (Settings: "Reconnect motion"), the screen settles back with a light sheen;
+ *   layoutMotion.ts settles its rows and cards again one after another.
+ * Only transform, opacity and filter change, so nothing around them moves.
+ */
+
+:root {
+  --motion-glide: 14px;
+  --motion-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+[dir="rtl"] {
+  --motion-glide: -14px;
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    /* A gentle spring: a little past the target (about 7%), then back. */
+    --motion-spring: linear(0, 0.016, 0.063 2.2%, 0.25 4.8%, 0.565 8.6%, 0.807 12.6%, 0.946 16.6%, 1.024 21%, 1.06 25.4%, 1.068 29.4%, 1.058 34.4%, 1.031 41.6%, 1.006 50.6%, 0.996 60.6%, 0.998 75%, 1);
+  }
+}
+
+@keyframes motion-kinetic-rise {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.98); filter: blur(3px); }
+  55% { filter: blur(0); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes motion-kinetic-glide {
+  from { opacity: 0; transform: translate3d(var(--motion-glide), 0, 0) scale(0.985); filter: blur(2px); }
+  55% { filter: blur(0); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes motion-kinetic-settle {
+  from { transform: translate3d(0, 6px, 0) scale(0.985); filter: blur(1.5px) saturate(0.6); }
+  to { transform: none; filter: none; }
+}
+
+@keyframes motion-sheen {
+  from { transform: translate3d(-110%, 0, 0); }
+  to { transform: translate3d(110%, 0, 0); }
+}
+
+:root[data-kinetic="on"][data-page-motion="on"] main > * {
+  animation: motion-kinetic-glide 320ms var(--motion-spring) both;
+}
+
+:root[data-kinetic="on"][data-cascade="on"] main tbody > tr,
+:root[data-kinetic="on"][data-cascade="on"] .cascade-list > * {
+  animation-name: motion-kinetic-rise;
+  animation-duration: 420ms;
+  animation-timing-function: var(--motion-spring);
+}
+
+:root[data-kinetic="on"][data-crossfade="on"] [aria-busy="true"],
+:root[data-kinetic="on"][data-crossfade="on"] main :is(table, .cascade-list, section, article) {
+  animation: motion-kinetic-rise 380ms var(--motion-spring) both;
+}
+
+:root[data-reconnect-motion="on"][data-reconnected="true"] main {
+  animation: motion-kinetic-settle 520ms var(--motion-spring) both;
+}
+
+:root[data-reconnect-motion="on"][data-reconnected="true"] main::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%);
+  animation: motion-sheen 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[dir="rtl"][data-reconnect-motion="on"][data-reconnected="true"] main::after {
+  animation-direction: reverse;
+}
+
+/* The highlight that slides from the old choice to the new one (layoutMotion.ts places and moves it). */
+.morph-glider {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  border-radius: 0.75rem;
+  background: rgb(15 23 42 / 0.08);
+  box-shadow: 0 0 0 1px rgb(15 23 42 / 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root main::after {
+    content: none !important;
+    animation: none !important;
+  }
+
+  :root main {
+    animation: none !important;
+  }
+
+  .morph-glider {
+    display: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

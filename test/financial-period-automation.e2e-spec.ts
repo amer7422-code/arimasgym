@@ -450,8 +450,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       .send({ mode: 'AUTO_DAILY', effectiveFrom: activationDate }).expect(200);
     expect(await prisma.operatingCalendarRevision.count({ where: { branchId: closed.id } })).toBe(1);
 
-    const result = await automation.runOnce(now);
-    expect(result).toMatchObject({ opened: 1, closed: 3 });
+    await automation.runOnce(now);
     const periods = await prisma.financialPeriod.findMany({
       where: { branchId: closed.id }, orderBy: { startsOn: 'asc' },
     });

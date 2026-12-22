@@ -21,8 +21,9 @@ function setup(mode: 'AUTO_DAILY' | 'MANUAL' | 'DISABLED', activePeriods: number
     financialPeriod: { count: jest.fn().mockImplementation(({ where }: { where: Record<string, unknown> }) => Promise.resolve('status' in where ? activePeriods : currentOrFuturePeriods)) },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const calendarHistory = { appendCurrentSnapshot: jest.fn().mockResolvedValue({ id: 'revision-1' }) };
   const prisma = { $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)) };
-  return { service: new FinancialPeriodService(prisma as never, audit as never), tx, audit };
+  return { service: new FinancialPeriodService(prisma as never, audit as never, calendarHistory as never), tx, audit, calendarHistory };
 }
 
 describe('financial period mode transitions', () => {
@@ -62,8 +63,12 @@ describe('financial period mode transitions', () => {
   });
 
   it('allows AUTO_DAILY activation with no branch operating hours after periods are resolved', async () => {
-    const { service, tx } = setup('MANUAL', 0, 0);
+    const { service, tx, calendarHistory } = setup('MANUAL', 0, 0);
     await service.updateSettings(staff, 'branch-1', { mode: 'AUTO_DAILY', effectiveFrom: '2026-12-21' });
     expect(tx.financialPeriodSettings.upsert).toHaveBeenCalled();
+    expect(calendarHistory.appendCurrentSnapshot).toHaveBeenCalledWith(
+      tx, 'branch-1', '2026-12-21', 'owner-1', 'AUTO_DAILY_ACTIVATION',
+      'Initial operating-calendar snapshot captured for operational history at AUTO_DAILY activation.',
+    );
   });
 });

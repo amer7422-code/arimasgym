@@ -467,6 +467,31 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.update({ where: { branchId: monthly.id }, data: { mode: 'DISABLED' } });
   });
 
+  it('closes and opens monthly records at the DST-aware branch-local month boundary', async () => {
+    const monthlyDst = await prisma.branch.create({
+      data: { code: 'MONTHDST', name: 'Monthly DST boundary test', timezone: 'America/New_York' },
+    });
+    await seedVerifiedAutoDaily(prisma, monthlyDst.id, '2026-03-01');
+
+    // New York enters April at 00:00 EDT (04:00Z) after the March DST transition.
+    const result = await automation.runOnce(new Date('2026-04-01T04:00:00.000Z'));
+    expect(result.closed).toBe(31);
+    expect(result.opened).toBe(1);
+
+    const march = await prisma.financialMonthPeriod.findUniqueOrThrow({
+      where: { branchId_year_month: { branchId: monthlyDst.id, year: 2026, month: 3 } },
+    });
+    const april = await prisma.financialMonthPeriod.findUniqueOrThrow({
+      where: { branchId_year_month: { branchId: monthlyDst.id, year: 2026, month: 4 } },
+    });
+    expect(march.status).toBe('CLOSED');
+    expect(march.closedAt?.toISOString()).toBe('2026-04-01T04:00:00.000Z');
+    expect(april.status).toBe('OPEN');
+    expect(april.openedAt.toISOString()).toBe('2026-04-01T04:00:00.000Z');
+
+    await prisma.financialPeriodSettings.update({ where: { branchId: monthlyDst.id }, data: { mode: 'DISABLED' } });
+  });
+
   it('serializes a close against a ledger post so the post cannot pass after close', async () => {
     const branch = await request(app.getHttpServer()).post('/branches')
       .set('Authorization', `Bearer ${ownerToken}`).send({ code: 'RACEP', name: 'Period race test' }).expect(201);

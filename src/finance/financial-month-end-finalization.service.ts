@@ -5,13 +5,18 @@ import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { addDays, fromDbDate } from '../common/dates';
+import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 
 /** Separate month-end control record; it never creates or overlaps operational posting periods. */
 @Injectable()
 export class FinancialMonthEndFinalizationService {
   private readonly logger = new Logger(FinancialMonthEndFinalizationService.name);
 
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly calendarHistory: OperatingCalendarRevisionService,
+  ) {}
 
   async runOnce(now = new Date()): Promise<{ branches: number; finalized: number; blocked: number }> {
     const settings = await this.prisma.financialPeriodSettings.findMany({
@@ -72,12 +77,11 @@ export class FinancialMonthEndFinalizationService {
           tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
           tx.financialMonthPeriod.findUnique({ where: { branchId_year_month: { branchId, year: candidate.year, month: candidate.month } } }),
         ]);
-        const expectedDates: string[] = [];
-        for (let date = fromDbDate(candidate.startsOn); date <= fromDbDate(candidate.endsOn); date = addDays(date, 1)) expectedDates.push(date);
-        // A month is finalizable only when every Gregorian calendar date has
-        // exactly one exact-day automated CLOSED period. Overlapping, duplicate,
-        // manual, multi-day, and missing periods all fail this proof.
-        const missingOrAmbiguous = expectedDates.some(date => {
+        const expectedDates = await this.calendarHistory.expectedOperatingDates(tx, branchId, candidate.startsOn, candidate.endsOn);
+        // Only dates proven as operating days by complete historical calendar coverage
+        // require an automated daily period. Closed weekdays and recorded closures do not.
+        // A coverage gap or invalid historical snapshot fails closed.
+        const missingOrAmbiguous = expectedDates === null || expectedDates.some(date => {
           const matches = intersecting.filter(p =>
             p.startsOn.toISOString().slice(0, 10) <= date &&
             p.endsOn.toISOString().slice(0, 10) >= date,
@@ -105,7 +109,7 @@ export class FinancialMonthEndFinalizationService {
           entity: 'financial_month_end_finalization',
           entityId: `${branchId}:${candidate.year}-${String(candidate.month).padStart(2, '0')}`,
           branchId,
-          data: { year: candidate.year, month: candidate.month, expectedFinancialDates: expectedDates.length, source: 'AUTO_MONTH_END_WORKER' },
+          data: { year: candidate.year, month: candidate.month, expectedFinancialDates: expectedDates?.length ?? 0, source: 'AUTO_MONTH_END_WORKER' },
         }, tx);
         finalized += 1;
       }
@@ -147,9 +151,9 @@ export class FinancialMonthEndFinalizationService {
         tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
         tx.financialMonthPeriod.findUnique({ where: { branchId_year_month: { branchId, year, month } } }),
       ]);
-      const expectedDates: string[] = [];
-      for (let date = fromDbDate(startsOn); date <= fromDbDate(endsOn); date = addDays(date, 1)) expectedDates.push(date);
-      const missingExpectedDates = expectedDates.filter(date => {
+      const expectedDates = await this.calendarHistory.expectedOperatingDates(tx, branchId, startsOn, endsOn);
+      if (expectedDates === null) reasons.push('OPERATING_CALENDAR_COVERAGE_INCOMPLETE');
+      const missingExpectedDates = (expectedDates ?? []).filter(date => {
         const matches = periods.filter(period =>
           period.startsOn.toISOString().slice(0, 10) <= date &&
           period.endsOn.toISOString().slice(0, 10) >= date,
@@ -166,7 +170,7 @@ export class FinancialMonthEndFinalizationService {
       if (!monthPeriod || monthPeriod.status !== 'CLOSED') reasons.push('MONTH_FINANCIAL_PERIOD_NOT_CLOSED');
       return {
         branchId, year, month, eligible: reasons.length === 0, alreadyFinalized: Boolean(existing),
-        expectedFinancialDateCount: expectedDates.length, missingExpectedDates,
+        expectedFinancialDateCount: expectedDates?.length ?? null, missingExpectedDates,
         nonClosedPeriodIds, pendingJournalDrafts, reasons,
       };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });

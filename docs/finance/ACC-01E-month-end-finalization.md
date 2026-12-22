@@ -14,7 +14,7 @@ Add a separate, branch-scoped month-end finalization record for each calendar mo
 - The supervised financial-period worker reconciles month-end finalization idempotently; no timer is added to API processes.
 - Each branch/year/month has at most one finalization record, protected by a database unique constraint and the same branch advisory transaction lock used by ledger posting and period lifecycle operations.
 - Successful automatic finalization is final status CLOSED, with an explicit SYSTEM audit actor and source, actual execution timestamp, intended local month boundary, and audit event.
-- Candidate months are reconciled continuously from the earliest recorded AUTO_DAILY financial period through the last completed local month. **Fail closed:** current `BranchOpeningHours` and `BranchClosure` rows are not historical evidence. Until effective-dated schedule/closure history and an audited reconciliation workflow exist, no candidate month may be automatically finalized, even if all existing periods are CLOSED. Months before the first recorded daily period are not inferred or backfilled.
+- Candidate months are reconciled chronologically from the verified `autoDailyEffectiveFrom` date through the last completed branch-local month. The activation month is partial and is not finalized. For every later full month, the worker requires exactly one automated, exact-day, CLOSED `FinancialPeriod` for every Gregorian calendar date, plus one CLOSED `FinancialMonthPeriod`. Operating-calendar revisions, weekly hours, closures, and holidays are not consulted as financial completeness evidence. Missing, duplicate, manual, multi-day, OPEN, or REVIEW daily periods block finalization.
 - Repeated worker execution and recovery after downtime must not create duplicate records or duplicate audit events.
 - A branch in MANUAL or DISABLED mode is not automatically finalized by this worker unless a later approved contract explicitly defines that behavior. ACC-01E targets AUTO_DAILY only.
 - Do not create overlapping monthly FinancialPeriod rows and do not change the daily period posting guard.
@@ -56,7 +56,7 @@ Add a separate, branch-scoped month-end finalization record for each calendar mo
 10. MANUAL and DISABLED branches are not changed by this phase.
 11. No ledger entries are created or altered by month-end finalization.
 12. CI passes Prisma migration/schema checks, lint, typecheck, unit, PostgreSQL concurrency, E2E, and browser tests.
-13. If historical expected operating dates cannot be proven from effective-dated schedule/closure history or approved audited reconciliation, finalization is blocked and no month-end record or audit-close event is written.
+13. Finalization is independent of operating-calendar history and is blocked unless every date in the full Gregorian month has exactly one automated exact-day CLOSED daily period and the separate monthly financial period is CLOSED.
 14. No PR merge, production migration, Render change, or deployment.
 
 ## Out of scope

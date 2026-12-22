@@ -79,10 +79,13 @@ export class FinancialMonthEndFinalizationService {
         // manual, multi-day, and missing periods all fail this proof.
         const missingOrAmbiguous = expectedDates.some(date => {
           const matches = intersecting.filter(p =>
-            p.startsOn.toISOString().slice(0, 10) === date &&
-            p.endsOn.toISOString().slice(0, 10) === date,
+            p.startsOn.toISOString().slice(0, 10) <= date &&
+            p.endsOn.toISOString().slice(0, 10) >= date,
           );
-          return matches.length !== 1 || !matches[0].isAutomated || matches[0].status !== 'CLOSED';
+          return matches.length !== 1 ||
+            matches[0].startsOn.toISOString().slice(0, 10) !== date ||
+            matches[0].endsOn.toISOString().slice(0, 10) !== date ||
+            !matches[0].isAutomated || matches[0].status !== 'CLOSED';
         });
         if (!monthPeriod || monthPeriod.status !== 'CLOSED' ||
             intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0 || missingOrAmbiguous) {
@@ -148,10 +151,13 @@ export class FinancialMonthEndFinalizationService {
       for (let date = fromDbDate(startsOn); date <= fromDbDate(endsOn); date = addDays(date, 1)) expectedDates.push(date);
       const missingExpectedDates = expectedDates.filter(date => {
         const matches = periods.filter(period =>
-          period.startsOn.toISOString().slice(0, 10) === date &&
-          period.endsOn.toISOString().slice(0, 10) === date,
+          period.startsOn.toISOString().slice(0, 10) <= date &&
+          period.endsOn.toISOString().slice(0, 10) >= date,
         );
-        return matches.length !== 1 || !matches[0].isAutomated || matches[0].status !== 'CLOSED';
+        return matches.length !== 1 ||
+          matches[0].startsOn.toISOString().slice(0, 10) !== date ||
+          matches[0].endsOn.toISOString().slice(0, 10) !== date ||
+          !matches[0].isAutomated || matches[0].status !== 'CLOSED';
       });
       if (missingExpectedDates.length) reasons.push('MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD');
       const nonClosedPeriodIds = periods.filter(period => period.status !== 'CLOSED').map(period => period.id);

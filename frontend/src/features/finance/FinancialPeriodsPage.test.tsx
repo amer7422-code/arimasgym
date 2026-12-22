@@ -55,7 +55,7 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
         return Promise.resolve(currentSettings);
       }
       if (path === '/finance/periods/settings/branch-1') return Promise.resolve(currentSettings);
-      if (path.startsWith('/finance/periods/month-end/branch-1/completeness?')) return Promise.resolve({ branchId: 'branch-1', year: 2026, month: 12, eligible: false, alreadyFinalized: false, expectedOperatingDateCount: 22, missingExpectedDates: ['2026-12-02'], nonClosedPeriodIds: ['period-1'], pendingJournalDrafts: 1, reasons: ['OPERATING_CALENDAR_COVERAGE_GAP', 'NON_CLOSED_FINANCIAL_PERIOD'] });
+      if (path.startsWith('/finance/periods/month-end/branch-1/completeness?')) return Promise.resolve({ branchId: 'branch-1', year: 2026, month: 12, eligible: false, alreadyFinalized: false, expectedFinancialDateCount: 22, missingExpectedDates: ['2026-12-02'], nonClosedPeriodIds: ['period-1'], pendingJournalDrafts: 1, reasons: ['MONTH_FINANCIAL_PERIOD_NOT_CLOSED', 'NON_CLOSED_FINANCIAL_PERIOD'] });
       return Promise.reject(new Error(`unexpected request: ${path}`));
     });
   });
@@ -82,7 +82,7 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
     await act(async () => { inspect.click(); });
     await flush();
     expect(document.body.textContent).toContain('لا يمكن الإقفال بعد.');
-    expect(document.body.textContent).toContain('يوجد نقص في تغطية تاريخ تقويم التشغيل.');
+    expect(document.body.textContent).toContain('الفترة المالية الشهرية لم تصل إلى حد الإغلاق التلقائي بعد.');
     expect(document.body.textContent).toContain('توجد فترات مالية مفتوحة أو قيد المراجعة.');
   });
 

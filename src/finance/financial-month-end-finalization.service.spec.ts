@@ -15,21 +15,36 @@ describe('FinancialMonthEndFinalizationService', () => {
         { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'CLOSED', isAutomated: true },
       ]) },
       financialMonthEndFinalization: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'month-1', ...data })) },
+      financialMonthPeriod: { findUnique: jest.fn().mockResolvedValue({ status: 'CLOSED' }) },
       manualJournalDraft: { count: jest.fn().mockResolvedValue(0) },
     };
     const prisma = { financialPeriodSettings: { findMany: jest.fn().mockResolvedValue([{ branch }]) }, $transaction: jest.fn((fn: (client: unknown) => unknown) => fn(tx)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    const calendarHistory = { expectedOperatingDates: jest.fn().mockResolvedValue(null) };
-    return { service: new FinancialMonthEndFinalizationService(prisma as never, audit as never, calendarHistory as never), tx, prisma, audit, calendarHistory };
+    return { service: new FinancialMonthEndFinalizationService(prisma as never, audit as never), tx, prisma, audit };
   }
 
 
-  it('exposes actionable month-end blockers to an authorized branch reader', async () => {
-    const { service, calendarHistory } = setup();
+  it('reports every calendar date as financially expected, independent of operating hours', async () => {
+    const { service } = setup();
     const result = await service.inspectMonth(staff, 'branch-1', 2026, 1);
     expect(result.eligible).toBe(false);
-    expect(result.reasons).toContain('OPERATING_CALENDAR_COVERAGE_GAP');
-    expect(calendarHistory.expectedOperatingDates).toHaveBeenCalled();
+    expect(result.expectedFinancialDateCount).toBe(31);
+    expect(result.missingExpectedDates).toHaveLength(30);
+    expect(result.reasons).toContain('MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD');
+  });
+
+  it('includes February 29 in the financial calendar for leap years', async () => {
+    const { service } = setup();
+    const result = await service.inspectMonth(staff, 'branch-1', 2028, 2);
+    expect(result.expectedFinancialDateCount).toBe(29);
+    expect(result.missingExpectedDates).toContain('2028-02-29');
+  });
+
+  it('blocks month-end proof until the independent monthly period is closed', async () => {
+    const { service, tx } = setup();
+    tx.financialMonthPeriod.findUnique.mockResolvedValue({ status: 'OPEN' });
+    const result = await service.inspectMonth(staff, 'branch-1', 2026, 1);
+    expect(result.reasons).toContain('MONTH_FINANCIAL_PERIOD_NOT_CLOSED');
   });
 
   it('rejects invalid month inspection input', async () => {
@@ -91,9 +106,43 @@ describe('FinancialMonthEndFinalizationService', () => {
   });
 
 
-  it('finalizes only when every expected operating date has one closed automated daily period', async () => {
-    const { service, tx, audit, calendarHistory } = setup();
-    calendarHistory.expectedOperatingDates.mockResolvedValue(['2026-01-05']);
+  type CoverageTestPeriod = { id?: string; startsOn: Date; endsOn: Date; status: string; isAutomated: boolean };
+  const invalidCoverageCases: Array<{ label: string; mutate: (periods: CoverageTestPeriod[]) => CoverageTestPeriod[] }> = [
+    { label: 'a missing date', mutate: periods => periods.filter(period => period.startsOn.toISOString().slice(0, 10) !== '2026-01-12') },
+    { label: 'a duplicate date', mutate: periods => [...periods, { ...periods[4], id: 'period-duplicate' }] },
+    { label: 'a manual substitute', mutate: periods => periods.map(period =>
+      period.startsOn.toISOString().slice(0, 10) === '2026-01-12' ? { ...period, isAutomated: false } : period,
+    ) },
+    { label: 'an overlapping multi-day period', mutate: periods => [...periods, {
+      id: 'period-multiday',
+      startsOn: new Date('2026-01-12T00:00:00Z'),
+      endsOn: new Date('2026-01-13T00:00:00Z'),
+      status: 'CLOSED',
+      isAutomated: false,
+    }] },
+  ];
+
+  it.each(invalidCoverageCases)('blocks finalization with $label', async ({ mutate }) => {
+    const { service, tx, audit } = setup();
+    const complete = Array.from({ length: 31 }, (_, index) => {
+      const day = String(index + 1).padStart(2, '0');
+      const date = new Date(`2026-01-${day}T00:00:00Z`);
+      return { id: `period-${day}`, startsOn: date, endsOn: date, status: 'CLOSED', isAutomated: true };
+    });
+    tx.financialPeriod.findMany.mockResolvedValue(mutate(complete));
+    const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
+    expect(result).toEqual({ branches: 1, finalized: 0, blocked: 1 });
+    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it('finalizes only when all 31 calendar dates have one closed automated daily period', async () => {
+    const { service, tx, audit } = setup();
+    tx.financialPeriod.findMany.mockResolvedValue(Array.from({ length: 31 }, (_, index) => {
+      const day = String(index + 1).padStart(2, '0');
+      const date = new Date(`2026-01-${day}T00:00:00Z`);
+      return { id: `period-${day}`, startsOn: date, endsOn: date, status: 'CLOSED', isAutomated: true };
+    }));
     const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
     expect(result.finalized).toBe(1);
     expect(result.blocked).toBe(0);
@@ -105,14 +154,15 @@ describe('FinancialMonthEndFinalizationService', () => {
 
 
   it('skips a partial activation month and finalizes a later fully covered month', async () => {
-    const { service, tx, calendarHistory } = setup();
+    const { service, tx } = setup();
     tx.financialPeriodSettings.findUnique.mockResolvedValue({
       mode: 'AUTO_DAILY', autoDailyEffectiveFrom: new Date('2026-01-15T00:00:00.000Z'),
     });
-    tx.financialPeriod.findMany.mockResolvedValue([
-      { startsOn: new Date('2026-02-05T00:00:00.000Z'), endsOn: new Date('2026-02-05T00:00:00.000Z'), status: 'CLOSED', isAutomated: true },
-    ]);
-    calendarHistory.expectedOperatingDates.mockResolvedValue(['2026-02-05']);
+    tx.financialPeriod.findMany.mockResolvedValue(Array.from({ length: 28 }, (_, index) => {
+      const day = String(index + 1).padStart(2, '0');
+      const date = new Date(`2026-02-${day}T00:00:00Z`);
+      return { id: `feb-${day}`, startsOn: date, endsOn: date, status: 'CLOSED', isAutomated: true };
+    }));
     const result = await service.runOnce(new Date('2026-03-01T12:00:00Z'));
     expect(result.finalized).toBe(1);
     expect(tx.financialMonthEndFinalization.create).toHaveBeenCalledWith(expect.objectContaining({
@@ -146,7 +196,7 @@ describe('FinancialMonthEndFinalizationService', () => {
   });
 
   it('stops chronological recovery at the first incomplete month after skipping an existing finalization marker', async () => {
-    const { service, tx, audit, calendarHistory } = setup();
+    const { service, tx, audit } = setup();
     const previousMarker = {
       id: 'month-2026-01',
       branchId: 'branch-1',
@@ -169,7 +219,6 @@ describe('FinancialMonthEndFinalizationService', () => {
         isAutomated: true,
       },
     ]);
-    calendarHistory.expectedOperatingDates.mockResolvedValue(['2026-02-05']);
 
     const result = await service.runOnce(new Date('2026-04-01T12:00:00.000Z'));
 
@@ -186,7 +235,6 @@ describe('FinancialMonthEndFinalizationService', () => {
         endsOn: { gte: new Date('2026-02-01T00:00:00.000Z') },
       },
     }));
-    expect(calendarHistory.expectedOperatingDates).toHaveBeenCalledTimes(1);
     expect(audit.record).not.toHaveBeenCalled();
   });
 });

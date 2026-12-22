@@ -77,5 +77,10 @@ are calm grey and drawings take the text colour.
    layout work (#287) on that file has merged. The reception screen follows once #258 is settled.
 2c. UI-ICONS-06 (22 Dec 2026): the reception screen's check-in card header takes the white tile (one line, outside the
    lines #258 changes). The status dots in the check-in history are row icons and keep their colours.
+2d. UI-ICONS-07 (22 Dec 2026): secondary icons on white. `IconFrame` gets `variant` (`solid-surface`, the default, or
+   `white-surface`), `role` (the job colour from `SECONDARY_GLYPH_MAP`) and `badgeCount`. Every small icon button
+   (`.icon-button`, about 45 in the app) becomes a white squircle with a light slate hairline in the liquid glass style;
+   its size, corner and drawing stay. A new switch under the colour switch turns secondary tiles off for a person on a
+   device. Icons in table cells and list rows that are not buttons move screen by screen in the next batches.
 3. Controls (arrows, chevrons, close, add, edit, save, search, the loading spinner) stay neutral on purpose: they are
    actions, not concepts, and colouring them would compete with the content.

@@ -85,7 +85,7 @@ import {
   type SidebarSide,
   type SidebarTheme,
 } from './shared/sidebarPreference';
-import { useColorIcons } from './shared/iconStylePreference';
+import { useColorIcons, useSecondaryIconStyle } from './shared/iconStylePreference';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
 type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics';
@@ -420,6 +420,7 @@ function DashboardShell() {
   const [personalAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
   // UI-ICONS-01: this person's switch for the coloured section icons of the liquid glass style.
   const colorIcons = useColorIcons(auth.user?.id);
+  const secondaryIcons = useSecondaryIconStyle(auth.user?.id);
   const clubIdentity = branding.identity;
   const accentMode: AccentMode = branding.accentMode ?? personalAccentMode;
   const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? 'current' : accentMode;
@@ -923,7 +924,7 @@ function DashboardShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} data-secondary-icons={secondaryIcons} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
       <PermissionNoticeHost isArabic={isArabic} />
       <ConfirmHost isArabic={isArabic} />
       <ToastHost isArabic={isArabic} />

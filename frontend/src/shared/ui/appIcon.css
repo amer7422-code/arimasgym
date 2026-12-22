@@ -114,7 +114,7 @@
 /* On dark or coloured surfaces, and inside registry icons (which carry their own section colour), an icon keeps
    the colour it had. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
-  .app-sidebar, .app-icon-badge, .app-icon-toned, .nav-icon-tile, .dashboard-action-icon, .staff-menu-head, .staff-avatar,
+  .app-sidebar, .app-icon-badge, .app-icon-toned, .icon-frame-white, .nav-icon-tile, .dashboard-action-icon, .staff-menu-head, .staff-avatar,
   .primary-button, .danger-button, .nav-item-active,
   [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-slate-7"], [class*="bg-slate-500"],
   [class*="bg-teal-7"], [class*="bg-teal-8"], [class*="bg-rose-500"], [class*="bg-rose-7"], [class*="bg-rose-8"],
@@ -162,6 +162,31 @@
 }
 .icon-frame-lg .icon-frame-count { min-width: 24px; height: 24px; font-size: 13px; line-height: 24px; }
 .icon-frame-sm .icon-frame-count { min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; inset-block-start: -5px; inset-inline-end: -6px; }
+
+/* UI-ICONS-07 (owner, 22 Dec): IconFrame's white surface for secondary icons. A white squircle with a light slate
+   hairline (slate-200 at 90%) and a faint shadow; the drawing takes the colour of its job (--icon-glyph) in the liquid
+   glass style with the colour switch on, and a calm slate elsewhere. The size is the tile's own: no layout change. */
+.icon-frame-white {
+  background: #fff;
+  border: 1px solid rgb(226 232 240 / 0.9);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  color: #334155;
+}
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .icon-frame-white { color: var(--icon-glyph, #475569); }
+/* On white the counter is near-black for clear contrast. */
+.icon-frame-count-white { background: #0f172a; }
+
+/* UI-ICONS-07: small icon buttons (.icon-button) in pages, tables and rows become white squircles with the same hairline,
+   unless the person turned secondary tiles off. Only the background, the hairline and the shadow change: the button
+   keeps its size, its corner radius and its drawing, which the job rules above colour. The sidebar keeps its own look. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) .icon-button:not(.app-sidebar *) {
+  background: #fff;
+  border-color: rgb(226 232 240 / 0.9);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+[data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) .icon-button:not(.app-sidebar *):hover {
+  background: #f8fafc;
+}
 
 /* UI-ICONS-03: the unread counter on the notifications bell takes the reference image's dark counter, with even digits. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) .notification-badge {

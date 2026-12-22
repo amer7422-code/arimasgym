@@ -182,10 +182,47 @@ export function clubIconAccent(name: AppIconName, clubId: string | null | undefi
   return clubAccents.get(clubId)?.[name] ?? null;
 }
 
+// UI-ICONS-07 (owner, 22 Dec): the jobs an icon can do, and the drawing colour for each job on a white tile. The same
+// colours as the job rules in appIcon.css (--fn-*); each keeps at least 3:1 contrast on white (WCAG 1.4.11).
+export type IconRole =
+  | 'danger' | 'warning' | 'success' | 'money' | 'info' | 'star' | 'records' | 'people' | 'time' | 'message' | 'security' | 'neutral';
+
+export const SECONDARY_GLYPH_MAP: Readonly<Record<IconRole, string>> = {
+  danger: '#d83a31',
+  warning: '#b97400',
+  success: '#0f9460',
+  money: '#0d8a7d',
+  info: '#0f86bd',
+  star: '#d65d0d',
+  records: '#6a4fe0',
+  people: '#1f8a7a',
+  time: '#3f72c4',
+  message: '#c0457a',
+  security: '#546a87',
+  neutral: '#475569',
+};
+
+export const ICON_ROLES = Object.keys(SECONDARY_GLYPH_MAP) as IconRole[];
+
+export function isIconRole(value: string): value is IconRole {
+  return Object.prototype.hasOwnProperty.call(SECONDARY_GLYPH_MAP, value);
+}
+
+/** The drawing colour on a white tile: the club's own colour for this concept when it reads on white, then the
+ * colour of the icon's job, then the registry colour. */
+export function secondaryGlyphColour(name: AppIconName, role?: IconRole | null, clubAccent?: string | null): string {
+  const accent = clubAccent ? normalizeHex(clubAccent) : null;
+  if (accent && contrastRatio(accent, '#ffffff') >= 3) return accent;
+  if (role) return SECONDARY_GLYPH_MAP[role];
+  return APP_ICONS[name].tone;
+}
+
 // UI-ICONS-02, the owner's rule for every icon, now and in future features (docs/UI-ICONS-02-icon-rules.md):
 // a section or page icon is a badge (section-colour tile, white drawing); a standalone icon such as a card header
-// is a tile (white tile, drawing in the colour of its job); an icon in a button, row or table is a glyph, with no
-// tile, and appIcon.css colours it by its job. Pick the drawing for what the item does.
+// is a tile (white tile, drawing in the colour of its job). UI-ICONS-07 (owner, 22 Dec): a secondary icon (tables,
+// rows, small icon buttons) sits on a white squircle with a light hairline, the drawing in the colour of its job
+// (IconFrame variant="white-surface", or the .icon-button rule in appIcon.css); where space is tight it stays a
+// glyph with no tile, and appIcon.css colours it by its job. Pick the drawing for what the item does.
 export type AppIconVariant = 'glyph' | 'badge' | 'tile' | 'duotone';
 
 type AppIconProps = {

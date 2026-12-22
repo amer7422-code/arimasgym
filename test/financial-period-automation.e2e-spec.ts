@@ -3,6 +3,7 @@ import request from 'supertest';
 import { Prisma } from '@prisma/client';
 import { LedgerService } from '../src/finance/ledger.service';
 import { FinancialPeriodAutomationService } from '../src/finance/financial-period-automation.service';
+import { localMidnightUtc } from '../src/common/dates';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase, staffWithToken } from './helpers';
 
@@ -442,9 +443,11 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     const result = await automation.runOnce(new Date(`${localDate}T10:00:00.000Z`));
     expect(result.opened).toBe(1);
     expect(await prisma.financialPeriod.count({ where: { branchId: closed.id } })).toBe(1);
-    expect(await prisma.financialMonthPeriod.findUnique({
+    const activationMonth = await prisma.financialMonthPeriod.findUniqueOrThrow({
       where: { branchId_year_month: { branchId: closed.id, year, month } },
-    })).toMatchObject({ status: 'OPEN', year, month });
+    });
+    expect(activationMonth).toMatchObject({ status: 'OPEN', year, month });
+    expect(activationMonth.openedAt.toISOString()).toBe(localMidnightUtc(localDate, 'Africa/Khartoum').toISOString());
     await prisma.financialPeriodSettings.update({ where: { branchId: closed.id }, data: { mode: 'DISABLED' } });
   });
 

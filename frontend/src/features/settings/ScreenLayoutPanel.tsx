@@ -81,7 +81,7 @@ export default function ScreenLayoutPanel({ isArabic, screen, icon }: { isArabic
         </fieldset>}
         {(['buttons', 'columns'] as const).map((group) => Object.keys(entry[group]).length > 0 && (
           <fieldset disabled={readOnly} key={group}>
-            <legend className="text-sm font-bold text-slate-500">{group === 'buttons' ? pick('الأزرار', 'Buttons') : pick('أعمدة الجدول', 'Table columns')}</legend>
+            <legend className="text-sm font-bold text-slate-500">{group === 'buttons' ? pick('الأزرار', 'Buttons') : (entry.columnsTitle ? pick(entry.columnsTitle.ar, entry.columnsTitle.en) : pick('أعمدة الجدول', 'Table columns'))}</legend>
             {Object.entries(entry[group]).map(([key, text]) => (
               <SettingToggleRow
                 checked={draft[group][key] !== 'HIDDEN'}

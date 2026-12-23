@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, ShieldAlert, Keyboard, ScanLine } from '../.
 import { apiRequest, ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { parseCheckInInput } from './parse-check-in';
+import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { formatCurrency, formatNumber, formatTime } from '../../shared/formatters';
 import { newIdempotencyKey, type StaffScanResult } from '../hr/hrShared';
 
@@ -53,6 +54,9 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
   const [input, setInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<CheckInResponse | null>(null);
+  // SET-LAYOUT-04: the club may hide result lines and the reason column. Display only: entry is decided by the server.
+  const layout = useScreenLayout('reception');
+  const show = (key: string) => isShown(layout, 'columns', key);
   const [staffResult, setStaffResult] = useState<StaffScanResult | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [rows, setRows] = useState<CheckInRow[]>([]);
@@ -291,13 +295,13 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                   </p>
                 )}
                 {!result.member && !result.guest && <p className="mt-2 text-xs text-slate-600">{text.noIdentity}</p>}
-                {result.subscription && (
+                {result.subscription && show('subscription') && (
                   <p className="mt-2 text-xs text-slate-700">
                     {text.expires}: {result.subscription.endDate}
                     {result.subscription.remainingSessions !== null ? ` · ${text.remaining}: ${formatNumber(result.subscription.remainingSessions, isArabic ? 'ar-EG' : 'en-GB')}` : ''}
                   </p>
                 )}
-                {result.balance !== null && result.balanceCurrency && Number(result.balance) > 0 && (
+                {show('balance') && result.balance !== null && result.balanceCurrency && Number(result.balance) > 0 && (
                   <p className="mt-1 text-xs font-semibold text-slate-700">{text.balance}: {formatCurrency(result.balance, result.balanceCurrency, isArabic ? 'ar-EG' : 'en-GB')}</p>
                 )}
               </div>
@@ -386,7 +390,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                   {viewAllBranches && <th className="px-5 py-3 text-start">{text.branch}</th>}
                   <th className="px-5 py-3 text-start">{text.member}</th>
                   <th className="px-5 py-3 text-start">{text.outcome}</th>
-                  <th className="px-5 py-3 text-start">{text.reason}</th>
+                  {show('reason') && <th className="px-5 py-3 text-start">{text.reason}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -400,7 +404,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                         {row.result === 'ALLOWED' ? text.allowedBadge : text.deniedBadge}
                       </StatusBadge>
                     </td>
-                    <td className="px-5 py-3 text-slate-600">{row.reasonText}</td>
+                    {show('reason') && <td className="px-5 py-3 text-slate-600">{row.reasonText}</td>}
                   </tr>
                 ))}
               </tbody>

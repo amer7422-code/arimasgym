@@ -441,7 +441,7 @@ describe('subscription actions (e2e)', () => {
     await as(tok.rec).get(`/subscriptions/${sub.id}/cancel-quote`).expect(403);
     await as(tok.owner).post(`/subscriptions/${sub.id}/cancel`, {}).expect(400);
     const plain = await as(tok.owner).post(`/subscriptions/${sub.id}/cancel`, { reason: 'خطأ في التسجيل' }).expect(200);
-    expect(plain.body).toMatchObject({ status: 'CANCELLED', credit: '15000.00', fee: '0.00', overriddenRules: [], refund: null, balance: '0.00' });
+    expect(plain.body).toMatchObject({ state: 'CANCELLED', credit: '15000.00', fee: '0.00', overriddenRules: [], refund: null, balance: '0.00' });
     await as(tok.owner).get(`/subscriptions/${sub.id}/cancel-quote`).expect(409);
 
     // The owner's rules: the unused part only, a 10% fee, a 14-day window, no cancel after a visit, a refund offer.
@@ -469,7 +469,7 @@ describe('subscription actions (e2e)', () => {
     await as(tok.owner).post(`/subscriptions/${half.id}/cancel`, {}).expect(409);
     const cancelled = await as(tok.owner).post(`/subscriptions/${half.id}/cancel`, { overrideReason: 'موافقة المالك' }).expect(200);
     expect(cancelled.body).toMatchObject({
-      status: 'CANCELLED', credit: '7500.00', fee: '1500.00', overriddenRules: ['window', 'visit'], balance: '-6000.00',
+      state: 'CANCELLED', credit: '7500.00', fee: '1500.00', overriddenRules: ['window', 'visit'], balance: '-6000.00',
       refund: { amount: '6000.00', currency: 'SDG', payments: [{ paymentId: paid.body.id, method: 'CARD', amount: '6000.00' }] },
     });
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'SUBSCRIPTION_CANCELLED', entityId: half.id } });

@@ -38,6 +38,18 @@ export interface MemberSubscriptionSummary {
   // SUB-TRANSFER-01: the member this subscription was transferred to (it is then CANCELLED), or came from.
   transferredTo: MemberRef | null;
   transferredFrom: MemberRef | null;
+  // SUB-TRANSFER-02: the transfer request waiting for approval, if there is one.
+  pendingTransfer: PendingTransferRequest | null;
+}
+
+export interface PendingTransferRequest {
+  id: string;
+  status: 'PENDING_FIRST' | 'PENDING_FINAL';
+  toMember: MemberRef;
+  reason: string | null;
+  requestedById: string;
+  requestedAt: string;
+  firstApprovedById: string | null;
 }
 
 export interface MemberRef {

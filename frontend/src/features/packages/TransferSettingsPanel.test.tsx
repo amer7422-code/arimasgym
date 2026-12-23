@@ -21,7 +21,7 @@ const stored = {
   transferQueueAfterActive: false, transferReasonMode: 'OPTIONAL', transferReasons: ['سفر', 'هدية'], transferMoveTrainerSessions: true,
   transferMoveGuestPasses: true, transferMoveFreeze: true, transferMoveServices: true, transferKeepTrainer: false, transferFeeType: 'FIXED',
   transferFeeValue: '0.00', transferFeeLocked: false, transferFeePayer: 'RECEIVER', transferFeeCredit: 'ORIGINAL_SELLER',
-  transferFeeInSalesTotal: false, transferFeeBySeller: false,
+  transferFeeInSalesTotal: false, transferFeeBySeller: false, transferApprovalRequired: false, transferApprovalFirstStep: false,
 };
 
 let root: Root | undefined;
@@ -69,8 +69,8 @@ describe('Subscription settings → Transfers between members', () => {
   it('starts with transfers off, no fee, and the receiver paying any fee', async () => {
     const view = await render();
     const switches = Array.from(view.querySelectorAll('input[role="switch"]')) as HTMLInputElement[];
-    // On, lock, sales total, per seller, other branch, minimum days, debt, no re-transfer, queue, reason, 4 moves, keep trainer.
-    expect(switches.map((s) => s.checked)).toEqual([false, false, false, false, false, false, true, false, false, true, true, true, true, true, false]);
+    // On, lock, sales total, per seller, approval, other branch, minimum days, debt, no re-transfer, queue, reason, 4 moves, keep trainer.
+    expect(switches.map((s) => s.checked)).toEqual([false, false, false, false, false, false, false, true, false, false, true, true, true, true, true, false]);
     expect((view.querySelector('input[name="transferFeeValue"]') as HTMLInputElement).value).toBe('0.00');
     expect((view.querySelector('select[name="transferFeePayer"]') as HTMLSelectElement).value).toBe('RECEIVER');
     expect((view.querySelector('select[name="transferFeeCredit"]') as HTMLSelectElement).value).toBe('ORIGINAL_SELLER');
@@ -90,12 +90,12 @@ describe('Subscription settings → Transfers between members', () => {
     await act(async () => { choose(view.querySelector('select[name="transferFeeCredit"]') as HTMLSelectElement, 'TRANSFER_STAFF'); });
     await act(async () => { switches()[1]?.click(); });
     await act(async () => { switches()[3]?.click(); });
-    await act(async () => { switches()[5]?.click(); });
+    await act(async () => { switches()[6]?.click(); });
     await act(async () => { setValue(view.querySelector('input[name="transferMinRemainingDays"]') as HTMLInputElement, '10'); });
-    await act(async () => { switches()[7]?.click(); });
+    await act(async () => { switches()[8]?.click(); });
     const required = Array.from(view.querySelectorAll('input[type="radio"]')).find((r) => (r as HTMLInputElement).value === 'required') as HTMLInputElement;
     await act(async () => { required.click(); });
-    await act(async () => { switches()[12]?.click(); });
+    await act(async () => { switches()[13]?.click(); });
     await act(async () => { saveButton(view).click(); });
 
     const put = mocks.apiRequest.mock.calls.find(([, init]) => init?.method === 'PUT');
@@ -104,9 +104,27 @@ describe('Subscription settings → Transfers between members', () => {
       transferQueueAfterActive: false, transferReasonMode: 'REQUIRED', transferReasons: ['سفر', 'هدية'], transferMoveTrainerSessions: true,
       transferMoveGuestPasses: true, transferMoveFreeze: false, transferMoveServices: true, transferKeepTrainer: false, transferFeeType: 'PERCENT',
       transferFeeValue: '100.00', transferFeeLocked: true, transferFeePayer: 'GIVER', transferFeeCredit: 'TRANSFER_STAFF',
-      transferFeeInSalesTotal: false, transferFeeBySeller: true,
+      transferFeeInSalesTotal: false, transferFeeBySeller: true, transferApprovalRequired: false, transferApprovalFirstStep: false,
     });
     expect(view.textContent).toContain('تم الحفظ.');
+  });
+
+  // SUB-TRANSFER-02: the first approval is offered only once approval is on, and goes off with it.
+  it('turns approval on with a first step, and turning approval off clears the first step', async () => {
+    const view = await render();
+    const switches = () => Array.from(view.querySelectorAll('input[role="switch"]')) as HTMLInputElement[];
+    expect(view.textContent).not.toContain('موافقة أولى قبل النهائية');
+    await act(async () => { switches()[4]?.click(); });
+    expect(view.textContent).toContain('موافقة أولى قبل النهائية');
+    await act(async () => { switches()[5]?.click(); });
+    await act(async () => { saveButton(view).click(); });
+    let put = mocks.apiRequest.mock.calls.filter(([, init]) => init?.method === 'PUT').slice(-1)[0];
+    expect(put?.[1].body).toMatchObject({ transferApprovalRequired: true, transferApprovalFirstStep: true });
+
+    await act(async () => { switches()[4]?.click(); });
+    await act(async () => { saveButton(view).click(); });
+    put = mocks.apiRequest.mock.calls.filter(([, init]) => init?.method === 'PUT').slice(-1)[0];
+    expect(put?.[1].body).toMatchObject({ transferApprovalRequired: false, transferApprovalFirstStep: false });
   });
 
   it('writes the fee as the server takes it', () => {

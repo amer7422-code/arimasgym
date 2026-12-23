@@ -34,6 +34,10 @@ function actionText(action: string, isArabic: boolean): string {
     // SUB-TRANSFER-01.
     SUBSCRIPTION_TRANSFERRED_OUT: ['حوّل اشتراكه إلى عضو آخر', 'Gave their subscription to another member'],
     SUBSCRIPTION_TRANSFERRED_IN: ['استلم اشتراكاً محوَّلاً من عضو آخر', 'Received a subscription from another member'],
+    SUBSCRIPTION_TRANSFER_REQUESTED: ['طُلب تحويل اشتراكه إلى عضو آخر', 'A transfer of their subscription was requested'],
+    SUBSCRIPTION_TRANSFER_FIRST_APPROVED: ['الموافقة الأولى على تحويل اشتراكه', 'First approval of their subscription transfer'],
+    SUBSCRIPTION_TRANSFER_REJECTED: ['رُفض طلب تحويل اشتراكه', 'Their subscription transfer request was rejected'],
+    SUBSCRIPTION_TRANSFER_REQUEST_CANCELLED: ['سُحب طلب تحويل اشتراكه', 'Their subscription transfer request was withdrawn'],
   };
   const label = labels[action];
   return label ? label[isArabic ? 0 : 1] : action;

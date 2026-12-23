@@ -6,6 +6,8 @@ export type NotificationKind =
   | 'subscriptions.expiring'
   | 'subscriptions.ended'
   | 'subscriptions.freeze_used_up'
+  | 'subscriptions.transfer_first_pending'
+  | 'subscriptions.transfer_pending'
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
   | 'whatsapp.account_disconnected'
@@ -44,6 +46,8 @@ export interface NotificationItem {
   memberId?: string;
   memberName?: string;
   planName?: string;
+  // subscriptions.transfer_*: the member who would receive the subscription.
+  toMemberName?: string;
   staffName?: string;
   // contracts.approval_pending: the employee whose file the card opens.
   employeeProfileId?: string;

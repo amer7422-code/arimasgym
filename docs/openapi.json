@@ -37336,7 +37336,7 @@
             }
           },
           "409": {
-            "description": "Transfers are off, the subscription is not active or upcoming, the receiver is not active or has a frozen or overlapping subscription, upcoming service bookings hold it, a transfer rule refuses it without an override, or the subscription changed concurrently",
+            "description": "Transfers are off, the subscription is not active or upcoming, the receiver is not active or has a frozen or overlapping subscription, upcoming service bookings hold it, a transfer rule refuses it without an override, or the subscription changed concurrently; or transfers need approval in the settings and the caller does not hold subscription.transfer.approve, or a transfer request for the subscription is waiting",
             "content": {
               "application/json": {
                 "schema": {
@@ -37367,6 +37367,453 @@
           },
           "500": {
             "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ]
+      }
+    },
+    "/subscriptions/{id}/transfer-requests": {
+      "post": {
+        "operationId": "post_subscriptions_id_transfer_requests",
+        "summary": "SUB-TRANSFER-02: ask for a transfer while the subscription settings require approval",
+        "description": "Checks every transfer rule now and records the request (PENDING_FIRST when the settings ask for a first approval, else PENDING_FINAL). Nothing moves until the final approval.",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.transfer"
+        ],
+        "x-idempotency": "required",
+        "x-branch-scope": "Both members must be in the caller's branch scope; subscription.transfer is checked in the giver's home branch",
+        "x-concurrency-control": "Both members' rows are locked, in id order; one request waits per subscription.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferSubscriptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, a required reason is missing, the receiver is the giver, or a fee differs from a locked fee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscription or receiving member not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Transfers are off or do not need approval, a request is already waiting, or a transfer rule refuses it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ]
+      }
+    },
+    "/subscriptions/transfer-requests/{requestId}/approve": {
+      "post": {
+        "operationId": "post_subscriptions_transfer_requests_requestId_approve",
+        "summary": "SUB-TRANSFER-02: first approval (subscription.transfer.approve_first) or final approval (subscription.transfer.approve), checked in the giver's branch; the final approval makes the transfer",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request; transfer is set after the final approval",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The step's approval permission is missing, the caller sent the request, or the caller gave the first approval",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is no longer waiting, or a transfer rule refuses the transfer now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-idempotency": "required"
+      }
+    },
+    "/subscriptions/transfer-requests/{requestId}/reject": {
+      "post": {
+        "operationId": "post_subscriptions_transfer_requests_requestId_reject",
+        "summary": "SUB-TRANSFER-02: reject a waiting request with a reason (an approver of its step, or a final approver; never the requester)",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rejected request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The reason is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an approver of this step, or the caller sent the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is no longer waiting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectTransferRequestDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscriptions/transfer-requests/{requestId}/cancel": {
+      "post": {
+        "operationId": "post_subscriptions_transfer_requests_requestId_cancel",
+        "summary": "SUB-TRANSFER-02: withdraw a waiting request (the requester, or a final approver)",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The withdrawn request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Neither the requester nor a final approver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is no longer waiting",
             "content": {
               "application/json": {
                 "schema": {
@@ -39455,7 +39902,8 @@
           "preferredTime",
           "trainerNote",
           "transferredTo",
-          "transferredFrom"
+          "transferredFrom",
+          "pendingTransfer"
         ],
         "properties": {
           "id": {
@@ -39583,6 +40031,17 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/MemberRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pendingTransfer": {
+            "description": "SUB-TRANSFER-02: the transfer request waiting for approval",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PendingTransferRequest"
               },
               {
                 "type": "null"
@@ -48220,7 +48679,9 @@
           "transferFeePayer",
           "transferFeeCredit",
           "transferFeeInSalesTotal",
-          "transferFeeBySeller"
+          "transferFeeBySeller",
+          "transferApprovalRequired",
+          "transferApprovalFirstStep"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -48476,6 +48937,14 @@
           "transferFeeBySeller": {
             "type": "boolean",
             "description": "Transfer fees are shown per seller in the monthly report"
+          },
+          "transferApprovalRequired": {
+            "type": "boolean",
+            "description": "SUB-TRANSFER-02: staff without subscription.transfer.approve send a transfer request; the final approval makes the transfer"
+          },
+          "transferApprovalFirstStep": {
+            "type": "boolean",
+            "description": "A first approval (subscription.transfer.approve_first) comes before the final one"
           }
         }
       },
@@ -48757,6 +49226,14 @@
           "transferFeeBySeller": {
             "type": "boolean",
             "description": "Transfer fees are shown per seller in the monthly report"
+          },
+          "transferApprovalRequired": {
+            "type": "boolean",
+            "description": "SUB-TRANSFER-02: staff without subscription.transfer.approve send a transfer request; the final approval makes the transfer"
+          },
+          "transferApprovalFirstStep": {
+            "type": "boolean",
+            "description": "A first approval (subscription.transfer.approve_first) comes before the final one"
           }
         }
       },
@@ -51498,6 +51975,8 @@
               "subscriptions.expiring",
               "subscriptions.ended",
               "subscriptions.freeze_used_up",
+              "subscriptions.transfer_first_pending",
+              "subscriptions.transfer_pending",
               "leads.follow_up_due",
               "cash.session_left_open",
               "whatsapp.account_disconnected",
@@ -51564,6 +52043,10 @@
             "type": "integer",
             "minimum": 0,
             "description": "stock.low: how many of count are out of stock."
+          },
+          "toMemberName": {
+            "type": "string",
+            "description": "SUB-TRANSFER-02: subscriptions.transfer_* cards, the member who would receive the subscription"
           }
         }
       },
@@ -54996,7 +55479,9 @@
           "feeType",
           "feeValue",
           "feeLocked",
-          "feePayer"
+          "feePayer",
+          "approvalRequired",
+          "approvalFirstStep"
         ],
         "properties": {
           "enabled": {
@@ -55050,6 +55535,12 @@
               "RECEIVER",
               "GIVER"
             ]
+          },
+          "approvalRequired": {
+            "type": "boolean"
+          },
+          "approvalFirstStep": {
+            "type": "boolean"
           }
         }
       },
@@ -55127,6 +55618,196 @@
                 "minRemainingDays"
               ]
             }
+          }
+        }
+      },
+      "RejectTransferRequestDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        }
+      },
+      "PendingTransferRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "toMember",
+          "reason",
+          "requestedById",
+          "requestedAt",
+          "firstApprovedById"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_FIRST",
+              "PENDING_FINAL"
+            ]
+          },
+          "toMember": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedById": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "firstApprovedById": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "TransferRequestResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "subscriptionId",
+          "fromMember",
+          "toMember",
+          "reason",
+          "fee",
+          "overriddenRules",
+          "requestedById",
+          "requestedAt",
+          "firstApprovedById",
+          "firstApprovedAt",
+          "decidedById",
+          "decidedAt",
+          "decisionNote",
+          "transfer"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_FIRST",
+              "PENDING_FINAL",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED"
+            ]
+          },
+          "subscriptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromMember": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "toMember": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The fee asked for; null takes the settings' default when the transfer happens"
+          },
+          "overriddenRules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "otherBranch",
+                "noRetransfer",
+                "debt",
+                "minRemainingDays"
+              ]
+            }
+          },
+          "requestedById": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "firstApprovedById": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "firstApprovedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decidedById": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transfer": {
+            "description": "The transfer the final approval made",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionTransferResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

@@ -286,4 +286,67 @@ describe('subscription actions (e2e)', () => {
       .put('/subscription-settings', { transferEnabled: false, transferFeeValue: '0', transferFeeLocked: false, transferReasonMode: 'OPTIONAL', transferNoRetransfer: false, transferBlockDebt: true })
       .expect(200);
   });
+
+  // SUB-TRANSFER-02: with approval on, staff without the final approval send a request; two people approve it.
+  it('turns a transfer into a request that a first and a final approver accept, and lets it be rejected or withdrawn', async () => {
+    const grant = (role: string, permission: string, granted: boolean) => http().put(`/roles/${role}/permissions`)
+      .set('Authorization', `Bearer ${tok.owner}`).set('Idempotency-Key', idem())
+      .send({ changes: [{ permission, granted }], reason: 'Transfer approval test' });
+    await grant('RECEPTIONIST', 'subscription.transfer', true).expect(200);
+    await grant('BRANCH_MANAGER', 'subscription.transfer.approve_first', true).expect(200);
+    await as(tok.owner)
+      .put('/subscription-settings', { transferEnabled: true, transferBlockDebt: false, transferApprovalRequired: true, transferApprovalFirstStep: true })
+      .expect(200);
+
+    const giver = await newMember('عضو يطلب التحويل');
+    const receiver = await newMember('عضو ينتظر الموافقة');
+    const sub = await sell(giver);
+    expect((await as(tok.rec).get('/subscriptions/transfer-rules').expect(200)).body).toMatchObject({ approvalRequired: true, approvalFirstStep: true });
+
+    // The desk cannot transfer directly; it sends a request, and only one waits per subscription.
+    await as(tok.rec).post(`/subscriptions/${sub.id}/transfer`, { toMemberId: receiver }, idem()).expect(409);
+    const asked = await as(tok.rec).post(`/subscriptions/${sub.id}/transfer-requests`, { toMemberId: receiver, reason: 'سفر' }, idem()).expect(201);
+    expect(asked.body).toMatchObject({ status: 'PENDING_FIRST', subscriptionId: sub.id, toMember: { id: receiver }, transfer: null });
+    await as(tok.rec).post(`/subscriptions/${sub.id}/transfer-requests`, { toMemberId: receiver }, idem()).expect(409);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/transfer`, { toMemberId: receiver }, idem()).expect(409);
+    const profile = await as(tok.rec).get(`/members/${giver}`).expect(200);
+    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === sub.id).pendingTransfer).toMatchObject({ id: asked.body.id, status: 'PENDING_FIRST' });
+
+    const step = (token: string, act: string, body: object = {}) => as(token).post(`/subscriptions/transfer-requests/${asked.body.id}/${act}`, body, idem());
+    await step(tok.rec, 'approve').expect(403);
+    const first = await step(tok.manager, 'approve').expect(200);
+    expect(first.body).toMatchObject({ status: 'PENDING_FINAL', firstApprovedById: ids.manager });
+    // The manager holds only the first approval; the owner's final approval makes the transfer.
+    await step(tok.manager, 'approve').expect(403);
+    const bell = await http().get('/notifications').set('Authorization', `Bearer ${tok.owner}`).expect(200);
+    expect(bell.body.items.some((i: { kind: string; memberId?: string }) => i.kind === 'subscriptions.transfer_pending' && i.memberId === giver)).toBe(true);
+    const done = await step(tok.owner, 'approve').expect(200);
+    expect(done.body).toMatchObject({ status: 'APPROVED', decidedById: ids.owner, transfer: { fromSubscriptionId: sub.id, toMember: { id: receiver } } });
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('CANCELLED');
+    const made = await prisma.subscriptionTransfer.findUniqueOrThrow({ where: { fromSubscriptionId: sub.id } });
+    expect(made.createdById).toBe(ids.rec);
+    await step(tok.owner, 'approve').expect(409);
+
+    // A rejection needs a reason and never comes from the requester; a withdrawal leaves the subscription as it was.
+    const secondGiver = await newMember('عضو يُرفض طلبه');
+    const second = await sell(secondGiver);
+    const other = await newMember('عضو آخر للطلب');
+    const refused = await as(tok.rec).post(`/subscriptions/${second.id}/transfer-requests`, { toMemberId: other, reason: 'هدية' }, idem()).expect(201);
+    await as(tok.owner).post(`/subscriptions/transfer-requests/${refused.body.id}/reject`, {}).expect(400);
+    await as(tok.rec).post(`/subscriptions/transfer-requests/${refused.body.id}/reject`, { note: 'لا أريد' }).expect(403);
+    const rejected = await as(tok.owner).post(`/subscriptions/transfer-requests/${refused.body.id}/reject`, { note: 'الاشتراك لا يُحوَّل' }).expect(200);
+    expect(rejected.body).toMatchObject({ status: 'REJECTED', decisionNote: 'الاشتراك لا يُحوَّل' });
+    const again = await as(tok.rec).post(`/subscriptions/${second.id}/transfer-requests`, { toMemberId: other, reason: 'هدية' }, idem()).expect(201);
+    expect((await as(tok.rec).post(`/subscriptions/transfer-requests/${again.body.id}/cancel`, {}).expect(200)).body.status).toBe('CANCELLED');
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: second.id } })).status).toBe('ACTIVE');
+    expect(await prisma.auditLog.count({ where: { action: 'SUBSCRIPTION_TRANSFER_REJECTED', entity: 'member', entityId: secondGiver } })).toBe(1);
+
+    await as(tok.owner)
+      .put('/subscription-settings', { transferEnabled: false, transferBlockDebt: true, transferApprovalRequired: false, transferApprovalFirstStep: false })
+      .expect(200);
+    for (const role of ['RECEPTIONIST', 'BRANCH_MANAGER']) {
+      await http().post(`/roles/${role}/permissions/reset`).set('Authorization', `Bearer ${tok.owner}`).set('Idempotency-Key', idem())
+        .send({ reason: 'Back to the defaults' }).expect(200);
+    }
+  });
 });

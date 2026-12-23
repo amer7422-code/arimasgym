@@ -122,6 +122,11 @@ export class TransferSubscriptionDto {
   @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }
 
+// SUB-TRANSFER-02: why a transfer request is refused.
+export class RejectTransferRequestDto {
+  @IsString() @Length(3, 500) note!: string;
+}
+
 export class CancelDto {
   @IsString() @Length(2, 500) reason!: string;
 }

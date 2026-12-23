@@ -3,14 +3,14 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
 import {
-  CancelDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SellSubscriptionDto, SetPlanBranchPriceDto,
+  CancelDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RejectTransferRequestDto, SellSubscriptionDto, SetPlanBranchPriceDto,
   SubscriptionRegisterQueryDto, SuspendSubscriptionDto, TransferSubscriptionDto, UpdatePlanDto, UpdatePlanTypeDto, UpdateSellerDto,
 } from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
 import { SubscriptionTransferService } from './transfer.service';
 import type {
   ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
-  SubscriptionSaleResponse, SubscriptionTransferResponse, TransferRulesResponse,
+  SubscriptionSaleResponse, SubscriptionTransferResponse, TransferRequestResponse, TransferRulesResponse,
 } from './subscriptions.response';
 
 @Controller('plans')
@@ -178,6 +178,35 @@ export class SubscriptionsController {
   @RequirePermission('subscription.transfer', { scope: 'branch' })
   transfer(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: TransferSubscriptionDto): Promise<SubscriptionTransferResponse> {
     return this.transfers.transfer(staff, id, dto);
+  }
+
+  // SUB-TRANSFER-02: ask for a transfer while the subscription settings require approval.
+  @Post(':id/transfer-requests')
+  @Idempotent()
+  @RequirePermission('subscription.transfer', { scope: 'branch' })
+  requestTransfer(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: TransferSubscriptionDto): Promise<TransferRequestResponse> {
+    return this.transfers.request(staff, id, dto);
+  }
+
+  // The step decides the permission (first or final approval), so the service checks it in the request's branch.
+  @Post('transfer-requests/:requestId/approve')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  approveTransferRequest(@CurrentStaff() staff: StaffContext, @Param('requestId', ParseUUIDPipe) requestId: string): Promise<TransferRequestResponse> {
+    return this.transfers.approve(staff, requestId);
+  }
+
+  @Post('transfer-requests/:requestId/reject')
+  @HttpCode(HttpStatus.OK)
+  rejectTransferRequest(@CurrentStaff() staff: StaffContext, @Param('requestId', ParseUUIDPipe) requestId: string, @Body() dto: RejectTransferRequestDto): Promise<TransferRequestResponse> {
+    return this.transfers.reject(staff, requestId, dto.note);
+  }
+
+  // The requester takes the request back, or a final approver closes it.
+  @Post('transfer-requests/:requestId/cancel')
+  @HttpCode(HttpStatus.OK)
+  cancelTransferRequest(@CurrentStaff() staff: StaffContext, @Param('requestId', ParseUUIDPipe) requestId: string): Promise<TransferRequestResponse> {
+    return this.transfers.cancel(staff, requestId);
   }
 
   @Post(':id/cancel')

@@ -7,6 +7,7 @@ import { clearPending, isDefiniteRefusal, isSameRequest, loadPending, pendingKey
 import { useAuth } from '../../auth/AuthProvider';
 import SubscriptionActions from './SubscriptionActions';
 import TransferSubscriptionForm, { type TransferRules } from './TransferSubscriptionForm';
+import TransferRequestBox, { type PendingTransfer } from './TransferRequestBox';
 
 type SubscriptionSummary = {
   id: string;
@@ -26,6 +27,8 @@ type SubscriptionSummary = {
   // SUB-TRANSFER-01: who this subscription went to (it is then cancelled), or came from.
   transferredTo?: { id: string; memberNo: number; fullName: string } | null;
   transferredFrom?: { id: string; memberNo: number; fullName: string } | null;
+  // SUB-TRANSFER-02: a transfer request waiting for approval.
+  pendingTransfer?: PendingTransfer | null;
 };
 
 type Plan = {
@@ -59,6 +62,9 @@ type Props = {
   // SUB-TRANSFER-01: subscription.transfer and subscription.transfer.override.
   canTransfer?: boolean;
   canOverrideTransfer?: boolean;
+  canApproveTransferFirst?: boolean;
+  canApproveTransfer?: boolean;
+  currentUserId?: string | null;
   isArabic: boolean;
   onChanged: () => Promise<void>;
 };
@@ -443,9 +449,10 @@ export default function SubscriptionsPanel(props: Props) {
                 {canFreeze && subscription.state === 'FROZEN' && (
                   <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => void unfreeze(subscription.id)} type="button"><PlayCircle className="me-1 inline h-4 w-4" />{words.unfreeze}</button>
                 )}
-                {props.canTransfer && transferRules?.enabled && memberStatus === 'ACTIVE' && (subscription.state === 'ACTIVE' || subscription.state === 'UPCOMING') && (
+                {props.canTransfer && transferRules?.enabled && !subscription.pendingTransfer && memberStatus === 'ACTIVE' && (subscription.state === 'ACTIVE' || subscription.state === 'UPCOMING') && (
                   <TransferSubscriptionForm
                     branchId={branchId}
+                    canApprove={props.canApproveTransfer ?? false}
                     canOverride={props.canOverrideTransfer ?? false}
                     currency={subscription.currency}
                     disabled={busy || actionNeedsRefresh}
@@ -461,6 +468,17 @@ export default function SubscriptionsPanel(props: Props) {
                   <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy || actionNeedsRefresh} onClick={() => { setCancelTarget(subscription.id); setCancelReason(''); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>
                 )}
               </div>
+              {subscription.pendingTransfer && (
+                <TransferRequestBox
+                  canApproveFinal={props.canApproveTransfer ?? false}
+                  canApproveFirst={props.canApproveTransferFirst ?? false}
+                  currentUserId={props.currentUserId ?? null}
+                  disabled={busy || actionNeedsRefresh}
+                  isArabic={isArabic}
+                  onDone={async (message) => { setNotice(message); await onChanged(); }}
+                  request={subscription.pendingTransfer}
+                />
+              )}
               {(props.canEdit || props.canChangeSeller || props.canActivate) && (
                 <div className="mt-2">
                   <SubscriptionActions

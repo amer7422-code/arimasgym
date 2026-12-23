@@ -49,6 +49,39 @@ export const SCREENS = {
       followDate: { default: 'SHOWN' },
     },
   },
+  // SET-LAYOUT-02: members (#/members). Name and member number always show; the profile's other cards keep their
+  // own permissions. Display only, so no field is listed and no service enforces anything.
+  members: {
+    manage: 'subscription.settings.manage',
+    fields: {},
+    buttons: {
+      quickAdd: { default: 'SHOWN' },
+      edit: { default: 'SHOWN' },
+      branchTransfer: { default: 'SHOWN' },
+      statement: { default: 'SHOWN' },
+    },
+    columns: {
+      phone: { default: 'SHOWN' },
+      branch: { default: 'SHOWN' },
+    },
+  },
+  // SET-LAYOUT-02: staff directory (#/staff). The Add to HR button (HR-ENROLL-07, PR 237) gets its switch here, so no
+  // separate setting or table is needed. Each button still needs its own permission.
+  staff: {
+    manage: 'hr.screens.manage',
+    fields: {},
+    buttons: {
+      addToHr: { default: 'SHOWN' },
+      resetPassword: { default: 'SHOWN' },
+      toggleStatus: { default: 'SHOWN' },
+    },
+    columns: {
+      staffType: { default: 'SHOWN' },
+      jobAndTeams: { default: 'SHOWN' },
+      status: { default: 'SHOWN' },
+      joined: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

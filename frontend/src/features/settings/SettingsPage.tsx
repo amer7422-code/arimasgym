@@ -7,6 +7,7 @@ import ScreenLayoutPanel from './ScreenLayoutPanel';
 import BrandIdentityPanel from './BrandIdentityPanel';
 import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
 import PayrollSettingsPanel from './PayrollSettingsPanel';
+import AttendanceSettingsPanel from './AttendanceSettingsPanel';
 import StaffScreensSettingsPanel from './StaffScreensSettingsPanel';
 import RegistrationSettingsPanel from './RegistrationSettingsPanel';
 import ServicesSettingsPanel from './ServicesSettingsPanel';
@@ -17,8 +18,8 @@ import type { ServiceSettings } from '../services/servicesShared';
 // items of the chosen group. An item opens here, or, when it already has its own screen, links to it.
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
-export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'payroll' | 'staffScreens' | 'services' | 'liveSync';
+export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'payroll' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -36,6 +37,8 @@ export type SettingsAccess = {
   registration: boolean;
   // HR-PAYROLL-05: payroll settings (hr.payroll.manage).
   payroll: boolean;
+  // SET-ATT-01: grace minutes and the first day of the week, per branch (hr.shifts.manage).
+  attendance: boolean;
   // HR-SCREENS-06: which tabs, reports and the trainer workspace show (hr.screens.manage).
   staffScreens: boolean;
   // SRV-01: the services switch and the service form layout (service.settings.manage).
@@ -73,7 +76,9 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'staff', view: 'staff', icon: 'staffUsers', allowed: access.staff, ar: ['الموظفون', 'الحسابات والتعيينات والفروع'], en: ['Staff', 'Accounts, assignments and branches'] },
         { id: 'roles', link: 'roles', icon: 'roles', allowed: access.roles, ar: ['الأدوار والصلاحيات', 'ما يمكن لكل دور فعله'], en: ['Roles and permissions', 'What each role can do'] },
         { id: 'payroll', view: 'payroll', icon: 'payroll', allowed: access.payroll, ar: ['الرواتب', 'قيمة يوم الخصم والرواتب النقدية والخصومات التلقائية'], en: ['Payroll', 'Day rate, cash salaries and automatic deductions'] },
+        { id: 'attendance', view: 'attendance', icon: 'staffAttendance', allowed: access.attendance, ar: ['الحضور والورديات', 'مهلة التأخير والخروج المبكر وأول يوم في الأسبوع لكل فرع'], en: ['Attendance and shifts', 'Late and early-leave grace and the first day of the week, per branch'] },
         { id: 'staffScreens', view: 'staffScreens', icon: 'staffScreens', allowed: access.staffScreens, ar: ['شاشات الموظفين', 'إظهار تبويبات ملف الموظف والتقارير ومساحة المدرب'], en: ['Staff screens', 'Show the employee file tabs, staff reports and trainer workspace'] },
+        { id: 'staffLayout', view: 'staffLayout', icon: 'staffUsers', allowed: access.staffScreens, ar: ['تخصيص شاشة الموظفين', 'إظهار وإخفاء الأزرار ومنها «إضافة إلى الموارد البشرية»، وأجزاء الصف'], en: ['Customise the staff screen', 'Show or hide buttons, including Add to HR, and parts of each row'] },
       ],
     },
     {
@@ -85,6 +90,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'addMemberLayout', view: 'addMemberLayout', icon: 'addMemberLayout', allowed: access.registration, ar: ['تخصيص شاشة الإضافة', 'إظهار وإخفاء الحقول والأزرار وما هو إلزامي'], en: ['Customise the add-member screen', 'Show or hide fields and buttons, and what is required'] },
         // UI-KIT-02: same permission as the registration rules (subscription.settings.manage).
         { id: 'leadsLayout', view: 'leadsLayout', icon: 'leads', allowed: access.registration, ar: ['تخصيص شاشة العملاء المحتملين', 'إظهار وإخفاء الحقول والأزرار والأعمدة وما هو إلزامي'], en: ['Customise the leads screen', 'Show or hide fields, buttons and columns, and what is required'] },
+        { id: 'membersLayout', view: 'membersLayout', icon: 'members', allowed: access.registration, ar: ['تخصيص شاشة الأعضاء', 'إظهار وإخفاء الأزرار وأعمدة الجدول'], en: ['Customise the members screen', 'Show or hide buttons and table columns'] },
         // REF-001: same permission as the registration rules (subscription.settings.manage).
         { id: 'inviteFriend', view: 'inviteFriend', icon: 'inviteFriend', allowed: access.registration, ar: ['دعوة صديق', 'التفعيل وصلاحية رمز الصديق ومكافأة الداعي'], en: ['Invite a friend', "On or off, the friend's pass and the inviter's reward"] },
       ],
@@ -201,7 +207,10 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'inviteFriend' && access.registration && <InviteFriendSettingsPanel isArabic={isArabic} />}
           {view === 'addMemberLayout' && access.registration && <AddMemberLayoutPanel isArabic={isArabic} />}
           {view === 'leadsLayout' && access.registration && <ScreenLayoutPanel icon="leads" isArabic={isArabic} screen="leads" />}
+          {view === 'membersLayout' && access.registration && <ScreenLayoutPanel icon="members" isArabic={isArabic} screen="members" />}
+          {view === 'staffLayout' && access.staffScreens && <ScreenLayoutPanel icon="staffUsers" isArabic={isArabic} screen="staff" />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}
+          {view === 'attendance' && access.attendance && <AttendanceSettingsPanel isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'staffScreens' && access.staffScreens && <StaffScreensSettingsPanel isArabic={isArabic} />}
           {view === 'liveSync' && <LiveSyncSettings isArabic={isArabic} />}
           {view === 'services' && access.services && <ServicesSettingsPanel isArabic={isArabic} onSaved={onServicesSaved} />}

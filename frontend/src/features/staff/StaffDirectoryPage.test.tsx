@@ -26,6 +26,7 @@ vi.mock('./StaffAvatar', () => ({ default: () => null }));
 vi.mock('./StaffTeamsPanel', () => ({ default: () => null }));
 
 import StaffDirectoryPage from './StaffDirectoryPage';
+import { resetScreenLayouts } from '../../shared/screenLayout/screenLayouts';
 
 const BRANCH = '44444444-4444-4444-8444-444444444444';
 const STAFF_ID = '55555555-5555-4555-8555-555555555555';
@@ -143,5 +144,57 @@ describe('StaffDirectoryPage custom role assignment', () => {
     expect(document.body.textContent).toContain('مدرب متقدم (المدرب)');
     expect(mocks.apiRequest.mock.calls.filter(([path]) => path === '/staff').length).toBeGreaterThanOrEqual(2);
     confirm.mockRestore();
+  });
+});
+
+// SET-LAYOUT-02: the club hides parts of this screen from Settings; permissions still decide the rest.
+describe('StaffDirectoryPage screen layout', () => {
+  let root: Root;
+  const layout = {
+    screen: 'staff',
+    fields: {},
+    buttons: { addToHr: 'HIDDEN', resetPassword: 'SHOWN', toggleStatus: 'SHOWN' },
+    columns: { staffType: 'SHOWN', jobAndTeams: 'SHOWN', status: 'HIDDEN', joined: 'SHOWN' },
+    canManage: true,
+  };
+
+  beforeEach(() => {
+    resetScreenLayouts();
+    document.body.innerHTML = '<div id="root"></div>';
+    root = createRoot(document.getElementById('root')!);
+    mocks.apiRequest.mockReset();
+    mocks.auth.hasPermission.mockImplementation((permission: string) =>
+      ['staff.read', 'staff.manage', 'staff.update', 'hr.employee.manage'].includes(permission),
+    );
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    document.body.innerHTML = '';
+    resetScreenLayouts();
+  });
+
+  async function open(screens: unknown[]) {
+    mocks.apiRequest.mockImplementation(async (path: string) => {
+      if (path === '/staff') return [staffRow];
+      if (path === '/roles') return [];
+      if (path === '/screen-layouts') return screens;
+      throw new Error(`Unexpected API request: ${path}`);
+    });
+    await act(async () => root.render(<StaffDirectoryPage isArabic />));
+    await flush();
+    await act(async () => (document.querySelector('button[aria-label="تعديل: مدرب الاختبار"]') as HTMLButtonElement).click());
+  }
+
+  it('shows the Add to HR form and the status by default', async () => {
+    await open([]);
+    expect(document.querySelector('form[aria-label="إضافة إلى الموارد البشرية"]')).toBeTruthy();
+    expect(document.querySelector('article')?.textContent).toContain('نشط');
+  });
+
+  it('hides the Add to HR form and the status when the club turns them off', async () => {
+    await open([layout]);
+    expect(document.querySelector('form[aria-label="إضافة إلى الموارد البشرية"]')).toBeNull();
+    expect(document.querySelector('article')?.textContent).not.toContain('نشط');
   });
 });

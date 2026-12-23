@@ -307,7 +307,7 @@ export default function ChangeSettingsPanel({ isArabic }: { isArabic: boolean })
               </div>
               <ul className="max-h-80 space-y-2 overflow-y-auto">
                 {shown.map((p) => {
-                  const own = p.changeUpgradeDays != null || p.changeDowngradeDays != null;
+                  const own = (p.changeUpgradeDays ?? null) !== null || (p.changeDowngradeDays ?? null) !== null;
                   return (
                     <li className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2" key={p.id}>
                       <label className="flex items-center gap-3 text-sm">

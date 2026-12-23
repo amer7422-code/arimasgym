@@ -102,7 +102,7 @@ interface Prepared {
   rules: Rules;
   direction: ChangeDirection;
   current: { id: string; memberId: string; planId: string; soldAtBranchId: string; sellerId: string | null; createdById: string | null; changeCount: number; currency: string };
-  member: { id: string; memberNo: string; homeBranchId: string };
+  member: { id: string; memberNo: number; homeBranchId: string };
   toPlanId: string;
   listPrice: Prisma.Decimal;
   fullListPrice: Prisma.Decimal;

@@ -95,12 +95,12 @@ export interface SubscriptionSettingsResponse {
   changeCommission: 'ORIGINAL_SELLER' | 'CHANGE_STAFF';
   changeHistoryEnabled: boolean;
   changeHistoryThreshold: number;
+  updatedAt: string;
 }
 
 // SUB-CHANGE-01: how many packages got the days.
 export interface PlanChangeDaysResponse {
   updated: number;
-  updatedAt: string;
 }
 
 export interface EnrollmentOptionsResponse {

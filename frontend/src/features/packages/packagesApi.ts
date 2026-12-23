@@ -35,6 +35,9 @@ export type Package = {
   guestPasses?: number;
   // SRV-01: free services the package includes, copied into each new subscription.
   includedServices?: { serviceId: string; name: string; quantity: number }[];
+  // SUB-CHANGE-01: this package's own days for an upgrade or a downgrade after payment; null = the settings' days.
+  changeUpgradeDays?: number | null;
+  changeDowngradeDays?: number | null;
   isActive: boolean;
   branchPrices: { branchId: string; price: string; currency: string }[];
   priceAtBranch: { branchId: string; price: string; currency: string } | null;
@@ -78,6 +81,10 @@ export const packagesApi = {
   archive: (id: string) => apiRequest<Package>(`/plans/${q(id)}/archive`, { method: 'POST' }),
   unarchive: (id: string) => apiRequest<Package>(`/plans/${q(id)}/unarchive`, { method: 'POST' }),
   types: () => apiRequest<PackageType[]>('/plan-types'),
+  // SUB-CHANGE-01: every package the staff member sees, and a package's own days for a change after payment.
+  all: () => apiRequest<Package[]>('/plans?includeInactive=true'),
+  setChangeDays: (body: { planIds: string[]; upgradeDays: number | null; downgradeDays: number | null }) =>
+    apiRequest<{ updated: number }>('/subscription-settings/plan-change-days', { method: 'PUT', body }),
   createType: (body: { name: string; sortOrder?: number }) => apiRequest<PackageType>('/plan-types', { method: 'POST', body }),
   updateType: (id: string, body: { name?: string; sortOrder?: number; isActive?: boolean }) => apiRequest<PackageType>(`/plan-types/${q(id)}`, { method: 'PATCH', body }),
   stats: (branchId: string, options: { period?: string; dataScope?: string; periodFrom?: string; periodTo?: string } = {}) => {

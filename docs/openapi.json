@@ -20195,7 +20195,8 @@
                 "MEMBER_INACTIVE",
                 "MEMBER_BIRTHDAY",
                 "SUBSCRIPTION_TRANSFERRED_OUT",
-                "SUBSCRIPTION_TRANSFERRED_IN"
+                "SUBSCRIPTION_TRANSFERRED_IN",
+                "SUBSCRIPTION_CHANGED"
               ]
             }
           }
@@ -37829,6 +37830,377 @@
           }
         ]
       }
+    },
+    "/subscription-settings/plan-change-days": {
+      "put": {
+        "operationId": "put_subscription_settings_plan_change_days",
+        "summary": "SUB-CHANGE-01: give several packages their own upgrade and downgrade days after payment, or return them to the settings",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.settings.manage"
+        ],
+        "x-branch-scope": "Organization-wide; subscription.settings.manage must be held for all branches.",
+        "parameters": [],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPlanChangeDaysDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many packages changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanChangeDaysResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid package ids or days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscriptions/change-rules": {
+      "get": {
+        "operationId": "get_subscriptions_change_rules",
+        "summary": "SUB-CHANGE-01: the package-change rules of the subscription settings, for the change form",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.change"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The change rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeRulesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ]
+      }
+    },
+    "/subscriptions/{id}/change-quote": {
+      "get": {
+        "operationId": "get_subscriptions_id_change_quote",
+        "summary": "SUB-CHANGE-01: what an upgrade or downgrade to a package would cost, and the rules it breaks",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.change"
+        ],
+        "x-branch-scope": "The member must be in the caller's branch scope; subscription.change is checked in the member's home branch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "planId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeQuoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The same package, a package not sold at the branch, a different currency, or a required reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscription or package not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changes are off, that direction is off, or the subscription cannot change now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ]
+      }
+    },
+    "/subscriptions/{id}/change": {
+      "post": {
+        "operationId": "post_subscriptions_id_change",
+        "summary": "SUB-CHANGE-01: upgrade or downgrade a subscription to another package",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.change"
+        ],
+        "x-branch-scope": "The member must be in the caller's branch scope; subscription.change is checked in the member's home branch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The change made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionChangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The same package, a package not sold at the branch, a different currency, a required reason, or a price below what discount rules allow",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "subscription.change is missing, or a lower price needs discount.apply",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscription or package not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Changes are off, that direction is off, the subscription cannot change now, or a rule breaks without subscription.change.override and an override reason",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-idempotency": "required",
+        "x-concurrency-control": "The member row is locked before the subscription is read and changed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeSubscriptionDto"
+              }
+            }
+          }
+        },
+        "description": "Closes the current subscription (CANCELLED; its invoice and payments stay) and sells the new package with the unused part as credit. A change fee and a downgrade credit to the member's balance are posted to the ledger. Refused while changes are off in the settings."
+      }
     }
   },
   "components": {
@@ -39700,7 +40072,10 @@
           "guardianPhone",
           "guardianRelation",
           "hasPhoto",
-          "email"
+          "email",
+          "changeCount",
+          "changeIndicator",
+          "changeHistory"
         ],
         "properties": {
           "id": {
@@ -39861,6 +40236,29 @@
               }
             ],
             "description": "Null for staff without member.contact.read (MEM-ADD-005)."
+          },
+          "changeCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "SUB-CHANGE-01: the member's package changes"
+          },
+          "changeIndicator": {
+            "type": "boolean",
+            "description": "The changes reached the settings' indicator threshold"
+          },
+          "changeHistory": {
+            "description": "The member's package changes, newest first; null while the history setting is off",
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MemberChangeEntry"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -39903,7 +40301,12 @@
           "trainerNote",
           "transferredTo",
           "transferredFrom",
-          "pendingTransfer"
+          "pendingTransfer",
+          "planId",
+          "changeCount",
+          "changedBy",
+          "changedAway",
+          "editLocked"
         ],
         "properties": {
           "id": {
@@ -40047,6 +40450,43 @@
                 "type": "null"
               }
             ]
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "changeCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "SUB-CHANGE-01: package changes in this subscription's chain"
+          },
+          "changedBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "UPGRADE",
+              "DOWNGRADE",
+              null
+            ],
+            "description": "A change made this subscription, and which way"
+          },
+          "changedAway": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "UPGRADE",
+              "DOWNGRADE",
+              null
+            ],
+            "description": "A change closed this subscription, and which way"
+          },
+          "editLocked": {
+            "type": "boolean",
+            "description": "The settings lock editing of subscriptions that came from a change"
           }
         }
       },
@@ -41096,7 +41536,9 @@
           "priceAtBranch",
           "maxDiscountPercent",
           "guardianRequired",
-          "guestPasses"
+          "guestPasses",
+          "changeUpgradeDays",
+          "changeDowngradeDays"
         ],
         "properties": {
           "id": {
@@ -41264,6 +41706,24 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100
+          },
+          "changeUpgradeDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "SUB-CHANGE-01: the package's own upgrade days after payment; null uses the settings"
+          },
+          "changeDowngradeDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "SUB-CHANGE-01: the package's own downgrade days after payment; null uses the settings"
           }
         }
       },
@@ -48387,7 +48847,8 @@
               "MEMBER_INACTIVE",
               "MEMBER_BIRTHDAY",
               "SUBSCRIPTION_TRANSFERRED_OUT",
-              "SUBSCRIPTION_TRANSFERRED_IN"
+              "SUBSCRIPTION_TRANSFERRED_IN",
+              "SUBSCRIPTION_CHANGED"
             ]
           },
           "kind": {
@@ -48681,7 +49142,25 @@
           "transferFeeInSalesTotal",
           "transferFeeBySeller",
           "transferApprovalRequired",
-          "transferApprovalFirstStep"
+          "transferApprovalFirstStep",
+          "changeUpgradeEnabled",
+          "changeDowngradeEnabled",
+          "changeCreditMode",
+          "changeTransferredCredit",
+          "changeStartMode",
+          "changeFee",
+          "changeDowngradeExcess",
+          "changeMaxCount",
+          "changeLockEdit",
+          "changeWindowEnabled",
+          "changeUpgradeDays",
+          "changeDowngradeDays",
+          "changeStageTypeIds",
+          "changeReasonMode",
+          "changeReasons",
+          "changeCommission",
+          "changeHistoryEnabled",
+          "changeHistoryThreshold"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -48945,6 +49424,122 @@
           "transferApprovalFirstStep": {
             "type": "boolean",
             "description": "A first approval (subscription.transfer.approve_first) comes before the final one"
+          },
+          "changeUpgradeEnabled": {
+            "type": "boolean",
+            "description": "SUB-CHANGE-01: a subscription may move to a longer or dearer package"
+          },
+          "changeDowngradeEnabled": {
+            "type": "boolean",
+            "description": "A subscription may move to a shorter or cheaper package"
+          },
+          "changeCreditMode": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "LIST",
+              "NONE"
+            ],
+            "description": "What the unused part is worked out from: the price paid, the package list price, or nothing"
+          },
+          "changeTransferredCredit": {
+            "type": "string",
+            "enum": [
+              "TRANSFER_FEE",
+              "ORIGINAL_PAID"
+            ],
+            "description": "Credit base for a subscription that arrived by transfer: the transfer fee the receiver paid, or what the giver paid"
+          },
+          "changeStartMode": {
+            "type": "string",
+            "enum": [
+              "TODAY_FULL",
+              "KEEP_END"
+            ],
+            "description": "The new package starts today for its full length, or keeps the current end date at a prorated price"
+          },
+          "changeFee": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "Change fee added to the member's account; 0 for none"
+          },
+          "changeDowngradeExcess": {
+            "type": "string",
+            "enum": [
+              "FORFEIT",
+              "MEMBER_BALANCE"
+            ],
+            "description": "A downgrade credit above the new price is forfeited or credited to the member's account"
+          },
+          "changeMaxCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Most changes per subscription chain; 0 for no limit"
+          },
+          "changeLockEdit": {
+            "type": "boolean",
+            "description": "A subscription that came from a change cannot be edited"
+          },
+          "changeWindowEnabled": {
+            "type": "boolean",
+            "description": "Changes are allowed only within the days below after payment"
+          },
+          "changeUpgradeDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "Days after payment an upgrade is allowed (a package's own days come first)"
+          },
+          "changeDowngradeDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "Days after payment a downgrade is allowed (a package's own days come first)"
+          },
+          "changeStageTypeIds": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Package types whose packages change only within the type: longer to upgrade, shorter to downgrade"
+          },
+          "changeReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "changeReasons": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          "changeCommission": {
+            "type": "string",
+            "enum": [
+              "ORIGINAL_SELLER",
+              "CHANGE_STAFF"
+            ],
+            "description": "Who the new sale counts for"
+          },
+          "changeHistoryEnabled": {
+            "type": "boolean",
+            "description": "The member profile shows the package change history"
+          },
+          "changeHistoryThreshold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Changes after which the profile shows an indicator; 0 for none"
           }
         }
       },
@@ -49234,6 +49829,122 @@
           "transferApprovalFirstStep": {
             "type": "boolean",
             "description": "A first approval (subscription.transfer.approve_first) comes before the final one"
+          },
+          "changeUpgradeEnabled": {
+            "type": "boolean",
+            "description": "SUB-CHANGE-01: a subscription may move to a longer or dearer package"
+          },
+          "changeDowngradeEnabled": {
+            "type": "boolean",
+            "description": "A subscription may move to a shorter or cheaper package"
+          },
+          "changeCreditMode": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "LIST",
+              "NONE"
+            ],
+            "description": "What the unused part is worked out from: the price paid, the package list price, or nothing"
+          },
+          "changeTransferredCredit": {
+            "type": "string",
+            "enum": [
+              "TRANSFER_FEE",
+              "ORIGINAL_PAID"
+            ],
+            "description": "Credit base for a subscription that arrived by transfer: the transfer fee the receiver paid, or what the giver paid"
+          },
+          "changeStartMode": {
+            "type": "string",
+            "enum": [
+              "TODAY_FULL",
+              "KEEP_END"
+            ],
+            "description": "The new package starts today for its full length, or keeps the current end date at a prorated price"
+          },
+          "changeFee": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "Change fee added to the member's account; 0 for none"
+          },
+          "changeDowngradeExcess": {
+            "type": "string",
+            "enum": [
+              "FORFEIT",
+              "MEMBER_BALANCE"
+            ],
+            "description": "A downgrade credit above the new price is forfeited or credited to the member's account"
+          },
+          "changeMaxCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Most changes per subscription chain; 0 for no limit"
+          },
+          "changeLockEdit": {
+            "type": "boolean",
+            "description": "A subscription that came from a change cannot be edited"
+          },
+          "changeWindowEnabled": {
+            "type": "boolean",
+            "description": "Changes are allowed only within the days below after payment"
+          },
+          "changeUpgradeDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "Days after payment an upgrade is allowed (a package's own days come first)"
+          },
+          "changeDowngradeDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "Days after payment a downgrade is allowed (a package's own days come first)"
+          },
+          "changeStageTypeIds": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Package types whose packages change only within the type: longer to upgrade, shorter to downgrade"
+          },
+          "changeReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "changeReasons": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          "changeCommission": {
+            "type": "string",
+            "enum": [
+              "ORIGINAL_SELLER",
+              "CHANGE_STAFF"
+            ],
+            "description": "Who the new sale counts for"
+          },
+          "changeHistoryEnabled": {
+            "type": "boolean",
+            "description": "The member profile shows the package change history"
+          },
+          "changeHistoryThreshold": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Changes after which the profile shows an indicator; 0 for none"
           }
         }
       },
@@ -55808,6 +56519,419 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "SetPlanChangeDaysDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planIds",
+          "upgradeDays",
+          "downgradeDays"
+        ],
+        "properties": {
+          "planIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "upgradeDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "null returns the packages to the settings' days"
+          },
+          "downgradeDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 3650
+          }
+        }
+      },
+      "PlanChangeDaysResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "updated"
+        ],
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "ChangeRulesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "upgradeEnabled",
+          "downgradeEnabled",
+          "reasonMode",
+          "reasons",
+          "startMode",
+          "fee"
+        ],
+        "properties": {
+          "upgradeEnabled": {
+            "type": "boolean"
+          },
+          "downgradeEnabled": {
+            "type": "boolean"
+          },
+          "reasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startMode": {
+            "type": "string",
+            "enum": [
+              "TODAY_FULL",
+              "KEEP_END"
+            ]
+          },
+          "fee": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          }
+        }
+      },
+      "ChangeRuleBreak": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "message"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "window",
+              "maxCount",
+              "stage"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangeQuoteResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "direction",
+          "fromPlanId",
+          "toPlanId",
+          "listPrice",
+          "credit",
+          "newPrice",
+          "fee",
+          "total",
+          "excess",
+          "excessToBalance",
+          "currency",
+          "startDate",
+          "endDate",
+          "remainingDays",
+          "breaks",
+          "canOverride"
+        ],
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "UPGRADE",
+              "DOWNGRADE"
+            ]
+          },
+          "fromPlanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toPlanId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "listPrice": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The new package's price; prorated to the current end date when the settings keep it"
+          },
+          "credit": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The unused part of the current subscription"
+          },
+          "newPrice": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The new subscription's price after the credit"
+          },
+          "fee": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "newPrice + fee, what the member owes now"
+          },
+          "excess": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "A downgrade credit above the new price"
+          },
+          "excessToBalance": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "remainingDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "breaks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeRuleBreak"
+            },
+            "description": "Rules the change breaks; subscription.change.override passes them with overrideReason"
+          },
+          "canOverride": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChangeSubscriptionDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planId"
+        ],
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The new subscription's price; left out, the package price minus the credit. Lower needs discount.apply"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "overrideReason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "With subscription.change.override, change past the time-window, change-count and package-stage rules"
+          }
+        }
+      },
+      "SubscriptionChangeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "changeId",
+          "direction",
+          "fromSubscriptionId",
+          "toSubscriptionId",
+          "credit",
+          "fee",
+          "newPrice",
+          "excess",
+          "excessToBalance",
+          "currency",
+          "startDate",
+          "endDate",
+          "overriddenRules",
+          "balance",
+          "balanceCurrency"
+        ],
+        "properties": {
+          "changeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "UPGRADE",
+              "DOWNGRADE"
+            ]
+          },
+          "fromSubscriptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toSubscriptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "credit": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "fee": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "newPrice": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "excess": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "excessToBalance": {
+            "type": "boolean"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "overriddenRules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "window",
+                "maxCount",
+                "stage"
+              ]
+            }
+          },
+          "balance": {
+            "type": "string",
+            "description": "The member's balance after the change; positive when the member owes"
+          },
+          "balanceCurrency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          }
+        }
+      },
+      "MemberChangeEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "direction",
+          "fromPlanName",
+          "toPlanName",
+          "credit",
+          "fee",
+          "newPrice",
+          "currency",
+          "reason",
+          "createdById",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "UPGRADE",
+              "DOWNGRADE"
+            ]
+          },
+          "fromPlanName": {
+            "type": "string"
+          },
+          "toPlanName": {
+            "type": "string"
+          },
+          "credit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null without member.finance.read"
+          },
+          "fee": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "newPrice": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdById": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

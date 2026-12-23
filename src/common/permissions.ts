@@ -42,6 +42,10 @@ export const PERMISSIONS = [
   // SUB-TRANSFER-02: approve transfers when the subscription settings require approval (first step, final step).
   'subscription.transfer.approve_first',
   'subscription.transfer.approve',
+  // SUB-CHANGE-01: upgrade or downgrade a subscription to another package, and do it past the change rules with a
+  // written reason. Owner only by default.
+  'subscription.change',
+  'subscription.change.override',
   'subscription.expiring.manage',
   'payment.collect',
   'payment.refund',
@@ -225,6 +229,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'subscription.transfer.override': 'BRANCH',
   'subscription.transfer.approve_first': 'BRANCH',
   'subscription.transfer.approve': 'BRANCH',
+  'subscription.change': 'BRANCH',
+  'subscription.change.override': 'BRANCH',
   'subscription.expiring.manage': 'BRANCH',
   'payment.collect': 'BRANCH',
   'payment.refund': 'BRANCH',

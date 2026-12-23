@@ -8,6 +8,7 @@ import {
   EnrollmentQuoteDto,
   ListEnrollmentDraftsDto,
   SaveEnrollmentDraftDto,
+  SetPlanChangeDaysDto,
   UpdateEnrollmentDraftDto,
   UpdateSubscriptionSettingsDto,
 } from './enrollment.dto';
@@ -18,6 +19,7 @@ import type {
   EnrollmentOptionsResponse,
   EnrollmentQuoteResponse,
   EnrollmentResponse,
+  PlanChangeDaysResponse,
   SubscriptionSettingsResponse,
 } from './enrollment.response';
 
@@ -93,5 +95,11 @@ export class SubscriptionSettingsController {
   @Put()
   update(@CurrentStaff() staff: StaffContext, @Body() dto: UpdateSubscriptionSettingsDto): Promise<SubscriptionSettingsResponse> {
     return this.enrollment.updateSettings(staff, dto);
+  }
+
+  // SUB-CHANGE-01: a package's own days for an upgrade or a downgrade after payment, for several packages at once.
+  @Put('plan-change-days')
+  setPlanChangeDays(@CurrentStaff() staff: StaffContext, @Body() dto: SetPlanChangeDaysDto): Promise<PlanChangeDaysResponse> {
+    return this.enrollment.setPlanChangeDays(staff, dto);
   }
 }

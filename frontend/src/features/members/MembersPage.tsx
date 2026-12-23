@@ -6,6 +6,7 @@ import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayout
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 import SubscriptionsPanel from './SubscriptionsPanel';
+import MemberChangeHistory, { type MemberChangeEntry } from './MemberChangeHistory';
 import PaymentsPanel from './PaymentsPanel';
 import MemberActivityTimeline from './MemberActivityTimeline';
 import MemberAttendanceCalendar from '../attendance/MemberAttendanceCalendar';
@@ -68,6 +69,11 @@ type MemberDetail = {
   balance?: string;
   balanceCurrency?: string;
   subscriptions: MemberSubscription[];
+  // SUB-CHANGE-01: package changes, the indicator when they pass the settings' threshold, and the history (null while
+  // the history setting is off).
+  changeCount?: number;
+  changeIndicator?: boolean;
+  changeHistory?: MemberChangeEntry[] | null;
   createdAt: string;
 };
 
@@ -638,6 +644,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                 <MemberProfilePhoto canWrite={canWrite} hasPhoto={Boolean(detail.hasPhoto)} isArabic={isArabic} key={detail.id} memberId={detail.id} />
                 <div><p className="text-xs font-bold text-slate-400">{text.profile}</p><h2 className="mt-1 text-xl font-black text-slate-950">{detail.fullName}</h2><p className="mt-1 text-sm text-slate-500">#{formatNumber(detail.memberNo, locale)} · {detail.homeBranch.name}</p></div>
                 <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{statusLabel(detail.status, isArabic)}</span>
+                {detail.changeIndicator && <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800" data-testid="member-change-indicator">{isArabic ? `تغيّرت الباقة ${detail.changeCount ?? 0} مرات` : `Changed package ${detail.changeCount ?? 0} times`}</span>}
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.phone}</p><p className="mt-1 font-semibold tabular-nums" dir="ltr">{detail.phone || '—'}</p></div>
@@ -669,11 +676,13 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                 canOverrideTransfer={auth.hasPermission('subscription.transfer.override')}
                 canApproveTransferFirst={auth.hasPermission('subscription.transfer.approve_first')}
                 canApproveTransfer={auth.hasPermission('subscription.transfer.approve')}
+                canChange={auth.hasPermission('subscription.change')}
                 currentUserId={auth.user?.id ?? null}
                 canReadFinancials={canReadFinancials}
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}
               />
+              {detail.changeHistory && <MemberChangeHistory entries={detail.changeHistory} isArabic={isArabic} />}
               {/* SRV-01: free services from the member's packages; shows nothing while services are off. */}
               {auth.hasPermission('service.read') && <ServiceBalancesPanel key={`services-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}
               {/* SRV-03: sell extra freeze days; shows nothing while services are off or the button is hidden. */}

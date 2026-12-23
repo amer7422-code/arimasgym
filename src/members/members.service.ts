@@ -16,7 +16,7 @@ import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './membe
 
 // What MembersService.create takes: the quick-registration body, or the add-member form's member without a phone.
 export type NewMemberInput = Omit<CreateMemberDto, 'phone'> & { phone?: string };
-import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberPhotoResponse, MemberStatementLine } from './members.response';
+import type { MemberChangeEntry, MemberDetailResponse, MemberListItem, MemberPageResponse, MemberPhotoResponse, MemberStatementLine } from './members.response';
 
 export const MEMBER_LIST_SELECT = {
   id: true,
@@ -220,6 +220,9 @@ export class MembersService {
             // SUB-TRANSFER-01: who a subscription went to, or came from.
             transferredOut: { select: { toMember: { select: { id: true, memberNo: true, fullName: true } } } },
             transferredIn: { select: { fromMember: { select: { id: true, memberNo: true, fullName: true } } } },
+            // SUB-CHANGE-01: whether a package change made or closed this subscription.
+            changedIn: { select: { direction: true } },
+            changedOut: { select: { direction: true } },
             transferRequests: {
               where: { status: { in: ['PENDING_FIRST', 'PENDING_FINAL'] } },
               select: {
@@ -241,6 +244,33 @@ export class MembersService {
     const canReadIdentity = hasPermission(staff, 'member.identity.read', member.homeBranchId);
     const canReadContacts = hasPermission(staff, 'member.contact.read', member.homeBranchId);
     const balance = canReadFinancials ? await this.ledger.memberBalance(member.id, member.homeBranch.currency) : null;
+    // SUB-CHANGE-01: the change history (when the settings show it), its indicator, and the edit lock.
+    const changeSettings = await this.prisma.subscriptionSettings.findUnique({
+      where: { id: 1 },
+      select: { changeLockEdit: true, changeHistoryEnabled: true, changeHistoryThreshold: true },
+    });
+    const changeTotal = await this.prisma.subscriptionChange.count({ where: { memberId: member.id } });
+    const threshold = changeSettings?.changeHistoryThreshold ?? 0;
+    let changeHistory: MemberChangeEntry[] | null = null;
+    if (changeSettings?.changeHistoryEnabled) {
+      const rows = await this.prisma.subscriptionChange.findMany({ where: { memberId: member.id }, orderBy: { createdAt: 'desc' }, take: 50 });
+      const planIds = [...new Set(rows.flatMap((r) => [r.fromPlanId, r.toPlanId]))];
+      const plans = planIds.length > 0 ? await this.prisma.plan.findMany({ where: { id: { in: planIds } }, select: { id: true, name: true } }) : [];
+      const name = (planId: string) => plans.find((p) => p.id === planId)?.name ?? '';
+      changeHistory = rows.map((r) => ({
+        id: r.id,
+        direction: r.direction === 'DOWNGRADE' ? 'DOWNGRADE' as const : 'UPGRADE' as const,
+        fromPlanName: name(r.fromPlanId),
+        toPlanName: name(r.toPlanId),
+        credit: canReadFinancials ? fmt(r.credit) : null,
+        fee: canReadFinancials ? fmt(r.fee) : null,
+        newPrice: canReadFinancials ? fmt(r.newPrice) : null,
+        currency: r.currency,
+        reason: r.reason,
+        createdById: r.createdById,
+        createdAt: r.createdAt.toISOString(),
+      }));
+    }
     return {
       id: member.id,
       memberNo: member.memberNo,
@@ -266,6 +296,7 @@ export class MembersService {
       ...(canReadFinancials ? { balance: fmt(balance!), balanceCurrency: member.homeBranch.currency } : {}),
       subscriptions: member.subscriptions.map((s) => ({
         id: s.id,
+        planId: s.planId,
         planName: s.plan.name,
         startDate: fromDbDate(s.startDate),
         endDate: fromDbDate(s.endDate),
@@ -280,6 +311,10 @@ export class MembersService {
         trainerNote: s.trainerNote,
         transferredTo: s.transferredOut?.toMember ?? null,
         transferredFrom: s.transferredIn?.fromMember ?? null,
+        changeCount: s.changeCount,
+        changedBy: s.changedIn ? (s.changedIn.direction === 'DOWNGRADE' ? 'DOWNGRADE' as const : 'UPGRADE' as const) : null,
+        changedAway: s.changedOut ? (s.changedOut.direction === 'DOWNGRADE' ? 'DOWNGRADE' as const : 'UPGRADE' as const) : null,
+        editLocked: Boolean(changeSettings?.changeLockEdit) && s.changeCount > 0,
         pendingTransfer: s.transferRequests[0]
           ? {
             id: s.transferRequests[0].id,
@@ -292,6 +327,9 @@ export class MembersService {
           }
           : null,
       })),
+      changeCount: changeTotal,
+      changeIndicator: threshold > 0 && changeTotal >= threshold,
+      changeHistory,
       createdAt: member.createdAt,
     };
   }

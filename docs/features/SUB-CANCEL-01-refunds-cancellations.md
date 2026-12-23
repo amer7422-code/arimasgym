@@ -70,5 +70,5 @@ With the reason hidden or optional and none given, the cancel is recorded with t
 
 ## 5. Rollback
 
-The migration `20261223090000_sub_cancel_01_refunds` lists its rollback steps. The enum value
+The migration `20261223100000_sub_cancel_01_refunds` lists its rollback steps. The enum value
 `SUBSCRIPTION_CANCELLED` cannot be dropped in Postgres without recreating the type; leaving it is harmless.

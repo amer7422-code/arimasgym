@@ -11,6 +11,15 @@ describe('SRV-01 service form layout', () => {
     expect(Object.values(layout.buttons).every((b) => b === 'SHOWN')).toBe(true);
     expect(layout.buttons.bookingsDashboardCard).toBe('SHOWN');
     expect(layout.rules).toEqual({ useNoteRequired: false, paymentAtBooking: false, memberAppBooking: false, memberAppCancel: true });
+    expect(layout.limits).toEqual({ memberAppDaysAhead: 30, memberAppOpenLimit: 3 });
+  });
+
+  it('reads and checks the member app limits (SET-SRV-LIMITS-03)', () => {
+    expect(readServiceLayout({ limits: { memberAppDaysAhead: 14, memberAppOpenLimit: 999 } }).limits).toEqual({ memberAppDaysAhead: 14, memberAppOpenLimit: 3 });
+    expect(writeServiceLayout({ limits: { memberAppOpenLimit: 5 } }).limits).toEqual({ memberAppDaysAhead: 30, memberAppOpenLimit: 5 });
+    expect(() => writeServiceLayout({ limits: { memberAppOpenLimit: 0 } })).toThrow(RangeError);
+    expect(() => writeServiceLayout({ limits: { memberAppDaysAhead: 2.5 } })).toThrow(RangeError);
+    expect(() => writeServiceLayout({ limits: { anyBranch: 1 } })).toThrow(RangeError);
   });
 
   it('falls back to defaults for unknown keys and values a field does not allow', () => {

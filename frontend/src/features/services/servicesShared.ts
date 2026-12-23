@@ -12,11 +12,14 @@ export type ServiceField = 'category' | 'description' | 'image' | 'sessionMinute
 export type ServiceButton = 'timesPreview' | 'quickActionsSwitch' | 'memberAppSwitch' | 'branchPrices' | 'redeemOnProfile' | 'dashboardCard'
   | 'bookingsDashboardCard' | 'bookingDiscount' | 'bookingSplitPayment' | 'bookingWalkIn' | 'bookingFreeUnit' | 'freezeSale' | 'bookingsReport';
 export type ServiceRule = 'useNoteRequired' | 'paymentAtBooking' | 'memberAppBooking' | 'memberAppCancel';
+// SET-SRV-LIMITS-03: numbers for the member app, set in Settings (were fixed at 30 days and 3 bookings).
+export type ServiceLimit = 'memberAppDaysAhead' | 'memberAppOpenLimit';
 
 export type ServiceLayout = {
   fields: Record<ServiceField, FieldMode>;
   buttons: Record<ServiceButton, ButtonMode>;
   rules: Record<ServiceRule, boolean>;
+  limits: Record<ServiceLimit, number>;
 };
 
 export type ServiceSettings = { enabled: boolean; layout: ServiceLayout };
@@ -38,6 +41,13 @@ export const DEFAULT_LAYOUT: ServiceLayout = {
   buttons: { timesPreview: 'SHOWN', quickActionsSwitch: 'SHOWN', memberAppSwitch: 'SHOWN', branchPrices: 'SHOWN', redeemOnProfile: 'SHOWN', dashboardCard: 'SHOWN',
     bookingsDashboardCard: 'SHOWN', bookingDiscount: 'SHOWN', bookingSplitPayment: 'SHOWN', bookingWalkIn: 'SHOWN', bookingFreeUnit: 'SHOWN', freezeSale: 'SHOWN', bookingsReport: 'SHOWN' },
   rules: { useNoteRequired: false, paymentAtBooking: false, memberAppBooking: false, memberAppCancel: true },
+  limits: { memberAppDaysAhead: 30, memberAppOpenLimit: 3 },
+};
+
+// Same ranges as SERVICE_LIMITS on the server.
+export const LIMIT_RANGES: Record<ServiceLimit, { min: number; max: number }> = {
+  memberAppDaysAhead: { min: 1, max: 180 },
+  memberAppOpenLimit: { min: 1, max: 20 },
 };
 
 export const FIELD_LABELS: Record<ServiceField, { ar: string; en: string }> = {
@@ -73,6 +83,11 @@ export const RULE_LABELS: Record<ServiceRule, { ar: string; en: string }> = {
   paymentAtBooking: { ar: 'الدفع عند الحجز (عند الإيقاف: الدفع عند الحضور)', en: 'Pay when booking (off: pay at arrival)' },
   memberAppBooking: { ar: 'الحجز من تطبيق العضو (ينتظر تأكيد الاستقبال)', en: 'Booking in the member app (waits for reception)' },
   memberAppCancel: { ar: 'إلغاء العضو لحجزه من التطبيق قبل الفوترة', en: 'Members cancel their own booking in the app before it is invoiced' },
+};
+
+export const LIMIT_LABELS: Record<ServiceLimit, { ar: string; en: string }> = {
+  memberAppDaysAhead: { ar: 'أقصى عدد أيام للحجز مقدماً من التطبيق', en: 'How many days ahead members may book in the app' },
+  memberAppOpenLimit: { ar: 'أقصى عدد حجوزات قادمة للعضو من التطبيق', en: 'Most upcoming app bookings one member may hold' },
 };
 
 export const MODE_LABELS: Record<FieldMode, { ar: string; en: string }> = {
@@ -259,6 +274,7 @@ export function layoutOf(value: Partial<ServiceLayout> | null | undefined): Serv
     fields: { ...DEFAULT_LAYOUT.fields, ...(value?.fields ?? {}) },
     buttons: { ...DEFAULT_LAYOUT.buttons, ...(value?.buttons ?? {}) },
     rules: { ...DEFAULT_LAYOUT.rules, ...(value?.rules ?? {}) },
+    limits: { ...DEFAULT_LAYOUT.limits, ...(value?.limits ?? {}) },
   };
 }
 

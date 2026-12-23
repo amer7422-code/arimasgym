@@ -46,8 +46,6 @@ const BOOKING_INCLUDE = {
 type BookingRow = Prisma.ServiceBookingGetPayload<{ include: typeof BOOKING_INCLUDE }>;
 
 // SRV-04: how far ahead and how many upcoming bookings a member may make in the app.
-const APP_DAYS_AHEAD = 30;
-const APP_OPEN_LIMIT = 3;
 const LIVE: ServiceBookingStatus[] = ['PENDING', 'CONFIRMED', 'COMPLETED', 'NO_SHOW'];
 const OPEN: ServiceBookingStatus[] = ['PENDING', 'CONFIRMED'];
 
@@ -674,8 +672,8 @@ export class BookingsService {
   }
 
   // ---------- SRV-04: the member app ----------
-  // Members book the services the owner shows in the app, at their home branch, up to APP_DAYS_AHEAD days ahead and
-  // with at most APP_OPEN_LIMIT upcoming app bookings at a time. The booking waits for reception (decision 5); no
+  // Members book the services the owner shows in the app, at their home branch, up to layout.limits.memberAppDaysAhead
+  // days ahead and with at most layout.limits.memberAppOpenLimit upcoming app bookings at a time (Settings, SET-SRV-LIMITS-03). The booking waits for reception (decision 5); no
   // invoice is issued until reception confirms it. A free unit from the member's package is held at once, as at the
   // desk. The Settings rules for the booking form (specialist, note, free unit) apply in the app as well.
 
@@ -689,10 +687,10 @@ export class BookingsService {
     return { layout, member, branch };
   }
 
-  private assertAppDate(date: string, timeZone: string): void {
+  private assertAppDate(date: string, timeZone: string, daysAhead: number): void {
     const today = todayIn(timeZone);
-    const last = new Date(Date.parse(`${today}T00:00:00Z`) + APP_DAYS_AHEAD * 86_400_000).toISOString().slice(0, 10);
-    if (date < today || date > last) throw new BadRequestException(`Choose a day from today to ${APP_DAYS_AHEAD} days ahead`);
+    const last = new Date(Date.parse(`${today}T00:00:00Z`) + daysAhead * 86_400_000).toISOString().slice(0, 10);
+    if (date < today || date > last) throw new BadRequestException(`Choose a day from today to ${daysAhead} days ahead`);
   }
 
   private async appService(db: Prisma.TransactionClient | PrismaService, serviceId: string, branchId: string) {
@@ -739,7 +737,7 @@ export class BookingsService {
 
   async memberAvailability(memberId: string, serviceId: string, q: MemberAvailabilityQueryDto): Promise<AvailabilityResponse> {
     const { layout, branch } = await this.appContext(this.prisma, memberId);
-    this.assertAppDate(q.date, branch.timezone);
+    this.assertAppDate(q.date, branch.timezone, layout.limits.memberAppDaysAhead);
     const service = await this.appService(this.prisma, serviceId, branch.id);
     if (q.specialistId) {
       if (layout.fields.bookingSpecialist === 'HIDDEN') throw new BadRequestException('Choosing a specialist is turned off');
@@ -760,14 +758,15 @@ export class BookingsService {
       if (layout.fields.bookingSpecialist === 'HIDDEN' && dto.specialistId) throw new BadRequestException('Choosing a specialist is turned off');
       if (layout.fields.bookingSpecialist === 'REQUIRED' && !dto.specialistId) throw new BadRequestException('Choose a specialist');
       if (layout.buttons.bookingFreeUnit === 'HIDDEN' && dto.subscriptionId) throw new BadRequestException('Free units from packages are turned off on bookings');
-      this.assertAppDate(dto.date, branch.timezone);
+      this.assertAppDate(dto.date, branch.timezone, layout.limits.memberAppDaysAhead);
 
       await this.lockBranch(tx, branch.id);
       await this.lockMember(tx, member.id);
       const service = await this.appService(tx, dto.serviceId, branch.id);
       if (service.eligibleGender && member.gender && member.gender !== service.eligibleGender) throw new ConflictException('GENDER: this service is not offered to you');
       const open = await tx.serviceBooking.count({ where: { memberId: member.id, source: 'MEMBER_APP', status: { in: OPEN }, startsAt: { gt: new Date() } } });
-      if (open >= APP_OPEN_LIMIT) throw new ConflictException(`TOO_MANY_BOOKINGS: you already have ${APP_OPEN_LIMIT} upcoming bookings`);
+      const limit = layout.limits.memberAppOpenLimit;
+      if (open >= limit) throw new ConflictException(`TOO_MANY_BOOKINGS: you already have ${limit} upcoming bookings`);
 
       const day = await this.computeSlots(tx, { branch, service, date: dto.date, specialistId: dto.specialistId ?? null });
       if (!day.open) throw new ConflictException(`${day.closedReason}: the club is closed on that day`);

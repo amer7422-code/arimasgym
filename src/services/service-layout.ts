@@ -62,14 +62,25 @@ export const SERVICE_RULES = {
   memberAppCancel: { default: true },
 } as const satisfies Record<string, { default: boolean }>;
 
+// SET-SRV-LIMITS-03: numbers the owner sets for the member app (they were fixed in code: 30 days and 3 bookings).
+// Members still book at their home branch only.
+export const SERVICE_LIMITS = {
+  // How many days ahead a member may book in the app.
+  memberAppDaysAhead: { default: 30, min: 1, max: 180 },
+  // How many upcoming app bookings one member may hold at a time.
+  memberAppOpenLimit: { default: 3, min: 1, max: 20 },
+} as const satisfies Record<string, { default: number; min: number; max: number }>;
+
 export type ServiceField = keyof typeof SERVICE_FIELDS;
 export type ServiceButton = keyof typeof SERVICE_BUTTONS;
 export type ServiceRule = keyof typeof SERVICE_RULES;
+export type ServiceLimit = keyof typeof SERVICE_LIMITS;
 
 export interface ServiceLayout {
   fields: Record<ServiceField, FieldMode>;
   buttons: Record<ServiceButton, ButtonMode>;
   rules: Record<ServiceRule, boolean>;
+  limits: Record<ServiceLimit, number>;
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -83,6 +94,7 @@ export function readServiceLayout(stored: Prisma.JsonValue | Record<string, unkn
   const fieldsIn = record(root.fields);
   const buttonsIn = record(root.buttons);
   const rulesIn = record(root.rules);
+  const limitsIn = record(root.limits);
   const fields = {} as Record<ServiceField, FieldMode>;
   for (const [key, spec] of Object.entries(SERVICE_FIELDS) as [ServiceField, FieldSpec][]) {
     const raw = fieldsIn[key];
@@ -98,7 +110,12 @@ export function readServiceLayout(stored: Prisma.JsonValue | Record<string, unkn
     const raw = rulesIn[key];
     rules[key] = typeof raw === 'boolean' ? raw : spec.default;
   }
-  return { fields, buttons, rules };
+  const limits = {} as Record<ServiceLimit, number>;
+  for (const [key, spec] of Object.entries(SERVICE_LIMITS) as [ServiceLimit, { default: number; min: number; max: number }][]) {
+    const raw = limitsIn[key];
+    limits[key] = Number.isInteger(raw) && (raw as number) >= spec.min && (raw as number) <= spec.max ? (raw as number) : spec.default;
+  }
+  return { fields, buttons, rules, limits };
 }
 
 // What an update stores: the full layout. Throws RangeError for a key or value the form does not know (answer 400).
@@ -106,6 +123,7 @@ export function writeServiceLayout(input: Record<string, unknown>): ServiceLayou
   const fieldsIn = record(input.fields);
   const buttonsIn = record(input.buttons);
   const rulesIn = record(input.rules);
+  const limitsIn = record(input.limits);
   for (const [key, value] of Object.entries(fieldsIn)) {
     const spec = (SERVICE_FIELDS as Record<string, FieldSpec>)[key];
     if (!spec) throw new RangeError(`Unknown service field: ${key}`);
@@ -119,7 +137,12 @@ export function writeServiceLayout(input: Record<string, unknown>): ServiceLayou
     if (!(key in SERVICE_RULES)) throw new RangeError(`Unknown service rule: ${key}`);
     if (typeof value !== 'boolean') throw new RangeError(`${key} must be true or false`);
   }
-  return readServiceLayout({ fields: fieldsIn, buttons: buttonsIn, rules: rulesIn });
+  for (const [key, value] of Object.entries(limitsIn)) {
+    const spec = (SERVICE_LIMITS as Record<string, { min: number; max: number }>)[key];
+    if (!spec) throw new RangeError(`Unknown service limit: ${key}`);
+    if (!Number.isInteger(value) || (value as number) < spec.min || (value as number) > spec.max) throw new RangeError(`${key} must be a whole number from ${spec.min} to ${spec.max}`);
+  }
+  return readServiceLayout({ fields: fieldsIn, buttons: buttonsIn, rules: rulesIn, limits: limitsIn });
 }
 
 // The appointment start times of one service between two minutes of the day, for the form's preview and, later, the

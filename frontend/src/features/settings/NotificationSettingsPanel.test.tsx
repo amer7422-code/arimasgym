@@ -122,7 +122,7 @@ describe("NotificationSettingsPanel", () => {
   it("saves the kinds turned off and the new limits", async () => {
     await act(async () => root.render(<NotificationSettingsPanel isArabic />));
     await flush();
-    await act(async () => switches()[1].click());
+    await act(async () => switches()[1]!.click());
     await act(async () =>
       setInput(
         document.querySelector(
@@ -144,7 +144,7 @@ describe("NotificationSettingsPanel", () => {
         },
       },
     );
-    expect(switches()[1].checked).toBe(false);
+    expect(switches()[1]!.checked).toBe(false);
     expect(document.querySelector('[role="status"]')?.textContent).toContain(
       "حُفظت",
     );

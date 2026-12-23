@@ -1142,6 +1142,7 @@ function DashboardShell() {
                 whatsappTemplates: canOpenWhatsappTemplates,
                 registration: canOpenSubscriptionSettings,
                 payroll: auth.hasPermission('hr.payroll.manage'),
+                attendance: auth.hasPermission('hr.shifts.manage'),
                 staffScreens: auth.hasPermission('hr.screens.manage'),
                 services: auth.hasPermission('service.settings.manage'),
               }}

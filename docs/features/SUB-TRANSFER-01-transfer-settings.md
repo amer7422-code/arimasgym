@@ -78,6 +78,6 @@ the migration header.
 
 ## 6. Not built (later, each needs its own decision)
 
-- Transfer needs approval, with an optional first approver and a final approver (the second PR of this section).
+- Transfer needs approval, with an optional first approver and a final approver: built in SUB-TRANSFER-02 (`SUB-TRANSFER-02-transfer-approval.md`).
 - Transfer requests from the member app (the member app has no screens yet).
 - Undoing a transfer.

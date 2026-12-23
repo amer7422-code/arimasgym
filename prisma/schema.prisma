@@ -316,6 +316,7 @@ model Branch {
   serviceBranchPrices                ServiceBranchPrice[]
   serviceUses                        ServiceUse[]
   subscriptionTransfers              SubscriptionTransfer[]
+  subscriptionTransferRequests       SubscriptionTransferRequest[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -1206,6 +1207,8 @@ model Member {
   // SUB-TRANSFER-01: subscriptions this member gave to another member, and received from one.
   transfersOut    SubscriptionTransfer[] @relation("MemberTransfersOut")
   transfersIn     SubscriptionTransfer[] @relation("MemberTransfersIn")
+  transferRequestsOut SubscriptionTransferRequest[] @relation("MemberTransferRequestsOut")
+  transferRequestsIn  SubscriptionTransferRequest[] @relation("MemberTransferRequestsIn")
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -1448,6 +1451,8 @@ model Subscription {
   // SUB-TRANSFER-01: the transfer that closed this subscription, and the one that created it.
   transferredOut  SubscriptionTransfer?         @relation("SubscriptionTransferFrom")
   transferredIn   SubscriptionTransfer?         @relation("SubscriptionTransferTo")
+  // SUB-TRANSFER-02: requests to transfer this subscription, waiting for approval or decided.
+  transferRequests SubscriptionTransferRequest[]
 
   @@index([trainerId])
   @@index([memberId, status, endDate])
@@ -1499,11 +1504,49 @@ model SubscriptionTransfer {
   fromMember       Member       @relation("MemberTransfersOut", fields: [fromMemberId], references: [id], onDelete: Restrict)
   toMember         Member       @relation("MemberTransfersIn", fields: [toMemberId], references: [id], onDelete: Restrict)
   branch           Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  request          SubscriptionTransferRequest?
 
   @@index([fromMemberId])
   @@index([toMemberId])
   @@index([branchId, createdAt])
   @@map("subscription_transfers")
+}
+
+// SUB-TRANSFER-02: a transfer asked for by staff without the final approval, while the settings require approval.
+// status: PENDING_FIRST (waits for the first approval), PENDING_FINAL, APPROVED (transferId names the transfer),
+// REJECTED or CANCELLED. One request waits per subscription at a time; the rules are checked again on approval.
+model SubscriptionTransferRequest {
+  id              String    @id @default(uuid()) @db.Uuid
+  subscriptionId  String    @map("subscription_id") @db.Uuid
+  fromMemberId    String    @map("from_member_id") @db.Uuid
+  toMemberId      String    @map("to_member_id") @db.Uuid
+  // The giver's home branch: approvals are checked there.
+  branchId        String    @map("branch_id") @db.Uuid
+  status          String    @default("PENDING_FINAL") @db.VarChar(16)
+  reason          String?   @db.VarChar(500)
+  // The fee the requester asked for; null takes the settings' default when the transfer happens.
+  fee             Decimal?  @db.Decimal(12, 2)
+  overrideReason  String?   @map("override_reason") @db.VarChar(500)
+  // Rules the requester passed with subscription.transfer.override; only these pass again on approval.
+  overriddenRules String[]  @default([]) @map("overridden_rules") @db.VarChar(40)
+  requestedById   String    @map("requested_by_id") @db.Uuid
+  requestedAt     DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  firstApprovedById String? @map("first_approved_by_id") @db.Uuid
+  firstApprovedAt DateTime? @map("first_approved_at") @db.Timestamptz(6)
+  decidedById     String?   @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote    String?   @map("decision_note") @db.VarChar(500)
+  transferId      String?   @unique @map("transfer_id") @db.Uuid
+
+  subscription Subscription          @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  fromMember   Member                @relation("MemberTransferRequestsOut", fields: [fromMemberId], references: [id], onDelete: Restrict)
+  toMember     Member                @relation("MemberTransferRequestsIn", fields: [toMemberId], references: [id], onDelete: Restrict)
+  branch       Branch                @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  transfer     SubscriptionTransfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId, status])
+  @@index([status, branchId])
+  @@map("subscription_transfer_requests")
 }
 
 // Membership Policy owns policy identity and immutable draft-version snapshots.
@@ -2700,6 +2743,10 @@ model SubscriptionSettings {
   // The sales report: transfer fees in the sales total, and per seller.
   transferFeeInSalesTotal      Boolean  @default(false) @map("transfer_fee_in_sales_total")
   transferFeeBySeller          Boolean  @default(false) @map("transfer_fee_by_seller")
+  // SUB-TRANSFER-02: transfers need approval (by subscription.transfer.approve), with an optional first approval
+  // (by subscription.transfer.approve_first) before it. Staff holding the final approval transfer directly.
+  transferApprovalRequired     Boolean  @default(false) @map("transfer_approval_required")
+  transferApprovalFirstStep    Boolean  @default(false) @map("transfer_approval_first_step")
   updatedById             String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

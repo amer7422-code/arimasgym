@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
@@ -14,6 +14,8 @@ export type KnownNotificationKind =
   | 'subscriptions.expiring'
   | 'subscriptions.ended'
   | 'subscriptions.freeze_used_up'
+  | 'subscriptions.transfer_first_pending'
+  | 'subscriptions.transfer_pending'
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
   | 'whatsapp.account_disconnected'
@@ -46,6 +48,8 @@ export type NotificationItem = {
   memberId?: string;
   memberName?: string;
   planName?: string;
+  // subscriptions.transfer_*: the member who would receive the subscription.
+  toMemberName?: string;
   staffName?: string;
   // contracts.approval_pending: the employee whose file the card opens.
   employeeProfileId?: string;
@@ -103,6 +107,8 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'subscriptions.expiring': Timer,
   'subscriptions.ended': TimerOff,
   'subscriptions.freeze_used_up': Snowflake,
+  'subscriptions.transfer_first_pending': Handshake,
+  'subscriptions.transfer_pending': Handshake,
   'leads.follow_up_due': Bell,
   'cash.session_left_open': Wallet,
   'whatsapp.account_disconnected': WifiOff,
@@ -136,6 +142,8 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
         { id: 'renewals', label: isArabic ? 'قائمة التجديد' : 'Renewals list', route: '#/club/expiring', icon: Crown },
       ];
     case 'subscriptions.freeze_used_up':
+    case 'subscriptions.transfer_first_pending':
+    case 'subscriptions.transfer_pending':
       return item.memberId
         ? [{ id: 'member', label: isArabic ? 'عرض ملف العميل' : 'Open member', route: `#/members/${encodeURIComponent(item.memberId)}`, icon: UserRound }]
         : [];
@@ -223,6 +231,17 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: `${name}: انتهى الاشتراك ولم يُجدَّد`, body: `انتهى اشتراك «${plan}» في ${endDay}. يرجى التواصل لتجديد الاشتراك.`, time: `انتهى ${when}` }
         : { title: `${name}: subscription ended, not renewed`, body: `The «${plan}» subscription ended on ${endDay}. Please get in touch to renew it.`, time: `Ended ${when}` };
+    }
+    case 'subscriptions.transfer_first_pending':
+    case 'subscriptions.transfer_pending': {
+      const name = item.memberName ?? (isArabic ? 'عميل' : 'A member');
+      const to = item.toMemberName ?? (isArabic ? 'عضو آخر' : 'another member');
+      const plan = item.planName ?? '';
+      const first = item.kind === 'subscriptions.transfer_first_pending';
+      const when = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: `${name}: طلب تحويل اشتراك بانتظار ${first ? 'الموافقة الأولى' : 'الموافقة النهائية'}`, body: `طُلب تحويل اشتراك «${plan}» إلى ${to}. يرجى الموافقة عليه أو رفضه من ملف العميل.`, time: when }
+        : { title: `${name}: transfer request waiting for ${first ? 'the first approval' : 'the final approval'}`, body: `Moving the «${plan}» subscription to ${to} was requested. Please approve or reject it from the member's profile.`, time: when };
     }
     case 'subscriptions.freeze_used_up': {
       const day = item.key.slice(-10);

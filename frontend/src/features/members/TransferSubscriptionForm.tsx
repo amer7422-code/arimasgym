@@ -22,6 +22,9 @@ export type TransferRules = {
   feeValue: string;
   feeLocked: boolean;
   feePayer: 'RECEIVER' | 'GIVER';
+  // SUB-TRANSFER-02: staff without the final approval send a request instead of transferring.
+  approvalRequired: boolean;
+  approvalFirstStep: boolean;
 };
 
 type MemberHit = { id: string; memberNo: number; fullName: string };
@@ -44,6 +47,8 @@ type Props = {
   currency?: string;
   rules: TransferRules;
   canOverride: boolean;
+  // Holds subscription.transfer.approve, so transfers directly even when approval is required.
+  canApprove?: boolean;
   disabled: boolean;
   isArabic: boolean;
   onDone: (message: string) => Promise<void>;
@@ -61,8 +66,9 @@ export function startingFee(rules: Pick<TransferRules, 'feeType' | 'feeValue'>, 
   return ((Number(price) * Number(rules.feeValue)) / 100).toFixed(2);
 }
 
-export default function TransferSubscriptionForm({ subscriptionId, memberId, branchId, price, currency, rules, canOverride, disabled, isArabic, onDone }: Props) {
+export default function TransferSubscriptionForm({ subscriptionId, memberId, branchId, price, currency, rules, canOverride, canApprove = false, disabled, isArabic, onDone }: Props) {
   const w = words(isArabic);
+  const asRequest = rules.approvalRequired && !canApprove;
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [hits, setHits] = useState<MemberHit[]>([]);
@@ -110,6 +116,12 @@ export default function TransferSubscriptionForm({ subscriptionId, memberId, bra
         ...(!rules.feeLocked && fee.trim() !== '' ? { fee: Math.max(0, Number(fee) || 0).toFixed(2) } : {}),
         ...(canOverride && override.trim() ? { overrideReason: override.trim() } : {}),
       };
+      if (asRequest) {
+        await apiRequest(`/subscriptions/${subscriptionId}/transfer-requests`, { method: 'POST', body, headers: { 'Idempotency-Key': key } });
+        setOpen(false);
+        await onDone(w.requested(receiver.fullName, rules.approvalFirstStep));
+        return;
+      }
       const result = await apiRequest<TransferResult>(`/subscriptions/${subscriptionId}/transfer`, { method: 'POST', body, headers: { 'Idempotency-Key': key } });
       setOpen(false);
       await onDone(w.done(result.toMember.fullName, result.startDate, result.endDate, result.remainingDays, Number(result.fee) > 0 ? `${result.fee} ${result.currency}` : null));
@@ -142,6 +154,7 @@ export default function TransferSubscriptionForm({ subscriptionId, memberId, bra
     <form className="mt-3 w-full space-y-2 rounded-xl bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <p className="text-sm font-black">{w.title}</p>
       {ruleLines.length > 0 && <p className="text-xs text-slate-500">{ruleLines.join(' · ')}</p>}
+      {asRequest && <p className="rounded-xl bg-amber-50 p-2 text-xs text-amber-800">{rules.approvalFirstStep ? w.needsTwoApprovals : w.needsApproval}</p>}
       {receiver ? (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
           <span>{w.receiver}: <strong>{receiver.fullName}</strong> ({receiver.memberNo})</span>
@@ -184,7 +197,7 @@ export default function TransferSubscriptionForm({ subscriptionId, memberId, bra
       )}
       {error && <p className="rounded-xl bg-rose-50 p-2 text-xs text-rose-700" role="alert">{error}</p>}
       <div className="flex gap-2">
-        <button className="primary-button" disabled={busy || disabled || !receiver} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}{w.confirm}</button>
+        <button className="primary-button" disabled={busy || disabled || !receiver} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}{asRequest ? w.sendRequest : w.confirm}</button>
         <button className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold" disabled={busy} onClick={() => setOpen(false)} type="button">{w.dismiss}</button>
       </div>
     </form>
@@ -213,6 +226,12 @@ function words(ar: boolean) {
     ruleRetransfer: p('لا يُعاد تحويل اشتراك محوَّل', 'A transferred subscription is not transferred again'),
     ruleBranch: p('المستلم من الفرع نفسه', 'The receiver is from the same branch'),
     confirm: p('تأكيد التحويل', 'Confirm transfer'),
+    sendRequest: p('إرسال طلب التحويل', 'Send transfer request'),
+    needsApproval: p('التحويل يحتاج موافقة، فيُرسل طلباً ويتم التحويل عند الموافقة.', 'Transfers need approval: this sends a request, and the transfer happens on approval.'),
+    needsTwoApprovals: p('التحويل يحتاج موافقتين، فيُرسل طلباً ويتم التحويل عند الموافقة النهائية.', 'Transfers need two approvals: this sends a request, and the transfer happens on the final approval.'),
+    requested: (name: string, two: boolean) => (ar
+      ? `أُرسل طلب تحويل الاشتراك إلى ${name}، وهو بانتظار ${two ? 'الموافقة الأولى' : 'الموافقة'}.`
+      : `The request to transfer to ${name} was sent and waits for ${two ? 'the first approval' : 'approval'}.`),
     dismiss: p('إلغاء', 'Close'),
     failed: p('تعذر تحويل الاشتراك.', 'Could not transfer the subscription.'),
     done: (name: string, start: string, end: string, days: number, fee: string | null) => (ar

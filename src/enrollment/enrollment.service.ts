@@ -102,6 +102,8 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     transferFeeCredit: s.transferFeeCredit as SubscriptionSettingsResponse['transferFeeCredit'],
     transferFeeInSalesTotal: s.transferFeeInSalesTotal,
     transferFeeBySeller: s.transferFeeBySeller,
+    transferApprovalRequired: s.transferApprovalRequired,
+    transferApprovalFirstStep: s.transferApprovalFirstStep,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -285,6 +287,8 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           transferFeeCredit: dto.transferFeeCredit,
           transferFeeInSalesTotal: dto.transferFeeInSalesTotal,
           transferFeeBySeller: dto.transferFeeBySeller,
+          transferApprovalRequired: dto.transferApprovalRequired,
+          transferApprovalFirstStep: dto.transferApprovalFirstStep,
           updatedById: staff.userId,
         },
       });

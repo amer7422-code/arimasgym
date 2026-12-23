@@ -220,6 +220,15 @@ export class MembersService {
             // SUB-TRANSFER-01: who a subscription went to, or came from.
             transferredOut: { select: { toMember: { select: { id: true, memberNo: true, fullName: true } } } },
             transferredIn: { select: { fromMember: { select: { id: true, memberNo: true, fullName: true } } } },
+            transferRequests: {
+              where: { status: { in: ['PENDING_FIRST', 'PENDING_FINAL'] } },
+              select: {
+                id: true, status: true, reason: true, requestedById: true, requestedAt: true, firstApprovedById: true,
+                toMember: { select: { id: true, memberNo: true, fullName: true } },
+              },
+              orderBy: { requestedAt: 'desc' },
+              take: 1,
+            },
           },
           orderBy: { startDate: 'desc' },
         },
@@ -271,6 +280,17 @@ export class MembersService {
         trainerNote: s.trainerNote,
         transferredTo: s.transferredOut?.toMember ?? null,
         transferredFrom: s.transferredIn?.fromMember ?? null,
+        pendingTransfer: s.transferRequests[0]
+          ? {
+            id: s.transferRequests[0].id,
+            status: s.transferRequests[0].status === 'PENDING_FIRST' ? 'PENDING_FIRST' as const : 'PENDING_FINAL' as const,
+            toMember: s.transferRequests[0].toMember,
+            reason: s.transferRequests[0].reason,
+            requestedById: s.transferRequests[0].requestedById,
+            requestedAt: s.transferRequests[0].requestedAt.toISOString(),
+            firstApprovedById: s.transferRequests[0].firstApprovedById,
+          }
+          : null,
       })),
       createdAt: member.createdAt,
     };

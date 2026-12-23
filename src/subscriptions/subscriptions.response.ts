@@ -103,6 +103,10 @@ export interface TransferRulesResponse {
   feeValue: string;
   feeLocked: boolean;
   feePayer: 'RECEIVER' | 'GIVER';
+  /** SUB-TRANSFER-02: a transfer needs approval; staff without subscription.transfer.approve send a request. */
+  approvalRequired: boolean;
+  /** A first approval (subscription.transfer.approve_first) comes before the final one. */
+  approvalFirstStep: boolean;
 }
 
 export interface TransferMemberRef {
@@ -125,6 +129,30 @@ export interface SubscriptionTransferResponse {
   /** Null when there was no fee. */
   feePayerMemberId: string | null;
   overriddenRules: string[];
+}
+
+export type TransferRequestStatus = 'PENDING_FIRST' | 'PENDING_FINAL' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+// SUB-TRANSFER-02: a transfer asked for while the settings require approval.
+export interface TransferRequestResponse {
+  id: string;
+  status: TransferRequestStatus;
+  subscriptionId: string;
+  fromMember: TransferMemberRef;
+  toMember: TransferMemberRef;
+  reason: string | null;
+  /** The fee asked for; null takes the settings' default when the transfer happens. */
+  fee: string | null;
+  overriddenRules: string[];
+  requestedById: string;
+  requestedAt: string;
+  firstApprovedById: string | null;
+  firstApprovedAt: string | null;
+  decidedById: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  /** The transfer the final approval made. */
+  transfer: SubscriptionTransferResponse | null;
 }
 
 export interface SubscriptionCancelResponse extends SubscriptionResponse {

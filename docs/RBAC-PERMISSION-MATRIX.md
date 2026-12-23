@@ -71,6 +71,8 @@
 | `subscription.freeze.override` (SUB-FREEZE-01: freeze past the count, last-days and minimum rules, with a written reason) | ✓ | — | — | — | — | — |
 | `subscription.transfer` (SUB-TRANSFER-01: move a subscription to another member, when transfers are on in the subscription settings) | ✓ | — | — | — | — | — |
 | `subscription.transfer.override` (SUB-TRANSFER-01: transfer past the branch, remaining-days, debt and no-retransfer rules, with a written reason) | ✓ | — | — | — | — | — |
+| `subscription.transfer.approve_first` (SUB-TRANSFER-02: first approval or rejection of a transfer request, when the settings ask for two approvals) | ✓ | — | — | — | — | — |
+| `subscription.transfer.approve` (SUB-TRANSFER-02: final approval or rejection of a transfer request, which makes the transfer; holders transfer directly) | ✓ | — | — | — | — | — |
 | `subscription.expiring.manage` (MEM-ADD-003: expiring and expired subscriptions list) | ✓ | ✓ | ✓ | — | — | — |
 | `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `payment.refund` | ✓ | ✓ | — | ✓ | — | — |

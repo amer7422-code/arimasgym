@@ -74,6 +74,8 @@ export interface SubscriptionSettingsResponse {
   transferFeeCredit: TransferFeeCredit;
   transferFeeInSalesTotal: boolean;
   transferFeeBySeller: boolean;
+  transferApprovalRequired: boolean;
+  transferApprovalFirstStep: boolean;
   updatedAt: string;
 }
 

@@ -34,13 +34,17 @@ export type TransferSettings = {
   transferFeeCredit: 'ORIGINAL_SELLER' | 'TRANSFER_STAFF';
   transferFeeInSalesTotal: boolean;
   transferFeeBySeller: boolean;
+  // SUB-TRANSFER-02: transfers need approval, with an optional first approval.
+  transferApprovalRequired: boolean;
+  transferApprovalFirstStep: boolean;
 };
 
 const KEYS: (keyof TransferSettings)[] = [
   'transferEnabled', 'transferOtherBranch', 'transferMinRemainingDays', 'transferBlockDebt', 'transferNoRetransfer',
   'transferQueueAfterActive', 'transferReasonMode', 'transferReasons', 'transferMoveTrainerSessions', 'transferMoveGuestPasses',
   'transferMoveFreeze', 'transferMoveServices', 'transferKeepTrainer', 'transferFeeType', 'transferFeeValue', 'transferFeeLocked',
-  'transferFeePayer', 'transferFeeCredit', 'transferFeeInSalesTotal', 'transferFeeBySeller',
+  'transferFeePayer', 'transferFeeCredit', 'transferFeeInSalesTotal', 'transferFeeBySeller', 'transferApprovalRequired',
+  'transferApprovalFirstStep',
 ];
 
 export function pickTransferSettings(s: TransferSettings): TransferSettings {
@@ -164,6 +168,18 @@ export default function TransferSettingsPanel({ isArabic }: { isArabic: boolean 
               <SettingToggleRow checked={settings.transferFeeBySeller} description={t.feeSellerHint} isArabic={isArabic} label={t.feeSeller} onChange={(on) => patch({ transferFeeBySeller: on })} />
             </div>
           </fieldset>
+
+          <div className="rounded-2xl border border-slate-200 px-4">
+            <SettingToggleRow
+              checked={settings.transferApprovalRequired}
+              description={t.approvalHint}
+              isArabic={isArabic}
+              label={t.approval}
+              onChange={(on) => patch(on ? { transferApprovalRequired: true } : { transferApprovalRequired: false, transferApprovalFirstStep: false })}
+            >
+              <SettingToggleRow checked={settings.transferApprovalFirstStep} description={t.firstStepHint} isArabic={isArabic} label={t.firstStep} onChange={(on) => patch({ transferApprovalFirstStep: on })} />
+            </SettingToggleRow>
+          </div>
 
           <div className="rounded-2xl border border-slate-200 px-4">
             <SettingToggleRow checked={settings.transferOtherBranch} description={t.otherBranchHint} isArabic={isArabic} label={t.otherBranch} onChange={(on) => patch({ transferOtherBranch: on })} />
@@ -296,6 +312,10 @@ function text(ar: boolean) {
     openWhatsapp: p('أتمتة واتساب', 'WhatsApp automations'),
     noteRoles: p('يحتاج الموظف صلاحية «تحويل الاشتراك لعضو آخر»، ومن يملك «تجاوز قواعد التحويل» يستطيع التحويل رغم القواعد مع كتابة السبب.', 'Staff need "Transfer a subscription"; staff with "Pass the transfer rules" may transfer past the rules with a written reason.'),
     openRoles: p('الأدوار والصلاحيات', 'Roles'),
+    approval: p('التحويل يحتاج موافقة', 'Transfers need approval'),
+    approvalHint: p('من لا يملك «الموافقة النهائية على التحويل» يرسل طلباً، ويتم التحويل عند الموافقة النهائية بعد التحقق من القواعد مرة أخرى. لا يوافق أحد على طلبه، ويظهر الطلب في الإشعارات لمن يوافق.', 'Staff without "Final transfer approval" send a request; the transfer happens on the final approval, with the rules checked again. Nobody approves their own request, and approvers see it in the notifications.'),
+    firstStep: p('موافقة أولى قبل النهائية', 'A first approval before the final one'),
+    firstStepHint: p('يوافق أولاً من يملك «الموافقة الأولى على التحويل» (مثل مدير الفرع)، ثم شخص آخر بالموافقة النهائية. امنح الموافقة الأولى لموظف من الأدوار قبل التشغيل.', 'Someone with "First transfer approval" (a branch manager, say) approves first, then someone else gives the final approval. Give the first approval to a staff role in Roles before turning this on.'),
     noteMoney: p('لا يُرَد أي مبلغ ولا ينتقل بين الحسابات: يبقى بيع الاشتراك الأصلي كما هو، ويُغلق اشتراك صاحبه، ويحصل المستلم على اشتراك بسعر صفر.', "No money is refunded or moved between accounts: the original sale stays, the giver's subscription closes, and the receiver gets one at price zero."),
     save: p('حفظ', 'Save'),
     saved: p('تم الحفظ.', 'Saved.'),

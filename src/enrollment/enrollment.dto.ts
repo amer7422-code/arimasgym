@@ -186,4 +186,7 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsIn(['ORIGINAL_SELLER', 'TRANSFER_STAFF']) transferFeeCredit?: 'ORIGINAL_SELLER' | 'TRANSFER_STAFF';
   @IsOptional() @IsBoolean() transferFeeInSalesTotal?: boolean;
   @IsOptional() @IsBoolean() transferFeeBySeller?: boolean;
+  // SUB-TRANSFER-02: transfers need approval, and an optional first approval before the final one.
+  @IsOptional() @IsBoolean() transferApprovalRequired?: boolean;
+  @IsOptional() @IsBoolean() transferApprovalFirstStep?: boolean;
 }

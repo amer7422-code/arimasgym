@@ -39,6 +39,9 @@ export const PERMISSIONS = [
   // Owner only by default.
   'subscription.transfer',
   'subscription.transfer.override',
+  // SUB-TRANSFER-02: approve transfers when the subscription settings require approval (first step, final step).
+  'subscription.transfer.approve_first',
+  'subscription.transfer.approve',
   'subscription.expiring.manage',
   'payment.collect',
   'payment.refund',
@@ -220,6 +223,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'subscription.freeze.override': 'BRANCH',
   'subscription.transfer': 'BRANCH',
   'subscription.transfer.override': 'BRANCH',
+  'subscription.transfer.approve_first': 'BRANCH',
+  'subscription.transfer.approve': 'BRANCH',
   'subscription.expiring.manage': 'BRANCH',
   'payment.collect': 'BRANCH',
   'payment.refund': 'BRANCH',

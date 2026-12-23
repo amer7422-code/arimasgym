@@ -7,6 +7,7 @@ import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
+import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { catalogApi, categoryTree, unitName, type Category, type ProductListItem } from './catalogApi';
 import { SECONDARY_BUTTON } from './ProductEditor';
 import { ProductImage } from './productImages';
@@ -109,6 +110,11 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   // id, memberNo and fullName are null for a member restored from a held order the cashier may not read;
   // the sale then asks the server to keep the held order's member (keepHeldMember).
   const [member, setMember] = useState<{ id: string | null; memberNo: number | null; fullName: string | null } | null>(null);
+  // SET-LAYOUT-04: the club may hide cart buttons and the customer and discount sections. A section that already holds
+  // a value (from a held order) still shows, so nothing is applied to a sale out of sight.
+  const layout = useScreenLayout('pos');
+  const showButton = (key: string) => isShown(layout, 'buttons', key);
+  const showSection = (key: string) => isShown(layout, 'columns', key);
   const [memberQuery, setMemberQuery] = useState('');
   const [memberResults, setMemberResults] = useState<MemberOption[] | null>(null);
   const [discountType, setDiscountType] = useState<DiscountType>('AMOUNT');
@@ -809,7 +815,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                 {held.orders.length > 0 && <span aria-hidden="true" className="rounded-full bg-amber-200 px-2 text-xs font-black text-amber-950" dir="ltr">{held.orders.length}</span>}
               </button>
             )}
-            {onOpenOrders && (
+            {onOpenOrders && showButton('orders') && (
               <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={onOpenOrders} type="button">
                 <ReceiptText aria-hidden="true" className="h-[18px] w-[18px]" />{t.orders}
               </button>
@@ -937,8 +943,8 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               <h2 className="text-lg font-black text-slate-900">{t.cart}</h2>
               {cart.length > 0 && (
                 <div className="flex items-center gap-3">
-                  <button className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline disabled:no-underline disabled:opacity-50" disabled={!ready || Boolean(heldRecoveryRef.current)} onClick={holdCart} type="button"><CirclePause aria-hidden="true" className="h-4 w-4" />{t.hold}</button>
-                  <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={() => void resetCart()} type="button">{t.clear}</button>
+                  {showButton('hold') && <button className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline disabled:no-underline disabled:opacity-50" disabled={!ready || Boolean(heldRecoveryRef.current)} onClick={holdCart} type="button"><CirclePause aria-hidden="true" className="h-4 w-4" />{t.hold}</button>}
+                  {showButton('clear') && <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={() => void resetCart()} type="button">{t.clear}</button>}
                 </div>
               )}
             </div>
@@ -975,7 +981,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               </ul>
             )}
 
-            <section aria-label={t.customer} className="grid gap-2 border-t border-slate-100 pt-4">
+            {(showSection('customer') || member) && <section aria-label={t.customer} className="grid gap-2 border-t border-slate-100 pt-4">
               <p className="text-sm font-bold text-slate-700">{t.customer}</p>
               {member ? (
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
@@ -1007,9 +1013,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                   ))}
                 </>
               )}
-            </section>
+            </section>}
 
-            {can.discount && (
+            {can.discount && (showSection('discount') || discountValue !== '') && (
               <section aria-label={t.discount} className="grid gap-2 border-t border-slate-100 pt-4">
                 <p className="text-sm font-bold text-slate-700">{t.discount}</p>
                 <div className="grid grid-cols-[8rem_1fr] gap-2">

@@ -108,6 +108,21 @@ describe('service bookings in the member app (e2e)', () => {
     for (const id of extra) await as(tok.member).post(`/member/service-bookings/${id}/cancel`, {}).expect(200);
   });
 
+  it('follows the limits the owner sets in Settings, and refuses a limit out of range', async () => {
+    // SET-SRV-LIMITS-03: one upcoming app booking and one day ahead. The booking from the earlier test is still open.
+    const limited = await as(tok.owner).put('/service-settings', { formLayout: { rules: current, limits: { memberAppOpenLimit: 1 } } }).expect(200);
+    expect(limited.body.layout.limits).toEqual({ memberAppOpenLimit: 1, memberAppDaysAhead: 30 });
+    const full = await book(tok.member, { start: '16:00' }).expect(409);
+    expect(full.body.message).toContain('you already have 1 upcoming bookings');
+    await as(tok.owner).put('/service-settings', { formLayout: { rules: current, limits: { memberAppOpenLimit: 1, memberAppDaysAhead: 1 } } }).expect(200);
+    const tooFar = await as(tok.other).post('/member/service-bookings', { serviceId: ids.massage, date: dayPlus(2), start: '16:00' }, idem()).expect(400);
+    expect(tooFar.body.message).toContain('1 days ahead');
+    await as(tok.owner).put('/service-settings', { formLayout: { rules: current, limits: { memberAppOpenLimit: 0 } } }).expect(400);
+    // Back to the defaults (3 bookings, 30 days): the rules helper sends no limits.
+    const back = await rules({});
+    expect(back.body.layout.limits).toEqual({ memberAppOpenLimit: 3, memberAppDaysAhead: 30 });
+  });
+
   it('issues the invoice when reception confirms, takes the payment then when the rule says so, and leaves the cancel to reception', async () => {
     await rules({ paymentAtBooking: true });
     await as(tok.rec).post(`/service-bookings/${ids.paid}/confirm`, {}).expect(400);

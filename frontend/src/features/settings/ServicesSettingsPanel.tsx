@@ -4,8 +4,8 @@ import { LoaderCircle } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import {
-  BUTTON_LABELS, errorText, FIELD_LABELS, FIELD_MODES, fetchServiceSettings, layoutOf, MODE_LABELS, RULE_LABELS,
-  type ButtonMode, type FieldMode, type ServiceButton, type ServiceField, type ServiceLayout, type ServiceRule, type ServiceSettings,
+  BUTTON_LABELS, errorText, FIELD_LABELS, FIELD_MODES, fetchServiceSettings, layoutOf, LIMIT_LABELS, LIMIT_RANGES, MODE_LABELS, RULE_LABELS,
+  type ButtonMode, type FieldMode, type ServiceButton, type ServiceField, type ServiceLayout, type ServiceLimit, type ServiceRule, type ServiceSettings,
 } from '../services/servicesShared';
 
 // SRV-01: Settings → Services and bookings (service.settings.manage, the owner by default). One switch turns the whole
@@ -34,6 +34,15 @@ export default function ServicesSettingsPanel({ isArabic, onSaved }: { isArabic:
 
   async function save() {
     if (!layout) return;
+    const outOfRange = (Object.keys(LIMIT_RANGES) as ServiceLimit[]).find((key) => {
+      const value = layout.limits[key];
+      return !Number.isInteger(value) || value < LIMIT_RANGES[key].min || value > LIMIT_RANGES[key].max;
+    });
+    if (outOfRange) {
+      const range = LIMIT_RANGES[outOfRange];
+      setError(pick(`${LIMIT_LABELS[outOfRange].ar}: اكتب رقماً من ${range.min} إلى ${range.max}.`, `${LIMIT_LABELS[outOfRange].en}: enter a number from ${range.min} to ${range.max}.`));
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -101,6 +110,27 @@ export default function ServicesSettingsPanel({ isArabic, onSaved }: { isArabic:
               <label className="flex items-center gap-3 text-sm" key={rule}>
                 <input checked={layout.rules[rule]} onChange={(e) => edit((l) => ({ ...l, rules: { ...l.rules, [rule]: e.target.checked } }))} type="checkbox" />
                 {label(RULE_LABELS[rule])}
+              </label>
+            ))}
+          </fieldset>
+
+          {/* SET-SRV-LIMITS-03: limits of booking in the member app. Members book at their home branch only. */}
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-bold">{pick('حدود الحجز من تطبيق العضو', 'Member app booking limits')}</legend>
+            <p className="text-xs text-slate-500">{pick('تُطبق عند تشغيل الحجز من التطبيق. العضو يحجز في فرعه الأساسي فقط.', 'They apply when app booking is on. Members book at their home branch only.')}</p>
+            {(Object.keys(LIMIT_LABELS) as ServiceLimit[]).map((limit) => (
+              <label className="flex flex-wrap items-center justify-between gap-3 text-sm" key={limit}>
+                <span>{label(LIMIT_LABELS[limit])} <span className="text-xs text-slate-500">({pick(`من ${LIMIT_RANGES[limit].min} إلى ${LIMIT_RANGES[limit].max}`, `${LIMIT_RANGES[limit].min} to ${LIMIT_RANGES[limit].max}`)})</span></span>
+                <input
+                  className="form-control w-28 tabular-nums"
+                  inputMode="numeric"
+                  max={LIMIT_RANGES[limit].max}
+                  min={LIMIT_RANGES[limit].min}
+                  name={limit}
+                  onChange={(e) => edit((l) => ({ ...l, limits: { ...l.limits, [limit]: Number(e.target.value) } }))}
+                  type="number"
+                  value={layout.limits[limit]}
+                />
               </label>
             ))}
           </fieldset>

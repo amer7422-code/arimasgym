@@ -122,6 +122,21 @@ export class TransferSubscriptionDto {
   @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }
 
+// SUB-CHANGE-01: what an upgrade or downgrade to another package would cost.
+export class ChangeQuoteQueryDto {
+  @IsUUID() planId!: string;
+}
+
+// SUB-CHANGE-01: upgrade or downgrade a subscription to another package.
+export class ChangeSubscriptionDto {
+  @IsUUID() planId!: string;
+  // The new subscription's price; left out, the package price minus the credit. Lower needs discount.apply.
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'price must be a decimal string like "2500.00"' }) price?: string;
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
+  // With subscription.change.override, change past the time-window, change-count and package-stage rules.
+  @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
+}
+
 // SUB-TRANSFER-02: why a transfer request is refused.
 export class RejectTransferRequestDto {
   @IsString() @Length(3, 500) note!: string;

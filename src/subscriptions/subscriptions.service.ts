@@ -27,6 +27,16 @@ const PLAN_INCLUDE = {
 const EXPIRING_SCAN_LIMIT = 2000;
 type PlanWithBranches = Prisma.PlanGetPayload<{ include: typeof PLAN_INCLUDE }>;
 
+// SUB-CHANGE-01: what a package change passes to the sale of the new subscription.
+export interface ChangeSale {
+  fromSubscriptionId: string;
+  credit: Prisma.Decimal;
+  // KEEP_END: the list price for the days to the current end date, and that end date.
+  listPrice?: Prisma.Decimal;
+  endDate?: string;
+  changeCount: number;
+}
+
 // F-53: the list price at a branch: its own row, else the plan price when the currencies match.
 export function listPriceAt(plan: Pick<PlanWithBranches, 'branchId' | 'branchPrices' | 'price' | 'currency'>, branch: { id: string; currency: string }): { price: Prisma.Decimal; currency: string } | null {
   if (plan.branchId && plan.branchId !== branch.id) return null;
@@ -61,6 +71,8 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     attendanceTimesEnforced: p.attendanceTimesEnforced,
     accessWindows: p.accessWindows,
     maxDiscountPercent: p.maxDiscountPercent === null ? null : fmtPercent(p.maxDiscountPercent),
+    changeUpgradeDays: p.changeUpgradeDays,
+    changeDowngradeDays: p.changeDowngradeDays,
     guardianRequired: p.guardianRequired,
     guestPasses: p.guestPasses,
     isActive: p.isActive,
@@ -521,7 +533,7 @@ export class SubscriptionsService {
     staff: StaffContext,
     dto: SellSubscriptionDto,
     db?: Prisma.TransactionClient,
-    extra: { overrideReason?: string; rulesChecked?: boolean } = {},
+    extra: { overrideReason?: string; rulesChecked?: boolean; change?: ChangeSale } = {},
   ): Promise<SubscriptionSaleResponse> {
     assertBranch(staff, dto.branchId);
     const run = async (tx: Prisma.TransactionClient): Promise<SubscriptionSaleResponse> => {
@@ -539,14 +551,19 @@ export class SubscriptionsService {
       // F-53: the branch's own list price, or the plan price when the currencies match.
       const list = listPriceAt(plan, branch);
       if (!list) throw new BadRequestException('Plan has no price in this branch currency');
-      const listPrice = list.price;
+      // SUB-CHANGE-01: a package change may sell at a list price for fewer days, lowered by the credit it carries.
+      const change = extra.change;
+      const listPrice = change?.listPrice ?? list.price;
       const currency = list.currency;
+      const credit = change?.credit ?? new Prisma.Decimal(0);
 
-      const price = dto.price ? toMoney(dto.price) : listPrice;
+      const price = dto.price ? toMoney(dto.price) : Prisma.Decimal.max(0, listPrice.minus(credit));
       if (price.greaterThan(listPrice)) throw new BadRequestException('price cannot exceed the plan price');
-      if (price.lessThan(listPrice) && !hasPermission(staff, 'discount.apply', dto.branchId)) throw new ForbiddenException('Discounts need discount.apply');
+      // The credit of a change is not a discount; only what staff take off beyond it is.
+      const charged = Prisma.Decimal.min(listPrice, price.plus(credit));
+      if (charged.lessThan(listPrice) && !hasPermission(staff, 'discount.apply', dto.branchId)) throw new ForbiddenException('Discounts need discount.apply');
       // MEM-ADD-001: the plan's discount cap; discount.unlimited goes past it.
-      const discountAboveCap = plan.maxDiscountPercent !== null && price.lessThan(discountFloor(listPrice, plan.maxDiscountPercent));
+      const discountAboveCap = plan.maxDiscountPercent !== null && charged.lessThan(discountFloor(listPrice, plan.maxDiscountPercent));
       if (discountAboveCap && !hasPermission(staff, 'discount.unlimited', dto.branchId)) {
         throw new ForbiddenException(`The discount is above this plan's limit of ${fmtPercent(plan.maxDiscountPercent!)}%`);
       }
@@ -574,7 +591,8 @@ export class SubscriptionsService {
         if (latest) startDate = addDays(fromDbDate(latest.endDate), 1);
       }
       if (startDate < addDays(today, -31)) throw new BadRequestException('startDate is too far in the past');
-      const endDate = addDays(startDate, plan.durationDays - 1);
+      const endDate = change?.endDate ?? addDays(startDate, plan.durationDays - 1);
+      if (endDate < startDate) throw new BadRequestException('The subscription ends before it starts');
       const overlap = await tx.subscription.findFirst({
         where: {
           memberId: member.id,
@@ -648,6 +666,7 @@ export class SubscriptionsService {
           source: dto.source?.trim() || null,
           preferredTime: dto.preferredTime ?? null,
           trainerNote: dto.trainerNote?.trim() || null,
+          changeCount: change?.changeCount ?? 0,
         },
       });
       // SRV-01: the services the package includes become this subscription's own balances.
@@ -694,17 +713,21 @@ export class SubscriptionsService {
             ...(discountAboveCap ? { discountAboveCap: true } : {}),
             ...(overrideReason ? { overrideReason } : {}),
             ...(overridden.length ? { overridden } : {}),
+            ...(change ? { changeCredit: fmt(credit), changedFromSubscriptionId: change.fromSubscriptionId } : {}),
           },
         },
         tx,
       );
-      await this.outbox.append(tx, {
-        eventType: 'membership.subscription.sold', aggregateType: 'subscription', aggregateId: sub.id,
-        branchId: branch.id, currency,
-        payload: { subscriptionId: sub.id, memberId: member.id, branchId: branch.id, invoiceId, amount: fmt(price), currency },
-      });
-      // REF-001: the friend's first paid subscription gives the inviter their free days.
-      await grantReferralReward(tx, { memberId: member.id, subscriptionId: sub.id, price }, this.audit, this.outbox);
+      // A package change sends its own event (membership.subscription.changed), and is not a friend's first sale.
+      if (!change) {
+        await this.outbox.append(tx, {
+          eventType: 'membership.subscription.sold', aggregateType: 'subscription', aggregateId: sub.id,
+          branchId: branch.id, currency,
+          payload: { subscriptionId: sub.id, memberId: member.id, branchId: branch.id, invoiceId, amount: fmt(price), currency },
+        });
+        // REF-001: the friend's first paid subscription gives the inviter their free days.
+        await grantReferralReward(tx, { memberId: member.id, subscriptionId: sub.id, price }, this.audit, this.outbox);
+      }
       return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)), balanceCurrency: currency };
     };
     return db ? run(db) : this.prisma.$transaction(run);
@@ -1093,6 +1116,11 @@ export class SubscriptionsService {
       await this.lockMember(tx, sub.memberId);
       const current = await tx.subscription.findUnique({ where: { id } });
       if (!current || current.status === 'CANCELLED') throw new ConflictException('A cancelled subscription cannot be edited');
+      // SUB-CHANGE-01: the settings may lock a subscription made by a package change.
+      if (current.changeCount > 0) {
+        const lock = await tx.subscriptionSettings.findUnique({ where: { id: 1 }, select: { changeLockEdit: true } });
+        if (lock?.changeLockEdit) throw new ConflictException('A subscription made by a package change cannot be edited (subscription settings)');
+      }
       const today = todayIn(tz);
       const data: Prisma.SubscriptionUncheckedUpdateInput = {};
       const changes: Record<string, string | null> = {};

@@ -246,7 +246,9 @@ export type AutomationTrigger =
   | 'BOOKING_REMINDER'
   // SUB-TRANSFER-01: a subscription moved between members (to the giver, and to the receiver).
   | 'SUBSCRIPTION_TRANSFERRED_OUT'
-  | 'SUBSCRIPTION_TRANSFERRED_IN';
+  | 'SUBSCRIPTION_TRANSFERRED_IN'
+  // SUB-CHANGE-01: a subscription changed to another package.
+  | 'SUBSCRIPTION_CHANGED';
 
 export type WhatsappAutomation = {
   trigger: AutomationTrigger;

@@ -21,6 +21,8 @@ export interface MemberPageResponse {
 
 export interface MemberSubscriptionSummary {
   id: string;
+  // SUB-CHANGE-01: the change form leaves the current package out of its list.
+  planId: string;
   planName: string;
   startDate: string;
   endDate: string;
@@ -38,8 +40,29 @@ export interface MemberSubscriptionSummary {
   // SUB-TRANSFER-01: the member this subscription was transferred to (it is then CANCELLED), or came from.
   transferredTo: MemberRef | null;
   transferredFrom: MemberRef | null;
+  // SUB-CHANGE-01: package changes this subscription went through, whether a change made it (and which way) or
+  // closed it, and whether the settings lock its editing.
+  changeCount: number;
+  changedBy: 'UPGRADE' | 'DOWNGRADE' | null;
+  changedAway: 'UPGRADE' | 'DOWNGRADE' | null;
+  editLocked: boolean;
   // SUB-TRANSFER-02: the transfer request waiting for approval, if there is one.
   pendingTransfer: PendingTransferRequest | null;
+}
+
+// SUB-CHANGE-01: one package change in the member's history. Amounts need member.finance.read.
+export interface MemberChangeEntry {
+  id: string;
+  direction: 'UPGRADE' | 'DOWNGRADE';
+  fromPlanName: string;
+  toPlanName: string;
+  credit: string | null;
+  fee: string | null;
+  newPrice: string | null;
+  currency: string;
+  reason: string | null;
+  createdById: string | null;
+  createdAt: string;
 }
 
 export interface PendingTransferRequest {
@@ -88,6 +111,11 @@ export interface MemberDetailResponse {
   balance?: string;
   balanceCurrency?: string;
   subscriptions: MemberSubscriptionSummary[];
+  // SUB-CHANGE-01: the member's package changes, the indicator when they reach the settings' number, and the history
+  // (null while the settings do not show it).
+  changeCount: number;
+  changeIndicator: boolean;
+  changeHistory: MemberChangeEntry[] | null;
   createdAt: Date;
 }
 

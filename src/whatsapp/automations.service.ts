@@ -90,6 +90,8 @@ export const TRIGGERS: Record<WhatsappAutomationTrigger, TriggerDefinition> = {
   // member who got it, each with its own template.
   SUBSCRIPTION_TRANSFERRED_OUT: { kind: 'EVENT', eventType: 'membership.subscription.transferred_out', category: WhatsappTemplateCategory.GENERAL },
   SUBSCRIPTION_TRANSFERRED_IN: { kind: 'EVENT', eventType: 'membership.subscription.transferred_in', category: WhatsappTemplateCategory.GENERAL },
+  // SUB-CHANGE-01: a subscription changed to another package; the message speaks of the new one.
+  SUBSCRIPTION_CHANGED: { kind: 'EVENT', eventType: 'membership.subscription.changed', category: WhatsappTemplateCategory.GENERAL },
 };
 
 // The event automations whose message speaks of the subscription in the event (package and dates).
@@ -97,6 +99,7 @@ const SUBSCRIPTION_EVENT_TRIGGERS: readonly WhatsappAutomationTrigger[] = [
   WhatsappAutomationTrigger.SUBSCRIPTION_SOLD,
   WhatsappAutomationTrigger.SUBSCRIPTION_TRANSFERRED_OUT,
   WhatsappAutomationTrigger.SUBSCRIPTION_TRANSFERRED_IN,
+  WhatsappAutomationTrigger.SUBSCRIPTION_CHANGED,
 ];
 
 const TRIGGER_ORDER = Object.keys(TRIGGERS) as WhatsappAutomationTrigger[];

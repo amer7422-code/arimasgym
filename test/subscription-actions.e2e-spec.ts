@@ -349,4 +349,86 @@ describe('subscription actions (e2e)', () => {
         .send({ reason: 'Back to the defaults' }).expect(200);
     }
   });
+
+  // SUB-CHANGE-01: upgrade and downgrade to another package, with the credit, fee, limits and edit lock.
+  it('changes a subscription to another package with the credit for the unused part, inside the settings rules', async () => {
+    const quarter = (await as(tok.owner).post('/plans', { name: 'ثلاثة أشهر', durationDays: 90, price: '30000.00', access: 'HOME_BRANCH', maxFreezeDays: 14 }).expect(201)).body.id as string;
+    const week = (await as(tok.owner).post('/plans', { name: 'أسبوعي', durationDays: 7, price: '3000.00', access: 'HOME_BRANCH', maxFreezeDays: 0 }).expect(201)).body.id as string;
+    const member = await newMember('عضو الترقية');
+    const sub = await sell(member);
+
+    // Off until the owner turns it on; staff without subscription.change cannot ask.
+    expect((await as(tok.owner).get('/subscriptions/change-rules').expect(200)).body).toMatchObject({ upgradeEnabled: false, downgradeEnabled: false, fee: '0.00' });
+    await as(tok.owner).get(`/subscriptions/${sub.id}/change-quote?planId=${quarter}`).expect(409);
+    await as(tok.rec).post(`/subscriptions/${sub.id}/change`, { planId: quarter }, idem()).expect(403);
+
+    await as(tok.owner).put('/subscription-settings', { changeUpgradeEnabled: true, changeFee: '500.00', changeCreditMode: 'BAD' }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { changeUpgradeEnabled: true, changeFee: '500.00' }).expect(200);
+    await as(tok.owner).get(`/subscriptions/${sub.id}/change-quote?planId=${sub.planId}`).expect(400);
+    // Sold today: all 30 days are left, so the whole 15000 is credited.
+    const quote = await as(tok.owner).get(`/subscriptions/${sub.id}/change-quote?planId=${quarter}`).expect(200);
+    expect(quote.body).toMatchObject({
+      direction: 'UPGRADE', listPrice: '30000.00', credit: '15000.00', newPrice: '15000.00', fee: '500.00', total: '15500.00',
+      excess: '0.00', startDate: today, endDate: addDays(today, 89), remainingDays: 30, breaks: [], canOverride: true,
+    });
+    await as(tok.owner).get(`/subscriptions/${sub.id}/change-quote?planId=${week}`).expect(409);
+
+    const up = await as(tok.owner).post(`/subscriptions/${sub.id}/change`, { planId: quarter, reason: 'رغبة العضو' }, idem()).expect(200);
+    expect(up.body).toMatchObject({ direction: 'UPGRADE', fromSubscriptionId: sub.id, credit: '15000.00', newPrice: '15000.00', fee: '500.00', balance: '30500.00' });
+    const upgraded = await prisma.subscription.findUniqueOrThrow({ where: { id: up.body.toSubscriptionId } });
+    expect(upgraded).toMatchObject({ planId: quarter, changeCount: 1, status: 'ACTIVE' });
+    expect(upgraded.listPrice.toFixed(2)).toBe('30000.00');
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('CANCELLED');
+    expect(await prisma.outboxEvent.count({ where: { eventType: 'membership.subscription.changed', aggregateId: upgraded.id } })).toBe(1);
+    expect(await prisma.outboxEvent.count({ where: { eventType: 'membership.subscription.sold', aggregateId: upgraded.id } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: 'SUBSCRIPTION_UPGRADED', entityId: member } })).toBe(1);
+
+    let profile = await as(tok.owner).get(`/members/${member}`).expect(200);
+    expect(profile.body).toMatchObject({ changeCount: 1, changeIndicator: false, changeHistory: null });
+    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === upgraded.id)).toMatchObject({ changeCount: 1, changedBy: 'UPGRADE', editLocked: false });
+    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === sub.id)).toMatchObject({ changedAway: 'UPGRADE', state: 'CANCELLED' });
+
+    // One change per subscription, history from one change, edits locked, and a downgrade credit kept for the member.
+    await as(tok.owner).put('/subscription-settings', {
+      changeDowngradeEnabled: true, changeDowngradeExcess: 'MEMBER_BALANCE', changeMaxCount: 1, changeLockEdit: true,
+      changeHistoryEnabled: true, changeHistoryThreshold: 1,
+    }).expect(200);
+    profile = await as(tok.owner).get(`/members/${member}`).expect(200);
+    expect(profile.body).toMatchObject({ changeIndicator: true });
+    expect(profile.body.changeHistory).toEqual([expect.objectContaining({ direction: 'UPGRADE', fromPlanName: 'شهري', toPlanName: 'ثلاثة أشهر', credit: '15000.00', reason: 'رغبة العضو' })]);
+    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === upgraded.id)).toMatchObject({ editLocked: true });
+    await as(tok.owner).patch(`/subscriptions/${upgraded.id}`, { source: 'واتساب' }).expect(409);
+
+    const down = await as(tok.owner).get(`/subscriptions/${upgraded.id}/change-quote?planId=${week}`).expect(200);
+    // Paid 15000 plus the 15000 credit it carried, all 90 days left: 30000, of which 27000 is above the new price.
+    expect(down.body).toMatchObject({ direction: 'DOWNGRADE', credit: '30000.00', newPrice: '0.00', excess: '27000.00', excessToBalance: true, breaks: [{ rule: 'maxCount' }] });
+    await as(tok.manager).post(`/subscriptions/${upgraded.id}/change`, { planId: week }, idem()).expect(403);
+    await as(tok.owner).post(`/subscriptions/${upgraded.id}/change`, { planId: week }, idem()).expect(409);
+    const done = await as(tok.owner).post(`/subscriptions/${upgraded.id}/change`, { planId: week, overrideReason: 'موافقة الإدارة' }, idem()).expect(200);
+    // 30500 owed, no price for the week, a 500 fee, and 27000 back to the member.
+    expect(done.body).toMatchObject({ direction: 'DOWNGRADE', newPrice: '0.00', excess: '27000.00', excessToBalance: true, overriddenRules: ['maxCount'], balance: '4000.00' });
+    expect(await prisma.subscriptionChange.count({ where: { memberId: member } })).toBe(2);
+
+    // The time window counts from the payment day; a package's own days come first.
+    const late = await sell(await newMember('عضو المهلة'));
+    await prisma.subscription.update({ where: { id: late.id }, data: { createdAt: new Date(Date.now() - 10 * 86_400_000) } });
+    await as(tok.owner).put('/subscription-settings', { changeWindowEnabled: true, changeUpgradeDays: 7 }).expect(200);
+    expect((await as(tok.owner).get(`/subscriptions/${late.id}/change-quote?planId=${quarter}`).expect(200)).body.breaks).toEqual([expect.objectContaining({ rule: 'window' })]);
+    await as(tok.manager).put('/subscription-settings/plan-change-days', { planIds: [ids.plan], upgradeDays: 20, downgradeDays: null }).expect(403);
+    await as(tok.owner).put('/subscription-settings/plan-change-days', { planIds: [], upgradeDays: 20, downgradeDays: null }).expect(400);
+    expect((await as(tok.owner).put('/subscription-settings/plan-change-days', { planIds: [ids.plan], upgradeDays: 20, downgradeDays: null }).expect(200)).body).toEqual({ updated: 1 });
+    expect((await as(tok.owner).get(`/subscriptions/${late.id}/change-quote?planId=${quarter}`).expect(200)).body.breaks).toEqual([]);
+
+    // Keeping the current end date charges the new package only for the days left.
+    await as(tok.owner).put('/subscription-settings', { changeStartMode: 'KEEP_END' }).expect(200);
+    const keep = await as(tok.owner).get(`/subscriptions/${late.id}/change-quote?planId=${quarter}`).expect(200);
+    // 30 days of the 90-day package: 10000, less the 15000 credit, so nothing to pay and 5000 above it.
+    expect(keep.body).toMatchObject({ endDate: late.endDate, listPrice: '10000.00', newPrice: '0.00', excess: '5000.00' });
+
+    await as(tok.owner).put('/subscription-settings/plan-change-days', { planIds: [ids.plan], upgradeDays: null, downgradeDays: null }).expect(200);
+    await as(tok.owner).put('/subscription-settings', {
+      changeUpgradeEnabled: false, changeDowngradeEnabled: false, changeFee: '0.00', changeDowngradeExcess: 'FORFEIT', changeMaxCount: 0,
+      changeLockEdit: false, changeHistoryEnabled: false, changeHistoryThreshold: 0, changeWindowEnabled: false, changeStartMode: 'TODAY_FULL',
+    }).expect(200);
+  });
 });

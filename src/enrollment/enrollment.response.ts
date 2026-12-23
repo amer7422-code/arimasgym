@@ -76,6 +76,30 @@ export interface SubscriptionSettingsResponse {
   transferFeeBySeller: boolean;
   transferApprovalRequired: boolean;
   transferApprovalFirstStep: boolean;
+  // SUB-CHANGE-01: the upgrade-and-change section.
+  changeUpgradeEnabled: boolean;
+  changeDowngradeEnabled: boolean;
+  changeCreditMode: 'PAID' | 'LIST' | 'NONE';
+  changeTransferredCredit: 'TRANSFER_FEE' | 'ORIGINAL_PAID';
+  changeStartMode: 'TODAY_FULL' | 'KEEP_END';
+  changeFee: string;
+  changeDowngradeExcess: 'FORFEIT' | 'MEMBER_BALANCE';
+  changeMaxCount: number;
+  changeLockEdit: boolean;
+  changeWindowEnabled: boolean;
+  changeUpgradeDays: number;
+  changeDowngradeDays: number;
+  changeStageTypeIds: string[];
+  changeReasonMode: FreezeReasonMode;
+  changeReasons: string[];
+  changeCommission: 'ORIGINAL_SELLER' | 'CHANGE_STAFF';
+  changeHistoryEnabled: boolean;
+  changeHistoryThreshold: number;
+}
+
+// SUB-CHANGE-01: how many packages got the days.
+export interface PlanChangeDaysResponse {
+  updated: number;
   updatedAt: string;
 }
 

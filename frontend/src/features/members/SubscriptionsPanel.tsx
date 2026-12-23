@@ -8,9 +8,11 @@ import { useAuth } from '../../auth/AuthProvider';
 import SubscriptionActions from './SubscriptionActions';
 import TransferSubscriptionForm, { type TransferRules } from './TransferSubscriptionForm';
 import TransferRequestBox, { type PendingTransfer } from './TransferRequestBox';
+import ChangePackageForm, { type ChangeRules } from './ChangePackageForm';
 
 type SubscriptionSummary = {
   id: string;
+  planId?: string;
   planName: string;
   startDate: string;
   endDate: string;
@@ -29,6 +31,11 @@ type SubscriptionSummary = {
   transferredFrom?: { id: string; memberNo: number; fullName: string } | null;
   // SUB-TRANSFER-02: a transfer request waiting for approval.
   pendingTransfer?: PendingTransfer | null;
+  // SUB-CHANGE-01: how this subscription came from or left a package change, and whether editing is locked.
+  changeCount?: number;
+  changedBy?: 'UPGRADE' | 'DOWNGRADE' | null;
+  changedAway?: 'UPGRADE' | 'DOWNGRADE' | null;
+  editLocked?: boolean;
 };
 
 type Plan = {
@@ -64,6 +71,8 @@ type Props = {
   canOverrideTransfer?: boolean;
   canApproveTransferFirst?: boolean;
   canApproveTransfer?: boolean;
+  // SUB-CHANGE-01: subscription.change.
+  canChange?: boolean;
   currentUserId?: string | null;
   isArabic: boolean;
   onChanged: () => Promise<void>;
@@ -137,6 +146,14 @@ export default function SubscriptionsPanel(props: Props) {
     apiRequest<TransferRules>('/subscriptions/transfer-rules').then((loaded) => { if (active) setTransferRules(loaded); }).catch(() => undefined);
     return () => { active = false; };
   }, [props.canTransfer]);
+  // SUB-CHANGE-01: the change button shows only while upgrades or downgrades are on in the settings.
+  const [changeRules, setChangeRules] = useState<ChangeRules | null>(null);
+  useEffect(() => {
+    if (!props.canChange) return;
+    let active = true;
+    apiRequest<ChangeRules>('/subscriptions/change-rules').then((loaded) => { if (active) setChangeRules(loaded); }).catch(() => undefined);
+    return () => { active = false; };
+  }, [props.canChange]);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -436,10 +453,11 @@ export default function SubscriptionsPanel(props: Props) {
             <article className="rounded-2xl border border-slate-200 p-3" data-testid={`subscription-card-${subscription.id}`} key={subscription.id}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-sm">{subscription.planName}</strong>
-                <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{subscription.transferredTo ? (isArabic ? 'محوَّل' : 'Transferred') : stateName(subscription.state, isArabic)}</span>
+                <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{subscription.transferredTo ? (isArabic ? 'محوَّل' : 'Transferred') : subscription.changedAway ? (subscription.changedAway === 'UPGRADE' ? (isArabic ? 'رُقّي' : 'Upgraded') : (isArabic ? 'خُفّض' : 'Downgraded')) : stateName(subscription.state, isArabic)}</span>
               </div>
               {subscription.transferredTo && <p className="mt-2 text-xs text-slate-600">{isArabic ? 'حُوِّل إلى' : 'Transferred to'} <a className="font-bold underline" href={`#/members/${subscription.transferredTo.id}`}>{subscription.transferredTo.fullName} ({subscription.transferredTo.memberNo})</a></p>}
               {subscription.transferredFrom && <p className="mt-2 text-xs text-slate-600">{isArabic ? 'وصل بالتحويل من' : 'Transferred from'} <a className="font-bold underline" href={`#/members/${subscription.transferredFrom.id}`}>{subscription.transferredFrom.fullName} ({subscription.transferredFrom.memberNo})</a></p>}
+              {subscription.changedBy && <p className="mt-2 text-xs text-slate-600">{subscription.changedBy === 'UPGRADE' ? (isArabic ? 'وصل بترقية من باقة سابقة' : 'Came from an upgrade') : (isArabic ? 'وصل بتخفيض من باقة سابقة' : 'Came from a downgrade')}{(subscription.changeCount ?? 0) > 1 ? ` · ${isArabic ? 'عدد التغييرات' : 'changes'}: ${formatNumber(subscription.changeCount ?? 0, locale)}` : ''}</p>}
               <p className="mt-2 text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
               <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -464,6 +482,18 @@ export default function SubscriptionsPanel(props: Props) {
                     subscriptionId={subscription.id}
                   />
                 )}
+                {props.canChange && changeRules && (changeRules.upgradeEnabled || changeRules.downgradeEnabled) && !subscription.pendingTransfer && memberStatus === 'ACTIVE' && (subscription.state === 'ACTIVE' || subscription.state === 'UPCOMING') && (
+                  <ChangePackageForm
+                    branchId={branchId}
+                    canDiscount={canDiscount}
+                    currentPlanId={subscription.planId}
+                    disabled={busy || actionNeedsRefresh}
+                    isArabic={isArabic}
+                    onDone={async (message) => { setNotice(message); await onChanged(); }}
+                    rules={changeRules}
+                    subscriptionId={subscription.id}
+                  />
+                )}
                 {canCancel && subscription.state !== 'CANCELLED' && (
                   <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy || actionNeedsRefresh} onClick={() => { setCancelTarget(subscription.id); setCancelReason(''); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>
                 )}
@@ -485,7 +515,7 @@ export default function SubscriptionsPanel(props: Props) {
                     branchId={branchId}
                     canActivate={props.canActivate ?? false}
                     canChangeSeller={props.canChangeSeller ?? false}
-                    canEdit={props.canEdit ?? false}
+                    canEdit={(props.canEdit ?? false) && !subscription.editLocked}
                     detail={{ startDate: subscription.startDate, sellerId: subscription.sellerId ?? null, trainerId: subscription.trainerId ?? null, source: subscription.source ?? null, preferredTime: subscription.preferredTime ?? null, trainerNote: subscription.trainerNote ?? null }}
                     disabled={busy || actionNeedsRefresh}
                     isArabic={isArabic}

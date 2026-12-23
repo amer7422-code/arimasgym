@@ -26,6 +26,9 @@ export interface PlanResponse {
   maxFreezeDays: number;
   // MEM-ADD-001: largest discount in percent, e.g. "20.00"; null = no cap.
   maxDiscountPercent: string | null;
+  // SUB-CHANGE-01: this package's own days for an upgrade or a downgrade after payment; null = the settings' days.
+  changeUpgradeDays: number | null;
+  changeDowngradeDays: number | null;
   // MEM-ADD-004.
   guardianRequired: boolean;
   // REF-001: friends a member of this package may invite during one subscription.
@@ -69,6 +72,66 @@ export interface SubscriptionResponse {
   trainerNote: string | null;
   trainerId: string | null;
   source: string | null;
+}
+
+// SUB-CHANGE-01: the change rules the change form needs, for staff who may change packages (they may not open Settings).
+export interface ChangeRulesResponse {
+  upgradeEnabled: boolean;
+  downgradeEnabled: boolean;
+  reasonMode: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  reasons: string[];
+  startMode: 'TODAY_FULL' | 'KEEP_END';
+  fee: string;
+}
+
+export type ChangeDirection = 'UPGRADE' | 'DOWNGRADE';
+
+// A rule the change breaks; subscription.change.override passes it with a written reason.
+export interface ChangeRuleBreak {
+  rule: 'window' | 'maxCount' | 'stage';
+  message: string;
+}
+
+// SUB-CHANGE-01: what a change to this package would do, before it is made.
+export interface ChangeQuoteResponse {
+  direction: ChangeDirection;
+  fromPlanId: string;
+  toPlanId: string;
+  // The new package's list price (for the days to the current end date when the change keeps it).
+  listPrice: string;
+  credit: string;
+  // The new subscription's price after the credit, the change fee, and what the member pays now (both together).
+  newPrice: string;
+  fee: string;
+  total: string;
+  // A downgrade credit above the new price: forfeited, or credited to the member's account.
+  excess: string;
+  excessToBalance: boolean;
+  currency: string;
+  startDate: string;
+  endDate: string;
+  remainingDays: number;
+  breaks: ChangeRuleBreak[];
+  canOverride: boolean;
+}
+
+// SUB-CHANGE-01: a change made.
+export interface SubscriptionChangeResponse {
+  changeId: string;
+  direction: ChangeDirection;
+  fromSubscriptionId: string;
+  toSubscriptionId: string;
+  credit: string;
+  fee: string;
+  newPrice: string;
+  excess: string;
+  excessToBalance: boolean;
+  currency: string;
+  startDate: string;
+  endDate: string;
+  overriddenRules: string[];
+  balance: string;
+  balanceCurrency: string;
 }
 
 export interface SubscriptionSaleResponse extends SubscriptionResponse {

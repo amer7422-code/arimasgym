@@ -24,6 +24,13 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     category: 'GENERAL',
     body: 'مرحباً {name}، تم تحويل اشتراك {package} إليك، من {start_date} إلى {end_date}. رقم عضويتك: {barcode}. أهلاً بك في {gym_name} - {branch_name}!',
   },
+  // SUB-CHANGE-01: for the package-change automation.
+  {
+    key: 'subscription_changed',
+    name: 'تغيير الباقة',
+    category: 'GENERAL',
+    body: 'مرحباً {name}، تم تغيير اشتراكك إلى باقة {package}، من {start_date} إلى {end_date}. شكراً لك من {gym_name}.',
+  },
   {
     key: 'welcome',
     name: 'رسالة ترحيبية',

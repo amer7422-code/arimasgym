@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -15,6 +16,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import type { Gender, IdentityDocumentType, PaymentMethod } from '@prisma/client';
@@ -189,4 +191,31 @@ export class UpdateSubscriptionSettingsDto {
   // SUB-TRANSFER-02: transfers need approval, and an optional first approval before the final one.
   @IsOptional() @IsBoolean() transferApprovalRequired?: boolean;
   @IsOptional() @IsBoolean() transferApprovalFirstStep?: boolean;
+  // SUB-CHANGE-01: the upgrade-and-change section. 0 turns the change-count and history-indicator rules off.
+  @IsOptional() @IsBoolean() changeUpgradeEnabled?: boolean;
+  @IsOptional() @IsBoolean() changeDowngradeEnabled?: boolean;
+  @IsOptional() @IsIn(['PAID', 'LIST', 'NONE']) changeCreditMode?: 'PAID' | 'LIST' | 'NONE';
+  @IsOptional() @IsIn(['TRANSFER_FEE', 'ORIGINAL_PAID']) changeTransferredCredit?: 'TRANSFER_FEE' | 'ORIGINAL_PAID';
+  @IsOptional() @IsIn(['TODAY_FULL', 'KEEP_END']) changeStartMode?: 'TODAY_FULL' | 'KEEP_END';
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'changeFee must be a decimal string like "0.00"' }) changeFee?: string;
+  @IsOptional() @IsIn(['FORFEIT', 'MEMBER_BALANCE']) changeDowngradeExcess?: 'FORFEIT' | 'MEMBER_BALANCE';
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) changeMaxCount?: number;
+  @IsOptional() @IsBoolean() changeLockEdit?: boolean;
+  @IsOptional() @IsBoolean() changeWindowEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(3650) changeUpgradeDays?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(3650) changeDowngradeDays?: number;
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @IsUUID('all', { each: true }) changeStageTypeIds?: string[];
+  @IsOptional() @IsIn(['HIDDEN', 'OPTIONAL', 'REQUIRED']) changeReasonMode?: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) changeReasons?: string[];
+  @IsOptional() @IsIn(['ORIGINAL_SELLER', 'CHANGE_STAFF']) changeCommission?: 'ORIGINAL_SELLER' | 'CHANGE_STAFF';
+  @IsOptional() @IsBoolean() changeHistoryEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) changeHistoryThreshold?: number;
+}
+
+// SUB-CHANGE-01: a package's own days for an upgrade or a downgrade after payment, for several packages at once.
+// null brings a package back to the settings' days.
+export class SetPlanChangeDaysDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @IsUUID('all', { each: true }) planIds!: string[];
+  @ValidateIf((_o, v) => v !== null) @Type(() => Number) @IsInt() @Min(0) @Max(3650) upgradeDays!: number | null;
+  @ValidateIf((_o, v) => v !== null) @Type(() => Number) @IsInt() @Min(0) @Max(3650) downgradeDays!: number | null;
 }

@@ -25,6 +25,7 @@ import type {
   CreateEnrollmentDto,
   EnrollmentQuoteDto,
   SaveEnrollmentDraftDto,
+  SetPlanChangeDaysDto,
   UpdateEnrollmentDraftDto,
   UpdateSubscriptionSettingsDto,
 } from './enrollment.dto';
@@ -34,6 +35,7 @@ import type {
   EnrollmentOptionsResponse,
   EnrollmentQuoteResponse,
   EnrollmentResponse,
+  PlanChangeDaysResponse,
   SubscriptionSettingsResponse,
 } from './enrollment.response';
 
@@ -48,6 +50,8 @@ const DEFAULT_SOURCES = ['زيارة مباشرة', 'ترشيح من صديق', 
 const DEFAULT_FREEZE_REASONS = ['سفر', 'مرض', 'إصابة', 'عمل', 'دراسة', 'أخرى'];
 // SUB-TRANSFER-01: the ready-made transfer reasons the migration starts with.
 const DEFAULT_TRANSFER_REASONS = ['سفر', 'انتقال السكن', 'هدية', 'ظروف صحية', 'ظروف العمل', 'أخرى'];
+// SUB-CHANGE-01: the ready-made package-change reasons the migration starts with.
+const DEFAULT_CHANGE_REASONS = ['رغبة العضو', 'تغيير الهدف التدريبي', 'عرض خاص', 'ظروف مادية', 'أخرى'];
 
 function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
   return {
@@ -104,6 +108,24 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     transferFeeBySeller: s.transferFeeBySeller,
     transferApprovalRequired: s.transferApprovalRequired,
     transferApprovalFirstStep: s.transferApprovalFirstStep,
+    changeUpgradeEnabled: s.changeUpgradeEnabled,
+    changeDowngradeEnabled: s.changeDowngradeEnabled,
+    changeCreditMode: s.changeCreditMode as SubscriptionSettingsResponse['changeCreditMode'],
+    changeTransferredCredit: s.changeTransferredCredit as SubscriptionSettingsResponse['changeTransferredCredit'],
+    changeStartMode: s.changeStartMode as SubscriptionSettingsResponse['changeStartMode'],
+    changeFee: fmt(s.changeFee),
+    changeDowngradeExcess: s.changeDowngradeExcess as SubscriptionSettingsResponse['changeDowngradeExcess'],
+    changeMaxCount: s.changeMaxCount,
+    changeLockEdit: s.changeLockEdit,
+    changeWindowEnabled: s.changeWindowEnabled,
+    changeUpgradeDays: s.changeUpgradeDays,
+    changeDowngradeDays: s.changeDowngradeDays,
+    changeStageTypeIds: s.changeStageTypeIds,
+    changeReasonMode: s.changeReasonMode as SubscriptionSettingsResponse['changeReasonMode'],
+    changeReasons: s.changeReasons,
+    changeCommission: s.changeCommission as SubscriptionSettingsResponse['changeCommission'],
+    changeHistoryEnabled: s.changeHistoryEnabled,
+    changeHistoryThreshold: s.changeHistoryThreshold,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -198,7 +220,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     const row = await db.subscriptionSettings.findUnique({ where: { id: 1 } });
     if (row) return row;
     // The migration inserts the row; recreate it with the same defaults if it was ever removed.
-    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1, sources: DEFAULT_SOURCES, freezeReasons: DEFAULT_FREEZE_REASONS, transferReasons: DEFAULT_TRANSFER_REASONS }, update: {} });
+    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1, sources: DEFAULT_SOURCES, freezeReasons: DEFAULT_FREEZE_REASONS, transferReasons: DEFAULT_TRANSFER_REASONS, changeReasons: DEFAULT_CHANGE_REASONS }, update: {} });
   }
 
   async getSettings(staff: StaffContext): Promise<SubscriptionSettingsResponse> {
@@ -212,6 +234,8 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     const ptPlanTypeIds = dto.ptPlanTypeIds === undefined ? undefined : [...new Set(dto.ptPlanTypeIds)];
     const freezeReasons = dto.freezeReasons === undefined ? undefined : [...new Set(dto.freezeReasons.map((s) => s.trim()).filter(Boolean))];
     const transferReasons = dto.transferReasons === undefined ? undefined : [...new Set(dto.transferReasons.map((s) => s.trim()).filter(Boolean))];
+    const changeReasons = dto.changeReasons === undefined ? undefined : [...new Set(dto.changeReasons.map((s) => s.trim()).filter(Boolean))];
+    const changeStageTypeIds = dto.changeStageTypeIds === undefined ? undefined : [...new Set(dto.changeStageTypeIds)];
     // MEM-ADD-005: a saved layout also sets the five "required" switches it covers.
     let layout: ReturnType<typeof writeLayout> | undefined;
     if (dto.addMemberLayout !== undefined) {
@@ -226,6 +250,10 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
       if (ptPlanTypeIds && ptPlanTypeIds.length > 0) {
         const found = await tx.planType.count({ where: { id: { in: ptPlanTypeIds } } });
         if (found !== ptPlanTypeIds.length) throw new BadRequestException('Unknown package type');
+      }
+      if (changeStageTypeIds && changeStageTypeIds.length > 0) {
+        const found = await tx.planType.count({ where: { id: { in: changeStageTypeIds } } });
+        if (found !== changeStageTypeIds.length) throw new BadRequestException('Unknown package type');
       }
       const before = await this.loadSettings(tx);
       // SUB-TRANSFER-01: a percent fee is at most 100, checked against the type it will have after this save.
@@ -289,6 +317,24 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           transferFeeBySeller: dto.transferFeeBySeller,
           transferApprovalRequired: dto.transferApprovalRequired,
           transferApprovalFirstStep: dto.transferApprovalFirstStep,
+          changeUpgradeEnabled: dto.changeUpgradeEnabled,
+          changeDowngradeEnabled: dto.changeDowngradeEnabled,
+          changeCreditMode: dto.changeCreditMode,
+          changeTransferredCredit: dto.changeTransferredCredit,
+          changeStartMode: dto.changeStartMode,
+          changeFee: dto.changeFee === undefined ? undefined : new Prisma.Decimal(dto.changeFee),
+          changeDowngradeExcess: dto.changeDowngradeExcess,
+          changeMaxCount: dto.changeMaxCount,
+          changeLockEdit: dto.changeLockEdit,
+          changeWindowEnabled: dto.changeWindowEnabled,
+          changeUpgradeDays: dto.changeUpgradeDays,
+          changeDowngradeDays: dto.changeDowngradeDays,
+          changeStageTypeIds,
+          changeReasonMode: dto.changeReasonMode,
+          changeReasons,
+          changeCommission: dto.changeCommission,
+          changeHistoryEnabled: dto.changeHistoryEnabled,
+          changeHistoryThreshold: dto.changeHistoryThreshold,
           updatedById: staff.userId,
         },
       });
@@ -299,6 +345,27 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         data: { before: settingsView(before) as unknown as Prisma.InputJsonObject, after: settingsView(after) as unknown as Prisma.InputJsonObject },
       }, tx);
       return settingsView(after);
+    });
+  }
+
+  // SUB-CHANGE-01: a package's own days for an upgrade or a downgrade after payment. null = the settings' days.
+  async setPlanChangeDays(staff: StaffContext, dto: SetPlanChangeDaysDto): Promise<PlanChangeDaysResponse> {
+    assertOrganizationLevel(staff, 'subscription.settings.manage');
+    const planIds = [...new Set(dto.planIds)];
+    return this.prisma.$transaction(async (tx) => {
+      const found = await tx.plan.count({ where: { id: { in: planIds } } });
+      if (found !== planIds.length) throw new BadRequestException('Unknown package');
+      const changed = await tx.plan.updateMany({
+        where: { id: { in: planIds } },
+        data: { changeUpgradeDays: dto.upgradeDays, changeDowngradeDays: dto.downgradeDays },
+      });
+      await this.audit.record({
+        action: 'PLAN_CHANGE_DAYS_SET',
+        entity: 'subscription_settings',
+        entityId: null,
+        data: { planIds, upgradeDays: dto.upgradeDays, downgradeDays: dto.downgradeDays },
+      }, tx);
+      return { updated: changed.count };
     });
   }
 

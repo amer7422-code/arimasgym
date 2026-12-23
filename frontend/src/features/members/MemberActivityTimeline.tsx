@@ -38,6 +38,8 @@ function actionText(action: string, isArabic: boolean): string {
     SUBSCRIPTION_TRANSFER_FIRST_APPROVED: ['الموافقة الأولى على تحويل اشتراكه', 'First approval of their subscription transfer'],
     SUBSCRIPTION_TRANSFER_REJECTED: ['رُفض طلب تحويل اشتراكه', 'Their subscription transfer request was rejected'],
     SUBSCRIPTION_TRANSFER_REQUEST_CANCELLED: ['سُحب طلب تحويل اشتراكه', 'Their subscription transfer request was withdrawn'],
+    SUBSCRIPTION_UPGRADED: ['رُقّي اشتراكه إلى باقة أخرى', 'Their subscription was upgraded to another package'],
+    SUBSCRIPTION_DOWNGRADED: ['خُفّض اشتراكه إلى باقة أخرى', 'Their subscription was downgraded to another package'],
   };
   const label = labels[action];
   return label ? label[isArabic ? 0 : 1] : action;

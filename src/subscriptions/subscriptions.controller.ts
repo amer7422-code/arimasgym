@@ -3,14 +3,15 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
 import {
-  CancelDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RejectTransferRequestDto, SellSubscriptionDto, SetPlanBranchPriceDto,
+  CancelDto, ChangeQuoteQueryDto, ChangeSubscriptionDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RejectTransferRequestDto, SellSubscriptionDto, SetPlanBranchPriceDto,
   SubscriptionRegisterQueryDto, SuspendSubscriptionDto, TransferSubscriptionDto, UpdatePlanDto, UpdatePlanTypeDto, UpdateSellerDto,
 } from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
 import { SubscriptionTransferService } from './transfer.service';
+import { SubscriptionChangeService } from './change.service';
 import type {
-  ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
-  SubscriptionSaleResponse, SubscriptionTransferResponse, TransferRequestResponse, TransferRulesResponse,
+  ChangeQuoteResponse, ChangeRulesResponse, ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
+  SubscriptionChangeResponse, SubscriptionSaleResponse, SubscriptionTransferResponse, TransferRequestResponse, TransferRulesResponse,
 } from './subscriptions.response';
 
 @Controller('plans')
@@ -109,6 +110,7 @@ export class SubscriptionsController {
   constructor(
     private readonly subs: SubscriptionsService,
     private readonly transfers: SubscriptionTransferService,
+    private readonly changes: SubscriptionChangeService,
   ) {}
 
   @Get()
@@ -142,6 +144,13 @@ export class SubscriptionsController {
   @RequirePermission('subscription.freeze', { scope: 'branch' })
   freezeRules(): Promise<FreezeRulesResponse> {
     return this.subs.freezeRules();
+  }
+
+  // SUB-CHANGE-01: the package-change rules from the subscription settings, for the change form.
+  @Get('change-rules')
+  @RequirePermission('subscription.change', { scope: 'branch' })
+  changeRules(): Promise<ChangeRulesResponse> {
+    return this.changes.rules();
   }
 
   // SUB-TRANSFER-01: the transfer rules from the subscription settings, for the transfer form.
@@ -207,6 +216,22 @@ export class SubscriptionsController {
   @HttpCode(HttpStatus.OK)
   cancelTransferRequest(@CurrentStaff() staff: StaffContext, @Param('requestId', ParseUUIDPipe) requestId: string): Promise<TransferRequestResponse> {
     return this.transfers.cancel(staff, requestId);
+  }
+
+  // SUB-CHANGE-01: what an upgrade or downgrade to this package would cost, and the rules it breaks.
+  @Get(':id/change-quote')
+  @RequirePermission('subscription.change', { scope: 'branch' })
+  changeQuote(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Query() query: ChangeQuoteQueryDto): Promise<ChangeQuoteResponse> {
+    return this.changes.quote(staff, id, query.planId);
+  }
+
+  // SUB-CHANGE-01: upgrade or downgrade to another package.
+  @Post(':id/change')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  @RequirePermission('subscription.change', { scope: 'branch' })
+  change(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ChangeSubscriptionDto): Promise<SubscriptionChangeResponse> {
+    return this.changes.change(staff, id, dto);
   }
 
   @Post(':id/cancel')

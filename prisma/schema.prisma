@@ -316,6 +316,7 @@ model Branch {
   serviceBranchPrices                ServiceBranchPrice[]
   serviceUses                        ServiceUse[]
   subscriptionTransfers              SubscriptionTransfer[]
+  subscriptionChanges                SubscriptionChange[]
   subscriptionTransferRequests       SubscriptionTransferRequest[]
 
   @@map("branches")
@@ -1207,6 +1208,8 @@ model Member {
   // SUB-TRANSFER-01: subscriptions this member gave to another member, and received from one.
   transfersOut    SubscriptionTransfer[] @relation("MemberTransfersOut")
   transfersIn     SubscriptionTransfer[] @relation("MemberTransfersIn")
+  // SUB-CHANGE-01: this member's package changes.
+  subscriptionChanges SubscriptionChange[]
   transferRequestsOut SubscriptionTransferRequest[] @relation("MemberTransferRequestsOut")
   transferRequestsIn  SubscriptionTransferRequest[] @relation("MemberTransferRequestsIn")
 
@@ -1332,6 +1335,9 @@ model Plan {
   // MEM-ADD-001: the largest discount a seller may give on this plan, in percent. Null = no cap.
   // discount.unlimited lets a holder go past it.
   maxDiscountPercent    Decimal?               @map("max_discount_percent") @db.Decimal(5, 2)
+  // SUB-CHANGE-01: this package's own days for an upgrade or a downgrade after payment; null = the settings' days.
+  changeUpgradeDays     Int?                   @map("change_upgrade_days") @db.SmallInt
+  changeDowngradeDays   Int?                   @map("change_downgrade_days") @db.SmallInt
   createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1453,6 +1459,11 @@ model Subscription {
   transferredIn   SubscriptionTransfer?         @relation("SubscriptionTransferTo")
   // SUB-TRANSFER-02: requests to transfer this subscription, waiting for approval or decided.
   transferRequests SubscriptionTransferRequest[]
+  // SUB-CHANGE-01: package changes this subscription went through (copied on each change), the change that closed
+  // it, and the one that created it.
+  changeCount     Int                           @default(0) @map("change_count") @db.SmallInt
+  changedOut      SubscriptionChange?           @relation("SubscriptionChangeFrom")
+  changedIn       SubscriptionChange?           @relation("SubscriptionChangeTo")
 
   @@index([trainerId])
   @@index([memberId, status, endDate])
@@ -1547,6 +1558,42 @@ model SubscriptionTransferRequest {
   @@index([subscriptionId, status])
   @@index([status, branchId])
   @@map("subscription_transfer_requests")
+}
+
+// SUB-CHANGE-01: a subscription changed to another package (upgrade or downgrade). The current subscription is closed
+// (status CANCELLED, its sale stays as it was) and a new one is sold on the new package, its price lowered by the
+// credit for the unused part. A change fee and a downgrade credit kept for the member are their own journal entries.
+model SubscriptionChange {
+  id                 String   @id @default(uuid()) @db.Uuid
+  fromSubscriptionId String   @unique @map("from_subscription_id") @db.Uuid
+  toSubscriptionId   String   @unique @map("to_subscription_id") @db.Uuid
+  memberId           String   @map("member_id") @db.Uuid
+  // The branch that sold the new subscription.
+  branchId           String   @map("branch_id") @db.Uuid
+  direction          String   @db.VarChar(10)
+  fromPlanId         String   @map("from_plan_id") @db.Uuid
+  toPlanId           String   @map("to_plan_id") @db.Uuid
+  credit             Decimal  @default(0) @db.Decimal(12, 2)
+  fee                Decimal  @default(0) @db.Decimal(12, 2)
+  // The new subscription's price after the credit, and a downgrade credit above it.
+  newPrice           Decimal  @map("new_price") @db.Decimal(12, 2)
+  excess             Decimal  @default(0) @db.Decimal(12, 2)
+  excessToBalance    Boolean  @default(false) @map("excess_to_balance")
+  currency           String   @db.Char(3)
+  reason             String?  @db.VarChar(500)
+  overrideReason     String?  @map("override_reason") @db.VarChar(500)
+  overriddenRules    String[] @default([]) @map("overridden_rules") @db.VarChar(40)
+  createdById        String?  @map("created_by_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  fromSubscription Subscription @relation("SubscriptionChangeFrom", fields: [fromSubscriptionId], references: [id], onDelete: Restrict)
+  toSubscription   Subscription @relation("SubscriptionChangeTo", fields: [toSubscriptionId], references: [id], onDelete: Restrict)
+  member           Member       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  branch           Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([memberId, createdAt])
+  @@index([branchId, createdAt])
+  @@map("subscription_changes")
 }
 
 // Membership Policy owns policy identity and immutable draft-version snapshots.
@@ -2610,6 +2657,8 @@ enum WhatsappAutomationTrigger {
   // SUB-TRANSFER-01: a subscription moved between members: to the member who gave it, and to the one who got it.
   SUBSCRIPTION_TRANSFERRED_OUT
   SUBSCRIPTION_TRANSFERRED_IN
+  // SUB-CHANGE-01: a subscription changed to another package (upgrade or downgrade).
+  SUBSCRIPTION_CHANGED
 }
 
 // WA-004: automatic messages on events. Off until the owner turns one on with a template; events that happened
@@ -2747,6 +2796,37 @@ model SubscriptionSettings {
   // (by subscription.transfer.approve_first) before it. Staff holding the final approval transfer directly.
   transferApprovalRequired     Boolean  @default(false) @map("transfer_approval_required")
   transferApprovalFirstStep    Boolean  @default(false) @map("transfer_approval_first_step")
+  // SUB-CHANGE-01: upgrade and change between packages. Both directions are off until the owner turns them on.
+  // An upgrade goes to a package of the same or a higher price, a downgrade to a lower one.
+  changeUpgradeEnabled         Boolean  @default(false) @map("change_upgrade_enabled")
+  changeDowngradeEnabled       Boolean  @default(false) @map("change_downgrade_enabled")
+  // The credit for the unused part: PAID (share of what was paid), LIST (share of the list price) or NONE.
+  changeCreditMode             String   @default("PAID") @map("change_credit_mode") @db.VarChar(8)
+  // A subscription that came by transfer: its credit is the transfer fee (TRANSFER_FEE) or the giver's paid price (ORIGINAL_PAID).
+  changeTransferredCredit      String   @default("TRANSFER_FEE") @map("change_transferred_credit") @db.VarChar(16)
+  // The new package starts today for its full length (TODAY_FULL) or runs to the current end date (KEEP_END).
+  changeStartMode              String   @default("TODAY_FULL") @map("change_start_mode") @db.VarChar(12)
+  changeFee                    Decimal  @default(0) @map("change_fee") @db.Decimal(12, 2)
+  // A downgrade credit above the new price: FORFEIT, or MEMBER_BALANCE (credited to the member's account).
+  changeDowngradeExcess        String   @default("FORFEIT") @map("change_downgrade_excess") @db.VarChar(16)
+  // Changes one subscription may go through in all; 0 = no limit.
+  changeMaxCount               Int      @default(0) @map("change_max_count") @db.SmallInt
+  // A subscription made by a change cannot be edited.
+  changeLockEdit               Boolean  @default(false) @map("change_lock_edit")
+  // No change after this many days from the payment date (per package days first); subscription.change.override passes.
+  changeWindowEnabled          Boolean  @default(false) @map("change_window_enabled")
+  changeUpgradeDays            Int      @default(7) @map("change_upgrade_days") @db.SmallInt
+  changeDowngradeDays          Int      @default(7) @map("change_downgrade_days") @db.SmallInt
+  // Package types with upgrade stages: a change from such a package goes to the same type, longer for an upgrade
+  // and shorter for a downgrade.
+  changeStageTypeIds           String[] @default([]) @map("change_stage_type_ids") @db.Uuid
+  changeReasonMode             String   @default("OPTIONAL") @map("change_reason_mode") @db.VarChar(10)
+  changeReasons                String[] @default([]) @map("change_reasons") @db.VarChar(60)
+  // Whose sales the new subscription counts for: ORIGINAL_SELLER or CHANGE_STAFF.
+  changeCommission             String   @default("ORIGINAL_SELLER") @map("change_commission") @db.VarChar(16)
+  // The change history on the member's profile, and an indicator from this many changes (0 = no indicator).
+  changeHistoryEnabled         Boolean  @default(false) @map("change_history_enabled")
+  changeHistoryThreshold       Int      @default(0) @map("change_history_threshold") @db.SmallInt
   updatedById             String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

@@ -10,7 +10,7 @@ import { SubscriptionsService } from './subscriptions.service';
 import { SubscriptionTransferService } from './transfer.service';
 import { SubscriptionChangeService } from './change.service';
 import type {
-  ChangeQuoteResponse, ChangeRulesResponse, ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
+  CancelQuoteResponse, ChangeQuoteResponse, ChangeRulesResponse, ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
   SubscriptionChangeResponse, SubscriptionSaleResponse, SubscriptionTransferResponse, TransferRequestResponse, TransferRulesResponse,
 } from './subscriptions.response';
 
@@ -234,11 +234,18 @@ export class SubscriptionsController {
     return this.changes.change(staff, id, dto);
   }
 
+  // SUB-CANCEL-01: what cancelling would credit back and charge, and the rules it breaks.
+  @Get(':id/cancel-quote')
+  @RequirePermission('subscription.cancel', { scope: 'branch' })
+  cancelQuote(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<CancelQuoteResponse> {
+    return this.subs.cancelQuote(staff, id);
+  }
+
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @RequirePermission('subscription.cancel', { scope: 'branch' })
   cancel(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDto): Promise<SubscriptionCancelResponse> {
-    return this.subs.cancel(staff, id, dto.reason);
+    return this.subs.cancel(staff, id, dto);
   }
 
   // MEM-ADD-003: trainer, source, preferences, note, and the start date before first use.

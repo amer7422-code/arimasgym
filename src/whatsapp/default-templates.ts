@@ -31,6 +31,13 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     category: 'GENERAL',
     body: 'مرحباً {name}، تم تغيير اشتراكك إلى باقة {package}، من {start_date} إلى {end_date}. شكراً لك من {gym_name}.',
   },
+  // SUB-CANCEL-01: for the cancellation automation.
+  {
+    key: 'subscription_cancelled',
+    name: 'إلغاء الاشتراك',
+    category: 'GENERAL',
+    body: 'مرحباً {name}، تم إلغاء اشتراكك في باقة {package}. نتمنى رؤيتك قريباً في {gym_name}.',
+  },
   {
     key: 'welcome',
     name: 'رسالة ترحيبية',

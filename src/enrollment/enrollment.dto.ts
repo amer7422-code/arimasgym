@@ -210,6 +210,16 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsIn(['ORIGINAL_SELLER', 'CHANGE_STAFF']) changeCommission?: 'ORIGINAL_SELLER' | 'CHANGE_STAFF';
   @IsOptional() @IsBoolean() changeHistoryEnabled?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) changeHistoryThreshold?: number;
+  // SUB-CANCEL-01: the refunds-and-cancellations section. A percent fee is at most 100 (checked in the service).
+  @IsOptional() @IsIn(['FULL', 'UNUSED', 'NONE']) cancelCreditMode?: 'FULL' | 'UNUSED' | 'NONE';
+  @IsOptional() @IsIn(['FIXED', 'PERCENT']) cancelFeeType?: 'FIXED' | 'PERCENT';
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'cancelFeeValue must be a decimal string like "0.00"' }) cancelFeeValue?: string;
+  @IsOptional() @IsBoolean() cancelWindowEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(3650) cancelWindowDays?: number;
+  @IsOptional() @IsBoolean() cancelBlockAfterVisit?: boolean;
+  @IsOptional() @IsBoolean() cancelRefundNow?: boolean;
+  @IsOptional() @IsIn(['HIDDEN', 'OPTIONAL', 'REQUIRED']) cancelReasonMode?: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) cancelReasons?: string[];
 }
 
 // SUB-CHANGE-01: a package's own days for an upgrade or a downgrade after payment, for several packages at once.

@@ -2659,6 +2659,8 @@ enum WhatsappAutomationTrigger {
   SUBSCRIPTION_TRANSFERRED_IN
   // SUB-CHANGE-01: a subscription changed to another package (upgrade or downgrade).
   SUBSCRIPTION_CHANGED
+  // SUB-CANCEL-01: a subscription cancelled.
+  SUBSCRIPTION_CANCELLED
 }
 
 // WA-004: automatic messages on events. Off until the owner turns one on with a template; events that happened
@@ -2827,6 +2829,21 @@ model SubscriptionSettings {
   // The change history on the member's profile, and an indicator from this many changes (0 = no indicator).
   changeHistoryEnabled         Boolean  @default(false) @map("change_history_enabled")
   changeHistoryThreshold       Int      @default(0) @map("change_history_threshold") @db.SmallInt
+  // SUB-CANCEL-01: 5. Refunds and cancellations. The defaults keep cancelling as it was before this section.
+  // What a cancel credits back: FULL (the whole price), UNUSED (the unused days or sessions) or NONE.
+  cancelCreditMode             String   @default("FULL") @map("cancel_credit_mode") @db.VarChar(8)
+  // A cancellation fee charged to the member: FIXED amount or PERCENT of the price (0 = none).
+  cancelFeeType                String   @default("FIXED") @map("cancel_fee_type") @db.VarChar(8)
+  cancelFeeValue               Decimal  @default(0) @map("cancel_fee_value") @db.Decimal(12, 2)
+  // No cancel after this many days from the payment date; subscription.cancel.override passes.
+  cancelWindowEnabled          Boolean  @default(false) @map("cancel_window_enabled")
+  cancelWindowDays             Int      @default(14) @map("cancel_window_days") @db.SmallInt
+  // No cancel once the member has visited on the subscription; subscription.cancel.override passes.
+  cancelBlockAfterVisit        Boolean  @default(false) @map("cancel_block_after_visit")
+  // The cancel form offers to pay the credit back at once by the original payment method.
+  cancelRefundNow              Boolean  @default(false) @map("cancel_refund_now")
+  cancelReasonMode             String   @default("REQUIRED") @map("cancel_reason_mode") @db.VarChar(10)
+  cancelReasons                String[] @default([]) @map("cancel_reasons") @db.VarChar(60)
   updatedById             String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

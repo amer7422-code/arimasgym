@@ -95,6 +95,16 @@ export interface SubscriptionSettingsResponse {
   changeCommission: 'ORIGINAL_SELLER' | 'CHANGE_STAFF';
   changeHistoryEnabled: boolean;
   changeHistoryThreshold: number;
+  // SUB-CANCEL-01: 5. Refunds and cancellations.
+  cancelCreditMode: 'FULL' | 'UNUSED' | 'NONE';
+  cancelFeeType: 'FIXED' | 'PERCENT';
+  cancelFeeValue: string;
+  cancelWindowEnabled: boolean;
+  cancelWindowDays: number;
+  cancelBlockAfterVisit: boolean;
+  cancelRefundNow: boolean;
+  cancelReasonMode: FreezeReasonMode;
+  cancelReasons: string[];
   updatedAt: string;
 }
 

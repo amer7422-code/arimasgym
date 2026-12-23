@@ -46,6 +46,7 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
       SUBSCRIPTION_TRANSFERRED_OUT: isArabic ? 'تحويل الاشتراك: لصاحب الاشتراك' : 'Subscription transfer: to the member who gave it',
       SUBSCRIPTION_TRANSFERRED_IN: isArabic ? 'تحويل الاشتراك: للعضو المستلم' : 'Subscription transfer: to the member who got it',
       SUBSCRIPTION_CHANGED: isArabic ? 'تغيير الباقة' : 'Package change',
+      SUBSCRIPTION_CANCELLED: isArabic ? 'إلغاء الاشتراك' : 'Subscription cancelled',
     } as Record<string, string>,
     when: {
       MEMBER_CREATED: isArabic ? 'عند تسجيل عضو جديد.' : 'When a new member is registered.',
@@ -60,6 +61,7 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
       SUBSCRIPTION_TRANSFERRED_OUT: isArabic ? 'عند تحويل اشتراك إلى عضو آخر، للعضو الذي حوّل اشتراكه.' : 'When a subscription is transferred, to the member who gave it.',
       SUBSCRIPTION_TRANSFERRED_IN: isArabic ? 'عند تحويل اشتراك إلى عضو آخر، للعضو الذي استلمه، مع باقته وتواريخه.' : 'When a subscription is transferred, to the member who got it, with its package and dates.',
       SUBSCRIPTION_CHANGED: isArabic ? 'عند ترقية الاشتراك أو تخفيضه إلى باقة أخرى، مع الباقة الجديدة وتواريخها.' : 'When a subscription is upgraded or downgraded to another package, with the new package and its dates.',
+      SUBSCRIPTION_CANCELLED: isArabic ? 'عند إلغاء اشتراك العضو من ملفه، مع اسم الباقة.' : 'When a member\'s subscription is cancelled from the profile, with the package name.',
     } as Record<string, string>,
     sent: isArabic ? 'أُرسلت خلال 30 يوماً' : 'Sent in 30 days',
     waiting: isArabic ? 'تنتظر الإرسال' : 'Waiting',

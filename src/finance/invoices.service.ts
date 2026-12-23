@@ -546,7 +546,9 @@ export class InvoicesService {
 
   async creditSubscription(
     tx: Tx,
-    input: { subscriptionId: string; reason: string; createdById: string },
+    // SUB-CANCEL-01: amount credits only part of the line (the unused part of a cancelled subscription); left out,
+    // the whole remainder is credited as before.
+    input: { subscriptionId: string; reason: string; createdById: string; amount?: Prisma.Decimal },
   ) {
     const line = await tx.invoiceLine.findFirst({
       where: { subscriptionId: input.subscriptionId },
@@ -569,8 +571,10 @@ export class InvoicesService {
     if (!fresh) throw new NotFoundException('Invoice line not found');
     if (!fresh.taxAmount.isZero()) throw new ConflictException('Tax-bearing credit notes require a configured tax-account policy');
     const alreadyCredited = fresh.creditLines.reduce((sum, row) => sum.plus(row.amount), ZERO);
-    const amount = fresh.lineTotal.minus(alreadyCredited);
-    if (!amount.greaterThan(0)) throw new ConflictException('Invoice line is already fully credited');
+    const remainder = fresh.lineTotal.minus(alreadyCredited);
+    if (!remainder.greaterThan(0)) throw new ConflictException('Invoice line is already fully credited');
+    const amount = input.amount === undefined ? remainder : Prisma.Decimal.min(remainder, input.amount);
+    if (!amount.greaterThan(0)) throw new ConflictException('A credit note needs an amount above 0');
 
     const creditNoteId = randomUUID();
     const creditNoteNo = await this.nextNumber(tx, fresh.invoice.branchId, fresh.invoice.branch.code, 'credit_note', 'CN');

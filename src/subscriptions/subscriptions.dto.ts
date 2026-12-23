@@ -143,7 +143,10 @@ export class RejectTransferRequestDto {
 }
 
 export class CancelDto {
-  @IsString() @Length(2, 500) reason!: string;
+  // SUB-CANCEL-01: required unless the settings make the reason optional or hidden.
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
+  // With subscription.cancel.override, cancel past the time-window and after-visit rules.
+  @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }
 
 // F-53: a non-negative amount with up to two decimals, in the branch's currency.

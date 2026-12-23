@@ -111,7 +111,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
       id: 'receptionSales', icon: 'pos',
       ar: ['الاستقبال والمبيعات', 'شاشات الاستقبال ونقطة البيع والفواتير'], en: ['Reception and sales', 'Reception, point of sale and invoice screens'],
       items: [
-        { id: 'receptionLayout', view: 'receptionLayout', icon: 'reception', allowed: access.receptionLayout, ar: ['تخصيص شاشة الاستقبال', 'إظهار وإخفاء سطور النتيجة وعمود السبب'], en: ['Customise reception', 'Show or hide result lines and the reason column'] },
+        { id: 'receptionLayout', view: 'receptionLayout', icon: 'checkins', allowed: access.receptionLayout, ar: ['تخصيص شاشة الاستقبال', 'إظهار وإخفاء سطور النتيجة وعمود السبب'], en: ['Customise reception', 'Show or hide result lines and the reason column'] },
         { id: 'posLayout', view: 'posLayout', icon: 'pos', allowed: access.salesLayout, ar: ['تخصيص نقطة البيع', 'إظهار وإخفاء أزرار السلة وقسمي العميل والخصم'], en: ['Customise point of sale', 'Show or hide cart buttons and the customer and discount sections'] },
         { id: 'invoicesLayout', view: 'invoicesLayout', icon: 'invoices', allowed: access.salesLayout, ar: ['تخصيص شاشة الفواتير', 'إظهار وإخفاء أعمدة الجدول وزر الطباعة'], en: ['Customise invoices', 'Show or hide table columns and the print button'] },
       ],
@@ -222,7 +222,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'leadsLayout' && access.registration && <ScreenLayoutPanel icon="leads" isArabic={isArabic} screen="leads" />}
           {view === 'membersLayout' && access.registration && <ScreenLayoutPanel icon="members" isArabic={isArabic} screen="members" />}
           {view === 'staffLayout' && access.staffScreens && <ScreenLayoutPanel icon="staffUsers" isArabic={isArabic} screen="staff" />}
-          {view === 'receptionLayout' && access.receptionLayout && <ScreenLayoutPanel icon="reception" isArabic={isArabic} screen="reception" />}
+          {view === 'receptionLayout' && access.receptionLayout && <ScreenLayoutPanel icon="checkins" isArabic={isArabic} screen="reception" />}
           {view === 'posLayout' && access.salesLayout && <ScreenLayoutPanel icon="pos" isArabic={isArabic} screen="pos" />}
           {view === 'invoicesLayout' && access.salesLayout && <ScreenLayoutPanel icon="invoices" isArabic={isArabic} screen="invoices" />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}

@@ -267,6 +267,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'BrandingController.get': { kind: 'staff' },
   'BrandingController.update': { kind: 'permission', permissions: ['branding.manage'] },
   'NotificationsController.list': { kind: 'staff' },
+  'NotificationsController.settings': { kind: 'permission', permissions: ['role.manage'] },
+  'NotificationsController.updateSettings': { kind: 'permission', permissions: ['role.manage'] },
   'NotificationsController.markRead': { kind: 'staff' },
   'NotificationsController.markAllRead': { kind: 'staff' },
   'DashboardCustomizationController.getSettings': { kind: 'permission', permissions: ['staff.manage'] },

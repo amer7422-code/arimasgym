@@ -12,6 +12,8 @@ import type { Permission } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import type { NotificationPreferenceDto, NotificationPreferencesResponse } from '../notifications/notifications.dto';
 import { preferenceStates, RECEIVE_KIND_KEYS, type ReceiveKind } from '../notifications/notification-kinds';
+import { loadNotificationSettings } from '../notifications/notification-settings';
+import { NOTIFICATION_SOURCES } from '../notifications/sources';
 import { EmployeesService } from '../hr/employees.service';
 import { StaffTeamsService } from '../hr/teams.service';
 import type { AssignmentDto, CreateBranchDto, CreateStaffDto, RoleAccessQueryDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
@@ -396,7 +398,8 @@ export class OrgService {
 
   private async notificationPreferenceState(tx: Prisma.TransactionClient, userId: string): Promise<NotificationPreferencesResponse> {
     const context = await loadStaffContext(tx, userId);
-    return { items: preferenceStates(context, await this.notificationOverrides(tx, userId)) };
+    const club = await loadNotificationSettings(tx);
+    return { items: preferenceStates(context, await this.notificationOverrides(tx, userId), NOTIFICATION_SOURCES, club.disabled) };
   }
 
   // Administrative updates apply to another manageable account only. Own-profile changes use /staff/me.

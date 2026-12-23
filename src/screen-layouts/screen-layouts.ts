@@ -82,6 +82,49 @@ export const SCREENS = {
       joined: { default: 'SHOWN' },
     },
   },
+  // SET-LAYOUT-04: reception (#/reception). The scan box, the result and its reason always show. Hiding a line only
+  // hides it on screen: the server still decides entry the same way. Owned by the membership policy holder.
+  reception: {
+    manage: 'membership.policy.manage',
+    fields: {},
+    buttons: {},
+    columns: {
+      subscription: { default: 'SHOWN' },
+      balance: { default: 'SHOWN' },
+      reason: { default: 'SHOWN' },
+    },
+  },
+  // SET-LAYOUT-04: point of sale (#/pos). Pay, the cart and the totals always show. Each part still needs its own
+  // permission (a discount needs pos.discount), and a held order that already carries a customer or a discount shows
+  // that part whatever the layout says.
+  pos: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      hold: { default: 'SHOWN' },
+      clear: { default: 'SHOWN' },
+      orders: { default: 'SHOWN' },
+    },
+    columns: {
+      customer: { default: 'SHOWN' },
+      discount: { default: 'SHOWN' },
+    },
+  },
+  // SET-LAYOUT-04: invoices (#/invoices). Number, total and the detail button always show; the printed invoice is
+  // never changed by this layout.
+  invoices: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      print: { default: 'SHOWN' },
+    },
+    columns: {
+      member: { default: 'SHOWN' },
+      date: { default: 'SHOWN' },
+      outstanding: { default: 'SHOWN' },
+      currency: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

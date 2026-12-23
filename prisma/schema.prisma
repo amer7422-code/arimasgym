@@ -819,6 +819,19 @@ model StaffScreenSettings {
   @@map("staff_screen_settings")
 }
 
+// SET-NOTIFY-05: club-wide settings of the notification centre. One row (id 1). disabled_kinds lists the alert kinds
+// nobody receives, whatever their role or exception; the two numbers replace limits that were fixed in code.
+model NotificationSettings {
+  id                  Int      @id @default(1) @db.SmallInt
+  disabledKinds       String[] @default([]) @map("disabled_kinds")
+  endedLookbackDays   Int      @default(3) @map("ended_lookback_days") @db.SmallInt
+  whatsappFailedHours Int      @default(24) @map("whatsapp_failed_hours") @db.SmallInt
+  updatedById         String?  @map("updated_by_id") @db.Uuid
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("notification_settings")
+}
+
 // UI-KIT-02: which fields, buttons and table columns each screen shows, and which fields must be filled. One row
 // per screen; the code holds each screen's items and defaults, so a missing row or key is today's screen.
 model ScreenLayout {

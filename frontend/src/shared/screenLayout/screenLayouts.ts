@@ -23,6 +23,8 @@ export type ScreenCatalogEntry = {
   fields: Record<string, Label>;
   buttons: Record<string, Label>;
   columns: Record<string, Label>;
+  // SET-LAYOUT-04: a screen whose shown/hidden parts are not table columns names that group itself.
+  columnsTitle?: Label;
 };
 
 // Labels for each registered screen. Keys match the server's registry (src/screen-layouts/screen-layouts.ts).
@@ -73,6 +75,47 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       jobAndTeams: { ar: 'المسمى الوظيفي والفرق', en: 'Job title and teams' },
       status: { ar: 'الحالة', en: 'Status' },
       joined: { ar: 'تاريخ الإضافة', en: 'Date added' },
+    },
+  },
+  reception: {
+    title: { ar: 'تخصيص شاشة الاستقبال', en: 'Customise the reception screen' },
+    description: { ar: 'خانة المسح ونتيجة الدخول وسببها تظهر دائماً. الإخفاء هنا لا يغيّر قرار الدخول.', en: 'The scan box, the result and its reason always show. Hiding a line here does not change who may enter.' },
+    fields: {},
+    buttons: {},
+    columnsTitle: { ar: 'ما يظهر في الشاشة', en: 'What shows on the screen' },
+    columns: {
+      subscription: { ar: 'سطر انتهاء الاشتراك والحصص المتبقية في النتيجة', en: 'Subscription end and sessions left in the result' },
+      balance: { ar: 'سطر الرصيد المستحق في النتيجة', en: 'Balance due in the result' },
+      reason: { ar: 'عمود السبب في حضور اليوم', en: 'Reason column in today\'s check-ins' },
+    },
+  },
+  pos: {
+    title: { ar: 'تخصيص شاشة نقطة البيع', en: 'Customise the point of sale' },
+    description: { ar: 'السلة والمجموع وزر الدفع تظهر دائماً. الخصم يحتاج صلاحيته، والطلب المعلّق الذي فيه عميل أو خصم يظهره دائماً.', en: 'The cart, totals and pay button always show. A discount still needs its permission, and a held order with a customer or a discount always shows it.' },
+    fields: {},
+    buttons: {
+      hold: { ar: 'زر تعليق الطلب', en: 'Hold order button' },
+      clear: { ar: 'زر تفريغ السلة', en: 'Clear cart button' },
+      orders: { ar: 'زر الطلبات', en: 'Orders button' },
+    },
+    columnsTitle: { ar: 'أقسام الطلب', en: 'Order sections' },
+    columns: {
+      customer: { ar: 'قسم ربط الطلب بعضو', en: 'Link to a member section' },
+      discount: { ar: 'قسم الخصم', en: 'Discount section' },
+    },
+  },
+  invoices: {
+    title: { ar: 'تخصيص شاشة الفواتير', en: 'Customise the invoices screen' },
+    description: { ar: 'رقم الفاتورة والمجموع وزر التفاصيل تظهر دائماً. الفاتورة المطبوعة لا تتغير.', en: 'Invoice number, total and the detail button always show. The printed invoice does not change.' },
+    fields: {},
+    buttons: {
+      print: { ar: 'زر الطباعة', en: 'Print button' },
+    },
+    columns: {
+      member: { ar: 'عمود العميل', en: 'Customer column' },
+      date: { ar: 'عمود التاريخ', en: 'Date column' },
+      outstanding: { ar: 'عمود المتبقي', en: 'Outstanding column' },
+      currency: { ar: 'عمود العملة', en: 'Currency column' },
     },
   },
 };

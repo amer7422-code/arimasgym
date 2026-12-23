@@ -32,7 +32,7 @@ describe('screen layouts (e2e)', () => {
 
   it('starts every screen at its defaults and tells each reader whether they may change it', async () => {
     const asOwner = (await as(tok.owner).get('/screen-layouts').expect(200)).body;
-    expect(asOwner.map((layout: { screen: string }) => layout.screen)).toEqual(['leads', 'members', 'staff']);
+    expect(asOwner.map((layout: { screen: string }) => layout.screen)).toEqual(['leads', 'members', 'staff', 'reception', 'pos', 'invoices']);
     expect(asOwner[0]).toEqual({
       screen: 'leads',
       fields: { source: 'OPTIONAL', nextFollowUpAt: 'OPTIONAL' },
@@ -48,8 +48,31 @@ describe('screen layouts (e2e)', () => {
       columns: { staffType: 'SHOWN', jobAndTeams: 'SHOWN', status: 'SHOWN', joined: 'SHOWN' },
       canManage: true,
     });
+    // SET-LAYOUT-04: reception, point of sale and invoices start with everything shown.
+    expect(asOwner[3]).toEqual({
+      screen: 'reception',
+      fields: {},
+      buttons: {},
+      columns: { subscription: 'SHOWN', balance: 'SHOWN', reason: 'SHOWN' },
+      canManage: true,
+    });
+    expect(asOwner[4]).toMatchObject({ screen: 'pos', buttons: { hold: 'SHOWN', clear: 'SHOWN', orders: 'SHOWN' }, columns: { customer: 'SHOWN', discount: 'SHOWN' } });
+    expect(asOwner[5]).toMatchObject({ screen: 'invoices', buttons: { print: 'SHOWN' }, columns: { member: 'SHOWN', date: 'SHOWN', outstanding: 'SHOWN', currency: 'SHOWN' } });
     const asReception = (await as(tok.receptionist).get('/screen-layouts').expect(200)).body;
     expect(asReception[0].canManage).toBe(false);
+    expect(asReception[3].canManage).toBe(false);
+  });
+
+  it('keeps the reception, point of sale and invoice layouts with their own settings holders', async () => {
+    await as(tok.manager).put('/screen-layouts/reception', { columns: { balance: 'HIDDEN' } }).expect(403);
+    await as(tok.receptionist).put('/screen-layouts/pos', { buttons: { hold: 'HIDDEN' } }).expect(403);
+    await as(tok.owner).put('/screen-layouts/invoices', { columns: { outstanding: 'SOMETIMES' } }).expect(400);
+    const reception = (await as(tok.owner).put('/screen-layouts/reception', { columns: { balance: 'HIDDEN' } }).expect(200)).body;
+    expect(reception.columns).toEqual({ subscription: 'SHOWN', balance: 'HIDDEN', reason: 'SHOWN' });
+    const pos = (await as(tok.owner).put('/screen-layouts/pos', { columns: { discount: 'HIDDEN' } }).expect(200)).body;
+    expect(pos.columns).toEqual({ customer: 'SHOWN', discount: 'HIDDEN' });
+    await as(tok.owner).put('/screen-layouts/reception', { columns: { balance: 'SHOWN' } }).expect(200);
+    await as(tok.owner).put('/screen-layouts/pos', { columns: { discount: 'SHOWN' } }).expect(200);
   });
 
   it('lets only an organization-wide settings holder change a layout, and checks every key', async () => {

@@ -1145,6 +1145,10 @@ function DashboardShell() {
                 attendance: auth.hasPermission('hr.shifts.manage'),
                 staffScreens: auth.hasPermission('hr.screens.manage'),
                 services: auth.hasPermission('service.settings.manage'),
+                receptionLayout: auth.hasPermission('membership.policy.manage'),
+                salesLayout: auth.hasPermission('role.manage'),
+                notificationCenter: auth.hasPermission('role.manage'),
+                subscriptionSettings: canOpenSubscriptionSettings,
               }}
               branding={{
                 accentMode: effectiveAccentMode,

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { RECEIVE_KIND_KEYS, type ReceiveKind } from './notification-kinds';
 
 export type NotificationKind =
@@ -103,10 +103,23 @@ export interface NotificationPreferenceItem {
   hasScreen: boolean;
   // The employee's role would send them this alert without an exception.
   fromRole: boolean;
+  // SET-NOTIFY-05: the club turned this kind off for everyone in Settings.
+  clubOff: boolean;
   // The employee receives this alert now.
   receives: boolean;
 }
 
 export interface NotificationPreferencesResponse {
   items: NotificationPreferenceItem[];
+}
+
+// SET-NOTIFY-05: the club-wide settings of the notification centre. Every field is optional, so a client can change
+// one at a time. disabledKinds replaces the whole list of kinds the club turns off.
+export class UpdateNotificationSettingsDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(RECEIVE_KIND_KEYS.length) @ArrayUnique() @IsIn(RECEIVE_KIND_KEYS, { each: true })
+  disabledKinds?: ReceiveKind[];
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(30) endedLookbackDays?: number;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(168) whatsappFailedHours?: number;
 }

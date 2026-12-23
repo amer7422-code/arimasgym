@@ -25232,6 +25232,156 @@
         "description": "Alerts are computed from live data, one card each: cash drawers left open from an earlier day (cash.session), WhatsApp numbers that were connected and dropped (whatsapp.account.manage, organization-wide), lead follow-ups due today or overdue as one card per branch (lead.manage), and each member whose subscription ended in the last 3 days or ends within the expiring window without a renewal (subscription.expiring.manage). A card shows only what the screen it opens already shows the same reader; never a phone number. NOTIF-RBAC-01: each kind also needs its receive permission (notify.subscriptions, notify.leads, notify.cash, notify.whatsapp) or the reader's own exception. NOTIF-HUB-01: also member follow-ups due (member.followup.manage, notify.followups), low stock (stock.read, notify.stock) and WhatsApp messages that failed in the last day (whatsapp.message.manage, notify.whatsapp)."
       }
     },
+    "/notifications/settings": {
+      "get": {
+        "operationId": "get_notifications_settings",
+        "summary": "The club-wide switches and limits of the notification centre",
+        "tags": [
+          "Organization"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "role.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_notifications_settings",
+        "summary": "Turn alert kinds off for the whole club and set the notification centre's limits",
+        "tags": [
+          "Organization"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "role.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationSettingsDto"
+              }
+            }
+          }
+        }
+      }
+    },
     "/notifications/read": {
       "post": {
         "operationId": "post_notifications_read",
@@ -53338,9 +53488,107 @@
             "type": "boolean",
             "description": "The employee receives this alert now."
           },
+          "clubOff": {
+            "type": "boolean",
+            "description": "The club turned this kind off for everyone in Settings."
+          },
           "label": {
             "type": "string",
             "description": "The switch's Arabic name in Roles."
+          }
+        }
+      },
+      "NotificationSettingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kinds",
+          "endedLookbackDays",
+          "whatsappFailedHours"
+        ],
+        "properties": {
+          "kinds": {
+            "type": "array",
+            "description": "Every alert kind with whether the club leaves it on.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "enabled"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "subscriptions",
+                    "leads",
+                    "cash",
+                    "whatsapp",
+                    "attendance",
+                    "leaves",
+                    "followups",
+                    "stock",
+                    "payroll",
+                    "contracts",
+                    "bookings"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "endedLookbackDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "Days an ended subscription stays in the bell."
+          },
+          "whatsappFailedHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168,
+            "description": "Hours back that failed WhatsApp messages are counted."
+          }
+        }
+      },
+      "UpdateNotificationSettingsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "disabledKinds": {
+            "type": "array",
+            "uniqueItems": true,
+            "description": "The kinds nobody receives; replaces the whole list.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "subscriptions",
+                "leads",
+                "cash",
+                "whatsapp",
+                "attendance",
+                "leaves",
+                "followups",
+                "stock",
+                "payroll",
+                "contracts",
+                "bookings"
+              ]
+            }
+          },
+          "endedLookbackDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "whatsappFailedHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168
           }
         }
       },

@@ -4,6 +4,7 @@ import { AppIcon, type AppIconName } from '../../shared/ui/AppIcon';
 import AdministrationPage from '../administration/AdministrationPage';
 import AddMemberLayoutPanel from './AddMemberLayoutPanel';
 import ScreenLayoutPanel from './ScreenLayoutPanel';
+import NotificationSettingsPanel from './NotificationSettingsPanel';
 import BrandIdentityPanel from './BrandIdentityPanel';
 import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
 import PayrollSettingsPanel from './PayrollSettingsPanel';
@@ -18,8 +19,8 @@ import type { ServiceSettings } from '../services/servicesShared';
 // items of the chosen group. An item opens here, or, when it already has its own screen, links to it.
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
-export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'receptionLayout' | 'posLayout' | 'invoicesLayout' | 'payroll' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'subscriptionSettings';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'receptionLayout' | 'posLayout' | 'invoicesLayout' | 'notificationCenter' | 'payroll' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -47,6 +48,10 @@ export type SettingsAccess = {
   receptionLayout: boolean;
   // SET-LAYOUT-04: the point of sale and invoices layouts (role.manage).
   salesLayout: boolean;
+  // SET-NOTIFY-05: the notification centre's club-wide switches (role.manage).
+  notificationCenter: boolean;
+  // The subscription settings page, linked from the notification centre settings.
+  subscriptionSettings?: boolean;
 };
 
 type Props = {
@@ -128,6 +133,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
       ar: ['التواصل والإشعارات', 'واتساب والرسائل الآلية'], en: ['Messages and notices', 'WhatsApp and automatic messages'],
       items: [
         { id: 'whatsappSettings', link: 'whatsappSettings', icon: 'whatsappSettings', allowed: access.whatsappSettings, ar: ['إعدادات واتساب', 'الأرقام والتوقيت والقواعد'], en: ['WhatsApp settings', 'Numbers, timing and rules'] },
+        { id: 'notificationCenter', view: 'notificationCenter', icon: 'notifications', allowed: access.notificationCenter, ar: ['مركز التنبيهات', 'إيقاف أنواع التنبيهات للنادي كله ومدد ظهورها'], en: ['Notification centre', 'Turn alert kinds off for the whole club and how long they show'] },
         { id: 'whatsappTemplates', link: 'whatsappTemplates', icon: 'whatsappTemplates', allowed: access.whatsappTemplates, ar: ['قوالب واتساب', 'نصوص الرسائل'], en: ['WhatsApp templates', 'Message texts'] },
       ],
     },
@@ -225,6 +231,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'receptionLayout' && access.receptionLayout && <ScreenLayoutPanel icon="checkins" isArabic={isArabic} screen="reception" />}
           {view === 'posLayout' && access.salesLayout && <ScreenLayoutPanel icon="pos" isArabic={isArabic} screen="pos" />}
           {view === 'invoicesLayout' && access.salesLayout && <ScreenLayoutPanel icon="invoices" isArabic={isArabic} screen="invoices" />}
+          {view === 'notificationCenter' && access.notificationCenter && <NotificationSettingsPanel canOpenRoles={access.roles} canOpenSubscriptionSettings={access.subscriptionSettings ?? false} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}
           {view === 'attendance' && access.attendance && <AttendanceSettingsPanel isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'staffScreens' && access.staffScreens && <StaffScreensSettingsPanel isArabic={isArabic} />}

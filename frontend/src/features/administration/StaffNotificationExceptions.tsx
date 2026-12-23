@@ -6,11 +6,12 @@ import { ApiError, apiRequest } from '../../api/client';
 // NOTIF-RBAC-01: one employee's exceptions to the Roles group "الإشعارات والتنبيهات". Each alert kind follows the
 // role, or is switched on or off for this employee only. Switching on never shows an alert from a screen the
 // employee cannot open; the server enforces that, this panel only says so.
-export type KnownReceiveKind = 'subscriptions' | 'leads' | 'cash' | 'whatsapp' | 'attendance' | 'leaves' | 'followups' | 'stock' | 'bookings';
+export type KnownReceiveKind = 'subscriptions' | 'leads' | 'cash' | 'whatsapp' | 'attendance' | 'leaves' | 'followups' | 'stock' | 'payroll' | 'contracts' | 'bookings';
 // NOTIF-HUB-01: a kind added on the server after this screen shows under the name the server sends.
 export type ReceiveKind = KnownReceiveKind | (string & {});
 export type PreferenceMode = 'ROLE' | 'ON' | 'OFF';
-export type NotificationPreference = { kind: ReceiveKind; label?: string; mode: PreferenceMode; hasScreen: boolean; fromRole: boolean; receives: boolean };
+// SET-NOTIFY-05: clubOff says the club turned this kind off for everyone in Settings > notification centre.
+export type NotificationPreference = { kind: ReceiveKind; label?: string; mode: PreferenceMode; hasScreen: boolean; fromRole: boolean; clubOff?: boolean; receives: boolean };
 
 export const KIND_LABELS: Record<KnownReceiveKind, { ar: string; en: string }> = {
   subscriptions: { ar: 'الاشتراكات والتجديد', en: 'Subscriptions and renewals' },
@@ -21,6 +22,8 @@ export const KIND_LABELS: Record<KnownReceiveKind, { ar: string; en: string }> =
   leaves: { ar: 'إجازات الموظفين', en: 'Staff leave' },
   followups: { ar: 'متابعات الأعضاء', en: 'Member follow-ups' },
   stock: { ar: 'المخزون المنخفض', en: 'Low stock' },
+  payroll: { ar: 'الرواتب', en: 'Payroll' },
+  contracts: { ar: 'العقود بانتظار الاعتماد', en: 'Contracts waiting for approval' },
   bookings: { ar: 'حجوزات الخدمات', en: 'Service bookings' },
 };
 
@@ -81,6 +84,7 @@ export default function StaffNotificationExceptions({ userId, isArabic }: Props)
               <p className="text-sm font-semibold">{name}</p>
               <p className={`text-xs ${item.receives ? 'text-emerald-700' : 'text-slate-500'}`}>
                 {item.receives ? (isArabic ? 'يستلمها الآن' : 'Receives it now') : (isArabic ? 'لا يستلمها الآن' : 'Does not receive it now')}
+                {item.clubOff && (isArabic ? ' · موقوف للنادي كله من إعدادات مركز التنبيهات.' : ' · Turned off for the whole club in the notification centre settings.')}
                 {!item.hasScreen && (isArabic ? ' · لا يملك صلاحية الشاشة التي يفتحها هذا التنبيه، فلن يظهر له حتى مع التشغيل.' : ' · Cannot open the screen this alert leads to, so it stays hidden even when on.')}
               </p>
             </div>

@@ -2,6 +2,7 @@ import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../../
 import { DAY_PATTERN, UUID_PATTERN, type NotificationCard, type NotificationSource } from './types';
 
 // Subscriptions that ended this many days ago or fewer, and were not renewed, are listed.
+// SET-NOTIFY-05: the default; the club sets its own in notification_settings.
 export const ENDED_LOOKBACK_DAYS = 3;
 // Per-member alerts listed at most, per kind; the expiring list holds the rest.
 export const MEMBER_ALERT_LIMIT = 200;
@@ -14,7 +15,7 @@ export const subscriptionsSource: NotificationSource = {
   receiveKind: 'subscriptions',
   screen: 'subscription.expiring.manage',
   keyPattern: `subscriptions\\.(?:expiring|ended|freeze_used_up):${UUID_PATTERN}:${DAY_PATTERN}`,
-  async collect({ prisma, now, branches, truncation }) {
+  async collect({ prisma, now, branches, truncation, limits }) {
     if (branches.length === 0) return [];
     const settings = await prisma.subscriptionSettings.findUnique({ where: { id: 1 }, select: { expiringWindowDays: true, freezeExhaustedAlert: true } });
     const window = settings?.expiringWindowDays ?? 7;
@@ -52,7 +53,7 @@ export const subscriptionsSource: NotificationSource = {
         where: {
           member: { homeBranchId: branch.id },
           status: { in: ['ACTIVE', 'FROZEN'] },
-          endDate: { gte: toDbDate(addDays(today, -ENDED_LOOKBACK_DAYS)), lte: toDbDate(addDays(today, window)) },
+          endDate: { gte: toDbDate(addDays(today, -limits.endedLookbackDays)), lte: toDbDate(addDays(today, window)) },
         },
         select: { id: true, memberId: true, endDate: true, member: { select: { fullName: true } }, plan: { select: { name: true } } },
         orderBy: [{ endDate: 'asc' }, { id: 'asc' }],

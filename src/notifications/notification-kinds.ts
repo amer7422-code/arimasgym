@@ -61,10 +61,12 @@ export interface NotificationPreferenceState {
   mode: 'ROLE' | 'ON' | 'OFF';
   hasScreen: boolean;
   fromRole: boolean;
+  // SET-NOTIFY-05: the club turned this kind off for everyone, so nobody receives it whatever the role or exception.
+  clubOff: boolean;
   receives: boolean;
 }
 
-export function preferenceStates(staff: StaffContext, overrides: NotificationOverrides, sources: readonly NotificationSource[] = NOTIFICATION_SOURCES): NotificationPreferenceState[] {
+export function preferenceStates(staff: StaffContext, overrides: NotificationOverrides, sources: readonly NotificationSource[] = NOTIFICATION_SOURCES, clubOff: ReadonlySet<string> = new Set()): NotificationPreferenceState[] {
   const fromRole = receivingKinds(receivingScopes(staff, new Map(), sources), sources);
   const effective = receivingKinds(receivingScopes(staff, overrides, sources), sources);
   return RECEIVE_KINDS.map(({ kind, receive }) => {
@@ -76,7 +78,8 @@ export function preferenceStates(staff: StaffContext, overrides: NotificationOve
       mode: override === undefined ? 'ROLE' : override ? 'ON' : 'OFF',
       hasScreen,
       fromRole: fromRole.includes(kind),
-      receives: effective.includes(kind),
+      clubOff: clubOff.has(kind),
+      receives: !clubOff.has(kind) && effective.includes(kind),
     };
   });
 }

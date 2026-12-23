@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import type { StaffContext } from '../auth/staff-scope';
+import { AuditService } from '../audit/audit.service';
+import { assertOrganizationLevel, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
-import type { NotificationsResponse } from './notifications.dto';
+import type { NotificationsResponse, UpdateNotificationSettingsDto } from './notifications.dto';
+import { loadNotificationSettings, toSettingsResponse, type NotificationSettingsResponse } from './notification-settings';
 import { NOTIFICATION_SCREEN_PERMISSIONS, isEmptyScope, isReceiveKind, notificationKeyPattern, receivingKinds, receivingScopes, type ReceiveKind, type NotificationOverrides } from './notification-kinds';
 import { NOTIFICATION_SOURCES } from './sources';
 import type { BranchRow, NotificationCard } from './sources/types';
@@ -22,7 +24,40 @@ type Item = NotificationCard;
 
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+
+  // SET-NOTIFY-05: the club-wide settings, read and changed by the holder of role.manage at organization level (the
+  // same people who decide in Roles who receives each kind).
+  async settings(actor: StaffContext): Promise<NotificationSettingsResponse> {
+    assertOrganizationLevel(actor, 'role.manage');
+    return toSettingsResponse(await loadNotificationSettings(this.prisma));
+  }
+
+  async updateSettings(actor: StaffContext, dto: UpdateNotificationSettingsDto): Promise<NotificationSettingsResponse> {
+    assertOrganizationLevel(actor, 'role.manage');
+    return this.prisma.$transaction(async (tx) => {
+      const before = toSettingsResponse(await loadNotificationSettings(tx));
+      const data: { disabledKinds?: string[]; endedLookbackDays?: number; whatsappFailedHours?: number } = {};
+      if (dto.disabledKinds !== undefined) data.disabledKinds = [...dto.disabledKinds];
+      if (dto.endedLookbackDays !== undefined) data.endedLookbackDays = dto.endedLookbackDays;
+      if (dto.whatsappFailedHours !== undefined) data.whatsappFailedHours = dto.whatsappFailedHours;
+      await tx.notificationSettings.upsert({
+        where: { id: 1 },
+        create: { id: 1, ...data, updatedById: actor.userId },
+        update: { ...data, updatedById: actor.userId },
+      });
+      const after = toSettingsResponse(await loadNotificationSettings(tx));
+      const off = (s: NotificationSettingsResponse) => s.kinds.filter((k) => !k.enabled).map((k) => k.kind);
+      await this.audit.record({
+        action: 'NOTIFICATION_SETTINGS_UPDATED', entity: 'notification_settings', entityId: '1',
+        data: {
+          before: { disabledKinds: off(before), endedLookbackDays: before.endedLookbackDays, whatsappFailedHours: before.whatsappFailedHours },
+          after: { disabledKinds: off(after), endedLookbackDays: after.endedLookbackDays, whatsappFailedHours: after.whatsappFailedHours },
+        },
+      }, tx);
+      return after;
+    });
+  }
 
   async list(staff: StaffContext, now: Date = new Date()): Promise<NotificationsResponse> {
     const { items, truncated, receiving } = await this.compute(staff, now);
@@ -62,8 +97,12 @@ export class NotificationsService {
   }
 
   private async compute(staff: StaffContext, now: Date): Promise<{ items: Item[]; truncated: boolean; receiving: ReceiveKind[] }> {
-    const scopes = receivingScopes(staff, await this.overridesFor(staff.userId));
-    const receiving = receivingKinds(scopes);
+    // SET-NOTIFY-05: a kind the club turned off is left out for everyone, and its limits come from the settings.
+    const settings = await loadNotificationSettings(this.prisma);
+    const sources = NOTIFICATION_SOURCES.filter((s) => !settings.disabled.has(s.receiveKind));
+    const limits = { endedLookbackDays: settings.endedLookbackDays, whatsappFailedHours: settings.whatsappFailedHours };
+    const scopes = receivingScopes(staff, await this.overridesFor(staff.userId), sources);
+    const receiving = receivingKinds(scopes, sources);
     const live = [...scopes.values()].filter((s) => !isEmptyScope(s));
     if (live.length === 0) return { items: [], truncated: false, receiving };
     const anyAll = live.some((s) => s.kind === 'all');
@@ -75,12 +114,12 @@ export class NotificationsService {
     });
     const truncation = { value: false };
     const items: Item[] = [];
-    for (const source of NOTIFICATION_SOURCES) {
+    for (const source of sources) {
       const scope = scopes.get(source.id);
       if (!scope || isEmptyScope(scope)) continue;
       const inScope = scope.kind === 'all' ? branches : branches.filter((b) => scope.branchIds.includes(b.id));
       if (!source.organizationWide && inScope.length === 0) continue;
-      items.push(...(await source.collect({ prisma: this.prisma, now, branches: inScope, truncation })));
+      items.push(...(await source.collect({ prisma: this.prisma, now, branches: inScope, truncation, limits })));
     }
     return { items, truncated: truncation.value, receiving };
   }

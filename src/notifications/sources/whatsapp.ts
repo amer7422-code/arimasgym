@@ -24,6 +24,7 @@ export const whatsappDisconnectedSource: NotificationSource = {
 
 // NOTIF-HUB-01: messages that failed to send in the last day; one card, keyed by the newest failure, so a new
 // failure makes it unread again. The count only: the messages screen shows who and why.
+// SET-NOTIFY-05: the default; the club sets its own in notification_settings.
 export const FAILED_MESSAGES_LOOKBACK_HOURS = 24;
 export const whatsappFailedSource: NotificationSource = {
   id: 'whatsapp.messages_failed',
@@ -31,8 +32,8 @@ export const whatsappFailedSource: NotificationSource = {
   screen: 'whatsapp.message.manage',
   organizationWide: true,
   keyPattern: `whatsapp\\.messages_failed:${MS_PATTERN}`,
-  async collect({ prisma, now }) {
-    const where = { status: 'FAILED' as const, updatedAt: { gte: new Date(now.getTime() - FAILED_MESSAGES_LOOKBACK_HOURS * 3_600_000) } };
+  async collect({ prisma, now, limits }) {
+    const where = { status: 'FAILED' as const, updatedAt: { gte: new Date(now.getTime() - limits.whatsappFailedHours * 3_600_000) } };
     const [count, newest] = await Promise.all([
       prisma.whatsappMessage.count({ where }),
       prisma.whatsappMessage.findFirst({ where, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } }),

@@ -162,8 +162,8 @@ describe('notification centre (e2e)', () => {
 
     const before = (await prefs(tok.managerA, ids.receptionistA as string).expect(200)).body.items as Pref[];
     expect(before.map((i) => i.kind)).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock', 'payroll', 'contracts', 'bookings']);
-    expect(pref(before, 'subscriptions')).toEqual({ kind: 'subscriptions', label: 'الاشتراكات والتجديد', mode: 'ROLE', hasScreen: true, fromRole: false, receives: false });
-    expect(pref(before, 'whatsapp')).toEqual({ kind: 'whatsapp', label: 'أعطال واتساب', mode: 'ROLE', hasScreen: false, fromRole: false, receives: false });
+    expect(pref(before, 'subscriptions')).toEqual({ kind: 'subscriptions', label: 'الاشتراكات والتجديد', mode: 'ROLE', hasScreen: true, fromRole: false, clubOff: false, receives: false });
+    expect(pref(before, 'whatsapp')).toEqual({ kind: 'whatsapp', label: 'أعطال واتساب', mode: 'ROLE', hasScreen: false, fromRole: false, clubOff: false, receives: false });
 
     // ON brings subscriptions back for this employee only; OFF takes the leads card away. ON for WhatsApp shows nothing,
     // because the employee cannot open the WhatsApp numbers screen.

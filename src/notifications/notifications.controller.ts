@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
-import { CurrentStaff } from '../auth/decorators';
+import { Body, Controller, Get, HttpCode, Post, Put } from '@nestjs/common';
+import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
-import { MarkNotificationsReadDto, type NotificationsResponse } from './notifications.dto';
+import { MarkNotificationsReadDto, UpdateNotificationSettingsDto, type NotificationsResponse } from './notifications.dto';
+import type { NotificationSettingsResponse } from './notification-settings';
 import { NotificationsService } from './notifications.service';
 
 // Any signed-in staff member may open the bell; each alert is filtered by the permission it needs, per branch.
@@ -12,6 +13,17 @@ export class NotificationsController {
   @Get()
   list(@CurrentStaff() staff: StaffContext): Promise<NotificationsResponse> {
     return this.notifications.list(staff);
+  }
+
+  // SET-NOTIFY-05: the club-wide switches and limits (Settings > notification centre).
+  @Get('settings') @RequirePermission('role.manage', { scope: 'org' })
+  settings(@CurrentStaff() staff: StaffContext): Promise<NotificationSettingsResponse> {
+    return this.notifications.settings(staff);
+  }
+
+  @Put('settings') @RequirePermission('role.manage', { scope: 'org' })
+  updateSettings(@CurrentStaff() staff: StaffContext, @Body() dto: UpdateNotificationSettingsDto): Promise<NotificationSettingsResponse> {
+    return this.notifications.updateSettings(staff, dto);
   }
 
   @Post('read')

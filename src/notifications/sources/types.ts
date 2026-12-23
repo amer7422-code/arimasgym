@@ -32,6 +32,8 @@ export interface SourceContext {
   branches: BranchRow[];
   // Set when a list was cut at its limit, so the bell can say there are more.
   truncation: { value: boolean };
+  // SET-NOTIFY-05: the club's limits from Settings > notification centre.
+  limits: { endedLookbackDays: number; whatsappFailedHours: number };
 }
 
 // One feature's alerts. The bell shows a source's cards only in the branches where the reader holds its screen

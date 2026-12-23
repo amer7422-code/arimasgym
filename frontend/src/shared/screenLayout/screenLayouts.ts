@@ -44,6 +44,37 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       followDate: { ar: 'عمود موعد المتابعة', en: 'Follow-up date column' },
     },
   },
+  members: {
+    title: { ar: 'تخصيص شاشة الأعضاء', en: 'Customise the members screen' },
+    description: { ar: 'الاسم ورقم العضو يظهران دائماً. بقية بطاقات ملف العضو تتبع الصلاحيات.', en: 'Name and member number always show. The other profile cards follow permissions.' },
+    fields: {},
+    buttons: {
+      quickAdd: { ar: 'زر الإضافة السريعة', en: 'Quick add button' },
+      edit: { ar: 'زر تعديل بيانات العضو', en: 'Edit member button' },
+      branchTransfer: { ar: 'زر النقل إلى فرع آخر', en: 'Move to another branch button' },
+      statement: { ar: 'زر كشف الحساب', en: 'Account statement button' },
+    },
+    columns: {
+      phone: { ar: 'عمود الهاتف', en: 'Phone column' },
+      branch: { ar: 'عمود الفرع', en: 'Branch column' },
+    },
+  },
+  staff: {
+    title: { ar: 'تخصيص شاشة الموظفين', en: 'Customise the staff screen' },
+    description: { ar: 'الاسم والهاتف والأدوار وزر التعديل تظهر دائماً.', en: 'Name, phone, roles and the edit button always show.' },
+    fields: {},
+    buttons: {
+      addToHr: { ar: 'زر «إضافة إلى الموارد البشرية»', en: 'Add to HR button' },
+      resetPassword: { ar: 'زر إعادة تعيين كلمة المرور', en: 'Reset password button' },
+      toggleStatus: { ar: 'زر التفعيل والإيقاف', en: 'Activate and deactivate button' },
+    },
+    columns: {
+      staffType: { ar: 'نوع الموظف', en: 'Staff type' },
+      jobAndTeams: { ar: 'المسمى الوظيفي والفرق', en: 'Job title and teams' },
+      status: { ar: 'الحالة', en: 'Status' },
+      joined: { ar: 'تاريخ الإضافة', en: 'Date added' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

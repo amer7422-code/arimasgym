@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeftRight, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
 import { AlertCircle, UserRound, Search } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
+import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 import SubscriptionsPanel from './SubscriptionsPanel';
@@ -157,6 +158,9 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
   const listRequestVersion = useRef(0);
   const detailRequestVersion = useRef(0);
   const canWrite = auth.hasPermission('member.write');
+  // SET-LAYOUT-02: what the club shows on this screen (Settings → Customers → members screen). Hiding never grants a permission.
+  const layout = useScreenLayout('members');
+  const show = (group: 'buttons' | 'columns', key: string) => isShown(layout, group, key);
   const canReadFinancials = auth.hasPermission('member.finance.read');
   const canReadAudit = auth.hasPermission('audit.read');
   const canReadAttendance = auth.hasPermission('checkin.history.read');
@@ -520,7 +524,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
         </div>
         {canWrite && (
           <div className="flex flex-wrap gap-2">
-            <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={startCreate} type="button">{text.quickAdd}</button>
+            {show('buttons', 'quickAdd') && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={startCreate} type="button">{text.quickAdd}</button>}
             <a className="primary-button" href="#/members/new"><Plus className="h-4 w-4" />{text.add}</a>
           </div>
         )}
@@ -558,7 +562,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[34rem] text-start text-sm">
                   <thead className="border-b border-slate-200 text-xs text-slate-500">
-                    <tr><th className="px-3 py-3">{text.memberNo}</th><th className="px-3 py-3">{text.name}</th><th className="px-3 py-3">{text.phone}</th><th className="px-3 py-3">{text.branch}</th></tr>
+                    <tr><th className="px-3 py-3">{text.memberNo}</th><th className="px-3 py-3">{text.name}</th>{show('columns', 'phone') && <th className="px-3 py-3">{text.phone}</th>}{show('columns', 'branch') && <th className="px-3 py-3">{text.branch}</th>}</tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {data.items.map((member) => (
@@ -569,8 +573,8 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                           if (window.location.hash === nextHash) void loadMember(member.id);
                           else window.location.hash = nextHash;
                         }} type="button">{member.fullName}</button></td>
-                        <td className="px-3 py-3 tabular-nums" dir="ltr">{member.phone || '—'}</td>
-                        <td className="px-3 py-3 text-slate-500">{member.homeBranch.code}</td>
+                        {show('columns', 'phone') && <td className="px-3 py-3 tabular-nums" dir="ltr">{member.phone || '—'}</td>}
+                        {show('columns', 'branch') && <td className="px-3 py-3 text-slate-500">{member.homeBranch.code}</td>}
                       </tr>
                     ))}
                   </tbody>
@@ -642,7 +646,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.created}</p><p className="mt-1 text-sm">{formatDate(detail.createdAt, locale)}</p></div>
                 {!detail.contactsHidden && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>}
               </div>
-              {canWrite && <div className="flex flex-wrap gap-2"><button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>{auth.branches.length > 1 && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
+              {canWrite && (show('buttons', 'edit') || show('buttons', 'branchTransfer')) && <div className="flex flex-wrap gap-2">{show('buttons', 'edit') && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>}{auth.branches.length > 1 && show('buttons', 'branchTransfer') && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
               {transferOpen && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label><div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}
               <SubscriptionsPanel
                 key={`subscriptions-${detail.id}`}
@@ -691,7 +695,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               <MemberCodeCard isArabic={isArabic} key={`code-${detail.id}`} memberId={detail.id} />
               {auth.hasPermission('member.followup.manage') && <MemberFollowUpsPanel isArabic={isArabic} key={`follow-ups-${detail.id}`} memberId={detail.id} />}
               {auth.hasPermission('member.health.read') && <MemberHealthPanel canWrite={auth.hasPermission('member.health.write')} isArabic={isArabic} key={`health-${detail.id}`} memberId={detail.id} />}
-              {canReadFinancials && (
+              {canReadFinancials && show('buttons', 'statement') && (
                 <div className="border-t border-slate-100 pt-4">
                   <button
                     className="text-sm font-bold text-slate-800 underline underline-offset-4"

@@ -6,6 +6,7 @@ import { AlertCircle, UserPlus, Users, BarChart3, UserCheck, Dumbbell, UserX, Pe
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';
+import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { useAuth } from '../../auth/AuthProvider';
 import { NoPermission } from '../../shared/PermissionNotice';
 import MemberPhotoPicker from '../members/MemberPhotoPicker';
@@ -60,6 +61,9 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
   // HR-ENROLL-07: put an existing account into HR (profile, first employment period and main workplace in one save).
   // The button follows the Roles switch for "manage employee profiles", so the owner turns it on or off per role.
   const canEnroll = auth.hasPermission('hr.employee.manage');
+  // SET-LAYOUT-02: what the club shows on this screen (Settings → Staff screens). Hiding never grants a permission.
+  const layout = useScreenLayout('staff');
+  const show = (group: 'buttons' | 'columns', key: string) => isShown(layout, group, key);
   const canReadTeams = auth.hasPermission('hr.teams.read');
   const canManageTeams = auth.hasPermission('hr.teams.manage');
   const canCustomRoles = auth.hasPermission('role.manage');
@@ -313,14 +317,14 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
                   <div className="min-w-48 flex-1"><h3 className="font-bold">{name}</h3><p className="text-xs text-slate-500" dir="ltr">{member.phone}{member.email ? ` · ${member.email}` : ''}</p></div>
                   <div className="min-w-48 flex-1 space-y-1">
                     <div className="flex flex-wrap gap-1">{member.staffAssignments.map((a, i) => <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700" key={i}>{roleLabel(a)} · {a.branch?.code ?? pick('كل الفروع', 'All branches')}</span>)}</div>
-                    <div className="flex flex-wrap gap-1">{member.classifications.map((c) => <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800" key={c}>{classificationName(c, isArabic)}</span>)}</div>
+                    {show('columns', 'staffType') && <div className="flex flex-wrap gap-1">{member.classifications.map((c) => <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800" key={c}>{classificationName(c, isArabic)}</span>)}</div>}
                   </div>
-                  <div className="min-w-40 flex-1 text-xs text-slate-600">
+                  {show('columns', 'jobAndTeams') && <div className="min-w-40 flex-1 text-xs text-slate-600">
                     {member.employee?.title && <p>{member.employee.title}</p>}
                     {member.teams.map((t) => <p key={t.id}>{pick('فريق ', 'Team ')}{t.name}{t.isLead ? pick(' · قائد', ' · lead') : ''}</p>)}
-                  </div>
-                  <StatusBadge tone={member.status === 'ACTIVE' ? 'success' : 'neutral'}>{member.status === 'ACTIVE' ? pick('نشط', 'Active') : pick('غير نشط', 'Inactive')}</StatusBadge>
-                  <span className="text-xs text-slate-500">{dateText(member.createdAt)}</span>
+                  </div>}
+                  {show('columns', 'status') && <StatusBadge tone={member.status === 'ACTIVE' ? 'success' : 'neutral'}>{member.status === 'ACTIVE' ? pick('نشط', 'Active') : pick('غير نشط', 'Inactive')}</StatusBadge>}
+                  {show('columns', 'joined') && <span className="text-xs text-slate-500">{dateText(member.createdAt)}</span>}
                   {/* HR-EDIT-08: one clear Edit button per user. It opens the panel that edits the account, photo, roles and
                       branches, password and status; readers without an edit permission get a Details button instead. */}
                   <button aria-label={`${(self ? canSelfUpdate : canUpdate) ? pick('تعديل', 'Edit') : pick('التفاصيل', 'Details')}: ${name}`} className="secondary-button" onClick={() => openFile(member)} type="button">
@@ -330,7 +334,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
 
                 {openId === member.id && <div className="mt-3 space-y-4 rounded-xl bg-slate-50 p-4">
                   {member.employee && <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">{pick(`في الموارد البشرية برقم ${member.employee.employeeNo}`, `In HR as employee ${member.employee.employeeNo}`)}{canOpenEmployeeFile && <a className="font-semibold text-indigo-700 underline" href={employeeFileHash(member.employee.id)}>{pick('الملف الكامل: التوظيف والحضور والإجازات والرواتب', 'Full file: employment, attendance, leave and pay')}</a>}</p>}
-                  {!member.employee && canEnroll && member.status === 'ACTIVE' && enrollBranches(member).length > 0 && <form aria-label={pick('إضافة إلى الموارد البشرية', 'Add to HR')} className="grid gap-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3 sm:grid-cols-4" onSubmit={(event) => void enroll(event, member)}>
+                  {!member.employee && canEnroll && show('buttons', 'addToHr') && member.status === 'ACTIVE' && enrollBranches(member).length > 0 && <form aria-label={pick('إضافة إلى الموارد البشرية', 'Add to HR')} className="grid gap-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3 sm:grid-cols-4" onSubmit={(event) => void enroll(event, member)}>
                     <p className="text-sm font-bold sm:col-span-4">{pick('ليس في الموارد البشرية بعد. أضِفه ليظهر في الحضور والورديات والإجازات والرواتب.', 'Not in HR yet. Add them to show in attendance, shifts, leave and payroll.')}</p>
                     <label className="space-y-1 text-sm"><span>{pick('المسمى الوظيفي', 'Job title')}</span><input className="form-control" maxLength={120} minLength={2} name="title" placeholder={pick('مثال: مدرب لياقة', 'e.g. Fitness coach')} required /></label>
                     <label className="space-y-1 text-sm"><span>{pick('تاريخ بدء العمل', 'Start date')}</span><input className="form-control" defaultValue={new Date().toLocaleDateString('en-CA')} name="startsOn" required type="date" /></label>
@@ -377,12 +381,12 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
                     </div>
                   </div>}
 
-                  {canReset && !self && <form className="grid gap-2 border-t border-slate-200 pt-3 sm:grid-cols-[1fr_auto]" onSubmit={(event) => { event.preventDefault(); void resetPassword(member); }}>
+                  {canReset && !self && show('buttons', 'resetPassword') && <form className="grid gap-2 border-t border-slate-200 pt-3 sm:grid-cols-[1fr_auto]" onSubmit={(event) => { event.preventDefault(); void resetPassword(member); }}>
                     <label className="space-y-1 text-sm"><span>{pick('كلمة مرور مؤقتة (12 حرفاً على الأقل)', 'Temporary password (12+ characters)')}</span><input className="form-control" minLength={12} onChange={(e) => setTemporaryPassword(e.target.value)} type="password" value={temporaryPassword} /></label>
                     <button className="secondary-button self-end" disabled={busy || temporaryPassword.length < 12} type="submit">{pick('إعادة تعيين كلمة المرور', 'Reset password')}</button>
                   </form>}
 
-                  {canStatus && !self && <div className="border-t border-slate-200 pt-3"><button className="secondary-button" disabled={busy} onClick={() => void toggleStatus(member)} type="button">{member.status === 'ACTIVE' ? pick('تعطيل الحساب', 'Disable account') : pick('تفعيل الحساب', 'Enable account')}</button></div>}
+                  {canStatus && !self && show('buttons', 'toggleStatus') && <div className="border-t border-slate-200 pt-3"><button className="secondary-button" disabled={busy} onClick={() => void toggleStatus(member)} type="button">{member.status === 'ACTIVE' ? pick('تعطيل الحساب', 'Disable account') : pick('تفعيل الحساب', 'Enable account')}</button></div>}
                 </div>}
               </li>
             );

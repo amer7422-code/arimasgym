@@ -32,13 +32,22 @@ describe('screen layouts (e2e)', () => {
 
   it('starts every screen at its defaults and tells each reader whether they may change it', async () => {
     const asOwner = (await as(tok.owner).get('/screen-layouts').expect(200)).body;
-    expect(asOwner).toEqual([{
+    expect(asOwner.map((layout: { screen: string }) => layout.screen)).toEqual(['leads', 'members', 'staff']);
+    expect(asOwner[0]).toEqual({
       screen: 'leads',
       fields: { source: 'OPTIONAL', nextFollowUpAt: 'OPTIONAL' },
       buttons: { followUp: 'SHOWN', convert: 'SHOWN', markLost: 'SHOWN' },
       columns: { source: 'SHOWN', followDate: 'SHOWN' },
       canManage: true,
-    }]);
+    });
+    // SET-LAYOUT-02: the staff directory's layout belongs to the staff-screens settings holder.
+    expect(asOwner[2]).toEqual({
+      screen: 'staff',
+      fields: {},
+      buttons: { addToHr: 'SHOWN', resetPassword: 'SHOWN', toggleStatus: 'SHOWN' },
+      columns: { staffType: 'SHOWN', jobAndTeams: 'SHOWN', status: 'SHOWN', joined: 'SHOWN' },
+      canManage: true,
+    });
     const asReception = (await as(tok.receptionist).get('/screen-layouts').expect(200)).body;
     expect(asReception[0].canManage).toBe(false);
   });

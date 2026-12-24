@@ -13,7 +13,7 @@ vi.mock('../../api/client', () => ({
 }));
 
 import { ApiError } from '../../api/client';
-import InviteRatingPage, { ratingTokenFromHash } from './InviteRatingPage';
+import InviteRatingPage, { ratingProblem, ratingTokenFromHash } from './InviteRatingPage';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -69,9 +69,9 @@ describe('invite rating page', () => {
     expect(view.textContent).toContain('شكراً لتقييمك');
   });
 
-  it('says when the link has ended', async () => {
-    mocks.apiRequest.mockImplementation(() => Promise.reject(new ApiError('This rating link has ended', 410)));
-    const view = await render();
-    expect(view.textContent).toContain('انتهت مدة الرابط');
+  it('tells an ended link from a wrong one', () => {
+    expect(ratingProblem(new ApiError('This rating link has ended', 410))).toBe('ended');
+    expect(ratingProblem(new ApiError('Rating link not found', 404))).toBe('invalid');
+    expect(ratingProblem(new Error('offline'))).toBe('failed');
   });
 });

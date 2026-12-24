@@ -15,7 +15,15 @@ export function ratingTokenFromHash(hash: string): string | null {
 }
 
 type PageData = { gymName: string; branchName: string; guestFirstName: string; rated: boolean };
-type Problem = 'invalid' | 'ended' | 'failed';
+export type RatingProblem = 'invalid' | 'ended' | 'failed';
+
+/** What the page tells the guest when opening the link fails: 410 means the 30 days have passed, 404 a wrong link. */
+export function ratingProblem(err: unknown): RatingProblem {
+  if (err instanceof ApiError && err.status === 410) return 'ended';
+  if (err instanceof ApiError && err.status === 404) return 'invalid';
+  return 'failed';
+}
+type Problem = RatingProblem;
 
 export default function InviteRatingPage({ token, isArabic = true }: { token: string; isArabic?: boolean }) {
   const t = words(isArabic);
@@ -34,7 +42,7 @@ export default function InviteRatingPage({ token, isArabic = true }: { token: st
       .then((page) => { if (active) setData(page); })
       .catch((err: unknown) => {
         if (!active) return;
-        setProblem(err instanceof ApiError && err.status === 410 ? 'ended' : err instanceof ApiError && err.status === 404 ? 'invalid' : 'failed');
+        setProblem(ratingProblem(err));
       });
     return () => { active = false; };
   }, [path]);

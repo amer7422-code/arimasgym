@@ -138,7 +138,7 @@ describe('Subscription settings → Rewards and points', () => {
     const view = await render();
     const rows = view.querySelectorAll('[data-package-points] tbody tr');
     expect(rows).toHaveLength(1);
-    expect(rows[0].textContent).toContain('سنة');
+    expect(rows[0]?.textContent).toContain('سنة');
 
     await act(async () => { choose(view.querySelector('select[name="pointsPlan"]') as HTMLSelectElement, 'p1'); });
     await act(async () => { type(input(view, 'planPoints'), '3'); });

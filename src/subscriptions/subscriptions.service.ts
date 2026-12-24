@@ -13,6 +13,7 @@ import { pageResult, pageWindow } from '../common/pagination';
 import { subscriptionState } from './state';
 import { discountFloor, fmtPercent, staffAtBranch, trainerAtBranch } from './sale-rules';
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
+import { awardSalePoints, reverseSalePoints } from '../members/points';
 import { grantReferralReward } from '../members/referrals';
 import { copyServiceBalances } from '../services/balances';
 import { assessCancel, readCancelSettings } from './cancel-rules';
@@ -84,6 +85,7 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     changeDowngradeDays: p.changeDowngradeDays,
     guardianRequired: p.guardianRequired,
     guestPasses: p.guestPasses,
+    points: p.points,
     returningPrice: p.returningPrice === null ? null : fmt(p.returningPrice),
     firstVisitPolicy: p.firstVisitPolicy as PlanResponse['firstVisitPolicy'],
     instalmentMinFirstType: p.instalmentMinFirstType as PlanResponse['instalmentMinFirstType'],
@@ -206,6 +208,7 @@ export class SubscriptionsService {
             maxDiscountPercent: dto.maxDiscountPercent === undefined || dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
             guardianRequired: dto.guardianRequired ?? false,
             guestPasses: dto.guestPasses ?? 0,
+            points: dto.points ?? 0,
             returningPrice: dto.returningPrice ? toMoney(dto.returningPrice) : null,
             firstVisitPolicy: dto.firstVisitPolicy ?? 'INHERIT',
             instalmentMinFirstType: dto.instalmentMinFirstType ?? null,
@@ -255,6 +258,7 @@ export class SubscriptionsService {
           maxDiscountPercent: dto.maxDiscountPercent === undefined ? undefined : dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
           guardianRequired: dto.guardianRequired,
           guestPasses: dto.guestPasses,
+          points: dto.points,
           returningPrice: dto.returningPrice === undefined ? undefined : dto.returningPrice === null ? null : toMoney(dto.returningPrice),
           firstVisitPolicy: dto.firstVisitPolicy,
           instalmentMinFirstType: dto.instalmentMinFirstType,
@@ -279,7 +283,7 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses', 'returningPrice', 'firstVisitPolicy', 'instalmentMinFirstType', 'instalmentMinFirstValue'] as const)
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses', 'points', 'returningPrice', 'firstVisitPolicy', 'instalmentMinFirstType', 'instalmentMinFirstValue'] as const)
         .filter((field) => JSON.stringify(beforeView[field]) !== JSON.stringify(afterView[field]));
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
@@ -814,6 +818,11 @@ export class SubscriptionsService {
         });
         // REF-001: the friend's first paid subscription gives the inviter their free days.
         await grantReferralReward(tx, { memberId: member.id, subscriptionId: sub.id, price }, this.audit, this.outbox);
+        // SUB-POINTS-01: the package's points, when the rewards section is on.
+        await awardSalePoints(tx, {
+          memberId: member.id, branchId: member.homeBranchId, subscriptionId: sub.id, planPoints: plan.points, price, today,
+          createdById: staff.userId,
+        });
       }
       return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)), balanceCurrency: currency };
     };
@@ -1287,6 +1296,14 @@ export class SubscriptionsService {
       branchId: current.soldAtBranchId,
       payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, cancelledAt: cancelledAt.toISOString() },
     });
+    // SUB-POINTS-01: the points this sale earned and the member has not spent go back.
+    const pointsBack = await reverseSalePoints(tx, { memberId: current.memberId, branchId: sub.homeBranchId, subscriptionId: id, today: todayIn(tz), createdById: staff.userId });
+    if (pointsBack > 0) {
+      await this.audit.record({
+        action: 'MEMBER_POINTS_REVERSED', entity: 'subscription', entityId: id, branchId: sub.homeBranchId,
+        data: { memberId: current.memberId, points: pointsBack },
+      }, tx);
+    }
 
     // What can go back now: the member's credit, at most what is left of the payments on this subscription.
     let refund: CancelRefundSuggestion | null = null;

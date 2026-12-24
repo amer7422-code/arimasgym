@@ -123,6 +123,17 @@ export class ListLeadsDto extends PaginationDto {
   @IsOptional() @IsIn(['true', 'false']) due?: string;
 }
 
+// SUB-POINTS-01: swap points for free days on the member's current subscription (at most a year at a time).
+export class MemberPointsRedeemDto {
+  @Type(() => Number) @IsInt() @Min(1) @Max(365) days!: number;
+}
+
+// SUB-POINTS-01: add (positive) or take away (negative) points by hand, with the reason.
+export class MemberPointsAdjustDto {
+  @Type(() => Number) @IsInt() @Min(-100000) @Max(100000) points!: number;
+  @IsString() @Length(3, 300) reason!: string;
+}
+
 // MEM-ADD-004: replace the member's photo.
 export class SetMemberPhotoDto {
   @IsString() @MaxLength(PHOTO_MAX_LENGTH) @Matches(PHOTO_PATTERN, { message: 'image must be a PNG, JPEG or WebP image' }) image!: string;

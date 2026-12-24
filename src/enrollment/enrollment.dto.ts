@@ -173,6 +173,12 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsIn(['ALLOW', 'WARN', 'BLOCK']) inviteNationalIdPolicy?: 'ALLOW' | 'WARN' | 'BLOCK';
   // SUB-INVITES-02: staff without lead.invite.override may send an override request to the approvals center.
   @IsOptional() @IsBoolean() inviteOverrideRequestsEnabled?: boolean;
+  // SUB-POINTS-01: 12. Rewards and points. Points a visit earns, points one free day costs, and the days points
+  // last (0 = they never expire).
+  @IsOptional() @IsBoolean() pointsEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1000) pointsPerVisit?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) pointsPerFreeDay?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(3650) pointsExpiryDays?: number;
   // MEM-APP-PHOTO: members may change their own photo from the member app.
   @IsOptional() @IsBoolean() memberPhotoSelfService?: boolean;
   // MEM-ADD-005: { fields: { key: HIDDEN|OPTIONAL|REQUIRED }, buttons: { key: SHOWN|HIDDEN }, rules: { key: boolean } }.

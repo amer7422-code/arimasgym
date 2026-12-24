@@ -35,6 +35,7 @@ import { OutboxDeadLettersController } from '../events/outbox.controller';
 import { MemberAppController } from '../member-app/member-app.controller';
 import { LeadsController, MembersController } from '../members/members.controller';
 import { InviteRatingsController } from '../members/invite-ratings.controller';
+import { MemberPointsController } from '../members/points.controller';
 import { BranchesController, StaffController } from '../org/org.controller';
 import { AuditLogsController, DashboardCardsController, ReportsController } from '../reports/reports.controller';
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
@@ -52,7 +53,7 @@ import {
 
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
-  PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController, InviteRatingsController,
+  PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController, InviteRatingsController, MemberPointsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
   AttendanceController, EntrySettingsController, ReportsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
@@ -249,6 +250,9 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'MembersController.photo': { kind: 'permission', permissions: ['member.read'] },
   'MembersController.setPhoto': { kind: 'permission', permissions: ['member.write'] },
   'MembersController.removePhoto': { kind: 'permission', permissions: ['member.write'] },
+  'MemberPointsController.view': { kind: 'permission', permissions: ['member.read'] },
+  'MemberPointsController.redeem': { kind: 'permission', permissions: ['member.points.redeem'] },
+  'MemberPointsController.adjust': { kind: 'permission', permissions: ['member.points.adjust'] },
   'LeadsController.list': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.create': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.update': { kind: 'permission', permissions: ['lead.manage'] },

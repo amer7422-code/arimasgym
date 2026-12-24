@@ -17,6 +17,7 @@ import StartSettingsPanel from './StartSettingsPanel';
 import PlanPolicySettingsPanel from './PlanPolicySettingsPanel';
 import ReasonsSettingsPanel from './ReasonsSettingsPanel';
 import InvitePolicySettingsPanel from './InvitePolicySettingsPanel';
+import PointsSettingsPanel from './PointsSettingsPanel';
 
 // MEM-ADD-001: organisation-wide rules for selling subscriptions. Section 1 (general rules), section 2 (freezing,
 // SUB-FREEZE-01), section 3 (transfers between members, SUB-TRANSFER-01) and section 4 (upgrade and change between
@@ -56,7 +57,7 @@ const LATER_SECTIONS_EN = [
   'Attendance and entry', 'Classes and sessions', 'Offers and discounts', 'Notifications', 'Devices and gates', 'Reports',
 ];
 
-type SectionId = 'general' | 'freeze' | 'transfer' | 'change' | 'cancel' | 'renew' | 'instalments' | 'start' | 'plans' | 'reasons' | 'invites';
+type SectionId = 'general' | 'freeze' | 'transfer' | 'change' | 'cancel' | 'renew' | 'instalments' | 'start' | 'plans' | 'reasons' | 'invites' | 'points';
 
 /** APPLE-08: the drawing before each name in the list. A new section has to choose one, or the type check fails. */
 const SECTION_ICONS: Readonly<Record<SectionId, AppIconName>> = {
@@ -71,6 +72,7 @@ const SECTION_ICONS: Readonly<Record<SectionId, AppIconName>> = {
   plans: 'planPolicySettings',
   reasons: 'reasonSettings',
   invites: 'invitePolicySettings',
+  points: 'pointsSettings',
 };
 
 export default function SubscriptionSettingsPage({ isArabic }: Props) {
@@ -99,6 +101,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     plans: isArabic ? 'سياسة الباقات' : 'Package policy',
     reasons: isArabic ? 'أسباب التغييرات المالية' : 'Reasons for financial changes',
     invites: isArabic ? 'سياسة الدعوات' : 'Invitation policy',
+    points: isArabic ? 'المكافآت والنقاط' : 'Rewards and points',
     later: isArabic ? 'مرحلة لاحقة' : 'Later phase',
     subscriptionOptional: isArabic ? 'يمكن إضافة عضو بدون اشتراك' : 'A member can be added without a subscription',
     requireIdentity: isArabic ? 'إثبات الهوية إلزامي' : 'An identity document is required',
@@ -197,7 +200,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
       <div className="grid items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <nav aria-label={t.title} className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm">
           <ol className="space-y-1 text-sm">
-            {([['general', t.general], ['freeze', t.freeze], ['transfer', t.transfer], ['change', t.change], ['cancel', t.cancel], ['renew', t.renew], ['instalments', t.instalments], ['start', t.start], ['plans', t.plans], ['reasons', t.reasons], ['invites', t.invites]] as const).map(([id, name], index) => (
+            {([['general', t.general], ['freeze', t.freeze], ['transfer', t.transfer], ['change', t.change], ['cancel', t.cancel], ['renew', t.renew], ['instalments', t.instalments], ['start', t.start], ['plans', t.plans], ['reasons', t.reasons], ['invites', t.invites], ['points', t.points]] as const).map(([id, name], index) => (
               <li key={id}>
                 <button
                   aria-current={section === id ? 'page' : undefined}
@@ -221,7 +224,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
           </ol>
         </nav>
 
-        {section === 'freeze' ? <FreezeSettingsPanel isArabic={isArabic} /> : section === 'transfer' ? <TransferSettingsPanel isArabic={isArabic} /> : section === 'change' ? <ChangeSettingsPanel isArabic={isArabic} /> : section === 'cancel' ? <CancelSettingsPanel isArabic={isArabic} /> : section === 'renew' ? <RenewSettingsPanel isArabic={isArabic} /> : section === 'instalments' ? <InstalmentSettingsPanel isArabic={isArabic} /> : section === 'start' ? <StartSettingsPanel isArabic={isArabic} /> : section === 'plans' ? <PlanPolicySettingsPanel isArabic={isArabic} /> : section === 'reasons' ? <ReasonsSettingsPanel isArabic={isArabic} /> : section === 'invites' ? <InvitePolicySettingsPanel isArabic={isArabic} /> : (
+        {section === 'freeze' ? <FreezeSettingsPanel isArabic={isArabic} /> : section === 'transfer' ? <TransferSettingsPanel isArabic={isArabic} /> : section === 'change' ? <ChangeSettingsPanel isArabic={isArabic} /> : section === 'cancel' ? <CancelSettingsPanel isArabic={isArabic} /> : section === 'renew' ? <RenewSettingsPanel isArabic={isArabic} /> : section === 'instalments' ? <InstalmentSettingsPanel isArabic={isArabic} /> : section === 'start' ? <StartSettingsPanel isArabic={isArabic} /> : section === 'plans' ? <PlanPolicySettingsPanel isArabic={isArabic} /> : section === 'reasons' ? <ReasonsSettingsPanel isArabic={isArabic} /> : section === 'invites' ? <InvitePolicySettingsPanel isArabic={isArabic} /> : section === 'points' ? <PointsSettingsPanel isArabic={isArabic} /> : (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           {loading ? (
             <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />{t.loading}</p>

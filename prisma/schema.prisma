@@ -322,6 +322,7 @@ model Branch {
   subscriptionTransferRequests       SubscriptionTransferRequest[]
   subscriptionCancelRequests         SubscriptionCancelRequest[]
   inviteOverrideRequests             InviteOverrideRequest[]
+  memberPointEntries                 MemberPointEntry[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -1254,6 +1255,9 @@ model Member {
   // SUB-CANCEL-02: requests to cancel this member's subscriptions.
   cancelRequests      SubscriptionCancelRequest[]
   inviteOverrideRequests InviteOverrideRequest[]
+  // SUB-POINTS-01: the member's points now, never below 0, and every change to them.
+  pointsBalance       Int                 @default(0) @map("points_balance")
+  pointEntries        MemberPointEntry[]
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -1381,6 +1385,8 @@ model Plan {
   minFreezeDays         Int?                   @map("min_freeze_days") @db.SmallInt
   freezeMinimumExtends  FreezeMinimumExtension @default(ACTUAL_DAYS) @map("freeze_minimum_extends")
   guestPasses           Int                    @default(0) @map("guest_passes") @db.SmallInt
+  // SUB-POINTS-01: the points a paid sale of this package earns (0 = none).
+  points                Int                    @default(0)
   highlights            String[]               @default([]) @db.VarChar(80)
   // MEM-ADD-001: the largest discount a seller may give on this plan, in percent. Null = no cap.
   // discount.unlimited lets a holder go past it.
@@ -1508,6 +1514,7 @@ model Subscription {
   trainer         User?                        @relation("SubscriptionTrainer", fields: [trainerId], references: [id], onDelete: SetNull)
   invitedLeads    Lead[]                       @relation("LeadInviteSubscription")
   rewardLeads     Lead[]                       @relation("LeadRewardSubscription")
+  pointEntries    MemberPointEntry[]
   serviceBalances SubscriptionServiceBalance[]
   serviceUses     ServiceUse[]
   serviceBookings ServiceBooking[]
@@ -1664,6 +1671,31 @@ model InviteOverrideRequest {
 
   @@index([status, branchId])
   @@map("invite_override_requests")
+}
+
+// SUB-POINTS-01: one change to a member's points. SALE, VISIT and a positive ADJUST earn points and keep in
+// remaining what is not spent yet; REDEEM, EXPIRE, REVERSE and a negative ADJUST spend the oldest-to-expire first.
+model MemberPointEntry {
+  id             String    @id @default(uuid()) @db.Uuid
+  memberId       String    @map("member_id") @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  kind           String    @db.VarChar(8)
+  points         Int
+  remaining      Int       @default(0)
+  earnedOn       DateTime  @map("earned_on") @db.Date
+  expiresOn      DateTime? @map("expires_on") @db.Date
+  subscriptionId String?   @map("subscription_id") @db.Uuid
+  reason         String?   @db.VarChar(300)
+  createdById    String?   @map("created_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member       Member        @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([memberId, createdAt])
+  @@index([subscriptionId])
+  @@map("member_point_entries")
 }
 
 // SUB-TRANSFER-02: a transfer asked for by staff without the final approval, while the settings require approval.
@@ -2908,6 +2940,12 @@ model SubscriptionSettings {
   inviteNationalIdPolicy   String   @default("ALLOW") @map("invite_national_id_policy") @db.VarChar(5)
   // SUB-INVITES-02: staff without lead.invite.override may ask for an override in the approvals center.
   inviteOverrideRequestsEnabled Boolean @default(false) @map("invite_override_requests_enabled")
+  // SUB-POINTS-01: 12. Rewards and points. Off; 0 points a visit; 100 points buy one free day; points last 365
+  // days (0 = they never expire).
+  pointsEnabled            Boolean  @default(false) @map("points_enabled")
+  pointsPerVisit           Int      @default(0) @map("points_per_visit") @db.SmallInt
+  pointsPerFreeDay         Int      @default(100) @map("points_per_free_day")
+  pointsExpiryDays         Int      @default(365) @map("points_expiry_days") @db.SmallInt
   // MEM-APP-PHOTO: a member may change their own photo from the member app. Off until the owner turns it on.
   memberPhotoSelfService   Boolean  @default(false) @map("member_photo_self_service")
   // MEM-ADD-005: which add-member fields and buttons show and which fields are required (add-member-layout.ts).

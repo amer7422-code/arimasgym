@@ -156,6 +156,34 @@ export interface MemberStatementLine {
 }
 
 // MEM-ADD-004.
+// SUB-POINTS-01: the member's points, the last 50 changes, and what the reader may do with them.
+export interface MemberPointEntryResponse {
+  id: string;
+  kind: 'SALE' | 'VISIT' | 'ADJUST' | 'REDEEM' | 'EXPIRE' | 'REVERSE';
+  /** Positive when earned, negative when spent. */
+  points: number;
+  earnedOn: string;
+  expiresOn: string | null;
+  /** A change by hand: its reason. A redeem: the number of free days. */
+  reason: string | null;
+  subscriptionId: string | null;
+  createdAt: string;
+}
+
+export interface MemberPointsResponse {
+  enabled: boolean;
+  balance: number;
+  pointsPerFreeDay: number;
+  /** 0 = points never expire. */
+  expiryDays: number;
+  freeDaysAvailable: number;
+  /** The next points to expire, and their last day plus one. */
+  nextExpiry: { points: number; on: string } | null;
+  canRedeem: boolean;
+  canAdjust: boolean;
+  entries: MemberPointEntryResponse[];
+}
+
 export interface MemberPhotoResponse {
   image: string;
   updatedAt: string;

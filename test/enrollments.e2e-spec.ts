@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { EnrollmentService } from '../src/enrollment/enrollment.service';
+import { MemberPointsExpiryService } from '../src/members/points-expiry.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
@@ -579,6 +580,74 @@ describe('add member and subscription (e2e)', () => {
   });
 
   // MEM-ADD-005: the owner's add-member layout, member email, optional phone and the invite code on the form.
+  it('earns points on a paid sale and a visit, swaps them for free days, changes them by hand, and takes them back', async () => {
+    // SUB-POINTS-01: off and at zero until the owner sets them.
+    const start = (await as(tok.owner).get('/subscription-settings').expect(200)).body;
+    expect(start).toMatchObject({ pointsEnabled: false, pointsPerVisit: 0, pointsPerFreeDay: 100, pointsExpiryDays: 365 });
+    const plan = await as(tok.owner).post('/plans', { name: 'جيم بالنقاط', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: ids.gymType, points: 250 }).expect(201);
+    expect(plan.body.points).toBe(250);
+    const sell = (identityNumber: string) => as(tok.owner).post('/enrollments', {
+      branchId: ids.b1,
+      member: member({ identityType: 'OTHER', identityNumber }),
+      subscription: { planId: plan.body.id, paymentMode: 'FULL', payments: [{ method: 'CARD', amount: '15000.00' }] },
+    }, idem()).expect(201);
+
+    // Off: a sale earns nothing and the acts are refused.
+    const quiet = await sell('PTS-0001');
+    const quietPoints = await as(tok.owner).get(`/members/${quiet.body.member.id}/points`).expect(200);
+    expect(quietPoints.body).toMatchObject({ enabled: false, balance: 0, entries: [], canRedeem: true, canAdjust: true });
+    await as(tok.owner).post(`/members/${quiet.body.member.id}/points/adjust`, { points: 10, reason: 'تجربة' }).expect(409);
+
+    await as(tok.owner).put('/subscription-settings', { pointsEnabled: true, pointsPerVisit: 10, pointsPerFreeDay: 100 }).expect(200);
+    const sold = await sell('PTS-0002');
+    const memberId = sold.body.member.id;
+    const subId = sold.body.subscription.id;
+    const after = await as(tok.rec).get(`/members/${memberId}/points`).expect(200);
+    expect(after.body).toMatchObject({ enabled: true, balance: 250, freeDaysAvailable: 2, canRedeem: false, canAdjust: false });
+    expect(after.body.entries[0]).toMatchObject({ kind: 'SALE', points: 250, subscriptionId: subId });
+    expect(after.body.nextExpiry).toMatchObject({ points: 250 });
+
+    // A visit earns the visit points once a day.
+    await as(tok.rec).post('/check-ins', { branchId: ids.b1, memberId }).expect(201);
+    await as(tok.rec).post('/check-ins', { branchId: ids.b1, memberId }).expect(201);
+    expect((await as(tok.owner).get(`/members/${memberId}/points`).expect(200)).body.balance).toBe(260);
+
+    // Free days: the reception needs the permission; the cost has to fit the balance.
+    await as(tok.rec).post(`/members/${memberId}/points/redeem`, { days: 1 }).expect(403);
+    await as(tok.owner).post(`/members/${memberId}/points/redeem`, { days: 3 }).expect(409);
+    const before = await prisma.subscription.findUniqueOrThrow({ where: { id: subId }, select: { endDate: true } });
+    const redeemed = await as(tok.owner).post(`/members/${memberId}/points/redeem`, { days: 2 }).expect(200);
+    expect(redeemed.body).toMatchObject({ balance: 60, freeDaysAvailable: 0 });
+    expect(redeemed.body.entries[0]).toMatchObject({ kind: 'REDEEM', points: -200, reason: '2', subscriptionId: subId });
+    const extended = await prisma.subscription.findUniqueOrThrow({ where: { id: subId }, select: { endDate: true } });
+    expect(extended.endDate.getTime() - before.endDate.getTime()).toBe(2 * 86_400_000);
+    expect(await prisma.auditLog.count({ where: { action: 'MEMBER_POINTS_REDEEMED', entityId: subId } })).toBe(1);
+
+    // By hand: with a reason, and never below zero.
+    await as(tok.rec).post(`/members/${memberId}/points/adjust`, { points: 40, reason: 'هدية' }).expect(403);
+    await as(tok.owner).post(`/members/${memberId}/points/adjust`, { points: 40, reason: 'ab' }).expect(400);
+    await as(tok.owner).post(`/members/${memberId}/points/adjust`, { points: -100, reason: 'خصم كبير' }).expect(409);
+    const added = await as(tok.owner).post(`/members/${memberId}/points/adjust`, { points: 40, reason: 'هدية العيد' }).expect(200);
+    expect(added.body.balance).toBe(100);
+
+    // A cancelled sale takes back what is left of its own points (250 earned, 200 of them spent first).
+    await as(tok.owner).post(`/subscriptions/${subId}/cancel`, { reason: 'إلغاء للتجربة' }).expect(200);
+    const back = await as(tok.owner).get(`/members/${memberId}/points`).expect(200);
+    expect(back.body.balance).toBe(50);
+    expect(back.body.entries[0]).toMatchObject({ kind: 'REVERSE', points: -50, subscriptionId: subId });
+    const member_ = await prisma.member.findUniqueOrThrow({ where: { id: memberId }, select: { pointsBalance: true } });
+    expect(member_.pointsBalance).toBe(50);
+
+    // Points end on their last day plus one.
+    await prisma.memberPointEntry.updateMany({ where: { memberId, remaining: { gt: 0 } }, data: { expiresOn: new Date('2020-01-01T00:00:00.000Z') } });
+    expect(await app.get(MemberPointsExpiryService).expireDue()).toBeGreaterThanOrEqual(50);
+    const ended = await as(tok.owner).get(`/members/${memberId}/points`).expect(200);
+    expect(ended.body).toMatchObject({ balance: 0, nextExpiry: null });
+    expect(ended.body.entries[0]).toMatchObject({ kind: 'EXPIRE', points: -50 });
+
+    await as(tok.owner).put('/subscription-settings', { pointsEnabled: false, pointsPerVisit: 0 }).expect(200);
+  });
+
   it('lets the owner customise the add-member screen: fields, buttons and rules, kept on the server too', async () => {
     const start = await as(tok.owner).get('/subscription-settings').expect(200);
     expect(start.body.addMemberLayout.fields).toMatchObject({ phone: 'REQUIRED', email: 'HIDDEN', inviteCode: 'HIDDEN', notes: 'OPTIONAL', gender: 'OPTIONAL' });

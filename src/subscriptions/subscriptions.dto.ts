@@ -50,6 +50,8 @@ export class CreatePlanDto {
   @IsOptional() @IsBoolean() guardianRequired?: boolean;
   // REF-001: friends a member of this package may invite during one subscription.
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) guestPasses?: number;
+  // SUB-POINTS-01: points a paid sale of the package earns (0 = none).
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100000) points?: number;
   // SUB-RENEW-01: the price for a returning customer, below the package price; omitted or null = none.
   @IsOptional() @Matches(MONEY_PATTERN, { message: 'returningPrice must be a decimal string like "12000.00"' }) returningPrice?: string | null;
   // SUB-START-01: INHERIT follows the settings' first-attendance default, ON always starts on it, OFF never does.
@@ -81,6 +83,8 @@ export class UpdatePlanDto {
   @IsOptional() @IsBoolean() guardianRequired?: boolean;
   // REF-001: friends a member of this package may invite during one subscription (new sales only).
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) guestPasses?: number;
+  // SUB-POINTS-01: points a paid sale of the package earns (0 = none).
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100000) points?: number;
   // SUB-RENEW-01: the price for a returning customer (new sales only); null removes it.
   @IsOptional() @Matches(MONEY_PATTERN, { message: 'returningPrice must be a decimal string like "12000.00"' }) returningPrice?: string | null;
   // SUB-START-01: the package's first-attendance policy (new sales only).

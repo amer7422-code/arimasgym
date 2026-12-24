@@ -40408,6 +40408,284 @@
           }
         }
       }
+    },
+    "/members/{id}/points": {
+      "get": {
+        "operationId": "get_members_id_points",
+        "summary": "SUB-POINTS-01: the member's points, the last 50 changes and what the reader may do (requires member.read)",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member's points",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPointsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/{id}/points/redeem": {
+      "post": {
+        "operationId": "post_members_id_points_redeem",
+        "summary": "SUB-POINTS-01: swap points for free days on the member's current subscription (requires member.points.redeem)",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.points.redeem"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberPointsRedeemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The member's points after the swap",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPointsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/{id}/points/adjust": {
+      "post": {
+        "operationId": "post_members_id_points_adjust",
+        "summary": "SUB-POINTS-01: add or take away points by hand with a reason (requires member.points.adjust)",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.points.adjust"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberPointsAdjustDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The member's points after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPointsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -41071,6 +41349,12 @@
               "OFF"
             ],
             "description": "SUB-START-01: INHERIT follows the settings' first-attendance default (personal training types do not), ON always starts on it, OFF never does"
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "SUB-POINTS-01: points a paid sale of the package earns (0 = none)"
           }
         }
       },
@@ -41175,6 +41459,11 @@
               "OFF"
             ],
             "description": "SUB-START-01: INHERIT follows the settings' first-attendance default (personal training types do not), ON always starts on it, OFF never does"
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
           }
         }
       },
@@ -43929,7 +44218,8 @@
           "returningPrice",
           "instalmentMinFirstType",
           "instalmentMinFirstValue",
-          "firstVisitPolicy"
+          "firstVisitPolicy",
+          "points"
         ],
         "properties": {
           "id": {
@@ -44163,6 +44453,11 @@
               "OFF"
             ],
             "description": "SUB-START-01: INHERIT follows the settings' first-attendance default (personal training types do not), ON always starts on it, OFF never does"
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
           }
         }
       },
@@ -51813,7 +52108,11 @@
           "staffInvitePeriod",
           "staffReinviteBlock",
           "inviteNationalIdPolicy",
-          "inviteOverrideRequestsEnabled"
+          "inviteOverrideRequestsEnabled",
+          "pointsEnabled",
+          "pointsPerVisit",
+          "pointsPerFreeDay",
+          "pointsExpiryDays"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -52550,6 +52849,28 @@
           "inviteOverrideRequestsEnabled": {
             "type": "boolean",
             "description": "SUB-INVITES-02: staff without lead.invite.override may send an override request to the approvals center"
+          },
+          "pointsEnabled": {
+            "type": "boolean",
+            "description": "SUB-POINTS-01: rewards and points on or off"
+          },
+          "pointsPerVisit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "SUB-POINTS-01: points an allowed visit earns, once a day"
+          },
+          "pointsPerFreeDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "SUB-POINTS-01: points one free day costs"
+          },
+          "pointsExpiryDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "SUB-POINTS-01: days points last after they are earned (0 = never expire)"
           }
         }
       },
@@ -53311,6 +53632,24 @@
           },
           "inviteOverrideRequestsEnabled": {
             "type": "boolean"
+          },
+          "pointsEnabled": {
+            "type": "boolean"
+          },
+          "pointsPerVisit": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "pointsPerFreeDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "pointsExpiryDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650
           }
         }
       },
@@ -62159,6 +62498,172 @@
           },
           "rated": {
             "type": "boolean"
+          }
+        }
+      },
+      "MemberPointsRedeemDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "days"
+        ],
+        "properties": {
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          }
+        }
+      },
+      "MemberPointsAdjustDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "points",
+          "reason"
+        ],
+        "properties": {
+          "points": {
+            "type": "integer",
+            "minimum": -100000,
+            "maximum": 100000,
+            "description": "Positive adds points, negative takes them away (never below 0)"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        }
+      },
+      "MemberPointEntryResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "points",
+          "earnedOn",
+          "expiresOn",
+          "reason",
+          "subscriptionId",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SALE",
+              "VISIT",
+              "ADJUST",
+              "REDEEM",
+              "EXPIRE",
+              "REVERSE"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "description": "Positive when earned, negative when spent"
+          },
+          "earnedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "expiresOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A change by hand: its reason. A redeem: the number of free days"
+          },
+          "subscriptionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MemberPointsResponse": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "balance",
+          "pointsPerFreeDay",
+          "expiryDays",
+          "freeDaysAvailable",
+          "nextExpiry",
+          "canRedeem",
+          "canAdjust",
+          "entries"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "balance": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "pointsPerFreeDay": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expiryDays": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0 = points never expire"
+          },
+          "freeDaysAvailable": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nextExpiry": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "points",
+              "on"
+            ],
+            "properties": {
+              "points": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "on": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          },
+          "canRedeem": {
+            "type": "boolean"
+          },
+          "canAdjust": {
+            "type": "boolean"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberPointEntryResponse"
+            }
           }
         }
       }

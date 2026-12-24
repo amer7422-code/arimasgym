@@ -98,6 +98,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     freeze: isArabic ? 'أقصى أيام تجميد' : 'Maximum freeze days',
     freezeDefault: isArabic ? 'من إعدادات الاشتراكات' : 'From the subscription settings',
     guestPasses: isArabic ? 'عدد الدعوات الممنوحة' : 'Invitations granted',
+    points: isArabic ? 'نقاط المكافآت عند البيع' : 'Reward points on sale',
+    pointsHint: isArabic ? 'يكسبها العضو حين تُباع الباقة بسعر أعلى من صفر، إذا كانت المكافآت والنقاط مشغّلة. صفر يعني بلا نقاط.' : 'The member earns them when the package is sold for more than 0, while rewards and points are on. 0 means none.',
     guestPassesHint: isArabic ? 'عدد الأصدقاء الذين يدعوهم العضو خلال الاشتراك الواحد. صفر يعني بلا دعوات. يسري على الاشتراكات الجديدة.' : 'Friends a member may invite during one subscription. Zero means none. Applies to new subscriptions.',
     price: isArabic ? 'السعر الأساسي' : 'Base price',
     discountCap: isArabic ? 'أقصى خصم مسموح (%)' : 'Highest discount allowed (%)',
@@ -163,6 +165,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   // SUB-FREEZE-01: a new package left empty starts with the freeze days of the subscription settings.
   const [freeze, setFreeze] = useState(editing ? String(editing.maxFreezeDays) : from ? String(from.maxFreezeDays) : '');
   const [guestPasses, setGuestPasses] = useState(String(editing?.guestPasses ?? from?.guestPasses ?? 0));
+  // SUB-POINTS-01: a copied package keeps its points too.
+  const [points, setPoints] = useState(String(editing?.points ?? from?.points ?? 0));
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const startingDiscountCap = editing?.maxDiscountPercent ?? from?.maxDiscountPercent ?? '';
   const [discountCap, setDiscountCap] = useState(startingDiscountCap);
@@ -215,7 +219,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
         const capChanged = discountCap.trim() !== (editing.maxDiscountPercent ?? '');
         const returningChanged = returningPrice.trim() !== (editing.returningPrice ?? '');
         const minFirstChanged = minFirstType !== (editing.instalmentMinFirstType ?? '') || (minFirstType !== '' && minFirstValue.trim() !== (editing.instalmentMinFirstValue ?? ''));
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, firstVisitPolicy, guestPasses: Number(guestPasses || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}), ...(returningChanged ? { returningPrice: returningPrice.trim() || null } : {}), ...(minFirstChanged ? (minFirstType ? { instalmentMinFirstType: minFirstType, instalmentMinFirstValue: minFirstValue.trim() || '0' } : { instalmentMinFirstType: null, instalmentMinFirstValue: null }) : {}) });
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, firstVisitPolicy, guestPasses: Number(guestPasses || 0), points: Number(points || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}), ...(returningChanged ? { returningPrice: returningPrice.trim() || null } : {}), ...(minFirstChanged ? (minFirstType ? { instalmentMinFirstType: minFirstType, instalmentMinFirstValue: minFirstValue.trim() || '0' } : { instalmentMinFirstType: null, instalmentMinFirstValue: null }) : {}) });
         onSaved(t.updated);
       } else {
         await packagesApi.create({
@@ -239,6 +243,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           guardianRequired,
           firstVisitPolicy,
           guestPasses: Number(guestPasses || 0),
+          points: Number(points || 0),
           ...(discountCap.trim() ? { maxDiscountPercent: discountCap.trim() } : {}),
           ...(returningPrice.trim() ? { returningPrice: returningPrice.trim() } : {}),
           ...(minFirstType ? { instalmentMinFirstType: minFirstType, instalmentMinFirstValue: minFirstValue.trim() || '0' } : {}),
@@ -433,6 +438,10 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.guestPasses}
             <Stepper><input className="form-control" inputMode="numeric" max={100} min={0} name="guestPasses" onChange={(event) => setGuestPasses(event.target.value)} type="number" value={guestPasses} /></Stepper>
             <span className="text-xs font-normal text-slate-500">{t.guestPassesHint}</span>
+          </label>
+          <label className="grid gap-1 text-sm font-bold text-slate-700">{t.points}
+            <Stepper><input className="form-control" inputMode="numeric" max={100000} min={0} name="points" onChange={(event) => setPoints(event.target.value)} type="number" value={points} /></Stepper>
+            <span className="text-xs font-normal text-slate-500">{t.pointsHint}</span>
           </label>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.discountCap}
             <input className="form-control" dir="ltr" inputMode="decimal" name="maxDiscountPercent" onChange={(event) => setDiscountCap(event.target.value)} pattern="(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)" placeholder="20" value={discountCap} />

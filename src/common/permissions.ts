@@ -28,6 +28,9 @@ export const PERMISSIONS = [
   'member.followup.manage',
   'member.health.read',
   'member.health.write',
+  // SUB-POINTS-01: swap a member's points for free days, and add or take away points by hand. Owner only by default.
+  'member.points.redeem',
+  'member.points.adjust',
   // MEM-ADD-003: subscription actions. Backdated freezes stay with the owner by default.
   'subscription.edit',
   'subscription.seller.update',
@@ -231,6 +234,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'member.followup.manage': 'BRANCH',
   'member.health.read': 'BRANCH',
   'member.health.write': 'BRANCH',
+  'member.points.redeem': 'BRANCH',
+  'member.points.adjust': 'BRANCH',
   'subscription.edit': 'BRANCH',
   'subscription.seller.update': 'BRANCH',
   'subscription.activation': 'BRANCH',

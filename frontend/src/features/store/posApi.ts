@@ -89,12 +89,6 @@ export const posApi = {
     apiRequest<{ items: MemberOption[] }>(`/members?${new URLSearchParams({ branchId, q: query, page: '1', pageSize: '8' }).toString()}`),
 };
 
-export function methodLabel(method: PaymentMethod, isArabic: boolean): string {
-  const ar: Record<PaymentMethod, string> = { CASH: 'نقدي', CARD: 'بطاقة', BANK_TRANSFER: 'تحويل بنكي', MOBILE_WALLET: 'محفظة' };
-  const en: Record<PaymentMethod, string> = { CASH: 'Cash', CARD: 'Card', BANK_TRANSFER: 'Bank transfer', MOBILE_WALLET: 'Wallet' };
-  return (isArabic ? ar : en)[method];
-}
-
 export function newIdempotencyKey(): string {
   return `pos-${crypto.randomUUID()}`;
 }

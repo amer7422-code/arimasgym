@@ -136,7 +136,7 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
             {file.attendance.data.rows.length === 0 && <li className="py-3 text-slate-500">{pick('لا ورديات ولا حضور في آخر 30 يوماً.', 'No shifts or attendance in the last 30 days.')}</li>}
             {file.attendance.data.rows.map((r) => <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={`${r.branchId}-${r.workDate}`}>
               <span dir="ltr">{r.workDate}</span>
-              <StatusBadge tone={STATUS_LABELS[r.status].tone}>{isArabic ? STATUS_LABELS[r.status].ar : STATUS_LABELS[r.status].en}</StatusBadge>
+              <StatusBadge status={r.status} tone={STATUS_LABELS[r.status].tone}>{isArabic ? STATUS_LABELS[r.status].ar : STATUS_LABELS[r.status].en}</StatusBadge>
               <span dir="ltr">{clock(r.firstIn)} – {clock(r.lastOut)}</span>
               {r.lateMinutes > 0 && <span className="text-amber-700">{pick(`تأخير ${r.lateMinutes} د`, `${r.lateMinutes} min late`)}</span>}
             </li>)}
@@ -165,7 +165,7 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
             {file.leaves.data.requests.length === 0 && <li className="py-3 text-slate-500">{pick('لا طلبات إجازة هذا العام.', 'No leave requests this year.')}</li>}
             {file.leaves.data.requests.map((r) => <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={r.id}>
               <span>{r.typeName} · <span dir="ltr">{r.startsOn} → {r.endsOn}</span> ({r.days})</span>
-              <StatusBadge tone={LEAVE_STATUS_LABELS[r.status].tone}>{isArabic ? LEAVE_STATUS_LABELS[r.status].ar : LEAVE_STATUS_LABELS[r.status].en}</StatusBadge>
+              <StatusBadge status={r.status} tone={LEAVE_STATUS_LABELS[r.status].tone}>{isArabic ? LEAVE_STATUS_LABELS[r.status].ar : LEAVE_STATUS_LABELS[r.status].en}</StatusBadge>
             </li>)}
           </ul>
         </div>}

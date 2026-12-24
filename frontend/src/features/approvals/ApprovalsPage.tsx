@@ -98,7 +98,7 @@ export default function ApprovalsPage({ isArabic }: Props) {
       cell: (row) => (
         <div className="min-w-0 space-y-0.5">
           <p className="flex flex-wrap items-center gap-2">
-            <StatusBadge tone="info">{w.type(row.type)}</StatusBadge>
+            <StatusBadge icon={null} tone="info">{w.type(row.type)}</StatusBadge>
             <span className="font-bold text-slate-900">{row.subject}</span>
             <span className="text-xs tabular-nums text-slate-400">#{row.id.slice(0, 8)}</span>
           </p>
@@ -131,7 +131,7 @@ export default function ApprovalsPage({ isArabic }: Props) {
       header: w.status,
       cell: (row) => (
         <div className="space-y-1">
-          <StatusBadge tone={row.status === 'PENDING' ? 'warning' : row.status === 'APPROVED' ? 'success' : row.status === 'REJECTED' ? 'danger' : 'neutral'}>{w.statusLabel(row.status)}</StatusBadge>
+          <StatusBadge status={row.status} tone={row.status === 'PENDING' ? 'warning' : row.status === 'APPROVED' ? 'success' : row.status === 'REJECTED' ? 'danger' : 'neutral'}>{w.statusLabel(row.status)}</StatusBadge>
           {row.step && <p className="text-xs text-slate-500">{w.step(row.step)}</p>}
         </div>
       ),

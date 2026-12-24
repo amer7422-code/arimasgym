@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
-import { Users, Tags, Pencil } from '../../shared/ui/solidGlyphs';
+import { Users, Tags, Pencil, FolderTree, ConciergeBell } from '../../shared/ui/solidGlyphs';
 import { SearchField } from '../../shared/ui/SearchField';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -116,7 +116,7 @@ export default function ServicesPage({ isArabic, layout }: Props) {
           </div>
           <div className="mt-4">
             {services === null ? <LoadingState label={pick('جارٍ التحميل', 'Loading')} /> : services.length === 0 ? (
-              <EmptyState action={(search || categoryId || status !== 'active') && <button className="secondary-button" onClick={() => { setSearch(''); setCategoryId(''); setStatus('active'); }} type="button">{pick('عرض الخدمات النشطة', 'Show active services')}</button>}>{pick('لا توجد خدمات بهذه الشروط.', 'No services match.')}</EmptyState>
+              <EmptyState icon={<ConciergeBell className="h-6 w-6" />} action={(search || categoryId || status !== 'active') && <button className="secondary-button" onClick={() => { setSearch(''); setCategoryId(''); setStatus('active'); }} type="button">{pick('عرض الخدمات النشطة', 'Show active services')}</button>}>{pick('لا توجد خدمات بهذه الشروط.', 'No services match.')}</EmptyState>
             ) : (
               <ul className="grid gap-3 md:grid-cols-2">
                 {services.map((s) => (
@@ -215,7 +215,7 @@ function CategoriesPanel({ isArabic, categories, onChanged }: { isArabic: boolea
           <button className="primary-button" disabled={busy} type="submit"><Tags className="h-4 w-4" />{pick('إضافة فئة', 'Add category')}</button>
         </form>
       )}
-      {categories.length === 0 ? <EmptyState>{pick('لا توجد فئات بعد.', 'No categories yet.')}</EmptyState> : (
+      {categories.length === 0 ? <EmptyState icon={<FolderTree className="h-6 w-6" />}>{pick('لا توجد فئات بعد.', 'No categories yet.')}</EmptyState> : (
         <ul className="grid gap-2">
           {categories.map((c) => (
             <li className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3" key={c.id}>

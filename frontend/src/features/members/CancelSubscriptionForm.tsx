@@ -196,7 +196,7 @@ export default function CancelSubscriptionForm({ subscriptionId, canRefund, disa
 function words(ar: boolean) {
   const p = (a: string, e: string) => (ar ? a : e);
   const methods: Record<string, [string, string]> = {
-    CASH: ['نقداً', 'Cash'], CARD: ['بطاقة', 'Card'], BANK_TRANSFER: ['تحويل بنكي', 'Bank transfer'], MOBILE_WALLET: ['محفظة إلكترونية', 'Mobile wallet'],
+    CASH: ['نقدي', 'Cash'], CARD: ['بطاقة', 'Card'], BANK_TRANSFER: ['تحويل بنكي', 'Bank transfer'], MOBILE_WALLET: ['محفظة إلكترونية', 'Mobile wallet'],
   };
   return {
     loading: p('جارٍ حساب الإلغاء…', 'Working out the cancel…'),

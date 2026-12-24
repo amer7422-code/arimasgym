@@ -123,7 +123,7 @@ export const STATUS_LABELS: Record<BookingStatus, { ar: string; en: string }> = 
 };
 
 export const METHOD_LABELS: Record<PaymentMethod, { ar: string; en: string }> = {
-  CASH: { ar: 'نقداً', en: 'Cash' },
+  CASH: { ar: 'نقدي', en: 'Cash' },
   CARD: { ar: 'بطاقة', en: 'Card' },
   BANK_TRANSFER: { ar: 'تحويل بنكي', en: 'Bank transfer' },
   MOBILE_WALLET: { ar: 'محفظة إلكترونية', en: 'Mobile wallet' },

@@ -1,4 +1,4 @@
-import { persistColorIcons, persistSecondaryIconStyle, useColorIcons, useSecondaryIconStyle } from './iconStylePreference';
+import { persistColorIcons, persistSecondaryIconStyle, persistStatusSymbols, useColorIcons, useSecondaryIconStyle, useStatusSymbols } from './iconStylePreference';
 
 type Props = { isArabic: boolean; userId: string | null | undefined; liquidActive: boolean };
 
@@ -6,6 +6,7 @@ type Props = { isArabic: boolean; userId: string | null | undefined; liquidActiv
 export default function ColorIconsSetting({ isArabic, userId, liquidActive }: Props) {
   const enabled = useColorIcons(userId);
   const secondaryTiles = useSecondaryIconStyle(userId) === 'tile';
+  const statusSymbols = useStatusSymbols(userId);
   const save = (next: boolean) => {
     try {
       persistColorIcons(userId, next, window.localStorage);
@@ -16,6 +17,13 @@ export default function ColorIconsSetting({ isArabic, userId, liquidActive }: Pr
   const saveSecondary = (next: boolean) => {
     try {
       persistSecondaryIconStyle(userId, next ? 'tile' : 'plain', window.localStorage);
+    } catch {
+      // Storage blocked: nothing to keep.
+    }
+  };
+  const saveStatusSymbols = (next: boolean) => {
+    try {
+      persistStatusSymbols(userId, next, window.localStorage);
     } catch {
       // Storage blocked: nothing to keep.
     }
@@ -47,9 +55,20 @@ export default function ColorIconsSetting({ isArabic, userId, liquidActive }: Pr
       </label>
       {!liquidActive && (
         <p className="text-xs leading-5 text-slate-500" role="note">
-          {isArabic ? 'يظهر أثر هذا المفتاح حين يكون نمط ألوان الواجهة «الزجاج السائل».' : 'This switch shows its effect when the interface colour style is liquid glass.'}
+          {isArabic ? 'يظهر أثر المفتاحين أعلاه حين يكون نمط ألوان الواجهة «الزجاج السائل».' : 'The two switches above show their effect when the interface colour style is liquid glass.'}
         </p>
       )}
+      <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-3" htmlFor="status-symbols">
+        <span className="min-w-0">
+          <span className="block text-sm font-bold text-slate-900">{isArabic ? 'رموز الحالات ودوائر الأسماء' : 'State symbols and name circles'}</span>
+          <span className="mt-0.5 block text-xs leading-5 text-slate-500">
+            {isArabic
+              ? 'رمز بجانب كل حالة وطريقة دفع، ودائرة بأول حرف من اسم الشخص، في كل أنماط الألوان. إيقافه يُبقي الكلمات وحدها.'
+              : 'A drawing beside each state and payment method, and a circle with the first letter of a person, in every colour style. Turning it off leaves the words alone.'}
+          </span>
+        </span>
+        <input checked={statusSymbols} className="mt-1 h-5 w-5 shrink-0" id="status-symbols" onChange={(event) => saveStatusSymbols(event.target.checked)} role="switch" type="checkbox" />
+      </label>
     </div>
   );
 }

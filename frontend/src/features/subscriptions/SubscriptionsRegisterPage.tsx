@@ -5,6 +5,8 @@ import { ClearSearchButton } from '../../shared/ui/SearchField';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
+import { Monogram } from '../../shared/ui/Shapes';
+import { StatusBadge, statusTone } from '../../shared/ui/StatusBadge';
 import CounterPanel from '../shared/CounterPanel';
 import { clearRegisterIntent, peekRegisterIntent } from './registerIntent';
 
@@ -327,13 +329,18 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
                   {data.items.map((row) => (
                     <tr data-testid={`subscription-register-row-${row.id}`} key={row.id}>
                       <td className="px-3 py-3">
-                        <p className="font-bold text-slate-900">{row.member.fullName}</p>
-                        <p className="mt-1 text-xs text-slate-500">{isArabic ? 'رقم العضوية' : 'Member'} #{formatNumber(row.member.memberNo, locale)} ·</p>
+                        <span className="flex items-center gap-3">
+                          <Monogram id={row.member.id} name={row.member.fullName} />
+                          <span className="block min-w-0">
+                            <span className="block font-bold text-slate-900">{row.member.fullName}</span>
+                            <span className="mt-1 block text-xs text-slate-500">{isArabic ? 'رقم العضوية' : 'Member'} #{formatNumber(row.member.memberNo, locale)} ·</span>
+                          </span>
+                        </span>
                       </td>
                       <td className="px-3 py-3 font-semibold">{row.plan.name}</td>
                       <td className="px-3 py-3 whitespace-nowrap text-xs text-slate-600">{formatDate(row.startDate, locale, { dateStyle: 'short' })} — {formatDate(row.endDate, locale, { dateStyle: 'short' })}</td>
                       <td className="px-3 py-3">
-                        <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold">{stateLabel(row.state, isArabic)}</span>
+                        <StatusBadge status={row.state} tone={statusTone(row.state)}>{stateLabel(row.state, isArabic)}</StatusBadge>
                         <p className="mt-1 text-[11px] text-slate-400">{words.statusDetail}: {statusLabel(row.status, isArabic)}</p>
                       </td>
                       <td className="px-3 py-3 text-xs text-slate-500">{branchNames.get(row.soldAtBranchId) ?? words.unknownBranch}</td>

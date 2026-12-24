@@ -1,5 +1,6 @@
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { LoaderCircle, type LucideIcon } from 'lucide-react';
+import { statusSymbol } from './statusSymbols';
 
 type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'danger';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -120,7 +121,10 @@ export function SelectField({ id, label, helpText, error, required, className = 
 export type StatusBadgeProps = {
   tone?: 'neutral' | 'success' | 'warning' | 'danger' | 'info';
   children: ReactNode;
-  icon?: LucideIcon;
+  /** The state itself (ACTIVE, FROZEN ...): it chooses the drawing. Without it the tone does. */
+  status?: string | null;
+  /** Another drawing, or null for none. */
+  icon?: LucideIcon | null;
   className?: string;
 };
 
@@ -133,10 +137,11 @@ const STATUS_TONES: Record<NonNullable<StatusBadgeProps['tone']>, string> = {
 };
 
 /** A visible text label is required; tone is supplementary and never carries status alone. */
-export function StatusBadge({ tone = 'neutral', children, icon: Icon, className = '' }: StatusBadgeProps) {
+export function StatusBadge({ tone = 'neutral', status, children, icon, className = '' }: StatusBadgeProps) {
+  const Icon = icon === undefined ? statusSymbol(status, tone) : icon;
   return (
     <span className={`inline-flex min-h-7 items-center gap-1.5 rounded-ui-pill border px-2.5 py-1 text-xs font-semibold ${STATUS_TONES[tone]} ${className}`.trim()}>
-      {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
+      {Icon && <Icon aria-hidden="true" className="status-symbol h-3.5 w-3.5 shrink-0 text-current" />}
       {children}
     </span>
   );

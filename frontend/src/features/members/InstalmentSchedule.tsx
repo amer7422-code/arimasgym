@@ -3,6 +3,8 @@ import { LoaderCircle } from 'lucide-react';
 import { AlertCircle, CheckCircle2 } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
+import { ProgressRing, ringShare } from '../../shared/ui/Shapes';
+import { StatusBadge, type BadgeTone } from '../../shared/ui/StatusBadge';
 import { fromCents, toCents, type InstalmentRow } from './instalmentPlan';
 
 // SUB-INST-01: the instalments of a subscription sold on instalments, on the member's profile: each one's due date,
@@ -24,13 +26,7 @@ type Schedule = {
   rows: { seq: number; dueDate: string; amount: string; paid: string; remaining: string; state: State }[];
 };
 
-const STATE_CLASS: Record<State, string> = {
-  PAID: 'bg-emerald-50 text-emerald-700',
-  PARTIAL: 'bg-sky-50 text-sky-700',
-  DUE: 'bg-amber-50 text-amber-800',
-  OVERDUE: 'bg-rose-50 text-rose-700',
-  UPCOMING: 'bg-slate-100 text-slate-600',
-};
+const STATE_TONE: Record<State, BadgeTone> = { PAID: 'success', PARTIAL: 'info', DUE: 'warning', OVERDUE: 'danger', UPCOMING: 'neutral' };
 
 export default function InstalmentSchedule({ subscriptionId, isArabic, locale }: { subscriptionId: string; isArabic: boolean; locale: string }) {
   const t = text(isArabic);
@@ -62,6 +58,7 @@ export default function InstalmentSchedule({ subscriptionId, isArabic, locale }:
     if (next) void load();
   }
 
+  const paidShare = schedule ? ringShare(Number(schedule.paid), Number(schedule.total)) : 0;
   const unpaid = schedule?.rows.filter((row) => row.state !== 'PAID') ?? [];
   const owedCents = unpaid.reduce((sum, row) => sum + (toCents(row.amount) ?? 0), 0);
   const editCents = editing?.reduce((sum, row) => sum + (toCents(row.amount) ?? 0), 0) ?? 0;
@@ -94,10 +91,19 @@ export default function InstalmentSchedule({ subscriptionId, isArabic, locale }:
           {error && <p className="flex items-center gap-2 text-rose-700" role="alert"><AlertCircle className="h-4 w-4" aria-hidden="true" />{error}</p>}
           {schedule && (
             <>
-              <p className="text-xs text-slate-600">
-                {t.paid}: {formatCurrency(schedule.paid, schedule.currency, locale)} · {t.remaining}: {formatCurrency(schedule.remaining, schedule.currency, locale)}
-                {Number(schedule.dueNow) > 0 && <> · <span className="font-bold text-rose-700">{t.dueNow}: {formatCurrency(schedule.dueNow, schedule.currency, locale)}</span></>}
-              </p>
+              <div className="flex items-center gap-3">
+                <ProgressRing
+                  centre={`${formatNumber(paidShare, locale)}%`}
+                  label={`${t.paid}: ${formatCurrency(schedule.paid, schedule.currency, locale)} / ${formatCurrency(schedule.total, schedule.currency, locale)}`}
+                  max={Number(schedule.total)}
+                  tone={Number(schedule.dueNow) > 0 ? 'warning' : 'success'}
+                  value={Number(schedule.paid)}
+                />
+                <p className="text-xs text-slate-600">
+                  {t.paid}: {formatCurrency(schedule.paid, schedule.currency, locale)} · {t.remaining}: {formatCurrency(schedule.remaining, schedule.currency, locale)}
+                  {Number(schedule.dueNow) > 0 && <> · <span className="font-bold text-rose-700">{t.dueNow}: {formatCurrency(schedule.dueNow, schedule.currency, locale)}</span></>}
+                </p>
+              </div>
               {schedule.closed && <p className="text-xs text-slate-500">{t.closed}</p>}
               <table className="w-full text-sm">
                 <thead><tr className="text-xs text-slate-500"><th className="py-1 text-start">#</th><th className="py-1 text-start">{t.dueDate}</th><th className="py-1 text-start">{t.amount}</th><th className="py-1 text-start">{t.paid}</th><th className="py-1 text-start">{t.state}</th></tr></thead>
@@ -108,7 +114,7 @@ export default function InstalmentSchedule({ subscriptionId, isArabic, locale }:
                       <td className="py-1">{formatDate(row.dueDate, locale)}</td>
                       <td className="py-1 tabular-nums">{formatCurrency(row.amount, schedule.currency, locale)}</td>
                       <td className="py-1 tabular-nums">{formatCurrency(row.paid, schedule.currency, locale)}</td>
-                      <td className="py-1"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATE_CLASS[row.state]}`}>{t.states[row.state]}</span></td>
+                      <td className="py-1"><StatusBadge status={row.state} tone={STATE_TONE[row.state]}>{t.states[row.state]}</StatusBadge></td>
                     </tr>
                   ))}
                 </tbody>

@@ -249,7 +249,7 @@ export default function LeadsPage({ isArabic }: Props) {
     { key: 'name', header: text.name, cell: (lead) => <span className="font-bold text-slate-900">{lead.fullName}</span>, sortValue: (lead) => lead.fullName },
     { key: 'phone', header: text.phone, cell: (lead) => <bdi dir="ltr">{lead.phone}</bdi>, sortValue: (lead) => lead.phone },
     { key: 'source', header: text.source, cell: (lead) => <span className="text-slate-600">{lead.source || '—'}</span>, sortValue: (lead) => lead.source, hidden: !isShown(layout, 'columns', 'source') },
-    { key: 'status', header: text.status, cell: (lead) => <StatusBadge tone={leadTone[lead.status] ?? 'neutral'}>{statusLabels[lead.status] ?? lead.status}</StatusBadge>, sortValue: (lead) => statusLabels[lead.status] ?? lead.status },
+    { key: 'status', header: text.status, cell: (lead) => <StatusBadge status={lead.status} tone={leadTone[lead.status] ?? 'neutral'}>{statusLabels[lead.status] ?? lead.status}</StatusBadge>, sortValue: (lead) => statusLabels[lead.status] ?? lead.status },
     { key: 'followDate', header: text.followDate, cell: (lead) => <span className="text-slate-600">{lead.nextFollowUpAt ? formatDate(lead.nextFollowUpAt, locale) : '—'}</span>, sortValue: (lead) => lead.nextFollowUpAt, hidden: !isShown(layout, 'columns', 'followDate') },
     {
       key: 'actions',

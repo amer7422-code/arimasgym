@@ -82,3 +82,32 @@ export function persistSecondaryIconStyle(userId: string | null | undefined, sty
 export function useSecondaryIconStyle(userId: string | null | undefined): SecondaryIconStyle {
   return useSyncExternalStore(subscribe, () => readSecondaryIconStyle(userId, localStore()), () => 'tile');
 }
+
+// APPLE-04: the drawing beside a state or a payment, and the circle with a person's letter. The words always stay, so
+// a person who wants fewer drawings loses nothing. Kept on this device; shown by default.
+
+export function statusSymbolsStorageKey(userId: string | null | undefined): string {
+  return `arimas.status-symbols:${userId ?? 'anonymous'}`;
+}
+
+export function readStatusSymbols(userId: string | null | undefined, storage: Pick<IconStorage, 'getItem'>): boolean {
+  try {
+    return storage.getItem(statusSymbolsStorageKey(userId)) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function persistStatusSymbols(userId: string | null | undefined, shown: boolean, storage: Pick<IconStorage, 'setItem'>): void {
+  try {
+    storage.setItem(statusSymbolsStorageKey(userId), shown ? 'on' : 'off');
+  } catch {
+    // A full or blocked storage keeps the drawings as they are on this visit.
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** Whether the signed-in person wants a drawing beside states, payments and names. */
+export function useStatusSymbols(userId: string | null | undefined): boolean {
+  return useSyncExternalStore(subscribe, () => readStatusSymbols(userId, localStore()), () => true);
+}

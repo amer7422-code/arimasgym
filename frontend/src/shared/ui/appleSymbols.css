@@ -1,0 +1,74 @@
+/* APPLE-04: symbols and shapes (owner, 24 Dec: "ضف مزيد من الرموز او الاشكال او الإرشادات ابل"). The parts are in
+   statusSymbols.ts and Shapes.tsx. They carry a fact, so they work in every colour style; the liquid glass style sets
+   their finer look. Loaded before appleDark.css. */
+
+/* The ring that closes: days left, instalments paid. */
+.progress-ring { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; width: 3.25rem; height: 3.25rem; --ring: #008932; }
+.progress-ring[data-tone="warning"] { --ring: #c55300; }
+.progress-ring[data-tone="danger"] { --ring: #d9142b; }
+.progress-ring[data-tone="info"] { --ring: #1e6ef4; }
+.progress-ring svg { width: 100%; height: 100%; }
+.progress-ring circle { fill: none; stroke-width: 6; }
+.progress-ring-track { stroke: color-mix(in srgb, var(--ring) 18%, transparent); }
+.progress-ring-value { stroke: var(--ring); stroke-linecap: round; }
+.progress-ring::after {
+  content: attr(data-centre);
+  position: absolute;
+  color: var(--color-slate-900, #0f172b);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The person's circle. Eight hues at the strength of the icon tiles, so no name looks louder than another. */
+.monogram {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  --person: 258;
+  background: linear-gradient(155deg, oklch(0.62 0.12 var(--person)), oklch(0.54 0.12 var(--person)));
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.monogram::before { content: attr(data-letters); }
+.monogram[data-size="md"] { width: 2.5rem; height: 2.5rem; }
+.monogram[data-size="lg"] { width: 5rem; height: 5rem; font-size: 1.875rem; }
+.monogram[data-hue="1"] { --person: 285; }
+.monogram[data-hue="2"] { --person: 322; }
+.monogram[data-hue="3"] { --person: 5; }
+.monogram[data-hue="4"] { --person: 40; }
+.monogram[data-hue="5"] { --person: 75; }
+.monogram[data-hue="6"] { --person: 150; }
+.monogram[data-hue="7"] { --person: 195; }
+
+/* An empty list: a large drawing on two soft circles, one inside the other. */
+[data-accent-mode="liquid"] .empty-symbol {
+  width: 4rem;
+  height: 4rem;
+  margin: 0.75rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--ap-card, #fff);
+  box-shadow: 0 0 0 0.75rem rgb(118 118 128 / 0.08), 0 1px 3px rgb(0 0 0 / 0.08);
+}
+[data-accent-mode="liquid"] .empty-symbol > svg { width: 1.875rem; height: 1.875rem; }
+
+/* A person who wants fewer drawings turns them off in Settings. The words stay, and so do the rings, which carry a number. */
+[data-status-symbols="off"] :is(.status-symbol, .payment-symbol, .monogram) { display: none; }
+
+@media (prefers-contrast: more) {
+  .monogram { background: oklch(0.4 0.1 var(--person)); }
+  .progress-ring-track { stroke: color-mix(in srgb, var(--ring) 40%, transparent); }
+}
+@media (forced-colors: active) {
+  .monogram { border: 1px solid; }
+  .progress-ring-value { stroke: Highlight; }
+}
+@media print {
+  .monogram { display: none; }
+}

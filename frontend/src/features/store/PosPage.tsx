@@ -1,7 +1,8 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Menu, Minus, Plus, X } from 'lucide-react';
-import { CheckCircle2, ReceiptText, UserRound, CirclePause, Search, Trash2 } from '../../shared/ui/solidGlyphs';
+import { CheckCircle2, ReceiptText, UserRound, CirclePause, Search, Trash2, Building2, Package } from '../../shared/ui/solidGlyphs';
+import { PaymentMethodMark } from '../../shared/ui/Shapes';
 import { ClearSearchButton } from '../../shared/ui/SearchField';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { ApiError } from '../../api/client';
@@ -16,7 +17,6 @@ import {
   discountCentsFor,
   formatCents,
   lineCents,
-  methodLabel,
   newIdempotencyKey,
   posApi,
   type DiscountType,
@@ -825,7 +825,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
         </div>
       </section>
 
-      {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
+      {!branchId ? <EmptyState icon={<Building2 className="h-6 w-6" />}>{t.noBranch}</EmptyState> : (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
           <div className="flex min-w-0 flex-col gap-4">
             <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4">
@@ -858,7 +858,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
             {error && <InlineAlert message={error} />}
 
             {loading ? <LoadingState label={t.loading} /> : products.length === 0 ? (
-              <EmptyState>{appliedSearch || categoryId ? t.emptySearch : t.empty}</EmptyState>
+              <EmptyState icon={<Package className="h-6 w-6" />}>{appliedSearch || categoryId ? t.emptySearch : t.empty}</EmptyState>
             ) : (
               <ul aria-label={t.title} className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
                 {products.map((product) => {
@@ -935,7 +935,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
             {completed && completed.status !== 'CANCELLED' && (
               <div className="grid gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
                 <p className="flex items-center gap-2 font-extrabold"><CheckCircle2 aria-hidden="true" className="h-5 w-5" />{t.done} — {completed.total} {completed.currency}</p>
-                <p>{t.invoice}: <b dir="ltr">{completed.invoiceNo}</b> · {t.receipt}: <b dir="ltr">{completed.receiptNo}</b> · {methodLabel(completed.method, isArabic)}</p>
+                <p>{t.invoice}: <b dir="ltr">{completed.invoiceNo}</b> · {t.receipt}: <b dir="ltr">{completed.receiptNo}</b> · <PaymentMethodMark isArabic={isArabic} method={completed.method} /></p>
                 <button className={`${SECONDARY_BUTTON} justify-self-start`} onClick={() => setCompleted(null)} type="button">{t.newSale}</button>
               </div>
             )}
@@ -1048,7 +1048,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                     onClick={() => setMethod(value)}
                     type="button"
                   >
-                    {methodLabel(value, isArabic)}
+                    <PaymentMethodMark isArabic={isArabic} method={value} />
                   </button>
                 ))}
               </div>
@@ -1099,7 +1099,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
             <p className="text-sm text-slate-600">{t.heldHelp}</p>
             {held.unreadable && <InlineAlert message={t.heldUnreadable} />}
             {cart.length > 0 && held.orders.length > 0 && <p className="text-sm font-bold text-amber-800">{t.resumeNeedsEmptyCart}</p>}
-            {heldLoading ? <LoadingState label={t.loading} /> : held.unreadable ? null : held.orders.length === 0 ? <EmptyState>{t.heldEmpty}</EmptyState> : (
+            {heldLoading ? <LoadingState label={t.loading} /> : held.unreadable ? null : held.orders.length === 0 ? <EmptyState icon={<CirclePause className="h-6 w-6" />}>{t.heldEmpty}</EmptyState> : (
               <ul className="grid gap-2">
                 {held.orders.map((order) => (
                   <li className="grid gap-2 rounded-2xl border border-slate-200 p-3" key={order.id}>

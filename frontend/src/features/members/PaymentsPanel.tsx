@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import { AlertCircle, Banknote, CheckCircle2, CreditCard, Receipt, Wallet } from '../../shared/ui/solidGlyphs';
+import { PaymentMethodMark } from '../../shared/ui/Shapes';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate } from '../../shared/formatters';
 
@@ -80,7 +81,7 @@ type Method = typeof METHODS[number];
 
 function methodName(method: string, isArabic: boolean): string {
   const labels: Record<string, [string, string]> = {
-    CASH: ['نقدًا', 'Cash'],
+    CASH: ['نقدي', 'Cash'],
     CARD: ['بطاقة', 'Card'],
     BANK_TRANSFER: ['تحويل بنكي', 'Bank transfer'],
     MOBILE_WALLET: ['محفظة إلكترونية', 'Mobile wallet'],
@@ -476,7 +477,7 @@ export default function PaymentsPanel(props: Props) {
               <table className="w-full min-w-[30rem] text-start text-xs">
                 <thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">{words.receipt}</th><th className="p-3">{isArabic ? 'التاريخ' : 'Date'}</th><th className="p-3">{words.method}</th><th className="p-3">{words.amount}</th><th className="p-3">{words.details}</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">
-                  {payments.map((payment) => <tr key={payment.id}><td className="p-3 font-semibold">{payment.receiptNo}</td><td className="whitespace-nowrap p-3">{formatDate(payment.paidAt, locale, { dateStyle: 'short' })}</td><td className="p-3">{methodName(payment.method, isArabic)}</td><td className="p-3 tabular-nums">{formatCurrency(payment.amount, payment.currency, locale)}</td><td className="p-3"><button className="font-bold underline" disabled={busy || paymentNeedsRefresh} onClick={() => void openDetails(payment)} type="button">{words.details}</button></td></tr>)}
+                  {payments.map((payment) => <tr key={payment.id}><td className="p-3 font-semibold">{payment.receiptNo}</td><td className="whitespace-nowrap p-3">{formatDate(payment.paidAt, locale, { dateStyle: 'short' })}</td><td className="p-3"><PaymentMethodMark isArabic={isArabic} method={payment.method} /></td><td className="p-3 tabular-nums">{formatCurrency(payment.amount, payment.currency, locale)}</td><td className="p-3"><button className="font-bold underline" disabled={busy || paymentNeedsRefresh} onClick={() => void openDetails(payment)} type="button">{words.details}</button></td></tr>)}
                 </tbody>
               </table>
             </div>

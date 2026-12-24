@@ -2,7 +2,8 @@ import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { type BadgeTone } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { Ban, ShoppingCart, Eye } from '../../shared/ui/solidGlyphs';
+import { Ban, ShoppingCart, Eye, Building2, ReceiptText } from '../../shared/ui/solidGlyphs';
+import { PaymentMethodMark } from '../../shared/ui/Shapes';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { SearchField } from '../../shared/ui/SearchField';
 import { clearLoadError } from '../../shared/liveSync/loadError';
@@ -13,7 +14,7 @@ import { formatDate } from '../../shared/formatters';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
 import { SECONDARY_BUTTON } from './ProductEditor';
-import { methodLabel, newIdempotencyKey, posApi, type SaleDetail, type SalePage, type SaleStatus } from './posApi';
+import { newIdempotencyKey, posApi, type SaleDetail, type SalePage, type SaleStatus } from './posApi';
 
 type Props = { isArabic: boolean; onOpenPos?: () => void };
 
@@ -237,7 +238,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
         </div>
       </section>
 
-      {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
+      {!branchId ? <EmptyState icon={<Building2 className="h-6 w-6" />}>{t.noBranch}</EmptyState> : (
         <>
           <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[1fr_10rem_10rem_10rem_auto]" onSubmit={applyFilters} role="search">
             <SearchField clearLabel={isArabic ? 'مسح البحث' : 'Clear search'} label={t.search} onChange={setQuery} value={query} />
@@ -259,7 +260,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
           {error && <InlineAlert message={error} />}
 
           {loading && !data ? <LoadingState label={t.loading} /> : !data || data.items.length === 0 ? (
-            <EmptyState action={filtered && <button className="secondary-button" onClick={clearFilters} type="button">{isArabic ? 'عرض كل الطلبات' : 'Show all orders'}</button>}>{filtered ? t.emptySearch : t.empty}</EmptyState>
+            <EmptyState icon={<ReceiptText className="h-6 w-6" />} action={filtered && <button className="secondary-button" onClick={clearFilters} type="button">{isArabic ? 'عرض كل الطلبات' : 'Show all orders'}</button>}>{filtered ? t.emptySearch : t.empty}</EmptyState>
           ) : (
             <section aria-label={t.title} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <div className="hidden grid-cols-[1.2fr_1.2fr_1.4fr_0.8fr_0.9fr_auto] gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-extrabold text-slate-500 lg:grid">
@@ -274,10 +275,10 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
                       {sale.member ? <bdi>{sale.member.memberNo} — {sale.member.fullName}</bdi> : t.walkIn}
                       <span className="block text-xs text-slate-500">{t.items(sale.itemCount)}{sale.cashier.name ? ` · ${sale.cashier.name}` : ''}</span>
                     </span>
-                    <span className="text-sm text-slate-600">{methodLabel(sale.method, isArabic)}</span>
+                    <span className="text-sm text-slate-600"><PaymentMethodMark isArabic={isArabic} method={sale.method} /></span>
                     <span className="text-sm font-bold text-slate-900" dir="ltr">{sale.total} {sale.currency}</span>
                     <span className="flex w-[7rem] items-center gap-2">
-                      <StatusBadge tone={STATUS_BADGE[sale.status]}>{t.statusLabel(sale.status)}</StatusBadge>
+                      <StatusBadge status={sale.status} tone={STATUS_BADGE[sale.status]}>{t.statusLabel(sale.status)}</StatusBadge>
                       <button aria-label={`${t.view}: ${sale.invoiceNo}`} className="icon-button" disabled={detailBusy !== null} onClick={() => void open(sale.id)} title={t.view} type="button">
                         {detailBusy === sale.id ? <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" /> : <Eye aria-hidden="true" className="h-5 w-5" />}
                       </button>
@@ -301,13 +302,13 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
         <Modal closeLabel={t.close} onClose={() => setDetail(null)} title={`${t.invoice} ${detail.invoiceNo}`} wide>
           <div className="grid gap-5">
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <StatusBadge tone={STATUS_BADGE[detail.status]}>{t.statusLabel(detail.status)}</StatusBadge>
+              <StatusBadge status={detail.status} tone={STATUS_BADGE[detail.status]}>{t.statusLabel(detail.status)}</StatusBadge>
               <span className="text-slate-600">{when(detail.createdAt)}</span>
             </div>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div><dt className="font-bold text-slate-500">{t.customer}</dt><dd>{detail.member ? <bdi>{detail.member.memberNo} — {detail.member.fullName}</bdi> : t.walkIn}</dd></div>
               <div><dt className="font-bold text-slate-500">{t.cashier}</dt><dd>{detail.cashier.name ?? '—'}</dd></div>
-              <div><dt className="font-bold text-slate-500">{t.method}</dt><dd>{methodLabel(detail.method, isArabic)}{detail.reference ? <span className="block text-xs text-slate-500">{t.reference}: <bdi dir="ltr">{detail.reference}</bdi></span> : null}</dd></div>
+              <div><dt className="font-bold text-slate-500">{t.method}</dt><dd><PaymentMethodMark isArabic={isArabic} method={detail.method} />{detail.reference ? <span className="block text-xs text-slate-500">{t.reference}: <bdi dir="ltr">{detail.reference}</bdi></span> : null}</dd></div>
               <div><dt className="font-bold text-slate-500">{t.receipt}</dt><dd className="font-mono" dir="ltr">{detail.receiptNo}</dd></div>
             </dl>
             <div className="overflow-x-auto">

@@ -1,0 +1,100 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Archive,
+  Ban,
+  Banknote,
+  Building2,
+  CalendarClock,
+  CheckCircle2,
+  CircleSlash,
+  Clock3,
+  CreditCard,
+  Handshake,
+  Hourglass,
+  Info,
+  Moon,
+  PauseCircle,
+  PhoneCall,
+  Smartphone,
+  Snowflake,
+  Sparkles,
+  TimerOff,
+  UserX,
+  Wallet,
+  XCircle,
+} from './solidGlyphs';
+
+// APPLE-04: Apple's guidance on colour: a state is never said by colour alone. Every state in the club has one drawing,
+// the same on every screen. The drawings are the app's own solid ones, not Apple's SF Symbols, whose licence keeps them
+// to apps on Apple's systems.
+
+export type SymbolTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
+
+const STATUS_SYMBOLS: Record<string, LucideIcon> = {
+  ACTIVE: CheckCircle2,
+  FROZEN: Snowflake,
+  SUSPENDED: PauseCircle,
+  PAUSED: PauseCircle,
+  UPCOMING: CalendarClock,
+  SCHEDULED: CalendarClock,
+  EXPIRED: TimerOff,
+  CANCELLED: Ban,
+  ARCHIVED: Archive,
+  PAID: CheckCircle2,
+  PARTIAL: Hourglass,
+  DUE: Clock3,
+  OVERDUE: AlertCircle,
+  PENDING: Hourglass,
+  APPROVED: CheckCircle2,
+  REJECTED: XCircle,
+  CONFIRMED: CalendarClock,
+  COMPLETED: CheckCircle2,
+  NO_SHOW: UserX,
+  PRESENT: CheckCircle2,
+  ABSENT: UserX,
+  NOT_IN_YET: Clock3,
+  ON_LEAVE: Moon,
+  NEW: Sparkles,
+  CONTACTED: PhoneCall,
+  CONVERTED: Handshake,
+  LOST: CircleSlash,
+};
+
+const TONE_SYMBOLS: Record<SymbolTone, LucideIcon | null> = {
+  success: CheckCircle2,
+  warning: AlertTriangle,
+  danger: XCircle,
+  info: Info,
+  neutral: null,
+};
+
+/** The drawing of a state, or of its tone when the state has none of its own. A plain grey label has no drawing. */
+export function statusSymbol(
+  status: string | null | undefined,
+  tone: SymbolTone = 'neutral',
+): LucideIcon | null {
+  return (status && STATUS_SYMBOLS[status.toUpperCase()]) || TONE_SYMBOLS[tone];
+}
+
+const PAYMENT_METHODS: Record<
+  string,
+  { ar: string; en: string; symbol: LucideIcon }
+> = {
+  CASH: { ar: 'نقدي', en: 'Cash', symbol: Banknote },
+  CARD: { ar: 'بطاقة', en: 'Card', symbol: CreditCard },
+  BANK_TRANSFER: { ar: 'تحويل بنكي', en: 'Bank transfer', symbol: Building2 },
+  MOBILE_WALLET: { ar: 'محفظة إلكترونية', en: 'Mobile wallet', symbol: Smartphone },
+};
+
+/** How a payment was made, in words and as a drawing. A method the app does not know keeps the word it came with. */
+export function paymentMethod(
+  method: string,
+  isArabic: boolean,
+): { name: string; symbol: LucideIcon } {
+  const known = PAYMENT_METHODS[method];
+  return known
+    ? { name: isArabic ? known.ar : known.en, symbol: known.symbol }
+    : { name: method, symbol: Wallet };
+}

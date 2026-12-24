@@ -324,6 +324,14 @@
   :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is([role="tablist"] > [role="tab"], .view-switch > button) { color: #e5e5ea; }
   :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is([role="tablist"] > [role="tab"][type="button"][aria-selected="true"], .view-switch > button[type="button"][aria-pressed="true"]) { background: #636366; color: #fff; }
 
+  /* ---------- Rings and empty lists (appleSymbols.css) ---------- */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring { --ring: #30d158; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring[data-tone="warning"] { --ring: #ff9230; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring[data-tone="danger"] { --ring: #ff4245; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring[data-tone="info"] { --ring: #0091ff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring-track { stroke: color-mix(in srgb, var(--ring) 28%, transparent); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .empty-symbol.app-icon-tile { background: #3a3a3c; box-shadow: 0 0 0 0.75rem rgb(118 118 128 / 0.18); }
+
   /* ---------- Cards of figures and the dashboard ---------- */
   :root[data-appearance="dark"] [data-accent-mode="liquid"] .kpi-stat-card { border-color: var(--ap-hairline); background: #1c1c1e; }
   :root[data-appearance="dark"] [data-accent-mode="liquid"] .kpi-stat-value { color: #f5f5f7; }

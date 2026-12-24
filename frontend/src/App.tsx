@@ -78,7 +78,7 @@ import {
   type SidebarSide,
   type SidebarTheme,
 } from './shared/sidebarPreference';
-import { useColorIcons, useSecondaryIconStyle } from './shared/iconStylePreference';
+import { useColorIcons, useSecondaryIconStyle, useStatusSymbols } from './shared/iconStylePreference';
 import { paintBrowserBar } from './shared/appearance';
 import { APP_NAME, windowTitle } from './shared/windowTitle';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
@@ -418,6 +418,7 @@ function DashboardShell() {
   // UI-ICONS-01: this person's switch for the coloured section icons of the liquid glass style.
   const colorIcons = useColorIcons(auth.user?.id);
   const secondaryIcons = useSecondaryIconStyle(auth.user?.id);
+  const statusSymbols = useStatusSymbols(auth.user?.id);
   const clubIdentity = branding.identity;
   const accentMode: AccentMode = branding.accentMode ?? personalAccentMode;
   const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? DEFAULT_ACCENT_MODE : accentMode;
@@ -940,7 +941,7 @@ function DashboardShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} data-secondary-icons={secondaryIcons} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} data-secondary-icons={secondaryIcons} data-status-symbols={statusSymbols ? 'on' : 'off'} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
       <PermissionNoticeHost isArabic={isArabic} />
       <ConfirmHost isArabic={isArabic} />
       <ToastHost isArabic={isArabic} />

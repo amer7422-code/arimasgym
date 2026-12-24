@@ -2,7 +2,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LoaderCircle, Plus } from 'lucide-react';
-import { Package, Archive, Store, ArchiveRestore, FolderTree, Eye, Pencil } from '../../shared/ui/solidGlyphs';
+import { Package, Archive, Store, ArchiveRestore, FolderTree, Eye, Pencil, Building2 } from '../../shared/ui/solidGlyphs';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { SearchField } from '../../shared/ui/SearchField';
 import { clearLoadError } from '../../shared/liveSync/loadError';
@@ -227,7 +227,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
         </div>
       </section>
 
-      {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
+      {!branchId ? <EmptyState icon={<Building2 className="h-6 w-6" />}>{t.noBranch}</EmptyState> : (
         <>
           <form
             className={`grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 ${can.stock ? 'md:grid-cols-[1fr_12rem_11rem_auto]' : 'md:grid-cols-[1fr_14rem_auto]'}`}
@@ -270,7 +270,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
           {error && <InlineAlert message={error} />}
 
           {loading ? <LoadingState label={t.loading} /> : items.length === 0 ? (
-            <EmptyState action={appliedSearch || categoryId || stockFilter
+            <EmptyState icon={<Package className="h-6 w-6" />} action={appliedSearch || categoryId || stockFilter
               ? <button className="secondary-button" onClick={() => { setSearch(''); setAppliedSearch(''); setCategoryId(''); setStockFilter(''); }} type="button">{isArabic ? 'عرض كل المنتجات' : 'Show all products'}</button>
               : status === 'ACTIVE' && can.create && <button className="primary-button" onClick={() => setEditing({ product: null })} type="button">{isArabic ? 'أضف أول منتج' : 'Create the first product'}</button>}
             >{appliedSearch || categoryId || stockFilter ? t.emptySearch : t.empty}</EmptyState>

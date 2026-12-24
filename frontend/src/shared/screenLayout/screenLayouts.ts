@@ -133,6 +133,7 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       revenueGlance: { ar: 'بطاقة لمحة الإيرادات', en: 'Revenue card' },
       cardNumbers: { ar: 'الأرقام على البطاقات، وبطاقتا الاشتراكات المنتهية والمجمّدة', en: 'Numbers on the cards, and the ended and frozen subscription cards' },
       alertsPanel: { ar: 'لوحة الإشعارات والتنبيهات', en: 'Notifications and alerts panel' },
+      brightColours: { ar: 'الألوان الزاهية (مع نمط الزجاج السائل)', en: 'Bright colours (with the liquid glass style)' },
     },
   },
 };

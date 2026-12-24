@@ -140,6 +140,8 @@ export const SCREENS = {
       revenueGlance: { default: 'SHOWN' },
       cardNumbers: { default: 'SHOWN' },
       alertsPanel: { default: 'SHOWN' },
+      // DASH-LOOK-02: white glass and vivid colours on the dashboard, in the liquid glass colour style.
+      brightColours: { default: 'SHOWN' },
     },
   },
 } as const satisfies Record<string, ScreenSpec>;

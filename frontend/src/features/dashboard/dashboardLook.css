@@ -208,3 +208,7 @@
 @media (max-width: 639px) {
   .dash-overdue-button { width: 100%; justify-content: center; }
 }
+
+/* appIcon.css colours a loose drawing by its job; on these coloured surfaces it takes the surface's own ink instead. */
+[data-accent-mode][data-color-icons] .dash-look :is(.dash-overdue, .dash-report-link) svg.lucide:not([class*="text-"]) { color: inherit; }
+[data-accent-mode][data-color-icons] .dash-look .dash-shortcut > svg.lucide:not([class*="text-"]) { color: var(--shortcut); }

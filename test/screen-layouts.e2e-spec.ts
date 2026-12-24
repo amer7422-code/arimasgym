@@ -63,7 +63,7 @@ describe('screen layouts (e2e)', () => {
       screen: 'dashboard',
       fields: {},
       buttons: { addMember: 'SHOWN', newSubscription: 'SHOWN', checkIn: 'SHOWN', payment: 'SHOWN' },
-      columns: { revenueGlance: 'SHOWN', cardNumbers: 'SHOWN', alertsPanel: 'SHOWN' },
+      columns: { revenueGlance: 'SHOWN', cardNumbers: 'SHOWN', alertsPanel: 'SHOWN', brightColours: 'SHOWN' },
       canManage: true,
     });
     const asReception = (await as(tok.receptionist).get('/screen-layouts').expect(200)).body;

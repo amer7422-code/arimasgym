@@ -179,6 +179,7 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   const revenue = page.getByRole('region', { name: 'لمحة الإيرادات' });
   await expect(revenue.getByText('37,790,700.00').first()).toBeVisible();
   await expect(revenue.locator('.dash-bar')).toHaveCount(2);
+  await expect(page.locator('.dash-look')).toHaveAttribute('data-bright', '');
   const main = page.getByRole('main');
   await expect(main.locator('button[data-section="members"]')).toContainText('165');
   await expect(main.locator('button[data-section="endedSubscriptions"]')).toContainText('437');

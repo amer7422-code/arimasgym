@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,6 +27,7 @@ import DashboardAlertsPanel, {
   branchAlerts,
   inAlertsTab,
 } from './DashboardAlertsPanel';
+import { contrastRatio } from '../../shared/clubIdentity';
 import DashboardShortcuts from './DashboardShortcuts';
 import InstalmentsOverdueBanner from './InstalmentsOverdueBanner';
 import RevenueGlanceCard, { type RevenueGlance } from './RevenueGlanceCard';
@@ -389,5 +392,35 @@ describe('coloured buttons and alerts panel', () => {
       ),
     );
     expect(view.textContent).toContain('لا توجد تنبيهات هنا');
+  });
+});
+
+describe('bright dashboard colours', () => {
+  const cssPath = ['src/features/dashboard/dashboardBright.css', 'frontend/src/features/dashboard/dashboardBright.css']
+    .map((relative) => resolve(process.cwd(), relative))
+    .find((path) => existsSync(path));
+  const css = cssPath ? readFileSync(cssPath, 'utf8') : '';
+  const white = (hex: string) => contrastRatio(hex, '#ffffff');
+  const rule = (needle: string) => css.split('\n').find((line) => line.includes(needle)) ?? '';
+  const hexes = (text: string) => text.match(/#[0-9a-f]{6}\b/g) ?? [];
+
+  it('keeps white drawings and large button words readable on every section and button colour', () => {
+    const colours = [...css.matchAll(/--(?:acc-\w+|item-accent|shortcut(?:-deep)?): (#[0-9a-f]{6});/g)].map((match) => match[1] ?? '');
+    expect(colours.length).toBeGreaterThan(20);
+    for (const colour of colours) expect(white(colour), colour).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps small white words readable on the welcome card, the overdue bar and the panel head', () => {
+    const surfaces = [rule('background: linear-gradient(115deg'), rule('.dash-overdue { background'), rule('.dash-alerts-head { background')];
+    for (const surface of surfaces) {
+      expect(hexes(surface).length).toBeGreaterThanOrEqual(3);
+      for (const colour of hexes(surface)) expect(white(colour), colour).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('changes nothing outside the liquid glass style or while the club turns bright colours off', () => {
+    const selectors = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/^[^{}\n]*\.dash-look[^{]*(?=\{)/gm) ?? [];
+    expect(selectors.length).toBeGreaterThan(20);
+    for (const selector of selectors) expect(selector).toMatch(/\[data-accent-mode="liquid"\].*\.dash-look\[data-bright\]/);
   });
 });

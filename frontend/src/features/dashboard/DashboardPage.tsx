@@ -34,6 +34,7 @@ import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayout
 import { useNotificationSnapshot } from '../../shared/notificationStore';
 import { readBrandingCache } from '../../shared/clubBranding';
 import './dashboardLook.css';
+import './dashboardBright.css';
 
 type SummaryBranch = {
   branch: { id: string; code: string; name: string; currency: string };
@@ -299,7 +300,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const hasMetrics = Boolean(totals || branchRows.length);
 
   return (
-    <div className="dash-look">
+    <div className="dash-look" data-bright={isShown(layout, 'columns', 'brightColours') ? '' : undefined}>
       <WelcomeHero
         branchLabel={activeBranch ? `${t.branch}: ${activeBranch.name}` : t.noBranch}
         customize={customizeAllowed ? { label: t.customize, expanded: customizeOpen, onToggle: () => setCustomizeOpen((open) => !open) } : undefined}

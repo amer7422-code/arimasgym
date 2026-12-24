@@ -1,7 +1,8 @@
 import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
 import { PanelsTopLeft, RotateCcw } from 'lucide-react';
-import { ImagePlus, Lock, Sparkles, Palette, Type, Wand2 } from '../../shared/ui/solidGlyphs';
+import { ImagePlus, Lock, Moon, Sparkles, Palette, Type, Wand2 } from '../../shared/ui/solidGlyphs';
 import AccentModeSelector from '../../shared/AccentModeSelector';
+import AppearanceSelector from '../../shared/AppearanceSelector';
 import SidebarAppearanceSelector from '../../shared/SidebarAppearanceSelector';
 import VisualEffectsSettings from '../../shared/VisualEffectsSettings';
 import ColorIconsSetting from '../../shared/ColorIconsSetting';
@@ -286,6 +287,11 @@ export default function BrandIdentityPanel(props: Props) {
 
       <Card icon={<Palette className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'} hint={canEditIdentity ? (isArabic ? 'يسري اختيارك على كل الموظفين في كل الأجهزة.' : 'Your choice applies to all staff on every device.') : (isArabic ? 'يختار نمط الألوان من يملك صلاحية العلامة التجارية والهوية، ويسري على الجميع.' : 'Whoever holds the brand and identity permission chooses the colour style for everyone.')}>
         <AccentModeSelector clubAvailable={Boolean(clubIdentity)} isArabic={isArabic} readOnly={!canEditIdentity || saving || !ready} mode={props.accentMode} onChange={chooseStyle} />
+      </Card>
+
+      {/* APPLE-03: light or dark, for this device. */}
+      <Card icon={<Moon className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'المظهر' : 'Appearance'} hint={isArabic ? '«تلقائي» يتبع إعداد جهازك. الاختيار يخص هذا الجهاز وحده.' : 'Automatic follows your device. The choice is for this device only.'}>
+        <AppearanceSelector isArabic={isArabic} liquidActive={props.accentMode === 'liquid'} />
       </Card>
 
       {/* UI-ICONS-01: the coloured section icons of the liquid glass style, for this person on this device. */}

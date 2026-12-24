@@ -1,6 +1,7 @@
 import { useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useDialogFocus } from './dialogFocus';
+import { isArabicLabel, useUnsavedGuard } from './unsavedGuard';
 
 export type DrawerProps = {
   title: string;
@@ -11,20 +12,23 @@ export type DrawerProps = {
   footer?: ReactNode;
   description?: string;
   size?: 'md' | 'lg';
+  /** Asks before closing takes what the person typed with it. */
+  asksBeforeLosing?: boolean;
 };
 
 // Side panel for details and edit forms that keep the screen behind them in view. It opens at the
 // reading-end side (left in Arabic, right in English) and takes the full width on phones. Same focus,
 // Escape and focus-return rules as Modal.
-export default function Drawer({ title, closeLabel, onClose, children, footer, description, size = 'md' }: DrawerProps) {
+export default function Drawer({ title, closeLabel, onClose, children, footer, description, size = 'md', asksBeforeLosing = true }: DrawerProps) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
-  useDialogFocus(panel, onClose);
+  const close = useUnsavedGuard(panel, onClose, isArabicLabel(closeLabel), asksBeforeLosing);
+  useDialogFocus(panel, close);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40" data-kit-drawer="">
-      <button aria-hidden="true" className="absolute inset-0 cursor-default" onClick={onClose} tabIndex={-1} type="button" />
+      <button aria-hidden="true" className="absolute inset-0 cursor-default" onClick={close} tabIndex={-1} type="button" />
       <div
         aria-describedby={description ? descriptionId : undefined}
         aria-labelledby={titleId}
@@ -39,7 +43,7 @@ export default function Drawer({ title, closeLabel, onClose, children, footer, d
             <h2 className="truncate text-lg font-extrabold text-slate-950" id={titleId}>{title}</h2>
             {description && <p className="mt-1 text-sm text-slate-500" id={descriptionId}>{description}</p>}
           </div>
-          <button aria-label={closeLabel} className="icon-button" onClick={onClose} type="button"><X aria-hidden="true" className="h-5 w-5" /></button>
+          <button aria-label={closeLabel} className="icon-button" onClick={close} type="button"><X aria-hidden="true" className="h-5 w-5" /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-3">{footer}</div>}

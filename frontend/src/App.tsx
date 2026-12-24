@@ -79,6 +79,8 @@ import {
   type SidebarTheme,
 } from './shared/sidebarPreference';
 import { useColorIcons, useSecondaryIconStyle } from './shared/iconStylePreference';
+import { paintBrowserBar } from './shared/appearance';
+import { APP_NAME, windowTitle } from './shared/windowTitle';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
 type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
@@ -219,7 +221,7 @@ function Application() {
 
 function FullPageStatus({ label }: { label: string }) {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-50 px-4" dir="rtl">
+    <main className="grid min-h-screen place-items-center bg-slate-50 px-4" data-accent-mode={DEFAULT_ACCENT_MODE} dir="rtl">
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 text-slate-700 shadow-sm">
         <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
         <span>{label}</span>
@@ -675,6 +677,19 @@ function DashboardShell() {
     .map((group) => ({ ...group, items: group.items.filter((item) => item.allowed) }))
     .filter((group) => group.items.length > 0);
 
+  // APPLE-03: the window's title says which page is open, then whose app it is, so two open tabs can be told apart.
+  const openPageLabel = navigationGroups.flatMap((group) => group.items).find((item) => item.id === activeSection)?.label;
+  const clubName = clubIdentity?.name;
+  useEffect(() => {
+    document.title = windowTitle(activeSection, openPageLabel, clubName, isArabic);
+    return () => { document.title = APP_NAME; };
+  }, [activeSection, openPageLabel, clubName, isArabic]);
+
+  // The browser's own bar follows the dark look, which exists in the liquid glass style only.
+  useEffect(() => {
+    paintBrowserBar(effectiveAccentMode === 'liquid');
+    return () => paintBrowserBar();
+  }, [effectiveAccentMode]);
 
   // With no close button in the drawer, the phone menu closes by tapping outside it,
   // by choosing a page, or with the Escape key.
@@ -826,7 +841,6 @@ function DashboardShell() {
     if (hash && hash !== DASHBOARD_SECTION_HASHES.home) return;
     window.location.hash = DASHBOARD_SECTION_HASHES[section];
   }, [auth.user, canOpenReception, canOpenMembers, canOpenMemberCreate, canOpenSubscriptions, canOpenFollowUps, canOpenExpiring, canOpenLeads, canOpenCash, canOpenInvoices, canOpenPos, canOpenReports, canOpenUsers]);
-
 
   function toggleSidebarPin() {
     const next = !sidebarPinned;
@@ -1031,7 +1045,7 @@ function DashboardShell() {
       <div className={`min-h-screen ${sidebarSide === 'end' ? (sidebarPinned ? 'lg:pe-72' : 'lg:pe-20') : (sidebarPinned ? 'lg:ps-72' : 'lg:ps-20')}`}>
         <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:gap-3 sm:px-6">
           <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button phone-only" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" aria-hidden="true" /></button>
-          {auth.user && <StaffMenu branchName={activeBranch?.name} isArabic={isArabic} onLogout={() => void auth.logout()} onSwitchAccount={() => void auth.logout()} user={auth.user} />}
+          {auth.user && <StaffMenu branchName={activeBranch?.name} isArabic={isArabic} liquidActive={effectiveAccentMode === 'liquid'} onLogout={() => void auth.logout()} onSwitchAccount={() => void auth.logout()} user={auth.user} />}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {auth.isOwner && (
               <label className="flex items-center gap-1 text-xs text-slate-500">

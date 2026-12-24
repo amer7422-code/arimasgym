@@ -26,7 +26,7 @@ function SidebarSwatch({ theme }: { theme: SidebarTheme }) {
   const line = darkInk ? 'bg-white/35' : 'bg-slate-300';
   const active = darkInk ? 'bg-white' : 'bg-slate-900';
   return (
-    <span aria-hidden="true" className="flex h-12 w-9 flex-col gap-1 rounded-lg p-1.5 ring-1 ring-slate-300" style={{ background: THEME_SWATCHES[theme] }}>
+    <span aria-hidden="true" className="flex h-12 w-9 flex-col gap-1 rounded-lg p-1.5 ring-1 ring-slate-300" data-keep-light="" style={{ background: THEME_SWATCHES[theme] }}>
       <span className={`h-1 w-4 rounded-full ${line}`} />
       <span className={`h-1.5 w-full rounded ${active}`} />
       <span className={`h-1 w-5 rounded-full ${line}`} />

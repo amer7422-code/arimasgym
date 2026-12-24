@@ -7,6 +7,8 @@ import './shared/ui/appIcon.css';
 import './shared/ui/uiKit.css';
 import './shared/ui/appleDesign.css';
 import './shared/ui/appleDetails.css';
+import './shared/ui/appleDark.css';
+import { startAppearance } from './shared/appearance';
 import { startDeviceDetails } from './shared/ui/deviceDetails';
 
 const rootElement = document.getElementById('root');
@@ -15,6 +17,7 @@ if (!rootElement) {
   throw new Error('React root element #root was not found.');
 }
 
+startAppearance();
 startDeviceDetails();
 
 createRoot(rootElement).render(

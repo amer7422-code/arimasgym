@@ -38,7 +38,7 @@ buttons, the empty lists and the text size work in every style, because they are
 
 ## Not done
 
-Dark mode, which Apple's guidance also asks for, changes every screen and is the owner's decision.
+Dark mode came later, in [APPLE-03](APPLE-03-dark-mode-and-remaining-guidance.md).
 
 ## Tests
 

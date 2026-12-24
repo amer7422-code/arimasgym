@@ -310,7 +310,7 @@ export default function ProductEditor({ isArabic, branchId, currency, units, cat
             )}
           </section>
 
-          <section className={SECTION} aria-label={t.barcodes}>
+          <section className={SECTION} aria-label={t.barcodes} data-unsaved="ignore">
             <div>
               <h3 className="text-sm font-extrabold text-slate-900">{t.barcodes}</h3>
               <p className="mt-1 text-xs text-slate-500">{t.barcodesHelp}</p>

@@ -339,7 +339,7 @@ export default function WhatsappTemplatesPage({ isArabic }: Props) {
             </div>
           </div>
 
-          <aside aria-label={t.preview} className="rounded-2xl bg-[#e5ddd5] p-4">
+          <aside aria-label={t.preview} className="rounded-2xl bg-[#e5ddd5] p-4" data-keep-light="">
             <p className="mb-3 text-xs font-bold text-slate-600">{t.preview}</p>
             <div className="ms-auto max-w-[85%] rounded-2xl rounded-se-sm bg-[#d9fdd3] p-3 text-sm text-slate-900 shadow-sm">
               <p className="whitespace-pre-wrap break-words" data-testid="whatsapp-preview">{previewText || <span className="text-slate-500">{t.previewEmpty}</span>}</p>

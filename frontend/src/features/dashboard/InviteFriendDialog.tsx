@@ -1,7 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
 import { CheckCircle2, Download, MessageCircle, Search } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
+import { useDialogFocus } from '../../shared/ui/dialogFocus';
+import { useUnsavedGuard } from '../../shared/ui/unsavedGuard';
 import { INVITE_SOURCE, inviteBlocker, inviteMessage, passLastDay, whatsappLink, type InviteAllowance } from './inviteFriend';
 
 // REF-001: invite a friend from the dashboard "+" menu. The member's current subscription grants the invitations;
@@ -23,6 +25,9 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const close = useUnsavedGuard(panel, onClose, isArabic, saved === null);
+  useDialogFocus(panel, close);
 
   useEffect(() => {
     if (inviter || query.trim().length < 2) { setHits([]); return; }
@@ -82,11 +87,11 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
   }
 
   return (
-    <div aria-labelledby="invite-title" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4" role="dialog">
+    <div aria-labelledby="invite-title" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4 outline-none" ref={panel} role="dialog" tabIndex={-1}>
       <div className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-auto rounded-3xl bg-white p-5 shadow-xl" dir={isArabic ? 'rtl' : 'ltr'}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-black" id="invite-title">{t.title}</h2>
-          <button aria-label={t.close} className="icon-button" onClick={onClose} type="button"><X className="h-4 w-4" /></button>
+          <button aria-label={t.close} className="icon-button" onClick={close} type="button"><X className="h-4 w-4" /></button>
         </div>
 
         {saved ? (
@@ -119,7 +124,7 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
               ) : (
                 <span className="relative block">
                   <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-slate-400" />
-                  <input autoComplete="off" className="form-control ps-9! pe-10!" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} placeholder={t.searchHint} value={query} />
+                  <input autoComplete="off" className="form-control ps-9! pe-10!" data-unsaved="ignore" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} placeholder={t.searchHint} value={query} />
                 </span>
               )}
             </label>

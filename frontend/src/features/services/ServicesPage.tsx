@@ -257,7 +257,7 @@ function BranchPricesModal({ isArabic, service, onClose }: { isArabic: boolean; 
   }
 
   return (
-    <Modal closeLabel={pick('إغلاق', 'Close')} onClose={onClose} title={pick(`أسعار ${service.name} في الفروع`, `${service.name} prices by branch`)}>
+    <Modal asksBeforeLosing={false} closeLabel={pick('إغلاق', 'Close')} onClose={onClose} title={pick(`أسعار ${service.name} في الفروع`, `${service.name} prices by branch`)}>
       <p className="mb-3 text-sm text-slate-600">{pick(`السعر العام ${service.price} ${service.currency}. اترك الخانة فارغة ليعود الفرع للسعر العام.`, `The standard price is ${service.price} ${service.currency}. Leave a box empty to use it.`)}</p>
       {error && <p className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
       <ul className="grid gap-2">

@@ -13,7 +13,7 @@ vi.mock('../../api/client', () => ({
 }));
 vi.mock('../../shared/ui/ConfirmDialog', () => ({ askConfirm: mocks.askConfirm }));
 
-import { entryLabel, MemberPointsPanel, pointsWorth, type MemberPoints, type PointEntry } from './MemberPointsPanel';
+import { asMemberPoints, entryLabel, MemberPointsPanel, pointsWorth, type MemberPoints, type PointEntry } from './MemberPointsPanel';
 
 const entry = (over: Partial<PointEntry>): PointEntry => ({
   id: 'e1', kind: 'SALE', points: 250, earnedOn: '2026-12-24', expiresOn: '2027-12-24', reason: null, subscriptionId: 's1', createdAt: '2026-12-24T10:00:00.000Z', ...over,
@@ -103,6 +103,14 @@ describe('the member file → reward points (SUB-POINTS-01)', () => {
     expect(entryLabel(entry({ kind: 'REVERSE', points: -50 }), true)).toBe('سحب عند إلغاء الاشتراك');
     expect(entryLabel(entry({ kind: 'DISCOUNT', points: -3, reason: '300.00 SDG' }), true)).toBe('خصم من سعر اشتراك: 300.00 SDG');
     expect(entryLabel(entry({ kind: 'INVITE', points: 100 }), false)).toBe('Invited a friend');
+  });
+
+  it('keeps the member file standing when the points answer is not a points answer', async () => {
+    mocks.apiRequest.mockResolvedValue({ id: 'm1', fullName: 'أحمد علي', subscriptions: [] });
+    const view = await render();
+    expect(view.querySelector('[data-member-points]')).toBeNull();
+    expect(asMemberPoints(null)).toMatchObject({ enabled: false, balance: 0, entries: [], discountRates: [] });
+    expect(asMemberPoints({ ...points(), discountRates: undefined }).discountRates).toEqual([]);
   });
 
   it('counts what points are worth in whole cents, rounded down as the server does', () => {

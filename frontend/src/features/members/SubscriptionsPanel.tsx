@@ -16,7 +16,7 @@ import ChangePackageForm, { type ChangeRules } from './ChangePackageForm';
 import CancelSubscriptionForm from './CancelSubscriptionForm';
 import InstalmentSaleFields from './InstalmentSaleFields';
 import InstalmentSchedule from './InstalmentSchedule';
-import { pointsWorth, type MemberPoints } from './MemberPointsPanel';
+import { asMemberPoints, pointsWorth, type MemberPoints } from './MemberPointsPanel';
 import { Stepper } from '../../shared/ui/Stepper';
 import type { InstalmentOffer, InstalmentRow } from './instalmentPlan';
 
@@ -318,8 +318,8 @@ export default function SubscriptionsPanel(props: Props) {
   useEffect(() => {
     if (!canSell) return undefined;
     let active = true;
-    apiRequest<MemberPoints>(`/members/${encodeURIComponent(memberId)}/points`)
-      .then((loaded) => { if (active) setMemberPoints(loaded); })
+    apiRequest<unknown>(`/members/${encodeURIComponent(memberId)}/points`)
+      .then((loaded) => { if (active) setMemberPoints(asMemberPoints(loaded)); })
       .catch(() => { if (active) setMemberPoints(null); });
     return () => { active = false; };
   }, [canSell, memberId, saleRound]);

@@ -36,6 +36,18 @@ export type MemberPoints = {
   entries: PointEntry[];
 };
 
+const EMPTY: MemberPoints = {
+  enabled: false, balance: 0, pointsPerFreeDay: 100, expiryDays: 365, freeDaysAvailable: 0, nextExpiry: null,
+  canRedeem: false, canAdjust: false, discountRates: [], entries: [],
+};
+
+/** Reads the points answer; anything without a balance and a list of changes counts as no points, so the file still shows. */
+export function asMemberPoints(value: unknown): MemberPoints {
+  const v = value as Partial<MemberPoints> | null;
+  if (!v || typeof v.balance !== 'number' || !Array.isArray(v.entries)) return EMPTY;
+  return { ...EMPTY, ...v, discountRates: Array.isArray(v.discountRates) ? v.discountRates : [] } as MemberPoints;
+}
+
 /** What points are worth at a rate, rounded down to the cent, as the server counts it. */
 export function pointsWorth(points: number, rate: { amount: string; points: number }): string {
   const cents = Math.round(Number(rate.amount) * 100);
@@ -69,7 +81,7 @@ export function MemberPointsPanel({ memberId, isArabic, onChanged }: { memberId:
 
   const load = useCallback(async () => {
     try {
-      setData(await apiRequest<MemberPoints>(base));
+      setData(asMemberPoints(await apiRequest<unknown>(base)));
       setError(null);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : t.failed);
@@ -90,7 +102,7 @@ export function MemberPointsPanel({ memberId, isArabic, onChanged }: { memberId:
     setBusy(true);
     setDone(null);
     try {
-      setData(await apiRequest<MemberPoints>(`${base}/redeem`, { method: 'POST', body: { days: count } }));
+      setData(asMemberPoints(await apiRequest<unknown>(`${base}/redeem`, { method: 'POST', body: { days: count } })));
       setMode('none');
       setDone(t.redeemed(count));
       onChanged?.();
@@ -111,7 +123,7 @@ export function MemberPointsPanel({ memberId, isArabic, onChanged }: { memberId:
     setBusy(true);
     setDone(null);
     try {
-      setData(await apiRequest<MemberPoints>(`${base}/adjust`, { method: 'POST', body: { points: change, reason: reason.trim() } }));
+      setData(asMemberPoints(await apiRequest<unknown>(`${base}/adjust`, { method: 'POST', body: { points: change, reason: reason.trim() } })));
       setMode('none');
       setPoints('0');
       setReason('');

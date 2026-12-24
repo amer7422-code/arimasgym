@@ -117,10 +117,13 @@ export class ApprovalsService {
   };
 
   // Approvers see every request of their branches; staff who send requests see their own.
-  private twoStepScope(staff: StaffContext, approvers: Permission[]): { OR: Record<string, unknown>[] } {
-    const approve = inBranches(branchesWith(staff, approvers));
+  // An approver in every branch needs no filter: an empty object inside OR does not match every row in Prisma.
+  private twoStepScope(staff: StaffContext, approvers: Permission[]): Record<string, unknown> {
+    const scope = branchesWith(staff, approvers);
+    if (scope === 'all') return {};
     const own = staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } };
-    return { OR: [...(approve ? [approve] : []), { requestedById: staff.userId, ...own }] };
+    const mine = { requestedById: staff.userId, ...own };
+    return scope.length > 0 ? { OR: [{ branchId: { in: scope } }, mine] } : mine;
   }
 
   private async transfers(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {

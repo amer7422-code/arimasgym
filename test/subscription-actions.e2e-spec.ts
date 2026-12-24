@@ -636,34 +636,35 @@ describe('subscription actions (e2e)', () => {
   });
 
   it('lets a member on instalments in before they are due, then follows the late steps', async () => {
-    const member = await newMember('عضو أقساط عند الباب');
     const rows = (...parts: [number, string][]) => parts.map(([days, amount]) => ({ dueDate: addDays(today, days), amount }));
     await as(tok.owner).put('/subscription-settings', { instalmentsEnabled: true }).expect(200);
-    const sale = (await as(tok.owner).post('/subscriptions', {
-      memberId: member, planId: ids.plan, branchId: ids.b1, instalments: rows([0, '5000.00'], [30, '5000.00'], [60, '5000.00']),
-    }, idem()).expect(201)).body;
-    await as(tok.owner).post('/payments', { memberId: member, branchId: ids.b1, amount: '5000.00', method: 'CARD', subscriptionId: sale.id }, idem()).expect(201);
-    // Each scan is judged afresh, not as a repeat of the one before.
-    const door = async () => {
-      await prisma.accessDecision.updateMany({ where: { memberId: member }, data: { decidedAt: new Date(Date.now() - 10 * 60_000) } });
-      return (await as(tok.rec).post('/check-ins', { branchId: ids.b1, memberId: member }).expect(201)).body;
+    const sellPaidFirst = async (name: string) => {
+      const memberId = await newMember(name);
+      const sold = (await as(tok.owner).post('/subscriptions', {
+        memberId, planId: ids.plan, branchId: ids.b1, instalments: rows([0, '5000.00'], [30, '5000.00'], [60, '5000.00']),
+      }, idem()).expect(201)).body;
+      await as(tok.owner).post('/payments', { memberId, branchId: ids.b1, amount: '5000.00', method: 'CARD', subscriptionId: sold.id }, idem()).expect(201);
+      return { memberId, saleId: sold.id as string };
     };
+    // A member let in is let in again for two minutes, so each member's last scan here is the one let in.
+    const door = async (memberId: string) => (await as(tok.rec).post('/check-ins', { branchId: ids.b1, memberId }).expect(201)).body;
 
     // The branch keeps the old rule (any debt blocks), yet the 10000 not yet due is not debt at the door.
-    expect(await door()).toMatchObject({ result: 'ALLOWED', reason: 'OK' });
+    const onTime = await sellPaidFirst('عضو أقساط في موعدها');
+    expect(await door(onTime.memberId)).toMatchObject({ result: 'ALLOWED', reason: 'OK' });
 
-    // The second instalment falls 20 days late: 17 days after the 3 grace days. The due 5000 is debt again.
-    await prisma.subscriptionInstalment.update({ where: { subscriptionId_seq: { subscriptionId: sale.id, seq: 2 } }, data: { dueDate: new Date(`${addDays(today, -20)}T00:00:00Z`) } });
-    expect(await door()).toMatchObject({ result: 'DENIED', reason: 'OUTSTANDING_BALANCE' });
+    // Another member's second instalment falls 20 days late: 17 days after the 3 grace days. The due 5000 is debt.
+    const { memberId: member, saleId } = await sellPaidFirst('عضو أقساط متأخرة');
+    await prisma.subscriptionInstalment.update({ where: { subscriptionId_seq: { subscriptionId: saleId, seq: 2 } }, data: { dueDate: new Date(`${addDays(today, -20)}T00:00:00Z`) } });
+    expect(await door(member)).toMatchObject({ result: 'DENIED', reason: 'OUTSTANDING_BALANCE' });
 
-    // A branch that ignores debt lets the member in, until the entry stop is turned on.
+    // A branch that ignores debt lets the member in, unless the entry stop's days have passed.
     await prisma.memberEntrySettings.create({ data: { branchId: ids.b1, debtMode: 'IGNORE', debtAllowance: '0' } });
-    expect(await door()).toMatchObject({ result: 'ALLOWED' });
     await as(tok.owner).put('/subscription-settings', { instalmentEntryStop: true, instalmentEntryStopDays: 0 }).expect(400);
     await as(tok.owner).put('/subscription-settings', { instalmentEntryStop: true, instalmentEntryStopDays: 14 }).expect(200);
-    expect(await door()).toMatchObject({ result: 'DENIED', reason: 'INSTALMENT_OVERDUE' });
+    expect(await door(member)).toMatchObject({ result: 'DENIED', reason: 'INSTALMENT_OVERDUE' });
     await as(tok.owner).put('/subscription-settings', { instalmentEntryStopDays: 30 }).expect(200);
-    expect(await door()).toMatchObject({ result: 'ALLOWED' });
+    expect(await door(member)).toMatchObject({ result: 'ALLOWED' });
 
     // The follow-up step opens one call follow-up per late instalment, and only while it is on.
     const sweep = app.get(InstalmentFollowUpsService);

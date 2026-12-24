@@ -84,9 +84,10 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
     edit: isArabic ? 'تعديل' : 'Edit',
     remove: isArabic ? 'حذف' : 'Delete',
     restore: isArabic ? 'استعادة' : 'Restore',
-    removeConfirm: (name: string) => (isArabic
-      ? `حذف «${name}»؟ سيختفي من القوائم ونقطة البيع والتطبيق، ويبقى سجله محفوظاً ويمكن استعادته.`
-      : `Delete “${name}”? It leaves lists, POS and the app; its history is kept and it can be restored.`),
+    removeConfirm: (name: string) => (isArabic ? `حذف «${name}»؟` : `Delete “${name}”?`),
+    removeConfirmText: isArabic
+      ? 'سيختفي من القوائم ونقطة البيع والتطبيق، ويبقى سجله محفوظاً ويمكن استعادته.'
+      : 'It leaves lists, POS and the app; its history is kept and it can be restored.',
     close: isArabic ? 'إغلاق' : 'Close',
     newProduct: isArabic ? 'منتج جديد' : 'New product',
     editProduct: isArabic ? 'تعديل المنتج' : 'Edit product',
@@ -269,7 +270,10 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
           {error && <InlineAlert message={error} />}
 
           {loading ? <LoadingState label={t.loading} /> : items.length === 0 ? (
-            <EmptyState>{appliedSearch || categoryId || stockFilter ? t.emptySearch : t.empty}</EmptyState>
+            <EmptyState action={appliedSearch || categoryId || stockFilter
+              ? <button className="secondary-button" onClick={() => { setSearch(''); setAppliedSearch(''); setCategoryId(''); setStockFilter(''); }} type="button">{isArabic ? 'عرض كل المنتجات' : 'Show all products'}</button>
+              : status === 'ACTIVE' && can.create && <button className="primary-button" onClick={() => setEditing({ product: null })} type="button">{isArabic ? 'أضف أول منتج' : 'Create the first product'}</button>}
+            >{appliedSearch || categoryId || stockFilter ? t.emptySearch : t.empty}</EmptyState>
           ) : (
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label={t.title}>
               <div className="hidden grid-cols-[minmax(0,2.2fr)_1fr_1fr_1.2fr_1fr_auto] gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-extrabold text-slate-500 lg:grid">
@@ -301,7 +305,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
                         <button aria-label={`${t.edit}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => void open(item.id, 'edit')} title={t.edit} type="button"><Pencil aria-hidden="true" className="h-5 w-5" /></button>
                       )}
                       {status === 'ACTIVE' && can.remove && (
-                        <button aria-label={`${t.remove}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => { void askConfirm(t.removeConfirm(item.name), 'danger').then((ok) => { if (ok) void moveOut(item, () => catalogApi.archiveProduct(item.id)); }); }} title={t.remove} type="button"><Archive aria-hidden="true" className="h-5 w-5" /></button>
+                        <button aria-label={`${t.remove}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => { void askConfirm({ title: t.removeConfirm(item.name), message: t.removeConfirmText, tone: 'danger', confirmLabel: t.remove }).then((ok) => { if (ok) void moveOut(item, () => catalogApi.archiveProduct(item.id)); }); }} title={t.remove} type="button"><Archive aria-hidden="true" className="h-5 w-5" /></button>
                       )}
                       {status === 'ARCHIVED' && can.remove && (
                         <button aria-label={`${t.restore}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => void moveOut(item, () => catalogApi.restoreProduct(item.id))} title={t.restore} type="button"><ArchiveRestore aria-hidden="true" className="h-5 w-5" /></button>

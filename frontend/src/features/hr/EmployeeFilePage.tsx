@@ -217,7 +217,7 @@ function EmploymentTab({ periods, canManage, employeeId, primaryBranchId, branch
   async function endEmployment(event: FormEvent) {
     event.preventDefault();
     if (!openPeriod) return;
-    if (!(await askConfirm(pick('إنهاء التوظيف لا يحذف الحساب ولا السجل. متابعة؟', 'Ending employment keeps the account and the history. Continue?'), 'danger'))) return;
+    if (!(await askConfirm({ title: pick('إنهاء التوظيف؟', 'End employment?'), message: pick('يبقى الحساب والسجل كما هما.', 'The account and the history are kept.'), tone: 'danger', confirmLabel: pick('إنهاء التوظيف', 'End employment') }))) return;
     void onAct(
       () => apiRequest(`/hr/employment-periods/${openPeriod.id}/close`, { method: 'PATCH', body: { endsOn } }),
       pick('انتهى التوظيف في هذا التاريخ.', 'Employment ends on that date.'),

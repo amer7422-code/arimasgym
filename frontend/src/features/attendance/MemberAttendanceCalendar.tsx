@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { AlertCircle, CalendarDays } from '../../shared/ui/solidGlyphs';
+import { BackChevron, ForwardChevron } from '../../shared/ui/DirectionIcons';
 import { ApiError, apiRequest } from '../../api/client';
 
 type CalendarDay = {
@@ -105,12 +106,12 @@ export default function MemberAttendanceCalendar({ memberId, branchId, branchTim
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-slate-500" /><h3 className="font-semibold text-slate-900">{labels.title}</h3></div>
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl border border-slate-200 p-1">
-            <button type="button" onClick={() => setView('MONTH')} className={`rounded-lg px-3 py-1.5 text-sm ${view === 'MONTH' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{labels.month}</button>
-            <button type="button" onClick={() => setView('WEEK')} className={`rounded-lg px-3 py-1.5 text-sm ${view === 'WEEK' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{labels.week}</button>
+          <div aria-label={isArabic ? 'طريقة العرض' : 'View'} className="view-switch inline-flex rounded-xl border border-slate-200 p-1" role="group">
+            <button type="button" aria-pressed={view === 'MONTH'} onClick={() => setView('MONTH')} className={`rounded-lg px-3 py-1.5 text-sm ${view === 'MONTH' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{labels.month}</button>
+            <button type="button" aria-pressed={view === 'WEEK'} onClick={() => setView('WEEK')} className={`rounded-lg px-3 py-1.5 text-sm ${view === 'WEEK' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{labels.week}</button>
           </div>
-          <button type="button" onClick={() => shiftPeriod(-1)} className="rounded-lg border border-slate-200 p-2" aria-label={labels.previous}><ChevronLeft className="h-4 w-4" /></button>
-          <button type="button" onClick={() => shiftPeriod(1)} className="rounded-lg border border-slate-200 p-2" aria-label={labels.next}><ChevronRight className="h-4 w-4" /></button>
+          <button type="button" onClick={() => shiftPeriod(-1)} className="rounded-lg border border-slate-200 p-2" aria-label={labels.previous}><BackChevron /></button>
+          <button type="button" onClick={() => shiftPeriod(1)} className="rounded-lg border border-slate-200 p-2" aria-label={labels.next}><ForwardChevron /></button>
         </div>
       </div>
       {error && <p role="alert" className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700"><AlertCircle className="h-4 w-4" />{error}</p>}

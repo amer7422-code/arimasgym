@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
-import { ArrowRight, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { BackArrow } from '../../shared/ui/DirectionIcons';
 import { AlertCircle, ShieldCheck, UserPlus, Users, Camera, IdCard, Briefcase, Wand2 } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -171,7 +172,7 @@ export default function StaffCreatePage({ isArabic }: Props) {
             <p className="mt-1 text-sm text-slate-500">{pick('معلومات الحساب · الدور والمهام · الموارد البشرية', 'Account details · Role and tasks · Human resources')}</p>
           </div>
         </div>
-        <a className="secondary-button" href={STAFF_LIST_HASH}><ArrowRight className="h-4 w-4" />{pick('العودة إلى الموظفين', 'Back to staff')}</a>
+        <a className="secondary-button" href={STAFF_LIST_HASH}><BackArrow />{pick('العودة إلى الموظفين', 'Back to staff')}</a>
       </header>
 
       {error && <p className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="alert"><AlertCircle className="me-2 inline h-4 w-4" />{error}</p>}
@@ -194,7 +195,7 @@ export default function StaffCreatePage({ isArabic }: Props) {
               </label>
               <label className="space-y-1 text-sm sm:col-span-2"><span>{pick('كلمة المرور المؤقتة', 'Temporary password')} *</span>
                 <span className="flex gap-2">
-                  <input className="form-control" dir="ltr" minLength={12} name="password" onChange={(e) => setPassword(e.target.value)} required type={showPassword ? 'text' : 'password'} value={password} />
+                  <input autoCapitalize="none" autoComplete="new-password" autoCorrect="off" className="form-control" dir="ltr" minLength={12} name="password" spellCheck={false} onChange={(e) => setPassword(e.target.value)} required type={showPassword ? 'text' : 'password'} value={password} />
                   <button className="secondary-button shrink-0" onClick={() => { setPassword(generatePassword()); setShowPassword(true); }} type="button"><Wand2 className="h-4 w-4" />{pick('إنشاء تلقائي', 'Generate')}</button>
                 </span>
               </label>

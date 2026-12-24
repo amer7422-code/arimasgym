@@ -147,7 +147,7 @@ export default function ReportsPage({ isArabic }: Props) {
           <h2 className="font-extrabold">{t.monthly}</h2>
           <div className="flex items-center gap-2">
             {data.monthly.salesViewOptions?.length === 2 && (
-              <div className="flex rounded-lg border border-slate-200 p-1" role="group" aria-label={isArabic ? 'نطاق عرض المبيعات' : 'Sales view'}>
+              <div className="view-switch flex rounded-lg border border-slate-200 p-1" role="group" aria-label={isArabic ? 'نطاق عرض المبيعات' : 'Sales view'}>
                 <button type="button" aria-pressed={salesView === 'all'} onClick={() => setSalesView('all')} className={`rounded-md px-3 py-1 text-xs font-bold ${salesView === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{t.allSales}</button>
                 <button type="button" aria-pressed={salesView === 'own'} onClick={() => setSalesView('own')} className={`rounded-md px-3 py-1 text-xs font-bold ${salesView === 'own' ? 'bg-slate-900 text-white' : 'text-slate-600'}`}>{t.ownSales}</button>
               </div>

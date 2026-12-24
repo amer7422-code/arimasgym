@@ -93,8 +93,8 @@ export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props)
     loading: isArabic ? 'جارٍ تحميل الأرقام…' : 'Loading numbers…',
     loadFailed: isArabic ? 'تعذر تحميل الأرقام.' : 'Could not load the numbers.',
     failed: isArabic ? 'تعذر تنفيذ الطلب.' : 'The request failed.',
-    confirmUnlink: isArabic ? 'فك ربط هذا الرقم؟ سيُحذف الجهاز المرتبط من الهاتف.' : 'Unlink this number? The linked device is removed from the phone.',
-    confirmArchive: isArabic ? 'أرشفة هذا الرقم وفك ربطه؟' : 'Unlink and archive this number?',
+    confirmUnlink: isArabic ? 'فك ربط هذا الرقم؟' : 'Unlink this number?', confirmUnlinkText: isArabic ? 'يُحذف الجهاز المرتبط من الهاتف.' : 'The linked device is removed from the phone.', confirmUnlinkButton: isArabic ? 'فك الربط' : 'Unlink',
+    confirmArchive: isArabic ? 'أرشفة هذا الرقم وفك ربطه؟' : 'Unlink and archive this number?', confirmArchiveButton: isArabic ? 'أرشفة' : 'Archive',
   };
 
   const load = useCallback(async () => {
@@ -178,7 +178,7 @@ export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props)
   }
 
   async function runAction(account: WhatsappAccount, action: 'unlink' | 'archive') {
-    if (!(await askConfirm(action === 'unlink' ? t.confirmUnlink : t.confirmArchive, 'danger'))) return;
+    if (!(await askConfirm(action === 'unlink' ? { title: t.confirmUnlink, message: t.confirmUnlinkText, tone: 'danger', confirmLabel: t.confirmUnlinkButton } : { title: t.confirmArchive, tone: 'danger', confirmLabel: t.confirmArchiveButton }))) return;
     setActionError(null);
     try {
       await apiRequest<WhatsappAccount>(`/whatsapp/accounts/${account.id}/${action}`, { method: 'POST' });

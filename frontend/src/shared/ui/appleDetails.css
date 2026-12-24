@@ -1,0 +1,134 @@
+/* APPLE-02 (owner, 24 Dec: "راجع مزيد من اشادات ابل و طبقها في سائر النظام لكل التفاصيل"):
+   the smaller points of Apple's guidance, on top of appleDesign.css. Loaded after it, and in the liquid glass style only.
+
+   What the guidance asks for, and where it is below:
+     - Arabic joins its letters, so nothing spaces them out ............... words
+     - A field shows what is wrong next to where it is typed .............. fields
+     - Two to five views of one thing sit in a segmented control .......... view switches
+     - Every press answers at once ........................................ presses
+     - The bar has an edge only while content passes under it ............. top bar
+     - A list that goes on sideways shows that it does .................... tables
+     - A phone's question has two buttons of equal width .................. windows and messages
+     - More contrast, forced colours and reduced motion are respected ..... end of file */
+
+/* ---------- Words ---------- */
+[data-accent-mode="liquid"][dir="rtl"] [class*="tracking-"]:not([dir="ltr"], [dir="ltr"] *) { letter-spacing: 0; }
+[data-accent-mode="liquid"] :is(h1, h2, h3) { text-wrap: balance; }
+[data-accent-mode="liquid"] main p { text-wrap: pretty; }
+/* Figures of one column stand under each other. */
+[data-accent-mode="liquid"] :is(table, [role="table"]) { font-variant-numeric: tabular-nums; }
+[data-accent-mode="liquid"] ::selection { background: rgb(30 110 244 / 0.22); }
+
+/* ---------- Fields ---------- */
+[data-accent-mode="liquid"] :is(input, textarea) { caret-color: var(--ap-accent); }
+[data-accent-mode="liquid"] :is(input, textarea)::placeholder { color: #6c6c70; opacity: 1; }
+/* Wrong only after the person has typed and left the field, never while the form is still empty. */
+[data-accent-mode="liquid"] .form-control:is([aria-invalid="true"], :user-invalid) { border-color: var(--ap-danger); }
+[data-accent-mode="liquid"] .form-control:is([aria-invalid="true"], :user-invalid):focus { box-shadow: 0 0 0 3px rgb(217 20 43 / 0.18); }
+/* A field that takes the focus is not left under the top bar. */
+[data-accent-mode="liquid"] main :is(input, select, textarea, button, a) { scroll-margin-block: 6rem; }
+/* The round button that empties a search box: a small grey disc, with a finger's target around it. */
+[data-accent-mode="liquid"] .search-clear { width: 1.375rem; height: 1.375rem; background: var(--ap-fill-press); color: #55555a; inset-inline-end: 0.75rem; }
+[data-accent-mode="liquid"] .search-clear svg { width: 0.8125rem; height: 0.8125rem; }
+[data-accent-mode="liquid"] .search-clear::after { position: absolute; inset: -0.6875rem; content: ""; }
+@media (pointer: coarse) {
+  /* Safari zooms the whole page into a field whose words are smaller than 16 points, and does not zoom back. */
+  [data-accent-mode="liquid"] :is(main, [role="dialog"], [role="alertdialog"]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) { font-size: max(1rem, 16px); }
+}
+
+/* ---------- View switches: two to five views of the same thing ---------- */
+[data-accent-mode="liquid"] :is([role="tablist"], .view-switch) {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  gap: 0.125rem;
+  overflow-x: auto;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ap-fill);
+  padding: 0.1875rem;
+  scrollbar-width: none;
+}
+[data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is([role="tablist"] > [role="tab"], .view-switch > button) {
+  min-height: 2.25rem;
+  flex-shrink: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  padding: 0.25rem 1rem;
+  color: #1c1c1e;
+  font-weight: 500;
+}
+[data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is([role="tablist"] > [role="tab"][aria-selected="true"], .view-switch > button[aria-pressed="true"]) {
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+  color: #1c1c1e;
+  font-weight: 600;
+}
+@media (pointer: coarse) {
+  [data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is([role="tablist"] > [role="tab"], .view-switch > button) { min-height: 2.75rem; }
+}
+
+/* ---------- Presses ---------- */
+[data-accent-mode="liquid"] :is(button, a, label, select, summary) { -webkit-tap-highlight-color: transparent; }
+[data-accent-mode="liquid"] :is(.primary-button, .secondary-button, .icon-button) { transition: background-color 150ms ease, color 150ms ease, transform 150ms ease; }
+[data-accent-mode="liquid"] :is(.primary-button, .secondary-button, .icon-button):active:not(:disabled) { transform: scale(0.97); }
+@media (pointer: coarse) {
+  [data-accent-mode="liquid"] [role="menu"] [role="menuitem"] { min-height: 2.75rem; }
+}
+
+/* ---------- Top bar: its edge appears once the page has moved under it ---------- */
+@keyframes ap-bar-edge { from { border-bottom-color: transparent; } }
+@supports (animation-timeline: scroll()) {
+  [data-accent-mode="liquid"] header.sticky { animation: ap-bar-edge linear both; animation-timeline: scroll(root); animation-range: 0 3rem; }
+}
+
+/* ---------- Tables wider than the screen: the side that has more fades out, until its end is reached ---------- */
+@property --ap-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes ap-more { 0%, 85% { --ap-fade: 40px; } 100% { --ap-fade: 0px; } }
+@supports (animation-timeline: scroll()) {
+  /* Without anything to scroll the timeline does not run and nothing fades. */
+  [data-accent-mode="liquid"] main .overflow-x-auto:has(> table) { animation: ap-more linear both; animation-timeline: scroll(self inline); mask-image: linear-gradient(to right, #000 calc(100% - var(--ap-fade)), transparent); }
+  [data-accent-mode="liquid"][dir="rtl"] main .overflow-x-auto:has(> table) { mask-image: linear-gradient(to left, #000 calc(100% - var(--ap-fade)), transparent); }
+}
+
+/* ---------- Windows and messages ---------- */
+/* Scrolling to the end of a window does not start to scroll the page behind it. */
+[data-accent-mode="liquid"] :is([role="dialog"], [role="menu"], .app-sidebar) .overflow-y-auto { overscroll-behavior: contain; }
+@media (max-width: 639px) {
+  [data-accent-mode="liquid"] .confirm-dialog { width: calc(100% - 1rem); margin-bottom: max(0.5rem, env(safe-area-inset-bottom)); border-radius: 1.75rem; }
+  [data-accent-mode="liquid"] .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  [data-accent-mode="liquid"] .confirm-actions > button { width: 100%; min-height: 3rem; white-space: normal; }
+}
+@media (pointer: coarse) {
+  [data-accent-mode="liquid"] .kit-toast button { width: 2.75rem; height: 2.75rem; margin: -0.5rem; }
+}
+
+/* ---------- What the person asked the device for ---------- */
+@media (prefers-contrast: more), (forced-colors: active) {
+  /* A switch says on and off with a mark too, not with its colour alone. */
+  [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]::before { position: absolute; top: 0.625rem; inset-inline-end: 0.5rem; width: 0.625rem; height: 0.625rem; border: 1.5px solid #1c1c1e; border-radius: 999px; content: ""; }
+  [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:checked::before { width: 0; inset-inline-end: auto; inset-inline-start: 0.75rem; border-width: 0 0 0 2px; border-color: #fff; border-radius: 0; }
+}
+@media (prefers-contrast: more) {
+  [data-accent-mode="liquid"] main :is(p, li, td, dd) > a:not([class*="button"]) { text-decoration: underline; }
+  [data-accent-mode="liquid"] :is([role="tablist"], .view-switch) { box-shadow: inset 0 0 0 1px #6c6c70; }
+}
+@media (forced-colors: active) {
+  [data-accent-mode="liquid"] input[type="checkbox"][role="switch"] { border: 1px solid ButtonText; }
+  [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]::after { background: ButtonText; }
+  [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:checked { background: Highlight; forced-color-adjust: none; }
+  [data-accent-mode="liquid"] :is([role="tab"][aria-selected="true"], .view-switch > button[aria-pressed="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+@keyframes ap-wait { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  /* A spinner that stands still looks like a page that has stopped, so it fades in place instead of turning. */
+  [data-accent-mode="liquid"] .animate-spin { animation: ap-wait 1.6s ease-in-out infinite !important; }
+  [data-accent-mode="liquid"] :is(.primary-button, .secondary-button, .icon-button):active:not(:disabled) { transform: none; }
+}
+@media print {
+  [data-accent-mode="liquid"] main .overflow-x-auto { mask-image: none; }
+  [data-accent-mode="liquid"] .search-clear { display: none; }
+}

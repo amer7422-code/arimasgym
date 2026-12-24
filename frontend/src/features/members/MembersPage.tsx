@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeftRight, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
+import { ArrowLeftRight, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
 import { AlertCircle, UserRound, Search } from '../../shared/ui/solidGlyphs';
+import { BackChevron, ForwardChevron } from '../../shared/ui/DirectionIcons';
+import { ClearSearchButton } from '../../shared/ui/SearchField';
 import { ApiError, apiRequest } from '../../api/client';
 import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { useAuth } from '../../auth/AuthProvider';
@@ -546,11 +548,11 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               </button>
             </div>
             {searchMethodsEnabled && <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submitSearch}>
-              <label className="relative min-w-0 flex-1">
+              <div className="relative min-w-0 flex-1"><label>
                 <span className="sr-only">{text.search}</span>
                 <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-slate-400" aria-hidden="true" />
-                <input autoFocus className="form-control ps-10" onChange={(event) => setQuery(event.target.value)} placeholder={text.search} value={query} />
-              </label>
+                <input autoFocus autoComplete="off" className="form-control ps-10! pe-10!" enterKeyHint="search" onChange={(event) => setQuery(event.target.value)} placeholder={text.search} value={query} />
+              </label><ClearSearchButton label={isArabic ? 'مسح النص' : 'Clear text'} onClear={() => setQuery('')} shown={query !== ''} /></div>
               <button className="primary-button sm:min-w-24" type="submit"><Search className="h-4 w-4" />{text.searchButton}</button>
             </form>}
           </section>
@@ -589,13 +591,17 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500">
                 <span>{text.page} {formatNumber(page, locale)} {text.of} {formatNumber(pages, locale)}</span>
                 <div className="flex gap-2">
-                  <button aria-label={text.previous} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page <= 1} onClick={() => void loadMembers(page - 1, query)} type="button"><ChevronLeft className="h-4 w-4" /></button>
-                  <button aria-label={text.next} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page >= pages} onClick={() => void loadMembers(page + 1, query)} type="button"><ChevronRight className="h-4 w-4" /></button>
+                  <button aria-label={text.previous} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page <= 1} onClick={() => void loadMembers(page - 1, query)} type="button"><BackChevron /></button>
+                  <button aria-label={text.next} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page >= pages} onClick={() => void loadMembers(page + 1, query)} type="button"><ForwardChevron /></button>
                 </div>
               </div>
             </>
           ) : (
-            <div className="py-12 text-center text-sm text-slate-500"><UserRound className="mx-auto mb-3 h-8 w-8 text-slate-300" />{query.trim() ? text.noResults : text.empty}</div>
+            <div className="py-12 text-center text-sm text-slate-500"><UserRound className="mx-auto mb-3 h-8 w-8 text-slate-300" />{query.trim() ? text.noResults : text.empty}
+              {query.trim()
+                ? <p className="mt-3"><button className="secondary-button" onClick={() => { setQuery(''); void loadMembers(1, ''); }} type="button">{isArabic ? 'عرض كل الأعضاء' : 'Show all members'}</button></p>
+                : canWrite && <p className="mt-3"><a className="primary-button" href="#/members/new">{isArabic ? 'سجّل أول عضو' : 'Register the first member'}</a></p>}
+            </div>
           )}
         </section>
 

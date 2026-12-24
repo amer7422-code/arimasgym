@@ -67,7 +67,7 @@ export default function MyAttendancePage({ isArabic }: Props) {
   useEffect(() => { void loadCode(); void loadMine(); void loadLeaves(); }, [loadCode, loadMine, loadLeaves]);
 
   async function withdraw(request: LeaveRequest) {
-    if (!(await askConfirm(pick(`سحب طلب ${request.typeName} (${request.days} يوم)؟`, `Withdraw the ${request.typeName} request (${request.days} days)?`), 'danger'))) return;
+    if (!(await askConfirm({ title: pick(`سحب طلب ${request.typeName} (${request.days} يوم)؟`, `Withdraw the ${request.typeName} request (${request.days} days)?`), tone: 'danger', confirmLabel: pick('سحب الطلب', 'Withdraw') }))) return;
     setError(null);
     try {
       await apiRequest(`/hr/leaves/${request.id}/cancel`, { method: 'POST' });

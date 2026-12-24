@@ -147,9 +147,9 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
         <label className="flex items-center gap-2 text-sm"><input checked={replace} onChange={(e) => setReplace(e.target.checked)} type="checkbox" />{pick('استبدل الوردية الموجودة', 'Replace an existing shift')}</label>
         <button className="primary-button" disabled={busy || !templateId || selected.size === 0} onClick={() => {
           const onLeave = [...selected].filter((k) => leaveByCell.has(k)).length;
-          const go = onLeave === 0 ? Promise.resolve(true) : askConfirm(pick(`${onLeave} من الخلايا المختارة يوم إجازة معتمدة. هل تضع الوردية عليها رغم ذلك؟`, `${onLeave} of the chosen cells are approved leave days. Put the shift on them anyway?`), 'default'); void go.then((ok) => { if (ok) void write('/hr/shifts/assign'); });
+          const go = onLeave === 0 ? Promise.resolve(true) : askConfirm({ title: pick('وضع الوردية على أيام إجازة؟', 'Put the shift on leave days?'), message: pick(`${onLeave} من الخلايا المختارة يوم إجازة معتمدة.`, `${onLeave} of the chosen cells are approved leave days.`), confirmLabel: pick('وضع الوردية', 'Put the shift') }); void go.then((ok) => { if (ok) void write('/hr/shifts/assign'); });
         }} type="button"><Wand2 className="h-4 w-4" />{pick(`تطبيق على ${selected.size} خلية`, `Apply to ${selected.size} cells`)}</button>
-        <button className="secondary-button" disabled={busy || selected.size === 0} onClick={() => { void askConfirm(pick('إزالة الورديات من الخلايا المختارة؟', 'Remove the shifts from the chosen cells?'), 'danger').then((ok) => { if (ok) void write('/hr/shifts/clear'); }); }} type="button"><Eraser className="h-4 w-4" />{pick('مسح', 'Clear')}</button>
+        <button className="secondary-button" disabled={busy || selected.size === 0} onClick={() => { void askConfirm({ title: pick('إزالة الورديات من الخلايا المختارة؟', 'Remove the shifts from the chosen cells?'), tone: 'danger', confirmLabel: pick('إزالة', 'Remove') }).then((ok) => { if (ok) void write('/hr/shifts/clear'); }); }} type="button"><Eraser className="h-4 w-4" />{pick('مسح', 'Clear')}</button>
       </section>}
 
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}

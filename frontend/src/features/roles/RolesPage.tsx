@@ -1,4 +1,4 @@
-import { askConfirm } from '../../shared/ui/ConfirmDialog';
+import { askConfirm, askText } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Plus, RotateCcw } from 'lucide-react';
 import { Info, ShieldCheck, Copy, Save, Trash2 } from '../../shared/ui/solidGlyphs';
@@ -83,8 +83,8 @@ export default function RolesPage({ isArabic }: Props) {
     create: ar ? 'إنشاء الدور' : 'Create role',
     clone: ar ? 'نسخ' : 'Clone',
     remove: ar ? 'حذف' : 'Delete',
-    confirmDelete: ar ? 'حذف هذا الدور؟ لا يمكن حذفه وهو معيّن لموظف.' : 'Delete this role? It cannot be deleted while assigned.',
-    cloneName: ar ? 'اسم النسخة' : 'Name of the copy',
+    confirmDelete: ar ? 'حذف هذا الدور؟' : 'Delete this role?', confirmDeleteText: ar ? 'لا يمكن حذفه وهو معيّن لموظف.' : 'It cannot be deleted while assigned.', confirmDeleteButton: ar ? 'حذف' : 'Delete',
+    cloneName: ar ? 'اسم النسخة' : 'Name of the copy', cloneTitle: ar ? 'نسخ الدور' : 'Copy the role', cloneButton: ar ? 'إنشاء النسخة' : 'Create copy',
     noPermission: ar ? 'لا تملك صلاحية تخصيص الأدوار.' : 'You cannot manage roles.',
     sources: {
       OWNER: ar ? 'المالك' : 'Owner',
@@ -230,9 +230,9 @@ export default function RolesPage({ isArabic }: Props) {
     }, t.saved);
   };
 
-  const cloneRole = () => {
+  const cloneRole = async () => {
     if (!role || role.kind !== 'CUSTOM') return;
-    const name = window.prompt(t.cloneName, `${role.name} 2`);
+    const name = await askText({ title: t.cloneTitle, label: t.cloneName, initial: `${role.name} 2`, required: true, confirmLabel: t.cloneButton });
     if (!name) return;
     void run(async () => {
       const created = await apiRequest<{ key: string }>(`/roles/${role.key}/clone`, { method: 'POST', body: { name } });
@@ -241,7 +241,7 @@ export default function RolesPage({ isArabic }: Props) {
   };
 
   const deleteRole = async () => {
-    if (!role || role.kind !== 'CUSTOM' || !(await askConfirm(t.confirmDelete, 'danger'))) return;
+    if (!role || role.kind !== 'CUSTOM' || !(await askConfirm({ title: t.confirmDelete, message: t.confirmDeleteText, tone: 'danger', confirmLabel: t.confirmDeleteButton }))) return;
     void run(async () => {
       await apiRequest(`/roles/${role.key}`, { method: 'DELETE' });
       setSelected('RECEPTIONIST');
@@ -313,7 +313,7 @@ export default function RolesPage({ isArabic }: Props) {
                   <div className="flex items-center gap-2">
                     {role.kind === 'CUSTOM' && (
                       <>
-                        <button type="button" onClick={cloneRole} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-sm"><Copy aria-hidden="true" className="h-4 w-4" />{t.clone}</button>
+                        <button type="button" onClick={() => void cloneRole()} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-sm"><Copy aria-hidden="true" className="h-4 w-4" />{t.clone}</button>
                         <button type="button" onClick={deleteRole} disabled={busy} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2 py-1 text-sm text-rose-700"><Trash2 aria-hidden="true" className="h-4 w-4" />{t.remove}</button>
                       </>
                     )}

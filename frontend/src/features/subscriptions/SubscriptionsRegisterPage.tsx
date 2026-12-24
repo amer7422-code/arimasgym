@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, RefreshCw } from 'lucide-react';
 import { AlertCircle, Search } from '../../shared/ui/solidGlyphs';
+import { ClearSearchButton } from '../../shared/ui/SearchField';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
@@ -265,11 +266,11 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
       <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <form className="space-y-3" onSubmit={applyFilters}>
           <div className="grid gap-3 lg:grid-cols-[minmax(16rem,2fr)_minmax(10rem,1fr)_auto]">
-            <label className="relative block min-w-0">
+            <div className="relative min-w-0"><label className="block">
               <span className="sr-only">{words.search}</span>
               <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-slate-400" aria-hidden="true" />
-              <input className="form-control ps-10" onChange={(event) => setFilters((current) => ({ ...current, q: event.target.value }))} placeholder={words.search} value={filters.q} />
-            </label>
+              <input autoComplete="off" className="form-control ps-10! pe-10!" enterKeyHint="search" onChange={(event) => setFilters((current) => ({ ...current, q: event.target.value }))} placeholder={words.search} value={filters.q} />
+            </label><ClearSearchButton label={isArabic ? 'مسح النص' : 'Clear text'} onClear={() => setFilters((current) => ({ ...current, q: '' }))} shown={filters.q !== ''} /></div>
             <label className="block">
               <span className="sr-only">{words.status}</span>
               <select aria-label={words.status} className="form-control" onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value as Filters['status'] }))} value={filters.status}>
@@ -353,6 +354,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
         ) : (
           <div className="py-14 text-center">
             <p className="font-semibold text-slate-700">{Object.values(appliedFilters).some(Boolean) ? words.noResults : words.empty}</p>
+            {Object.values(appliedFilters).some(Boolean) && <button className="secondary-button mt-3" onClick={() => { setFilters(emptyFilters); setAppliedFilters(emptyFilters); setPage(1); void load(1, emptyFilters); }} type="button">{isArabic ? 'عرض كل الاشتراكات' : 'Show all subscriptions'}</button>}
           </div>
         )}
       </section>

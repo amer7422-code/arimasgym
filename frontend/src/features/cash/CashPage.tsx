@@ -1,6 +1,7 @@
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
+import { BackChevron, ForwardChevron } from '../../shared/ui/DirectionIcons';
 import { Wallet } from '../../shared/ui/solidGlyphs';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
@@ -194,7 +195,7 @@ export default function CashPage({ isArabic }: Props) {
   }
 
   async function reverseAllocation(allocation: Allocation) {
-    if (!detail || !(await askConfirm(isArabic ? `فك تخصيص ${allocation.amount} ${allocation.currency} من ${allocation.invoiceNo}؟` : `Reverse ${allocation.amount} ${allocation.currency} from ${allocation.invoiceNo}?`, 'danger'))) return;
+    if (!detail || !(await askConfirm({ title: isArabic ? `فك تخصيص ${allocation.amount} ${allocation.currency} من ${allocation.invoiceNo}؟` : `Reverse ${allocation.amount} ${allocation.currency} from ${allocation.invoiceNo}?`, tone: 'danger', confirmLabel: isArabic ? 'فك التخصيص' : 'Reverse' }))) return;
     await run(async () => {
       await apiRequest(`/payment-allocations/${allocation.id}/reverse`, { method: 'POST', body: {}, headers: { 'Idempotency-Key': stableKey('reverse:' + allocation.id, allocation.id) } });
       idempotencyKeys.current.delete('reverse:' + allocation.id);
@@ -218,8 +219,8 @@ export default function CashPage({ isArabic }: Props) {
     <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
       <span>{isArabic ? `صفحة ${page.page} · ${page.total} سجل` : `Page ${page.page} · ${page.total} records`}</span>
       <div className="flex gap-2">
-        <button className="secondary-button" disabled={page.page <= 1 || busy} onClick={() => onPage(page.page - 1)} type="button"><ChevronRight className="h-4 w-4" />{t.previous}</button>
-        <button className="secondary-button" disabled={page.page * page.pageSize >= page.total || busy} onClick={() => onPage(page.page + 1)} type="button">{t.next}<ChevronLeft className="h-4 w-4" /></button>
+        <button className="secondary-button" disabled={page.page <= 1 || busy} onClick={() => onPage(page.page - 1)} type="button"><BackChevron />{t.previous}</button>
+        <button className="secondary-button" disabled={page.page * page.pageSize >= page.total || busy} onClick={() => onPage(page.page + 1)} type="button">{t.next}<ForwardChevron /></button>
       </div>
     </div>
   );

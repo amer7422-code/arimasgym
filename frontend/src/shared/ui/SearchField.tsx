@@ -16,6 +16,26 @@ export type SearchFieldProps = {
   className?: string;
 };
 
+/** The round button at the end of a search box that empties it (APPLE-02). Its box needs `relative` and room at its end (`pe-10!`). */
+export function ClearSearchButton({ shown, label, onClear }: { shown: boolean; label: string; onClear: () => void }) {
+  if (!shown) return null;
+  return (
+    <button
+      aria-label={label}
+      className="search-clear absolute end-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+      onClick={(event) => {
+        // Typing goes on in the same box, so the keyboard of a phone stays open.
+        const box = event.currentTarget.parentElement?.querySelector('input');
+        onClear();
+        box?.focus();
+      }}
+      type="button"
+    >
+      <X aria-hidden="true" className="h-4 w-4" />
+    </button>
+  );
+}
+
 // Search box with the magnifier, a clear button once something is typed, and Escape to clear.
 // Keeps type="search" so existing tests and browser behaviour stay the same.
 export function SearchField({ label, value, onChange, clearLabel, placeholder, showLabel = false, autoFocus, disabled, className = '' }: SearchFieldProps) {
@@ -26,9 +46,11 @@ export function SearchField({ label, value, onChange, clearLabel, placeholder, s
       <div className="relative">
         <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
+          autoComplete="off"
           autoFocus={autoFocus}
           className="kit-search form-control ps-9! pe-10!"
           disabled={disabled}
+          enterKeyHint="search"
           id={id}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
@@ -42,11 +64,7 @@ export function SearchField({ label, value, onChange, clearLabel, placeholder, s
           type="search"
           value={value}
         />
-        {value && !disabled && (
-          <button aria-label={clearLabel} className="absolute end-2 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" onClick={() => onChange('')} type="button">
-            <X aria-hidden="true" className="h-4 w-4" />
-          </button>
-        )}
+        <ClearSearchButton label={clearLabel} onClear={() => onChange('')} shown={value !== '' && !disabled} />
       </div>
     </div>
   );

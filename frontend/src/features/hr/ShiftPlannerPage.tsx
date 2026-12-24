@@ -1,4 +1,5 @@
 import { Monogram } from '../../shared/ui/Shapes';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -129,7 +130,7 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{pick('الورديات والحضور', 'SHIFTS & ATTENDANCE')}</p>
-          <h1 className="mt-2 text-2xl font-black text-slate-950">{pick('مخطط الأسبوع', 'Weekly planner')}</h1>
+          <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="shiftPlanner" />{pick('مخطط الأسبوع', 'Weekly planner')}</h1>
           <p className="mt-2 text-sm text-slate-500">{pick('اختر خلايا أو صفوفاً أو أياماً كاملة، ثم طبّق عليها وردية.', 'Pick cells, whole rows or whole days, then apply a shift to them.')}</p>
         </div>
         {weekFrom && <div className="flex items-center gap-2">

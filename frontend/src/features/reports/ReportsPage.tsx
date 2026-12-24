@@ -157,7 +157,7 @@ export default function ReportsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="ANALYTICS" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
+      <PageHeader icon="reports" eyebrow="ANALYTICS" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
       <Panel className="grid gap-3 sm:grid-cols-3">
         <label className="space-y-1 text-sm"><span>{t.month}</span><input className="form-control" type="month" value={month} onChange={(event) => setMonth(event.target.value)} /></label>
         <label className="space-y-1 text-sm"><span>{t.from}</span><input className="form-control" type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></label>

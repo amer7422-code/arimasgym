@@ -1,6 +1,6 @@
 # APPLE-06: charts and history
 
-**Status:** verification pending (built on a local branch; no check has run yet).
+**Status:** live since 2026-12-24 (PR 326); CI passed. Not yet looked at in a real browser.
 
 The owner asked on 2026-12-24: "ارفع وضف المزيد". Apple's pages on charts and on writing were read again and held against the
 reports and the history screens. It builds on [APPLE-05](APPLE-05-levels-dates-and-people.md). No database change, no new

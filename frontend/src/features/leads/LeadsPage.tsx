@@ -304,7 +304,7 @@ export default function LeadsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="CRM" title={text.title} description={text.description} actions={<span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{data?.total ?? '—'} {isArabic ? 'استفسار' : 'leads'}</span>} />
+      <PageHeader icon="leads" eyebrow="CRM" title={text.title} description={text.description} actions={<span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{data?.total ?? '—'} {isArabic ? 'استفسار' : 'leads'}</span>} />
 
       {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
       {actionError && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{actionError}</p>}

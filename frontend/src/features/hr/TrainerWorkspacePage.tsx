@@ -1,4 +1,5 @@
 import { Monogram } from '../../shared/ui/Shapes';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { Users } from '../../shared/ui/solidGlyphs';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
@@ -37,7 +38,7 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
   return (
     <div className="space-y-4" dir={isArabic ? 'rtl' : 'ltr'}>
       <header className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h1 className="text-xl font-black">{pick('مساحة المدرب', 'Trainer workspace')}</h1>
+        <h1 className="text-xl font-black"><PageIcon name="trainerWorkspace" />{pick('مساحة المدرب', 'Trainer workspace')}</h1>
         <p className="text-sm text-slate-500">
           {data.onLeaveToday
             ? pick('أنت في إجازة اليوم.', 'You are on leave today.')

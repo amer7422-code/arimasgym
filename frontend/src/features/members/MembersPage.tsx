@@ -1,4 +1,5 @@
 import { statusTone, StatusBadge } from '../../shared/ui/StatusBadge';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeftRight, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
@@ -530,7 +531,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'إدارة النادي' : 'CLUB MANAGEMENT'}</p>
-          <h1 className="mt-2 text-2xl font-black text-slate-950">{text.title}</h1>
+          <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="members" />{text.title}</h1>
           <p className="mt-2 text-sm leading-7 text-slate-500">{text.description}</p>
         </div>
         {canWrite && (

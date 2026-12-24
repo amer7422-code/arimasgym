@@ -156,7 +156,7 @@ export default function WhatsappMessagesPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
+      <PageHeader icon="whatsappMessages" eyebrow={t.eyebrow} title={t.title} description={t.description} />
 
       <form className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="whatsapp-compose" onSubmit={(event) => void submit(event)}>
         <h2 className="text-lg font-extrabold text-slate-900">{t.compose}</h2>

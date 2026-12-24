@@ -1,0 +1,164 @@
+/* APPLE-08: the rest of Apple's shapes (owner, 24 Dec: "ضيف كل من اشكال و رموز و ارشادات و ايقونات ابل"). Everything here
+   works on plain HTML, so a new screen gets it without asking for it. Loaded after appleSymbols.css, before appleDark.css.
+   The drawings are our own; Apple's SF Symbols may be used only in apps for Apple's systems. */
+
+/* ---------- The section's icon before a page's title ---------- */
+.page-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-inline-end: 0.75rem;
+  border-radius: 0.8125rem;
+  background: var(--color-slate-100, #f1f5f9);
+  vertical-align: middle;
+}
+.page-icon-glyph { width: 1.375rem; height: 1.375rem; }
+[data-status-symbols="off"] .page-icon { display: none; }
+@media print { .page-icon { display: none; } }
+
+/* ---------- A list of settings: icon, name, chevron ---------- */
+.settings-row-name { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
+.settings-row-icon { display: inline-grid; place-items: center; flex-shrink: 0; width: 1.75rem; height: 1.75rem; border-radius: 0.5rem; background: var(--color-slate-100, #f1f5f9); }
+.settings-row-chevron { flex-shrink: 0; opacity: 0.4; }
+
+/* ---------- Steps ---------- */
+.kit-steps { display: flex; align-items: flex-start; gap: 0.5rem; }
+.kit-step { position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; gap: 0.375rem; min-width: 0; color: var(--color-slate-500, #62748e); font-size: 0.8125rem; text-align: center; }
+.kit-step-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border: 2px solid var(--color-slate-300, #cad5e2); border-radius: 999px; font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* The line runs from one circle to the next in the reading direction. */
+.kit-step:not(:last-child)::after { content: ""; position: absolute; top: calc(1rem - 1px); inset-inline-start: calc(50% + 1.375rem); width: calc(100% - 2.25rem); height: 2px; border-radius: 2px; background: var(--color-slate-300, #cad5e2); }
+.kit-step[data-state="now"] { color: var(--color-slate-900, #0f172b); font-weight: 700; }
+.kit-step[data-state="now"] .kit-step-mark { border-color: var(--ap-accent, #1e6ef4); background: var(--ap-accent, #1e6ef4); color: #fff; }
+.kit-step[data-state="done"] .kit-step-mark { border-color: #008932; background: #008932; color: #fff; }
+.kit-step[data-state="done"]::after { background: #008932; }
+
+/* ---------- A place to drop a file ---------- */
+.file-drop { display: flex; flex-direction: column; align-items: center; gap: 0.625rem; padding: 1.25rem 1rem; border: 2px dashed var(--ap-field-edge, #cad5e2); border-radius: 1.125rem; text-align: center; transition: border-color 160ms ease, background-color 160ms ease; }
+.file-drop[data-over="true"] { border-color: var(--ap-accent, #1e6ef4); background: var(--ap-accent-tint, #dfeafd); }
+.file-drop-symbol { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 999px; background: var(--ap-fill, #f1f5f9); color: var(--ap-accent, #1e6ef4); }
+.file-drop-hint { color: var(--color-slate-500, #62748e); font-size: 0.75rem; }
+@media (hover: none) { .file-drop-hint { display: none; } }
+
+/* ---------- The red count on an icon ---------- */
+.alert-count { display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding-inline: 0.3125rem; border-radius: 999px; background: #d9142b; color: #fff; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.app-sidebar .nav-item .alert-count { flex-shrink: 0; margin-inline-start: auto; }
+@media (min-width: 1024px) {
+  /* The narrow sidebar has room for the icon alone, so the count moves to the icon's corner. */
+  .app-sidebar[data-sidebar-collapsed="true"] .nav-item:has(.alert-count) { position: relative; }
+  .app-sidebar[data-sidebar-collapsed="true"] .nav-item .alert-count { position: absolute; top: 0; inset-inline-end: 0; min-width: 1.0625rem; height: 1.0625rem; font-size: 0.625rem; }
+}
+
+/* ---------- The bar of main pages on a phone ---------- */
+.phone-tabs {
+  position: fixed;
+  inset-inline: 0.75rem;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  max-width: 30rem;
+  margin-inline: auto;
+  padding: 0.25rem;
+  border: 1px solid rgb(255 255 255 / 0.75);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.86);
+  box-shadow: 0 0 0 0.5px rgb(60 60 67 / 0.16), 0 10px 30px rgb(0 0 0 / 0.16);
+  backdrop-filter: blur(24px) saturate(1.8);
+}
+.phone-tab { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem; min-width: 0; min-height: 3.25rem; padding: 0.25rem 0.125rem; border-radius: 999px; color: #48484a; }
+.phone-tab-symbol { position: relative; display: grid; place-items: center; }
+.phone-tab-glyph { width: 1.5rem; height: 1.5rem; }
+.phone-tab-symbol .alert-count { position: absolute; top: -0.375rem; inset-inline-start: 0.875rem; min-width: 1.125rem; height: 1.125rem; font-size: 0.6875rem; }
+.phone-tab-name { overflow: hidden; max-width: 100%; font-size: 0.6875rem; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.phone-tab:is([aria-current="page"], [data-elsewhere="true"]) { color: var(--ap-accent-text, #1553bd); }
+.phone-tab[aria-current="page"] { background: rgb(118 118 128 / 0.14); }
+.phone-tab:active { background: rgb(118 118 128 / 0.2); }
+.phone-tab:focus-visible { outline: 2px solid var(--ap-accent, #1e6ef4); outline-offset: -2px; }
+/* What sat at the bottom of the screen moves above the bar, and the last row of a page can scroll clear of it. */
+[data-phone-tabs="on"] main { padding-bottom: 6.5rem; }
+[data-phone-tabs="on"] main .sticky:is(.bottom-0, .bottom-3, .bottom-4) { bottom: 5.25rem; }
+[data-phone-tabs="on"] .toast-stack { bottom: 5.25rem; }
+[data-phone-tabs="on"] .permission-notice-layer { bottom: 5.25rem; }
+/* While a person types, the keyboard needs the room. */
+[data-phone-tabs="on"]:has(main :is(textarea, input:not([type="checkbox"], [type="radio"], [type="file"], [type="button"])):focus) .phone-tabs { display: none; }
+@media print { .phone-tabs { display: none; } }
+@media (prefers-reduced-transparency: reduce) { .phone-tabs { background: #fff; backdrop-filter: none; } }
+:root[data-appearance="dark"] [data-accent-mode="liquid"] .phone-tabs { border-color: rgb(255 255 255 / 0.12); background: rgb(28 28 30 / 0.88); box-shadow: 0 10px 30px rgb(0 0 0 / 0.5); }
+:root[data-appearance="dark"] [data-accent-mode="liquid"] .phone-tab { color: #d1d1d6; }
+:root[data-appearance="dark"] [data-accent-mode="liquid"] .phone-tab:is([aria-current="page"], [data-elsewhere="true"]) { color: var(--ap-accent-text); }
+:root[data-appearance="dark"] [data-accent-mode="liquid"] .phone-tab[aria-current="page"] { background: rgb(118 118 128 / 0.36); }
+
+/* ---------- Waiting: eight petals that light in turn ---------- */
+@keyframes ap-petals { to { transform: rotate(360deg); } }
+@media not (forced-colors: active) {
+  [data-accent-mode="liquid"]:not([data-status-symbols="off"]) svg.animate-spin:is(.lucide-loader-circle, .lucide-loader2) {
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23000' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 2.6v4.2'/%3E%3Cpath d='m5.35 5.35 2.97 2.97' opacity='.88'/%3E%3Cpath d='M2.6 12h4.2' opacity='.76'/%3E%3Cpath d='m5.35 18.65 2.97-2.97' opacity='.64'/%3E%3Cpath d='M12 21.4v-4.2' opacity='.52'/%3E%3Cpath d='m18.65 18.65-2.97-2.97' opacity='.42'/%3E%3Cpath d='M21.4 12h-4.2' opacity='.32'/%3E%3Cpath d='m18.65 5.35-2.97 2.97' opacity='.22'/%3E%3C/svg%3E") center / contain no-repeat;
+    animation: ap-petals 0.9s steps(8) infinite;
+  }
+  [data-accent-mode="liquid"]:not([data-status-symbols="off"]) svg.animate-spin:is(.lucide-loader-circle, .lucide-loader2) > * { display: none; }
+}
+
+/* ---------- A list to choose from: the two small arrows of Apple's pop-up button ---------- */
+[data-accent-mode="liquid"] select:not([multiple], [size]) {
+  appearance: none;
+  padding-inline-end: 1.875rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='none' stroke='%236c6c70' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 5.5 3.5-3.5 3.5 3.5M1.5 10.5 5 14l3.5-3.5'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 0.625rem 1rem;
+}
+[data-accent-mode="liquid"] select:not([multiple], [size]):dir(rtl) { background-position: left 0.75rem center; }
+:root[data-appearance="dark"] [data-accent-mode="liquid"] select:not([multiple], [size]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 16' fill='none' stroke='%23aeaeb2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 5.5 3.5-3.5 3.5 3.5M1.5 10.5 5 14l3.5-3.5'/%3E%3C/svg%3E");
+}
+
+/* ---------- Date and hour fields: a calendar and a clock in place of the browser's own mark ---------- */
+[data-accent-mode="liquid"] input:is([type="date"], [type="datetime-local"], [type="month"], [type="week"], [type="time"])::-webkit-calendar-picker-indicator {
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%231e6ef4'%3E%3Cpath fill-rule='evenodd' d='M7 1.75a1 1 0 0 1 1 1V4h8V2.75a1 1 0 1 1 2 0V4h.5A2.75 2.75 0 0 1 21.25 6.75v12a2.75 2.75 0 0 1-2.75 2.75h-13a2.75 2.75 0 0 1-2.75-2.75v-12A2.75 2.75 0 0 1 5.5 4H6V2.75a1 1 0 0 1 1-1ZM4.75 9.5v9.25c0 .41.34.75.75.75h13c.41 0 .75-.34.75-.75V9.5H4.75Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  cursor: pointer;
+  opacity: 1;
+}
+[data-accent-mode="liquid"] input[type="time"]::-webkit-calendar-picker-indicator {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%231e6ef4'%3E%3Cpath fill-rule='evenodd' d='M12 2.25a9.75 9.75 0 1 0 0 19.5 9.75 9.75 0 0 0 0-19.5Zm1 5a1 1 0 1 0-2 0V12c0 .27.1.52.3.7l3 3a1 1 0 0 0 1.4-1.4L13 11.58V7.25Z'/%3E%3C/svg%3E");
+}
+:root[data-appearance="dark"] [data-accent-mode="liquid"] input:is([type="date"], [type="datetime-local"], [type="month"], [type="week"], [type="time"])::-webkit-calendar-picker-indicator { filter: brightness(1.35); }
+
+/* ---------- Choosing several from a list: a circle that fills with a tick. A switch is for on and off. ---------- */
+[data-accent-mode="liquid"] input[type="checkbox"]:not([role="switch"], .kit-switch, .sr-only) {
+  appearance: none;
+  flex-shrink: 0;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1.5px solid var(--ap-field-edge);
+  border-radius: 999px;
+  background: var(--ap-card) center / 0.8125rem no-repeat;
+  cursor: pointer;
+  vertical-align: middle;
+}
+[data-accent-mode="liquid"] input[type="checkbox"]:not([role="switch"], .kit-switch, .sr-only):checked {
+  border-color: #1e6ef4;
+  background-color: #1e6ef4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.3 3.3L13 4.8'/%3E%3C/svg%3E");
+}
+[data-accent-mode="liquid"] input[type="checkbox"]:not([role="switch"], .kit-switch, .sr-only):indeterminate {
+  border-color: #1e6ef4;
+  background-color: #1e6ef4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M3.5 8h9'/%3E%3C/svg%3E");
+}
+[data-accent-mode="liquid"] input[type="checkbox"]:not([role="switch"], .kit-switch, .sr-only):disabled { cursor: not-allowed; opacity: 0.45; }
+[data-accent-mode="liquid"] input[type="checkbox"]:not([role="switch"], .kit-switch, .sr-only):focus-visible { outline: 2px solid var(--ap-accent); outline-offset: 2px; }
+@media (forced-colors: active) {
+  /* The person's own colours win: the browser draws the box and the arrows itself. */
+  [data-accent-mode="liquid"] input[type="checkbox"]:not([role="switch"], .kit-switch, .sr-only) { appearance: auto; }
+  [data-accent-mode="liquid"] select:not([multiple], [size]) { appearance: auto; background-image: none; }
+}
+
+/* These drawings follow the words beside them; the rule that colours a drawing by its job (appIcon.css) stops here. */
+[data-accent-mode] :is(.phone-tab, .kit-step-mark, .file-drop-symbol, .settings-row-chevron) svg.lucide { color: inherit !important; }
+/* The bell's own count wears the same red as the counts on the pages. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .notification-badge { background: #d9142b; }

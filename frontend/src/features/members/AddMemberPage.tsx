@@ -2,7 +2,7 @@ import { ModeReasonField } from '../../shared/financialReasons';
 import { LevelBar } from '../../shared/ui/Shapes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
-import { ChevronDown, LoaderCircle, Plus, X } from 'lucide-react';
+import { Check, ChevronDown, LoaderCircle, Plus, X } from 'lucide-react';
 import { BackChevron, ForwardChevron } from '../../shared/ui/DirectionIcons';
 import { AlertCircle, CheckCircle2, CreditCard, Receipt, UserPlus, Users, Wallet, Camera, FileText, PlayCircle, ShieldAlert, UserCheck, BadgePercent, Box, Layers, MapPin, Save, Trash2 } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
@@ -425,7 +425,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
         <ol className="flex items-center gap-3 text-sm" aria-label={t.steps}>
           {[1, 2].map((n) => (
             <li className={`flex items-center gap-2 ${form.step === n ? 'font-black' : 'opacity-70'}`} key={n} aria-current={form.step === n ? 'step' : undefined}>
-              <span className={`grid h-8 w-8 place-items-center rounded-full ${form.step >= n ? 'bg-white text-teal-800' : 'bg-white/20'}`}>{n}</span>
+              <span className={`grid h-8 w-8 place-items-center rounded-full ${form.step >= n ? 'bg-white text-teal-800' : 'bg-white/20'}`}>{form.step > n ? <Check aria-hidden="true" className="h-4 w-4" /> : n}</span>
               {n === 1 ? t.stepOne : t.stepTwo}
             </li>
           ))}

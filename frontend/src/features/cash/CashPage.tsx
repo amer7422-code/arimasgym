@@ -229,7 +229,7 @@ export default function CashPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon="cash"
         eyebrow="FINANCE"
         title={t.title}
         description={(branch?.name ?? '') + ' · ' + (branch?.currency ?? '')}

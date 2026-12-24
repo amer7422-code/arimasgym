@@ -1,4 +1,5 @@
 import { EmptyState } from '../../shared/ui/Primitives';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -358,7 +359,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
       <header className="grid gap-4 rounded-2xl border border-slate-800 bg-linear-to-br from-slate-950 via-slate-900 to-slate-800 p-5 text-white sm:p-7 md:grid-cols-[1fr_auto] md:items-center">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-semibold text-slate-400"><AppIcon iconClassName="h-4 w-4" name="plans" variant="duotone" />{t.eyebrow}</p>
-          <h1 className="mt-1 text-3xl font-black">{t.title}</h1>
+          <h1 className="mt-1 text-3xl font-black"><PageIcon name="plans" />{t.title}</h1>
           <p className="mt-2 max-w-[60ch] text-sm leading-7 text-slate-400">{t.subtitle}</p>
         </div>
         <div className="flex flex-wrap gap-2">

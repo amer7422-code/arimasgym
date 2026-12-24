@@ -274,7 +274,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={labels.title} description={labels.description} />
+      <PageHeader icon="reports" title={labels.title} description={labels.description} />
       <Panel>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <label className="text-sm text-slate-600">{labels.from}<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" /></label>

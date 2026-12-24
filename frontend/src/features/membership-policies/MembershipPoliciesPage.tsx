@@ -284,7 +284,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon="policies"
         eyebrow="MEM-PKG-04"
         title={t.title}
         description={t.description}

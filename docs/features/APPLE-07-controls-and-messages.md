@@ -1,6 +1,6 @@
 # APPLE-07: controls and messages
 
-**Status:** verification pending (built on a local branch; no check has run yet).
+**Status:** live since 2026-12-24 (PR 326); CI passed. Not yet looked at in a real browser.
 
 The owner asked on 2026-12-24: "ادمج وضيف المزيد من اشكال و رموز و ارشادات ابل". This builds on
 [APPLE-06](APPLE-06-charts-and-history.md). No database change, no new permission, no new package, and no button or field removed.

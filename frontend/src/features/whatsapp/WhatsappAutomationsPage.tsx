@@ -153,7 +153,7 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
           </div>
         </header>
       ) : (
-        <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
+        <PageHeader icon="whatsappSettings" eyebrow={t.eyebrow} title={t.title} description={t.description} />
       )}
       {error && <InlineAlert message={error} />}
       <ul className={embedded ? 'grid gap-4 lg:grid-cols-2' : 'space-y-4'}>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Stepper } from '../../shared/ui/Stepper';
 import { LoaderCircle } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Info, Save } from '../../shared/ui/solidGlyphs';
 import { AppIcon } from '../../shared/ui/AppIcon';
@@ -97,12 +98,12 @@ export default function StartSettingsPanel({ isArabic }: { isArabic: boolean }) 
             />
             {limited && (
               <label className="grid max-w-xs gap-1 border-b border-slate-100 py-3 text-sm font-bold text-slate-700">{t.futureDays}
-                <input className="form-control" inputMode="numeric" max={365} min={0} name="startFutureMaxDays" onChange={(e) => patch({ startFutureMaxDays: clamp(e.target.value, 0, 365) })} type="number" value={settings.startFutureMaxDays ?? 0} />
+                <Stepper><input className="form-control" inputMode="numeric" max={365} min={0} name="startFutureMaxDays" onChange={(e) => patch({ startFutureMaxDays: clamp(e.target.value, 0, 365) })} type="number" value={settings.startFutureMaxDays ?? 0} /></Stepper>
               </label>
             )}
             <div className="grid gap-1 py-3 text-sm font-bold text-slate-700">
               <label className="grid max-w-xs gap-1">{t.pastDays}
-                <input className="form-control" inputMode="numeric" max={31} min={0} name="startPastMaxDays" onChange={(e) => patch({ startPastMaxDays: clamp(e.target.value, 0, 31) })} type="number" value={settings.startPastMaxDays} />
+                <Stepper><input className="form-control" inputMode="numeric" max={31} min={0} name="startPastMaxDays" onChange={(e) => patch({ startPastMaxDays: clamp(e.target.value, 0, 31) })} type="number" value={settings.startPastMaxDays} /></Stepper>
               </label>
               <span className="text-xs font-normal text-slate-500">{t.pastHint}</span>
             </div>
@@ -114,7 +115,7 @@ export default function StartSettingsPanel({ isArabic }: { isArabic: boolean }) 
             <SettingToggleRow checked={settings.firstVisitStart} description={t.firstVisitHint} isArabic={isArabic} label={t.firstVisit} onChange={(on) => patch({ firstVisitStart: on })} />
             <div className="grid gap-1 text-sm font-bold text-slate-700">
               <label className="grid max-w-xs gap-1">{t.waitDays}
-                <input className="form-control" inputMode="numeric" max={90} min={1} name="firstVisitWaitDays" onChange={(e) => patch({ firstVisitWaitDays: clamp(e.target.value, 1, 90) })} type="number" value={settings.firstVisitWaitDays} />
+                <Stepper><input className="form-control" inputMode="numeric" max={90} min={1} name="firstVisitWaitDays" onChange={(e) => patch({ firstVisitWaitDays: clamp(e.target.value, 1, 90) })} type="number" value={settings.firstVisitWaitDays} /></Stepper>
               </label>
               <span className="text-xs font-normal text-slate-500">{t.waitDaysHint}</span>
             </div>
@@ -131,7 +132,7 @@ export default function StartSettingsPanel({ isArabic }: { isArabic: boolean }) 
             <legend className="px-1 text-sm font-black text-slate-900">{t.noShowTitle}</legend>
             <SettingToggleRow checked={settings.noShowFollowUp} description={t.noShowHint} isArabic={isArabic} label={t.noShow} onChange={(on) => patch({ noShowFollowUp: on })} />
             <label className="grid max-w-xs gap-1 py-3 text-sm font-bold text-slate-700">{t.noShowDays}
-              <input className="form-control" disabled={!settings.noShowFollowUp} inputMode="numeric" max={60} min={1} name="noShowDays" onChange={(e) => patch({ noShowDays: clamp(e.target.value, 1, 60) })} type="number" value={settings.noShowDays} />
+              <Stepper><input className="form-control" disabled={!settings.noShowFollowUp} inputMode="numeric" max={60} min={1} name="noShowDays" onChange={(e) => patch({ noShowDays: clamp(e.target.value, 1, 60) })} type="number" value={settings.noShowDays} /></Stepper>
             </label>
           </fieldset>
 

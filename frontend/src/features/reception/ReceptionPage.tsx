@@ -1,4 +1,5 @@
 import { Monogram } from '../../shared/ui/Shapes';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
@@ -228,7 +229,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
       {mode !== 'activity' && (
       <header>
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'العمليات اليومية' : 'DAILY OPERATIONS'}</p>
-        <h1 className="mt-2 text-2xl font-black text-slate-950">{text.title}</h1>
+        <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="checkins" />{text.title}</h1>
         <p className="mt-2 text-sm leading-7 text-slate-500">{text.description}</p>
         {branch && <p className="mt-2 text-xs font-semibold text-slate-600">{branch.name} · {branch.code}</p>}
       </header>

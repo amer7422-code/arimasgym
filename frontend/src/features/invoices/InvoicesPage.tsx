@@ -131,7 +131,7 @@ export default function InvoicesPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="BILLING" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
+      <PageHeader icon="invoices" eyebrow="BILLING" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
       {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => invoice ? void showInvoice(invoice.id) : void load(page)} type="button">{t.retry}</button>} />}
       {loading && <LoadingState label={isArabic ? 'جارٍ التحميل…' : 'Loading…'} />}
 

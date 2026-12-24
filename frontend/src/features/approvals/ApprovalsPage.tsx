@@ -158,7 +158,7 @@ export default function ApprovalsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow={w.crumb} title={w.title} description={w.description} />
+      <PageHeader icon="approvals" eyebrow={w.crumb} title={w.title} description={w.description} />
 
       <Tabs
         idBase="approvals"

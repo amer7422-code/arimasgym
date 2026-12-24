@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { LoaderCircle, RefreshCw } from 'lucide-react';
 import { AlertCircle, Search } from '../../shared/ui/solidGlyphs';
 import { ClearSearchButton } from '../../shared/ui/SearchField';
@@ -231,7 +232,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'إدارة النادي' : 'CLUB MANAGEMENT'}</p>
-          <h1 className="mt-2 text-2xl font-black text-slate-950">{words.title}</h1>
+          <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="subscriptions" />{words.title}</h1>
           <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-500">{words.description}</p>
         </div>
         <p className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500">{words.readOnly}</p>

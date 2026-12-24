@@ -1,4 +1,7 @@
 import { Stepper } from '../../shared/ui/Stepper';
+import { ForwardChevron } from '../../shared/ui/DirectionIcons';
+import AppIcon, { type AppIconName } from '../../shared/ui/AppIcon';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { useEffect, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus, X } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
@@ -53,6 +56,23 @@ const LATER_SECTIONS_EN = [
   'Attendance and entry', 'Classes and sessions', 'Offers and discounts', 'Notifications', 'Devices and gates', 'Reports',
 ];
 
+type SectionId = 'general' | 'freeze' | 'transfer' | 'change' | 'cancel' | 'renew' | 'instalments' | 'start' | 'plans' | 'reasons' | 'invites';
+
+/** APPLE-08: the drawing before each name in the list. A new section has to choose one, or the type check fails. */
+const SECTION_ICONS: Readonly<Record<SectionId, AppIconName>> = {
+  general: 'subscriptionSettings',
+  freeze: 'freezeSettings',
+  transfer: 'transferSettings',
+  change: 'changeSettings',
+  cancel: 'cancelSettings',
+  renew: 'renewSettings',
+  instalments: 'instalmentSettings',
+  start: 'startSettings',
+  plans: 'planPolicySettings',
+  reasons: 'reasonSettings',
+  invites: 'invitePolicySettings',
+};
+
 export default function SubscriptionSettingsPage({ isArabic }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [types, setTypes] = useState<PackageType[]>([]);
@@ -62,7 +82,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   // SUB-FREEZE-01: which section the page shows.
-  const [section, setSection] = useState<'general' | 'freeze' | 'transfer' | 'change' | 'cancel' | 'renew' | 'instalments' | 'start' | 'plans' | 'reasons' | 'invites'>('general');
+  const [section, setSection] = useState<SectionId>('general');
 
   const t = {
     eyebrow: isArabic ? 'الباقات' : 'PACKAGES',
@@ -170,7 +190,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     <div className="space-y-6" dir={isArabic ? 'rtl' : 'ltr'}>
       <header>
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{t.eyebrow}</p>
-        <h1 className="mt-2 text-2xl font-black text-slate-950">{t.title}</h1>
+        <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="subscriptionSettings" />{t.title}</h1>
         <p className="mt-2 text-sm leading-7 text-slate-500">{t.description}</p>
       </header>
 
@@ -185,7 +205,8 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
                   onClick={() => setSection(id)}
                   type="button"
                 >
-                  {index + 1}. {name}
+                  <span className="settings-row-name"><AppIcon className="settings-row-icon" iconClassName="h-4 w-4" name={SECTION_ICONS[id]} variant="badge" /><span>{index + 1}. {name}</span></span>
+                  <ForwardChevron className="settings-row-chevron h-4 w-4" />
                 </button>
               </li>
             ))}

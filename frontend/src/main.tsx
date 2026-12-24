@@ -9,6 +9,7 @@ import './shared/ui/uiKit.css';
 import './shared/ui/appleDesign.css';
 import './shared/ui/appleDetails.css';
 import './shared/ui/appleSymbols.css';
+import './shared/ui/appleParts.css';
 import './shared/ui/appleDark.css';
 import { startAppearance } from './shared/appearance';
 import { startDeviceDetails } from './shared/ui/deviceDetails';

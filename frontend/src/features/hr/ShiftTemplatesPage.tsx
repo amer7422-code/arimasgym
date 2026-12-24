@@ -1,4 +1,5 @@
 import { EmptyState } from '../../shared/ui/Primitives';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -115,7 +116,7 @@ export default function ShiftTemplatesPage({ isArabic, onOpenPlanner }: Props) {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{pick('الورديات والحضور', 'SHIFTS & ATTENDANCE')}</p>
-          <h1 className="mt-2 text-2xl font-black text-slate-950">{pick('قوالب الورديات', 'Shift templates')}</h1>
+          <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="shiftTemplates" />{pick('قوالب الورديات', 'Shift templates')}</h1>
           <p className="mt-2 text-sm text-slate-500">{pick('أنشئ الورديات مرة واحدة، ثم وزّعها على الموظفين من مخطط الأسبوع أو التناوب.', 'Create shifts once, then plan them on people from the weekly planner or a rotation.')}</p>
         </div>
         {canManage && editing === null && <button className="primary-button" onClick={() => setEditing('new')} type="button"><Plus className="h-4 w-4" />{pick('وردية جديدة', 'New shift')}</button>}

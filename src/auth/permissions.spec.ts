@@ -38,6 +38,7 @@ import { BranchesController, StaffController } from '../org/org.controller';
 import { AuditLogsController, DashboardCardsController, ReportsController } from '../reports/reports.controller';
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
 import { EnrollmentsController, SubscriptionSettingsController } from '../enrollment/enrollment.controller';
+import { FinancialReasonsController } from '../subscriptions/financial-reasons.controller';
 import { MemberCareController, MemberFollowUpsController } from '../member-care/member-care.controller';
 import {
   WhatsappAccountsController,
@@ -59,7 +60,7 @@ const CONTROLLERS = [
   WhatsappConsentsController,
   WhatsappMessagesController,
   WhatsappAutomationsController,
-  EnrollmentsController, SubscriptionSettingsController,
+  EnrollmentsController, SubscriptionSettingsController, FinancialReasonsController,
   MemberCareController, MemberFollowUpsController,
   ShiftTemplatesController, ShiftPlanController, StaffAttendanceController, LeaveTypesController, LeavesController, PayrollController,
   StaffScreensController,
@@ -341,6 +342,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'SubscriptionSettingsController.get': { kind: 'permission', permissions: ['subscription.settings.manage'] },
   'SubscriptionSettingsController.update': { kind: 'permission', permissions: ['subscription.settings.manage'] },
   'SubscriptionSettingsController.setPlanChangeDays': { kind: 'permission', permissions: ['subscription.settings.manage'] },
+  'FinancialReasonsController.get': { kind: 'staff' },
   'MemberCareController.followUps': { kind: 'permission', permissions: ['member.followup.manage'] },
   'MemberCareController.createFollowUp': { kind: 'permission', permissions: ['member.followup.manage'] },
   'MemberCareController.memberCode': { kind: 'permission', permissions: ['member.read'] },

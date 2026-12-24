@@ -135,6 +135,8 @@ export class SellSubscriptionDto {
   @IsOptional() @IsArray() @ArrayMinSize(2) @ArrayMaxSize(24) @ValidateNested({ each: true }) @Type(() => InstalmentRowDto) instalments?: InstalmentRowDto[];
   // SUB-START-01: start on the member's first attendance (a start today or later); omitted = the package's policy.
   @IsOptional() @IsBoolean() startOnFirstVisit?: boolean;
+  // SUB-REASONS-01: the reason for a discount, when the settings ask for one.
+  @IsOptional() @IsString() @MaxLength(500) discountReason?: string;
 }
 
 export class FreezeDto {
@@ -166,6 +168,8 @@ export class ChangeSubscriptionDto {
   // The new subscription's price; left out, the package price minus the credit. Lower needs discount.apply.
   @IsOptional() @Matches(MONEY_PATTERN, { message: 'price must be a decimal string like "2500.00"' }) price?: string;
   @IsOptional() @IsString() @MaxLength(500) reason?: string;
+  // SUB-REASONS-01: the reason for a discount on the new package, when the settings ask for one.
+  @IsOptional() @IsString() @MaxLength(500) discountReason?: string;
   // With subscription.change.override, change past the time-window, change-count and package-stage rules.
   @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }

@@ -149,6 +149,14 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     noShowDays: s.noShowDays,
     planTypesFirst: s.planTypesFirst,
     overlapByType: s.overlapByType,
+    discountReasonMode: s.discountReasonMode as SubscriptionSettingsResponse['discountReasonMode'],
+    discountReasons: s.discountReasons,
+    refundReasons: s.refundReasons,
+    creditNoteReasons: s.creditNoteReasons,
+    saleCancelReasons: s.saleCancelReasons,
+    sellerChangeReasons: s.sellerChangeReasons,
+    rescheduleReasonMode: s.rescheduleReasonMode as SubscriptionSettingsResponse['rescheduleReasonMode'],
+    rescheduleReasons: s.rescheduleReasons,
     renewAutoTag: s.renewAutoTag,
     renewDashboardCard: s.renewDashboardCard,
     returningDays: s.returningDays,
@@ -279,6 +287,8 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     const changeReasons = dto.changeReasons === undefined ? undefined : [...new Set(dto.changeReasons.map((s) => s.trim()).filter(Boolean))];
     const changeStageTypeIds = dto.changeStageTypeIds === undefined ? undefined : [...new Set(dto.changeStageTypeIds)];
     const cancelReasons = dto.cancelReasons === undefined ? undefined : [...new Set(dto.cancelReasons.map((s) => s.trim()).filter(Boolean))];
+    // SUB-REASONS-01: the same clean-up for each list of the reasons section.
+    const list = (value: string[] | undefined) => (value === undefined ? undefined : [...new Set(value.map((s) => s.trim()).filter(Boolean))]);
     // MEM-ADD-005: a saved layout also sets the five "required" switches it covers.
     let layout: ReturnType<typeof writeLayout> | undefined;
     if (dto.addMemberLayout !== undefined) {
@@ -405,6 +415,14 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           noShowDays: dto.noShowDays,
           planTypesFirst: dto.planTypesFirst,
           overlapByType: dto.overlapByType,
+          discountReasonMode: dto.discountReasonMode,
+          discountReasons: list(dto.discountReasons),
+          refundReasons: list(dto.refundReasons),
+          creditNoteReasons: list(dto.creditNoteReasons),
+          saleCancelReasons: list(dto.saleCancelReasons),
+          sellerChangeReasons: list(dto.sellerChangeReasons),
+          rescheduleReasonMode: dto.rescheduleReasonMode,
+          rescheduleReasons: list(dto.rescheduleReasons),
           renewAutoTag: dto.renewAutoTag,
           renewDashboardCard: dto.renewDashboardCard,
           returningDays: dto.returningDays,
@@ -716,6 +734,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           trainerNote: sub.trainerNote,
           instalments,
           startOnFirstVisit: sub.startOnFirstVisit,
+          discountReason: sub.discountReason,
         }, tx, { rulesChecked: true, overrideReason: overridden.length ? overrideReason : undefined });
         subscription = sale;
         for (const payment of sub.payments) {

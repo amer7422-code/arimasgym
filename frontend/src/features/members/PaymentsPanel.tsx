@@ -1,3 +1,4 @@
+import { ReasonChips } from '../../shared/financialReasons';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import { AlertCircle, Banknote, CheckCircle2, CreditCard, Receipt, Wallet } from '../../shared/ui/solidGlyphs';
@@ -453,6 +454,7 @@ export default function PaymentsPanel(props: Props) {
           <strong className="text-sm">{words.refund}: {refundTarget.receiptNo}</strong>
           <label className="block space-y-1.5"><span className="text-xs font-bold">{words.refundAmount}</span><input className="form-control" disabled={busy || paymentNeedsRefresh} inputMode="decimal" maxLength={15} pattern="[0-9]+([.][0-9]{1,2})?" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} /></label>
           <label className="block space-y-1.5"><span className="text-xs font-bold">{words.refundReason}</span><textarea className="form-control min-h-20" disabled={busy || paymentNeedsRefresh} minLength={2} maxLength={500} required value={refundReason} onChange={(event) => setRefundReason(event.target.value)} /></label>
+          <ReasonChips disabled={busy || paymentNeedsRefresh} isArabic={isArabic} list="refundReasons" onPick={setRefundReason} />
           <div className="flex gap-2"><button className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-bold text-white" disabled={busy || paymentNeedsRefresh || refundReason.trim().length < 2} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}{words.confirmRefund}</button><button className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold" disabled={busy || paymentNeedsRefresh} onClick={() => setRefundTarget(null)} type="button">{words.cancel}</button></div>
         </form>
       )}

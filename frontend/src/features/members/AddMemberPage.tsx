@@ -1,3 +1,4 @@
+import { ModeReasonField } from '../../shared/financialReasons';
 import { LevelBar } from '../../shared/ui/Shapes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
@@ -648,6 +649,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                       </fieldset>
                       {buttonShown(layout, 'discount') && <label className={field}><span className={label}><BadgePercent className="me-1 inline h-4 w-4" />{t.discountPercent}</span><input className="form-control tabular-nums" disabled={!caps.canDiscount} inputMode="decimal" onChange={(e) => setDiscountPercent(e.target.value)} value={sub.discountPercent} placeholder="0" /></label>}
                       {buttonShown(layout, 'discount') && <label className={field}><span className={label}>{t.discountAmount}</span><input className="form-control tabular-nums" disabled={!caps.canDiscount} inputMode="decimal" onChange={(e) => setDiscountAmount(e.target.value)} value={sub.discountAmount} placeholder="0" /></label>}
+                      {buttonShown(layout, 'discount') && (toCents(sub.discountAmount) ?? 0) > 0 && <div className={field}><ModeReasonField fallback="HIDDEN" isArabic={isArabic} label={t.discountReason} list="discountReasons" mode="discountReasonMode" name="discountReason" onChange={(value) => setSub({ discountReason: value })} value={sub.discountReason ?? ''} /></div>}
                       <div className={field}><span className={label}>{t.finalPrice}</span><p className="form-control bg-slate-50 font-black tabular-nums">{money(finalShown)}</p></div>
                     </div>
                     {plan?.maxDiscountPercent && <p className="text-xs text-slate-500">{t.capNote(plan.maxDiscountPercent)}{caps.unlimitedDiscount ? ` ${t.unlimitedNote}` : ''}</p>}
@@ -856,6 +858,7 @@ function text(ar: boolean) {
     instalmentHint: (count: number, days: number) => (ar ? `الدفعة الآن هي القسط الأول، والباقي يُقسَّم بالتساوي على ${count - 1} أقساط، قسط كل ${days} يوماً. تظهر الأقساط في ملف العضو.` : `The payment now is the first instalment; the rest is split equally over ${count - 1} more, one every ${days} days. The instalments show on the member's profile.`),
     discountPercent: pick('الخصم (%)', 'Discount (%)'),
     discountAmount: pick('مبلغ الخصم', 'Discount'),
+    discountReason: pick('سبب الخصم', 'Discount reason'),
     finalPrice: pick('السعر النهائي', 'Final price'),
     capNote: (p: string) => (ar ? `أقصى خصم لهذه الباقة ${p}%.` : `This plan allows up to ${p}% discount.`),
     unlimitedNote: pick('لديك صلاحية تجاوزه.', 'You may go past it.'),

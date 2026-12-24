@@ -50,6 +50,8 @@ export type SubscriptionStep = {
   // MEM-ADD-002: extra preferences for the trainer.
   preferredTime: '' | TimeOfDay;
   trainerNote: string;
+  // SUB-REASONS-01: the reason for a discount, when Subscription settings → 10 asks for one.
+  discountReason?: string;
 };
 
 export type TimeOfDay = 'MORNING' | 'AFTERNOON' | 'EVENING';
@@ -286,7 +288,10 @@ export function enrollmentBody(form: EnrollmentForm, branchId: string, draftId: 
         .map((p) => ({ method: p.method, amount: fromCents(toCents(p.amount)!), ...(p.reference.trim() ? { reference: p.reference.trim() } : {}) })),
     };
     if (s.startDate) subscription.startDate = s.startDate;
-    if (s.discountAmount.trim() && (toCents(s.discountAmount) ?? 0) > 0) subscription.discountAmount = fromCents(toCents(s.discountAmount)!);
+    if (s.discountAmount.trim() && (toCents(s.discountAmount) ?? 0) > 0) {
+      subscription.discountAmount = fromCents(toCents(s.discountAmount)!);
+      if (s.discountReason?.trim()) subscription.discountReason = s.discountReason.trim();
+    }
     if (s.sellerId) subscription.sellerId = s.sellerId;
     if (s.trainerId) subscription.trainerId = s.trainerId;
     if (s.source.trim()) subscription.source = s.source.trim();

@@ -306,6 +306,7 @@ export class SubscriptionChangeService {
       price: dto.price,
       sellerId,
       overrideReason: dto.overrideReason,
+      discountReason: dto.discountReason,
     }, tx, {
       change: {
         fromSubscriptionId: current.id,

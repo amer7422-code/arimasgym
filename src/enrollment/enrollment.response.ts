@@ -119,6 +119,15 @@ export interface SubscriptionSettingsResponse {
   // SUB-PLANS-01: the package policy section.
   planTypesFirst: boolean;
   overlapByType: boolean;
+  // SUB-REASONS-01: the reasons for financial changes.
+  discountReasonMode: FreezeReasonMode;
+  discountReasons: string[];
+  refundReasons: string[];
+  creditNoteReasons: string[];
+  saleCancelReasons: string[];
+  sellerChangeReasons: string[];
+  rescheduleReasonMode: FreezeReasonMode;
+  rescheduleReasons: string[];
   // SUB-RENEW-01: the renewals-and-returning-customers section.
   renewAutoTag: boolean;
   renewDashboardCard: boolean;

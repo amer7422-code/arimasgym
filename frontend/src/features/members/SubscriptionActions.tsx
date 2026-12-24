@@ -1,3 +1,4 @@
+import { ReasonChips } from '../../shared/financialReasons';
 import { useState, type FormEvent } from 'react';
 import { PlayCircle, UserCheck, Ban, Pencil } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
@@ -167,6 +168,7 @@ export default function SubscriptionActions(props: Props) {
               </select>
             </label>
             <label className="block space-y-1"><span className="text-xs font-bold">{t.reasonRequired}</span><input className="form-control" maxLength={300} minLength={3} onChange={(e) => patch({ reason: e.target.value })} required value={form.reason} /></label>
+            <ReasonChips disabled={busy} isArabic={isArabic} list="sellerChangeReasons" onPick={(reason) => patch({ reason })} />
             <div className="flex gap-2"><button className="primary-button" disabled={busy || !form.sellerId || form.sellerId === detail.sellerId || form.reason.trim().length < 3} type="submit">{t.save}</button><button className={small} onClick={() => setMode(null)} type="button">{t.back}</button></div>
           </form>
         )

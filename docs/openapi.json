@@ -39858,6 +39858,40 @@
         "x-branch-scope": "Each request is shown for the branches where the caller holds the permission that decides it.",
         "description": "Subscription transfer and cancel requests (first and final approval, and the caller's own requests), leave requests (hr.leaves.approve), attendance corrections (hr.attendance.correct), contract versions (hr.contracts.approve, organization-wide) and payroll periods (hr.payroll.review, hr.payroll.approve). It only reads: each request is decided through its own feature's routes, which check the permission and the rules again."
       }
+    },
+    "/financial-reasons": {
+      "get": {
+        "operationId": "get_financial_reasons",
+        "summary": "Read the ready-made reasons for financial changes",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The reasons",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinancialReasonsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -40703,6 +40737,11 @@
           "startOnFirstVisit": {
             "type": "boolean",
             "description": "SUB-START-01: start on the member's first attendance (a start today or later); omitted = the package's policy"
+          },
+          "discountReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "SUB-REASONS-01: the reason for a discount, when the settings ask for one"
           }
         }
       },
@@ -51161,7 +51200,15 @@
           "noShowFollowUp",
           "noShowDays",
           "planTypesFirst",
-          "overlapByType"
+          "overlapByType",
+          "discountReasonMode",
+          "discountReasons",
+          "refundReasons",
+          "creditNoteReasons",
+          "saleCancelReasons",
+          "sellerChangeReasons",
+          "rescheduleReasonMode",
+          "rescheduleReasons"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -51758,6 +51805,78 @@
           "overlapByType": {
             "type": "boolean",
             "description": "SUB-PLANS-01: only subscriptions of the same package type may not overlap; a new one of that type starts after the current one ends (false: none overlap, as before)"
+          },
+          "discountReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ],
+            "description": "SUB-REASONS-01: whether a discount at sale asks for a reason"
+          },
+          "discountReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made discount reasons"
+          },
+          "refundReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made refund reasons (a refund always needs a reason)"
+          },
+          "creditNoteReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made credit-note reasons (always required)"
+          },
+          "saleCancelReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made reasons to cancel a point-of-sale sale (always required)"
+          },
+          "sellerChangeReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made reasons to change a sale's seller (always required)"
+          },
+          "rescheduleReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ],
+            "description": "SUB-REASONS-01: whether an instalment reschedule asks for a reason"
+          },
+          "rescheduleReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made instalment-reschedule reasons"
           }
         }
       },
@@ -52380,6 +52499,78 @@
           "overlapByType": {
             "type": "boolean",
             "description": "SUB-PLANS-01: only subscriptions of the same package type may not overlap; a new one of that type starts after the current one ends (false: none overlap, as before)"
+          },
+          "discountReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ],
+            "description": "SUB-REASONS-01: whether a discount at sale asks for a reason"
+          },
+          "discountReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made discount reasons"
+          },
+          "refundReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made refund reasons (a refund always needs a reason)"
+          },
+          "creditNoteReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made credit-note reasons (always required)"
+          },
+          "saleCancelReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made reasons to cancel a point-of-sale sale (always required)"
+          },
+          "sellerChangeReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made reasons to change a sale's seller (always required)"
+          },
+          "rescheduleReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ],
+            "description": "SUB-REASONS-01: whether an instalment reschedule asks for a reason"
+          },
+          "rescheduleReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made instalment-reschedule reasons"
           }
         }
       },
@@ -52584,6 +52775,11 @@
           "startOnFirstVisit": {
             "type": "boolean",
             "description": "SUB-START-01: start on the member's first attendance (a start today or later); omitted = the package's policy"
+          },
+          "discountReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "SUB-REASONS-01: the reason for a discount, when the settings ask for one"
           }
         }
       },
@@ -59323,6 +59519,11 @@
             "minLength": 3,
             "maxLength": 500,
             "description": "With subscription.change.override, change past the time-window, change-count and package-stage rules"
+          },
+          "discountReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "SUB-REASONS-01: the reason for a discount on the new package, when the settings ask for one"
           }
         }
       },
@@ -60935,6 +61136,94 @@
           "today": {
             "type": "string",
             "format": "date"
+          }
+        }
+      },
+      "FinancialReasonsResponse": {
+        "type": "object",
+        "description": "SUB-REASONS-01: the ready-made reasons for financial changes, and the discount and reschedule reason modes",
+        "required": [
+          "discountReasonMode",
+          "discountReasons",
+          "refundReasons",
+          "creditNoteReasons",
+          "saleCancelReasons",
+          "sellerChangeReasons",
+          "rescheduleReasonMode",
+          "rescheduleReasons"
+        ],
+        "properties": {
+          "discountReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ],
+            "description": "SUB-REASONS-01: whether a discount at sale asks for a reason"
+          },
+          "discountReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made discount reasons"
+          },
+          "refundReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made refund reasons (a refund always needs a reason)"
+          },
+          "creditNoteReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made credit-note reasons (always required)"
+          },
+          "saleCancelReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made reasons to cancel a point-of-sale sale (always required)"
+          },
+          "sellerChangeReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made reasons to change a sale's seller (always required)"
+          },
+          "rescheduleReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ],
+            "description": "SUB-REASONS-01: whether an instalment reschedule asks for a reason"
+          },
+          "rescheduleReasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "SUB-REASONS-01: ready-made instalment-reschedule reasons"
           }
         }
       }

@@ -1,3 +1,4 @@
+import { ModeReasonField } from '../../shared/financialReasons';
 import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { TrendingUp } from '../../shared/ui/solidGlyphs';
@@ -64,6 +65,8 @@ export default function ChangePackageForm({ subscriptionId, currentPlanId, branc
   const [quoting, setQuoting] = useState(false);
   const [reason, setReason] = useState('');
   const [price, setPrice] = useState('');
+  // SUB-REASONS-01: the reason for a discount, when Subscription settings → 10 asks for one.
+  const [discountReason, setDiscountReason] = useState('');
   const [override, setOverride] = useState('');
   const [key, setKey] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
@@ -110,6 +113,7 @@ export default function ChangePackageForm({ subscriptionId, currentPlanId, branc
         planId,
         ...(reason.trim() ? { reason: reason.trim() } : {}),
         ...(canDiscount && price.trim() !== '' ? { price: Math.max(0, Number(price) || 0).toFixed(2) } : {}),
+        ...(canDiscount && price.trim() !== '' && discountReason.trim() ? { discountReason: discountReason.trim() } : {}),
         ...(quote.breaks.length > 0 && override.trim() ? { overrideReason: override.trim() } : {}),
       };
       const result = await apiRequest<{ direction: 'UPGRADE' | 'DOWNGRADE'; newPrice: string; fee: string; currency: string; endDate: string }>(
@@ -185,6 +189,9 @@ export default function ChangePackageForm({ subscriptionId, currentPlanId, branc
           <span className="text-xs font-bold">{w.price}</span>
           <input className="form-control" inputMode="decimal" min={0} onChange={(event) => setPrice(event.target.value)} placeholder={quote.newPrice} step="0.01" type="number" value={price} />
         </label>
+      )}
+      {canDiscount && quote && price.trim() !== '' && Number(price) < Number(quote.newPrice) && (
+        <ModeReasonField fallback="HIDDEN" isArabic={isArabic} label={isArabic ? 'سبب الخصم' : 'Discount reason'} list="discountReasons" mode="discountReasonMode" name="discountReason" onChange={setDiscountReason} value={discountReason} />
       )}
       {error && <p className="rounded-xl bg-rose-50 p-2 text-xs text-rose-700" role="alert">{error}</p>}
       <div className="flex gap-2">

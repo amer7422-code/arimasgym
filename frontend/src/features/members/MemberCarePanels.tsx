@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { ContactChannelMark, DateTile } from '../../shared/ui/Shapes';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
 import { CheckCircle2, CalendarClock, Printer, QrCode, HeartPulse, Download } from '../../shared/ui/solidGlyphs';
@@ -136,11 +138,15 @@ export function FollowUpRow({ item, isArabic, onChange }: { item: FollowUp; isAr
   return (
     <li className={`space-y-2 rounded-2xl border p-3 text-sm ${overdue ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-white'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-bold">
-          {formatDate(item.dueAt, locale)} · {formatTime(item.dueAt, locale)} · {x.channels[item.channel] ?? item.channel}
-          {overdue && <span className="ms-2 rounded-full bg-amber-200 px-2 py-0.5 text-xs text-amber-900">{t.overdue}</span>}
+        <p className="person-name font-bold">
+          <DateTile date={item.dueAt} locale={locale} tone={overdue ? 'warning' : 'neutral'} />
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>{formatDate(item.dueAt, locale)} · {formatTime(item.dueAt, locale)}</span>
+            <ContactChannelMark channel={item.channel} name={x.channels[item.channel] ?? item.channel} />
+            {overdue && <StatusBadge status="OVERDUE" tone="warning">{t.overdue}</StatusBadge>}
+          </span>
         </p>
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">{t.status[item.status]}</span>
+        <StatusBadge status={item.status} tone={item.status === 'DONE' ? 'success' : item.status === 'OPEN' ? 'info' : 'neutral'}>{t.status[item.status]}</StatusBadge>
       </div>
       {item.note && <p className="text-slate-600">{item.note}</p>}
       <p className="text-xs text-slate-500">{t.by}: {item.assignedTo?.name ?? '—'}{item.outcome ? ` · ${item.outcome}` : ''}</p>

@@ -1,6 +1,6 @@
 # APPLE-03: dark mode and the rest of Apple's guidance
 
-**Status:** verification pending (built on a local branch; no check has run yet).
+**Status:** live since 2026-12-24 (#324); CI passed. Not yet looked at in a real browser.
 
 The owner asked on 2026-12-24: "كل اشادات ابل و طبقها في سائر النظام لكل التفاصيل". This builds on
 [APPLE-01](APPLE-01-system-design-layer.md) and [APPLE-02](APPLE-02-details.md). No database change, no new permission, no new

@@ -1,3 +1,4 @@
+import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -145,7 +146,7 @@ export default function ShiftTemplatesPage({ isArabic, onOpenPlanner }: Props) {
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
       {notice && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{pick('جارٍ التحميل…', 'Loading…')}</p>}
-      {!loading && visible.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{templates.length === 0 ? pick('لا توجد ورديات بعد. أنشئ أول وردية لتبدأ التخطيط.', 'No shifts yet. Create the first one to start planning.') : pick('لا توجد ورديات تطابق البحث.', 'No shifts match.')}</p>}
+      {!loading && visible.length === 0 && <EmptyState icon={<CalendarRange className="h-6 w-6" />}>{templates.length === 0 ? pick('لا توجد ورديات بعد. أنشئ أول وردية لتبدأ التخطيط.', 'No shifts yet. Create the first one to start planning.') : pick('لا توجد ورديات تطابق البحث.', 'No shifts match.')}</EmptyState>}
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {visible.map((t) => (

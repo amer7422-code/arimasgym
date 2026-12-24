@@ -1,3 +1,4 @@
+import { LevelBar } from '../../shared/ui/Shapes';
 import { useCallback, useEffect, useState } from 'react';
 import { LoaderCircle, RotateCcw } from 'lucide-react';
 import { Gift } from '../../shared/ui/solidGlyphs';
@@ -99,7 +100,7 @@ export default function ServiceBalancesPanel({ isArabic, memberId, branchId, onC
             {sub.services.map((s) => (
               <li className="flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 p-3" key={s.serviceId}>
                 <span className="flex-1 font-bold">{s.name}</span>
-                <span className="text-sm tabular-nums">{pick(`المتبقي ${s.remaining} من ${s.total}`, `${s.remaining} of ${s.total} left`)}{s.reserved ? pick(` · محجوز ${s.reserved}`, ` · ${s.reserved} held for bookings`) : ''}</span>
+                <span className="text-sm tabular-nums">{pick(`المتبقي ${s.remaining} من ${s.total}`, `${s.remaining} of ${s.total} left`)}{s.reserved ? pick(` · محجوز ${s.reserved}`, ` · ${s.reserved} held for bookings`) : ''}<LevelBar kind="left" max={s.total} value={s.remaining} /></span>
                 {s.blockedReason && <span className="text-xs text-amber-700">{blockText(s.blockedReason)}</span>}
                 {canRedeem && (
                   <button

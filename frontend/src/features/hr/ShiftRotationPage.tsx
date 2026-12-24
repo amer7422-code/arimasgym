@@ -1,3 +1,5 @@
+import { CalendarRange, Lock } from '../../shared/ui/solidGlyphs';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Minus, Plus, Repeat } from 'lucide-react';
@@ -96,8 +98,8 @@ export default function ShiftRotationPage({ isArabic, onOpenPlanner }: Props) {
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
       {notice && <p className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}<button className="font-bold underline" onClick={onOpenPlanner} type="button">{pick('افتح مخطط الأسبوع', 'Open the weekly planner')}</button></p>}
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{pick('جارٍ التحميل…', 'Loading…')}</p>}
-      {!loading && !canManage && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{pick('إنشاء التناوب يحتاج صلاحية «إدارة الورديات».', 'Planning a rotation needs the "manage shifts" permission.')}</p>}
-      {!loading && canManage && templates.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{pick('لا توجد ورديات مفعّلة بعد. أنشئ قوالب الورديات أولاً.', 'No active shifts yet. Create shift templates first.')}</p>}
+      {!loading && !canManage && <EmptyState icon={<Lock className="h-6 w-6" />}>{pick('إنشاء التناوب يحتاج صلاحية «إدارة الورديات».', 'Planning a rotation needs the "manage shifts" permission.')}</EmptyState>}
+      {!loading && canManage && templates.length === 0 && <EmptyState icon={<CalendarRange className="h-6 w-6" />}>{pick('لا توجد ورديات مفعّلة بعد. أنشئ قوالب الورديات أولاً.', 'No active shifts yet. Create shift templates first.')}</EmptyState>}
 
       {!loading && canManage && templates.length > 0 && <>
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

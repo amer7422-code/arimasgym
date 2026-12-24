@@ -1,6 +1,6 @@
 # APPLE-01: Apple's design guidance across the system
 
-**Status:** verification pending (built on a local branch; no check has run yet).
+**Status:** live since 2026-12-24 (#321); CI passed. Not yet looked at in a real browser.
 
 The owner asked on 2026-12-24: "لا فقط من الان و صاعدا عتمد علي تصميم ابل الاخير", then "واجع اشادات ابل و طبقها في سائر النظام".
 

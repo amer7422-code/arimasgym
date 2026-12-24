@@ -1,3 +1,4 @@
+import { EmptyState } from '../../shared/ui/Primitives';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
@@ -80,7 +81,7 @@ export default function StaffTeamsPanel({ isArabic, teams, staff, branches, defa
     <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <h2 className="flex items-center gap-2 text-lg font-extrabold"><Users className="h-5 w-5 text-indigo-500" />{pick('الفرق', 'Teams')}</h2>
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
-      {teams.length === 0 && <p className="text-sm text-slate-500">{pick('لا توجد فرق بعد.', 'No teams yet.')}</p>}
+      {teams.length === 0 && <EmptyState icon={<Users className="h-6 w-6" />}>{pick('لا توجد فرق بعد.', 'No teams yet.')}</EmptyState>}
       <div className="grid gap-3 lg:grid-cols-2">
         {teams.map((team) => {
           const eligible = staff.filter((s) => s.branchIds.some((b) => b === null || b === team.branchId));

@@ -1,3 +1,4 @@
+import { Monogram } from '../../shared/ui/Shapes';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
@@ -291,7 +292,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
               <div className="min-w-0">
                 <h3 className={`font-extrabold ${result.result === 'ALLOWED' ? 'text-emerald-900' : 'text-rose-900'}`}>{result.result === 'ALLOWED' ? text.allowed : text.denied}</h3>
                 <p className="mt-1 text-sm font-semibold">{result.reasonText}</p>
-                {result.member && <p className="mt-2 text-sm">{formatNumber(result.member.memberNo, isArabic ? 'ar-EG' : 'en-GB')} — {result.member.fullName}</p>}
+                {result.member && <p className="person-name mt-2 text-sm"><Monogram name={result.member.fullName} /><span>{formatNumber(result.member.memberNo, isArabic ? 'ar-EG' : 'en-GB')} — {result.member.fullName}</span></p>}
                 {result.guest && (
                   <p className="mt-2 text-sm">
                     {isArabic ? 'ضيف مدعو' : 'Invited guest'}: <bdi dir="auto">{result.guest.fullName}</bdi>

@@ -22,6 +22,7 @@ const COMMON_STATUS_TONES: Record<string, BadgeTone> = {
   ABSENT: 'danger',
   NO_SHOW: 'danger',
   OVERDUE: 'danger',
+  BLOCKED: 'danger',
   FROZEN: 'info',
   UPCOMING: 'info',
   PAUSED: 'info',

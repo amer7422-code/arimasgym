@@ -1,8 +1,10 @@
+import { Monogram } from '../../shared/ui/Shapes';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowRightLeft, Check, LoaderCircle } from 'lucide-react';
-import { UserRound, Send } from '../../shared/ui/solidGlyphs';
+import { FileText, Send } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { durationText, errorText, isoDay, LEAVE_STATUS_LABELS, STATUS_LABELS } from './hrShared';
@@ -90,7 +92,7 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
     <div className="space-y-4" dir={isArabic ? 'rtl' : 'ltr'}>
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center gap-3">
-          <span className="app-icon-tile grid h-12 w-12 place-items-center rounded-full bg-slate-100"><UserRound className="h-6 w-6 text-slate-500" aria-hidden="true" /></span>
+          <Monogram name={e.fullName} size="md" />
           <div>
             <h1 className="text-xl font-black">{e.fullName}</h1>
             <p className="text-sm text-slate-500">{pick(`رقم ${e.employeeNo}`, `No. ${e.employeeNo}`)}{primary && ` · ${primary.title ?? ''} · ${primary.branchName}`}</p>
@@ -254,7 +256,7 @@ function EmploymentTab({ periods, canManage, employeeId, primaryBranchId, branch
 
 function ContractsTab({ contracts, can, busy, isArabic, onAct }: { contracts: FileContract[]; can: EmployeeFile['can']; busy: boolean; isArabic: boolean; onAct: ActFn }) {
   const pick = (ar: string, en: string) => (isArabic ? ar : en);
-  if (contracts.length === 0) return <p className="text-sm text-slate-500">{pick('لا عقود لهذا الموظف. يمكن إضافة راتب شهري من صفحة الرواتب.', 'No contracts yet. A monthly salary can be added from the payroll page.')}</p>;
+  if (contracts.length === 0) return <EmptyState icon={<FileText className="h-6 w-6" />}>{pick('لا عقود لهذا الموظف. يمكن إضافة راتب شهري من صفحة الرواتب.', 'No contracts yet. A monthly salary can be added from the payroll page.')}</EmptyState>;
   return (
     <ul className="space-y-3 text-sm">
       {contracts.map((c) => <li className="rounded-xl border border-slate-100 p-3" key={c.id}>

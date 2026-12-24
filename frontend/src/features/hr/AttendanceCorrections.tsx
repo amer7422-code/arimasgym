@@ -1,3 +1,4 @@
+import { Monogram } from '../../shared/ui/Shapes';
 import { useState, type FormEvent } from 'react';
 import { Check, X } from 'lucide-react';
 import { Send } from '../../shared/ui/solidGlyphs';
@@ -146,7 +147,7 @@ export function PendingCorrections({ isArabic, corrections, timeZone, canDecide,
           return (
             <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 text-sm" key={c.id}>
               <div>
-                <p className="font-bold">{c.employeeName}: {describe(c)}</p>
+                <p className="person-name font-bold"><Monogram name={c.employeeName} /><span>{c.employeeName}: {describe(c)}</span></p>
                 <p className="text-xs text-slate-500">{pick('السبب', 'Reason')}: {c.reason} · {pick('طلبه', 'Asked by')} {c.requestedByName ?? '—'}</p>
               </div>
               {canDecide && !own && <div className="flex gap-2">

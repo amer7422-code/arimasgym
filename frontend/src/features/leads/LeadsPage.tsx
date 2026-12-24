@@ -1,3 +1,4 @@
+import { Monogram } from '../../shared/ui/Shapes';
 import { DataTable, type DataTableColumn } from '../../shared/ui/DataTable';
 import { StatusBadge, type BadgeTone } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -246,7 +247,7 @@ export default function LeadsPage({ isArabic }: Props) {
 
   const leadTone: Record<LeadStatus, BadgeTone> = { NEW: 'info', CONTACTED: 'warning', TRIAL: 'info', CONVERTED: 'success', LOST: 'neutral' };
   const leadColumns: DataTableColumn<Lead>[] = [
-    { key: 'name', header: text.name, cell: (lead) => <span className="font-bold text-slate-900">{lead.fullName}</span>, sortValue: (lead) => lead.fullName },
+    { key: 'name', header: text.name, cell: (lead) => <span className="person-name font-bold text-slate-900"><Monogram name={lead.fullName} />{lead.fullName}</span>, sortValue: (lead) => lead.fullName },
     { key: 'phone', header: text.phone, cell: (lead) => <bdi dir="ltr">{lead.phone}</bdi>, sortValue: (lead) => lead.phone },
     { key: 'source', header: text.source, cell: (lead) => <span className="text-slate-600">{lead.source || '—'}</span>, sortValue: (lead) => lead.source, hidden: !isShown(layout, 'columns', 'source') },
     { key: 'status', header: text.status, cell: (lead) => <StatusBadge status={lead.status} tone={leadTone[lead.status] ?? 'neutral'}>{statusLabels[lead.status] ?? lead.status}</StatusBadge>, sortValue: (lead) => statusLabels[lead.status] ?? lead.status },

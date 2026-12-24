@@ -433,6 +433,7 @@ select:focus-visible {
   --acc-audit: #6f7c8c;
   --acc-administration: #6b7c93;
   --acc-roles: #657c9a;
+  --acc-approvals: #20914f;
   --acc-policies: #7f7492;
   /* Services and bookings (SRV-01/02) */
   --acc-services: #8565c2;

@@ -53,7 +53,7 @@ async function render() {
   return container;
 }
 
-const button = (view: HTMLElement, label: string) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === label || b.textContent?.includes(label)) as HTMLButtonElement | undefined;
+const button = (_view: HTMLElement, label: string) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === label || b.textContent?.includes(label)) as HTMLButtonElement | undefined;
 
 describe('Approvals center', () => {
   it('lists the requests that wait, with the pending count, and approves through the feature route with an Idempotency-Key', async () => {

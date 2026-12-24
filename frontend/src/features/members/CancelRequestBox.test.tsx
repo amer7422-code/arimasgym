@@ -56,7 +56,7 @@ const button = (view: HTMLElement, label: string) => Array.from(view.querySelect
 
 describe('Member profile → cancel request waiting for approval', () => {
   it('shows the estimate and lets a final approver cancel with an Idempotency-Key', async () => {
-    const onDone = vi.fn(async () => undefined);
+    const onDone = vi.fn(async (_message: string) => undefined);
     const view = await render({ final: true, onDone });
     expect(view.textContent).toContain('بانتظار الموافقة النهائية');
     expect(view.textContent).toContain('يُحسب المبلغ الفعلي يوم الموافقة');

@@ -44,6 +44,7 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
     columns: {
       source: { ar: 'عمود المصدر', en: 'Source column' },
       followDate: { ar: 'عمود موعد المتابعة', en: 'Follow-up date column' },
+      invite: { ar: 'عمود الدعوة (من دعا وحالة التذكرة)', en: 'Invitation column (who invited, pass state)' },
     },
   },
   members: {

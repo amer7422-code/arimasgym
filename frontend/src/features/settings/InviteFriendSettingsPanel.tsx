@@ -9,7 +9,7 @@ import { ApiError, apiRequest } from '../../api/client';
 // the subscription settings, and only these fields are sent, so the other settings screens are left as they are.
 // How many friends a member may invite is set on each package.
 
-type InviteSettings = { inviteFriendEnabled: boolean; inviteValidDays: number; referralRewardDays: number };
+type InviteSettings = { inviteFriendEnabled: boolean; inviteValidDays: number; referralRewardDays: number; inviteValidUnit?: 'DAYS' | 'HOURS' };
 
 export default function InviteFriendSettingsPanel({ isArabic }: { isArabic: boolean }) {
   const t = text(isArabic);
@@ -38,7 +38,9 @@ export default function InviteFriendSettingsPanel({ isArabic }: { isArabic: bool
 
   const valid = Number(validDays);
   const reward = Number(rewardDays);
-  const numbersOk = Number.isInteger(valid) && valid >= 1 && valid <= 90 && Number.isInteger(reward) && reward >= 0 && reward <= 90;
+  // SUB-INVITES-01: a pass set in hours is edited in Subscription settings → 11. Invitation policy.
+  const inHours = settings?.inviteValidUnit === 'HOURS';
+  const numbersOk = (inHours || (Number.isInteger(valid) && valid >= 1 && valid <= 90)) && Number.isInteger(reward) && reward >= 0 && reward <= 90;
 
   async function save() {
     if (!settings) return;
@@ -48,7 +50,7 @@ export default function InviteFriendSettingsPanel({ isArabic }: { isArabic: bool
     try {
       show(await apiRequest<InviteSettings>('/subscription-settings', {
         method: 'PUT',
-        body: { inviteFriendEnabled: settings.inviteFriendEnabled, inviteValidDays: valid, referralRewardDays: reward },
+        body: { inviteFriendEnabled: settings.inviteFriendEnabled, ...(inHours ? {} : { inviteValidDays: valid }), referralRewardDays: reward },
       }));
       setSaved(true);
     } catch (reason) {
@@ -89,10 +91,14 @@ export default function InviteFriendSettingsPanel({ isArabic }: { isArabic: bool
             />
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-sm font-bold text-slate-700">{t.validDays}
-              <Stepper><input className="form-control" inputMode="numeric" max={90} min={1} name="inviteValidDays" onChange={(e) => { setSaved(false); setValidDays(e.target.value); }} type="number" value={validDays} /></Stepper>
-              <span className="text-xs font-normal text-slate-500">{t.validHint}</span>
-            </label>
+            {inHours ? (
+              <p className="text-sm text-slate-600">{t.validInHours(settings.inviteValidDays)}</p>
+            ) : (
+              <label className="grid gap-1 text-sm font-bold text-slate-700">{t.validDays}
+                <Stepper><input className="form-control" inputMode="numeric" max={90} min={1} name="inviteValidDays" onChange={(e) => { setSaved(false); setValidDays(e.target.value); }} type="number" value={validDays} /></Stepper>
+                <span className="text-xs font-normal text-slate-500">{t.validHint}</span>
+              </label>
+            )}
             <label className="grid gap-1 text-sm font-bold text-slate-700">{t.rewardDays}
               <Stepper><input className="form-control" inputMode="numeric" max={90} min={0} name="referralRewardDays" onChange={(e) => { setSaved(false); setRewardDays(e.target.value); }} type="number" value={rewardDays} /></Stepper>
               <span className="text-xs font-normal text-slate-500">{t.rewardHint}</span>
@@ -112,7 +118,7 @@ export default function InviteFriendSettingsPanel({ isArabic }: { isArabic: bool
 }
 
 function pick(s: InviteSettings): InviteSettings {
-  return { inviteFriendEnabled: s.inviteFriendEnabled, inviteValidDays: s.inviteValidDays, referralRewardDays: s.referralRewardDays };
+  return { inviteFriendEnabled: s.inviteFriendEnabled, inviteValidDays: s.inviteValidDays, referralRewardDays: s.referralRewardDays, inviteValidUnit: s.inviteValidUnit };
 }
 
 function text(ar: boolean) {
@@ -123,7 +129,8 @@ function text(ar: boolean) {
     enabled: p('تفعيل دعوة صديق', 'Turn on invite a friend'),
     enabledHint: p('عند الإيقاف لا تُقبل دعوات جديدة، ولا تُضاف مكافآت. الدعوات السابقة تبقى صالحة حتى تنتهي.', 'When off, no new invitations are accepted and no rewards are added. Earlier passes stay valid until they end.'),
     validDays: p('صلاحية رمز الصديق (أيام)', "Friend's pass lasts (days)"),
-    validHint: p('زيارة واحدة خلال هذه الأيام، في فرع الدعوة. من 1 إلى 90.', 'One visit within these days, at the inviting branch. 1 to 90.'),
+    validHint: p('زيارة واحدة خلال هذه الأيام. من 1 إلى 90. بقية قواعد التذكرة في إعدادات الاشتراكات ← سياسة الدعوات.', 'One visit within these days. 1 to 90. The other pass rules are in Subscription settings → Invitation policy.'),
+    validInHours: (hours: number) => p(`صلاحية التذكرة ${hours} ساعة، وتُضبط في إعدادات الاشتراكات ← سياسة الدعوات.`, `The pass lasts ${hours} hours; set it in Subscription settings → Invitation policy.`),
     rewardDays: p('مكافأة العضو الداعي (أيام)', "Inviter's reward (days)"),
     rewardHint: p('تُضاف لاشتراكه عند أول اشتراك مدفوع لصديقه. صفر يعني بلا مكافأة.', "Added to their subscription when the friend's first paid subscription is sold. Zero means no reward."),
     packagesNote: p('عدد الدعوات لكل عضو يُحدَّد في الباقة («عدد الدعوات الممنوحة») ويُحسب من اشتراكه الساري. الباقات تبدأ بصفر دعوات.', "How many friends a member may invite is set on each package (Invitations granted) and counted on their current subscription. Packages start at zero."),

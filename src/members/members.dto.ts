@@ -1,4 +1,4 @@
-import { IsDateString, IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
 import type { Gender, IdentityDocumentType, LeadStatus, MemberStatus } from '@prisma/client';
 import { PaginationDto } from '../common/pagination';
 import { EMAIL_PATTERN } from '../enrollment/add-member-layout';
@@ -69,6 +69,11 @@ export class CreateLeadDto {
   @IsOptional() @IsString() @MaxLength(2000) notes?: string;
   // REF-001: invite a friend. The inviting member must be in the caller's branch scope.
   @IsOptional() @IsUUID() referredByMemberId?: string;
+  // SUB-INVITES-01: the guest's national ID (optional); invite anyway when the policy warns that it was used before;
+  // and, with lead.invite.override, the reason to invite past the guest or staff limits.
+  @IsOptional() @IsString() @MaxLength(40) nationalId?: string;
+  @IsOptional() @IsBoolean() confirmNationalId?: boolean;
+  @IsOptional() @IsString() @MaxLength(500) overrideReason?: string;
 }
 
 // REF-001: invitations left for a member, counted in the branch's today.

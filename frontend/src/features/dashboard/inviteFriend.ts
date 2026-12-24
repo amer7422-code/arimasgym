@@ -27,7 +27,7 @@ export function whatsappLink(phone: string, message: string): string | null {
   return `https://wa.me/${digits.replace(/^\+/, '')}?text=${encodeURIComponent(message)}`;
 }
 
-export type InviteAllowance = { enabled: boolean; validDays: number; rewardDays: number; subscriptionId: string | null; total: number; used: number; remaining: number };
+export type InviteAllowance = { enabled: boolean; validDays: number; rewardDays: number; subscriptionId: string | null; total: number; used: number; remaining: number; passEnabled?: boolean; validUnit?: 'DAYS' | 'HOURS' };
 
 // Why a member cannot invite right now, or null when they can.
 export function inviteBlocker(allowance: InviteAllowance, isArabic: boolean): string | null {

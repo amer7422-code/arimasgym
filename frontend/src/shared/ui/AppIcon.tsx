@@ -98,6 +98,7 @@ const ENTRIES = {
   // SUB-PLANS-01: Subscription settings → Package policy.
   planPolicySettings: { icon: Boxes, tone: '#5575cd' },
   reasonSettings: { icon: ClipboardList, tone: '#b5557f' },
+  invitePolicySettings: { icon: UserRoundPlus, tone: '#a95a96' },
 
   // UI-ICONS-03: the eight reference concepts from the owner's image, for KPI cards, alerts, menus and badges.
   // Colours are checked so the drawing keeps at least 3:1 contrast with the middle of its tile (WCAG 1.4.11).

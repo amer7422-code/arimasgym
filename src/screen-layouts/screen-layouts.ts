@@ -47,6 +47,8 @@ export const SCREENS = {
     columns: {
       source: { default: 'SHOWN' },
       followDate: { default: 'SHOWN' },
+      // SUB-INVITES-01: who invited the friend, and the pass's state.
+      invite: { default: 'SHOWN' },
     },
   },
   // SET-LAYOUT-02: members (#/members). Name and member number always show; the profile's other cards keep their

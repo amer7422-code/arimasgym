@@ -46,6 +46,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'member.finance.read': { group: 'MEMBERS', label: 'عرض البيانات المالية للأعضاء', description: 'رؤية أرصدة الأعضاء وكشوف حساباتهم واشتراكاتهم.' },
   'member.write': { group: 'MEMBERS', label: 'إضافة الأعضاء وتعديلهم', description: 'تسجيل أعضاء جدد وتعديل بياناتهم ونقلهم بين الفروع.' },
   'lead.manage': { group: 'MEMBERS', label: 'العملاء المحتملون', description: 'تسجيل العملاء المحتملين ومتابعتهم وتحويلهم إلى أعضاء.' },
+  'lead.invite.override': { group: 'MEMBERS', label: 'تجاوز حدود الدعوات', description: 'تسجيل دعوة رغم حد دعوات الضيف أو حد دعوات الموظف أو حظر إعادة الدعوة، مع كتابة السبب.' },
   'plan.manage': { group: 'SUBSCRIPTIONS', label: 'إدارة الباقات', description: 'إنشاء باقات الفرع وتعديلها وأرشفتها. الباقات العامة لكل الفروع للمالك فقط.' },
   'membership.policy.manage': { group: 'SUBSCRIPTIONS', label: 'سياسات العضوية', description: 'ضبط قواعد التجميد والإلغاء وغيرها للفرع أو للمؤسسة.' },
   'subscription.sell': { group: 'SUBSCRIPTIONS', label: 'بيع الاشتراكات', description: 'بيع اشتراك جديد أو تجديده لعضو.' },

@@ -38,6 +38,18 @@ export interface SubscriptionSettingsResponse {
   inviteFriendEnabled: boolean;
   inviteValidDays: number;
   referralRewardDays: number;
+  // SUB-INVITES-01: 11. Invitation policy.
+  invitePassEnabled: boolean;
+  inviteValidUnit: 'DAYS' | 'HOURS';
+  inviteAnyBranch: boolean;
+  guestInviteLimitEnabled: boolean;
+  guestInviteMax: number;
+  guestInviteReset: 'CALENDAR_MONTH' | 'CALENDAR_YEAR' | 'NEVER';
+  staffInviteLimitEnabled: boolean;
+  staffInviteMax: number;
+  staffInvitePeriod: 'DAY' | 'WEEK' | 'MONTH';
+  staffReinviteBlock: boolean;
+  inviteNationalIdPolicy: 'ALLOW' | 'WARN' | 'BLOCK';
   // MEM-APP-PHOTO.
   memberPhotoSelfService: boolean;
   // MEM-ADD-005: every field and button of the add-member screen with its mode, and the extra rules.

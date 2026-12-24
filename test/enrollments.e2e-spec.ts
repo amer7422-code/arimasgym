@@ -431,6 +431,83 @@ describe('add member and subscription (e2e)', () => {
     await as(tok.rec).post('/leads', friend({ phone: firstFriend.phone, referredByMemberId: inviterId })).expect(409);
   });
 
+  // SUB-INVITES-01: Subscription settings → 11. Invitation policy.
+  it('applies the invitation policy: pass unit and branch, guest and staff limits with override, a national ID used before', async () => {
+    const start = (await as(tok.owner).get('/subscription-settings').expect(200)).body;
+    expect(start).toMatchObject({
+      invitePassEnabled: true, inviteValidUnit: 'DAYS', inviteAnyBranch: false, guestInviteLimitEnabled: false, guestInviteMax: 2,
+      guestInviteReset: 'CALENDAR_MONTH', staffInviteLimitEnabled: false, staffInviteMax: 10, staffInvitePeriod: 'MONTH',
+      staffReinviteBlock: false, inviteNationalIdPolicy: 'ALLOW',
+    });
+    await as(tok.owner).put('/subscription-settings', { inviteValidDays: 100 }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { guestInviteMax: 0 }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { inviteNationalIdPolicy: 'MAYBE' }).expect(400);
+    await as(tok.rec).put('/subscription-settings', { staffReinviteBlock: true }).expect(403);
+
+    const plan = await as(tok.owner).post('/plans', { name: 'جيم بعشر دعوات', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: ids.gymType, guestPasses: 10 }).expect(201);
+    const inviter = await as(tok.rec).post('/enrollments', {
+      branchId: ids.b1, member: member({ fullName: 'عضو يدعو كثيراً' }),
+      subscription: { planId: plan.body.id, paymentMode: 'FULL', payments: [{ method: 'CASH', amount: '15000.00' }] },
+    }, idem()).expect(201);
+    const inviterId = inviter.body.member.id;
+    const invite = (token: string, extra: object = {}) =>
+      as(token).post('/leads', { branchId: ids.b1, fullName: 'ضيف السياسة', phone: nextPhone(), source: 'دعوة صديق', referredByMemberId: inviterId, ...extra });
+
+    // A pass in hours, accepted at any branch.
+    await as(tok.owner).put('/subscription-settings', { inviteFriendEnabled: true, inviteValidUnit: 'HOURS', inviteValidDays: 2, inviteAnyBranch: true }).expect(200);
+    const hourly = (await invite(tok.rec).expect(201)).body;
+    const ends = new Date(hourly.inviteExpiresAt).getTime();
+    expect(ends).toBeGreaterThan(Date.now() + 1.9 * 3600_000);
+    expect(ends).toBeLessThan(Date.now() + 2.1 * 3600_000);
+    await as(tok.owner).post('/check-ins', { branchId: ids.b2, inviteCode: hourly.inviteCode }).expect(201)
+      .then((r) => expect(r.body).toMatchObject({ result: 'ALLOWED' }));
+
+    // With the pass off, the invitation is a lead with no code.
+    await as(tok.owner).put('/subscription-settings', { invitePassEnabled: false, inviteValidUnit: 'DAYS', inviteValidDays: 7, inviteAnyBranch: false }).expect(200);
+    const noPass = (await invite(tok.rec).expect(201)).body;
+    expect(noPass).toMatchObject({ inviteCode: null, inviteExpiresAt: null, referredByMemberId: inviterId });
+    expect((await as(tok.rec).get(`/leads/invite-allowance?branchId=${ids.b1}&memberId=${inviterId}`).expect(200)).body).toMatchObject({ passEnabled: false, validUnit: 'DAYS' });
+    await as(tok.owner).put('/subscription-settings', { invitePassEnabled: true }).expect(200);
+
+    // The same guest at most twice a month. The owner holds lead.invite.override and passes with a reason; the desk cannot.
+    await as(tok.owner).put('/subscription-settings', { guestInviteLimitEnabled: true, guestInviteMax: 2 }).expect(200);
+    const guestPhone = nextPhone();
+    await invite(tok.rec, { phone: guestPhone }).expect(201);
+    await invite(tok.manager, { phone: guestPhone }).expect(201);
+    expect((await invite(tok.rec, { phone: guestPhone }).expect(409)).body.message).toContain('the limit is 2');
+    expect((await invite(tok.owner, { phone: guestPhone }).expect(409)).body.message).toContain('Write an override reason');
+    const passed = (await invite(tok.owner, { phone: guestPhone, overrideReason: 'ضيف مهم' }).expect(201)).body;
+    const passedAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'LEAD_CREATED', entityId: passed.id } });
+    expect(passedAudit.data).toMatchObject({ overridden: ['GUEST_LIMIT'], overrideReason: 'ضيف مهم' });
+    // A national ID matches the guest too, whatever spaces it is written with.
+    const idGuest = '29001011234567';
+    await invite(tok.rec, { nationalId: idGuest }).expect(201);
+    await invite(tok.rec, { nationalId: ` ${idGuest} ` }).expect(201);
+    expect((await invite(tok.rec, { nationalId: idGuest }).expect(409)).body.message).toContain('the limit is 2');
+    await as(tok.owner).put('/subscription-settings', { guestInviteLimitEnabled: false }).expect(200);
+
+    // A national ID used before: a warning asks for a confirmation, a block refuses.
+    await as(tok.owner).put('/subscription-settings', { inviteNationalIdPolicy: 'WARN' }).expect(200);
+    expect((await invite(tok.rec, { nationalId: idGuest }).expect(409)).body.message).toContain('Confirm to invite anyway');
+    await invite(tok.rec, { nationalId: idGuest, confirmNationalId: true }).expect(201);
+    await as(tok.owner).put('/subscription-settings', { inviteNationalIdPolicy: 'BLOCK' }).expect(200);
+    await invite(tok.rec, { nationalId: idGuest, confirmNationalId: true }).expect(409);
+    await as(tok.owner).put('/subscription-settings', { inviteNationalIdPolicy: 'ALLOW' }).expect(200);
+
+    // Staff: one invitation a day each here, and no second invitation of a guest they invited before.
+    await as(tok.owner).put('/subscription-settings', { staffInviteLimitEnabled: true, staffInviteMax: 1, staffInvitePeriod: 'DAY' }).expect(200);
+    expect((await invite(tok.rec).expect(409)).body.message).toContain('the limit is 1');
+    await as(tok.owner).put('/subscription-settings', { staffInviteLimitEnabled: false, staffReinviteBlock: true }).expect(200);
+    expect((await invite(tok.rec, { phone: guestPhone }).expect(409)).body.message).toContain('You invited this guest before');
+    await invite(tok.owner).expect(201);
+
+    // The leads list shows who invited each friend.
+    const listed = await as(tok.rec).get(`/leads?branchId=${ids.b1}&page=1&pageSize=50`).expect(200);
+    expect(listed.body.items.find((l: { id: string }) => l.id === passed.id)).toMatchObject({ referredBy: { fullName: 'عضو يدعو كثيراً' } });
+    // Back to how the earlier tests left it.
+    await as(tok.owner).put('/subscription-settings', { staffReinviteBlock: false, inviteFriendEnabled: start.inviteFriendEnabled, inviteValidDays: start.inviteValidDays }).expect(200);
+  });
+
   // MEM-ADD-005: the owner's add-member layout, member email, optional phone and the invite code on the form.
   it('lets the owner customise the add-member screen: fields, buttons and rules, kept on the server too', async () => {
     const start = await as(tok.owner).get('/subscription-settings').expect(200);

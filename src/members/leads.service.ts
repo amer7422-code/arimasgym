@@ -7,9 +7,10 @@ import { normalizePhone } from '../auth/identity';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow } from '../common/pagination';
-import { addDays, localMidnightUtc, todayIn } from '../common/dates';
+import { todayIn } from '../common/dates';
 import { inviteCodePng } from '../whatsapp/member-code';
 import { inviteAllowance, loadReferralSettings, newInviteCode } from './referrals';
+import { checkInviteRules, loadInvitePolicy, normalizeNationalId, passExpiry } from './invite-policy';
 import type { ConvertLeadDto, CreateLeadDto, FollowUpDto, InviteAllowanceQueryDto, ListLeadsDto, UpdateLeadDto } from './members.dto';
 import { MembersService } from './members.service';
 import type { InviteAllowanceResponse, InviteCardResponse, LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
@@ -38,7 +39,9 @@ export class LeadsService {
         if (missing.length > 0) throw new BadRequestException(missing);
       }
       // REF-001: an invited friend uses one invitation of the inviter's current subscription and gets a one-visit pass.
-      let invite: { code: string; expiresAt: Date; subscriptionId: string } | null = null;
+      let invite: { code: string | null; expiresAt: Date | null; subscriptionId: string } | null = null;
+      let override: { overridden: string[]; overrideReason: string | null } = { overridden: [], overrideReason: null };
+      const nationalId = normalizeNationalId(dto.nationalId);
       if (dto.referredByMemberId) {
         const settings = await loadReferralSettings(tx);
         if (!settings.enabled) throw new BadRequestException('Invite a friend is turned off in the settings');
@@ -55,13 +58,21 @@ export class LeadsService {
         if (!allowance.subscriptionId) throw new BadRequestException('The inviting member has no current subscription');
         if (allowance.total === 0) throw new BadRequestException("The inviting member's package gives no invitations");
         if (allowance.remaining === 0) throw new BadRequestException('The inviting member has used all invitations of the current subscription');
-        // Valid through the end of the last day in the branch's time zone.
-        invite = { code: newInviteCode(), expiresAt: localMidnightUtc(addDays(today, settings.validDays), branch.timezone), subscriptionId: allowance.subscriptionId };
+        // SUB-INVITES-01: the invitation policy's limits, then the pass as it says (on by default).
+        const policy = await loadInvitePolicy(tx);
+        override = await checkInviteRules(tx, staff, policy, {
+          branchId: dto.branchId, timeZone: branch.timezone, today, phone, nationalId,
+          confirmNationalId: dto.confirmNationalId, overrideReason: dto.overrideReason,
+        });
+        invite = policy.passEnabled
+          ? { code: newInviteCode(), expiresAt: passExpiry(policy, today, branch.timezone), subscriptionId: allowance.subscriptionId }
+          : { code: null, expiresAt: null, subscriptionId: allowance.subscriptionId };
       }
       const lead = await tx.lead.create({
         data: {
           branchId: dto.branchId,
           referredByMemberId: dto.referredByMemberId ?? null,
+          nationalId,
           inviteCode: invite?.code ?? null,
           inviteExpiresAt: invite?.expiresAt ?? null,
           inviteSubscriptionId: invite?.subscriptionId ?? null,
@@ -75,7 +86,10 @@ export class LeadsService {
       });
       await this.audit.record({
         action: 'LEAD_CREATED', entity: 'lead', entityId: lead.id, branchId: lead.branchId,
-        ...(lead.referredByMemberId ? { data: { referredByMemberId: lead.referredByMemberId, inviteSubscriptionId: lead.inviteSubscriptionId, inviteExpiresAt: lead.inviteExpiresAt?.toISOString() ?? null } } : {}),
+        ...(lead.referredByMemberId ? { data: {
+          referredByMemberId: lead.referredByMemberId, inviteSubscriptionId: lead.inviteSubscriptionId, inviteExpiresAt: lead.inviteExpiresAt?.toISOString() ?? null,
+          ...(override.overridden.length ? { overridden: override.overridden, overrideReason: override.overrideReason } : {}),
+        } } : {}),
       }, tx);
       await this.outbox.append(tx, {
         eventType: 'crm.lead.created', aggregateType: 'lead', aggregateId: lead.id,
@@ -124,7 +138,11 @@ export class LeadsService {
     if (!branch) throw new NotFoundException('Branch not found');
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
     const allowance = await inviteAllowance(this.prisma, dto.memberId, todayIn(branch.timezone));
-    return { enabled: settings.enabled, validDays: settings.validDays, rewardDays: settings.rewardDays, ...allowance };
+    const policy = await loadInvitePolicy(this.prisma);
+    return {
+      enabled: settings.enabled, validDays: settings.validDays, rewardDays: settings.rewardDays, ...allowance,
+      passEnabled: policy.passEnabled, validUnit: policy.validUnit,
+    };
   }
 
   // REF-001: the friend's pass as a picture (QR code on top, barcode under it), to send or show at the door.
@@ -155,7 +173,7 @@ export class LeadsService {
         orderBy: [{ nextFollowUpAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
         skip,
         take,
-        include: { followUps: { orderBy: { createdAt: 'desc' }, take: 5 } },
+        include: { followUps: { orderBy: { createdAt: 'desc' }, take: 5 }, referredBy: { select: { fullName: true, memberNo: true } } },
       }),
     ]);
     return pageResult(items, total, page, pageSize);

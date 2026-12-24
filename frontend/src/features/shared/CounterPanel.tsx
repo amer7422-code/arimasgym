@@ -165,7 +165,7 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
           if (!counter) return null;
           return <div key={item.key} draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', item.key)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); drop(event.dataTransfer.getData('text/plain'), item.key); }} className="grid gap-2 rounded-xl border border-slate-100 p-3 md:grid-cols-[auto_auto_minmax(8rem,1fr)_auto_auto_auto_auto] md:items-center">
             <GripVertical className="h-4 w-4 cursor-grab text-slate-400" />
-            <input aria-label={isArabic ? 'إظهار العداد' : 'Show counter'} type="checkbox" checked={item.visible} onChange={(event) => update(item.key, { visible: event.target.checked })} />
+            <input aria-label={isArabic ? 'إظهار العداد' : 'Show counter'} role="switch" type="checkbox" checked={item.visible} onChange={(event) => update(item.key, { visible: event.target.checked })} />
             <input aria-label={isArabic ? 'مسمى العداد' : 'Counter label'} className="form-control" maxLength={40} placeholder={counter.label} value={item.label ?? ''} onChange={(event) => update(item.key, { label: event.target.value })} />
             <select aria-label={isArabic ? 'اللون' : 'Color'} className="form-control" value={item.color} onChange={(event) => update(item.key, { color: event.target.value })}>
               {Object.keys(colors).map((color) => <option key={color} value={color}>{color}</option>)}

@@ -146,7 +146,7 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
             {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-2 text-sm"><input checked={replace} onChange={(e) => setReplace(e.target.checked)} type="checkbox" />{pick('استبدل الوردية الموجودة', 'Replace an existing shift')}</label>
+        <label className="flex items-center gap-2 text-sm"><input checked={replace} onChange={(e) => setReplace(e.target.checked)} role="switch" type="checkbox" />{pick('استبدل الوردية الموجودة', 'Replace an existing shift')}</label>
         <button className="primary-button" disabled={busy || !templateId || selected.size === 0} onClick={() => {
           const onLeave = [...selected].filter((k) => leaveByCell.has(k)).length;
           const go = onLeave === 0 ? Promise.resolve(true) : askConfirm({ title: pick('وضع الوردية على أيام إجازة؟', 'Put the shift on leave days?'), message: pick(`${onLeave} من الخلايا المختارة يوم إجازة معتمدة.`, `${onLeave} of the chosen cells are approved leave days.`), confirmLabel: pick('وضع الوردية', 'Put the shift') }); void go.then((ok) => { if (ok) void write('/hr/shifts/assign'); });

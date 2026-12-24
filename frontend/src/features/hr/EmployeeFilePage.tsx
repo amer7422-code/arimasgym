@@ -1,4 +1,6 @@
 import { Monogram } from '../../shared/ui/Shapes';
+import { activitySection, activityText } from '../../shared/activityWords';
+import IconFrame from '../../shared/ui/IconFrame';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
@@ -10,7 +12,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { durationText, errorText, isoDay, LEAVE_STATUS_LABELS, STATUS_LABELS } from './hrShared';
 import { PAYROLL_STATUS_LABELS, monthName, moneyText } from './payrollShared';
 import {
-  CHANGE_LOG_LABELS, CLASSIFICATION_LABELS, CONTRACT_VERSION_LABELS, words,
+  CLASSIFICATION_LABELS, CONTRACT_VERSION_LABELS, words,
   type EmployeeFile, type FileContract,
 } from './staffScreensShared';
 
@@ -184,7 +186,7 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
         {tab === 'changeLog' && file.changeLog.data && <ul className="divide-y divide-slate-100 text-sm">
           {file.changeLog.data.entries.length === 0 && <li className="py-3 text-slate-500">{pick('لا تعديلات مسجلة.', 'No changes recorded.')}</li>}
           {file.changeLog.data.entries.map((entry) => <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={entry.id}>
-            <span>{words(CHANGE_LOG_LABELS[entry.action], isArabic, entry.action)}</span>
+            <span className="inline-flex items-center gap-2.5"><IconFrame className="shrink-0" name={activitySection(entry.action)} size="sm" variant="white-surface" />{activityText(entry.action, isArabic)}</span>
             <span className="text-slate-500">{entry.actorName ?? pick('النظام', 'System')} · <span dir="ltr">{entry.at.slice(0, 16).replace('T', ' ')}</span></span>
           </li>)}
         </ul>}

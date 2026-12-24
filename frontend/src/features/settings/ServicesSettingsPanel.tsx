@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { LoaderCircle } from 'lucide-react';
@@ -75,7 +76,7 @@ export default function ServicesSettingsPanel({ isArabic, onSaved }: { isArabic:
       {layout && (
         <div className="space-y-5">
           <label className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4 text-sm">
-            <input checked={enabled} className="mt-1" onChange={(e) => { setEnabled(e.target.checked); setSaved(false); }} type="checkbox" />
+            <input checked={enabled} className="mt-1" onChange={(e) => { setEnabled(e.target.checked); setSaved(false); }} role="switch" type="checkbox" />
             <span>
               <span className="block font-extrabold">{pick('تشغيل الخدمات', 'Services are on')}</span>
               <span className="block text-slate-500">{pick('عند الإيقاف يختفي قسم الخدمات وأرصدة الخدمات من ملف العضو، ولا تُحذف أي بيانات.', 'When off, the services section and service balances are hidden. No data is removed.')}</span>
@@ -98,7 +99,7 @@ export default function ServicesSettingsPanel({ isArabic, onSaved }: { isArabic:
             <legend className="text-sm font-bold">{pick('الأزرار والبطاقات', 'Buttons and cards')}</legend>
             {(Object.keys(BUTTON_LABELS) as ServiceButton[]).map((button) => (
               <label className="flex items-center gap-3 text-sm" key={button}>
-                <input checked={layout.buttons[button] === 'SHOWN'} onChange={(e) => edit((l) => ({ ...l, buttons: { ...l.buttons, [button]: (e.target.checked ? 'SHOWN' : 'HIDDEN') as ButtonMode } }))} type="checkbox" />
+                <input checked={layout.buttons[button] === 'SHOWN'} onChange={(e) => edit((l) => ({ ...l, buttons: { ...l.buttons, [button]: (e.target.checked ? 'SHOWN' : 'HIDDEN') as ButtonMode } }))} role="switch" type="checkbox" />
                 {label(BUTTON_LABELS[button])}
               </label>
             ))}
@@ -108,7 +109,7 @@ export default function ServicesSettingsPanel({ isArabic, onSaved }: { isArabic:
             <legend className="text-sm font-bold">{pick('قواعد', 'Rules')}</legend>
             {(Object.keys(RULE_LABELS) as ServiceRule[]).map((rule) => (
               <label className="flex items-center gap-3 text-sm" key={rule}>
-                <input checked={layout.rules[rule]} onChange={(e) => edit((l) => ({ ...l, rules: { ...l.rules, [rule]: e.target.checked } }))} type="checkbox" />
+                <input checked={layout.rules[rule]} onChange={(e) => edit((l) => ({ ...l, rules: { ...l.rules, [rule]: e.target.checked } }))} role="switch" type="checkbox" />
                 {label(RULE_LABELS[rule])}
               </label>
             ))}
@@ -121,16 +122,18 @@ export default function ServicesSettingsPanel({ isArabic, onSaved }: { isArabic:
             {(Object.keys(LIMIT_LABELS) as ServiceLimit[]).map((limit) => (
               <label className="flex flex-wrap items-center justify-between gap-3 text-sm" key={limit}>
                 <span>{label(LIMIT_LABELS[limit])} <span className="text-xs text-slate-500">({pick(`من ${LIMIT_RANGES[limit].min} إلى ${LIMIT_RANGES[limit].max}`, `${LIMIT_RANGES[limit].min} to ${LIMIT_RANGES[limit].max}`)})</span></span>
-                <input
-                  className="form-control w-28 tabular-nums"
-                  inputMode="numeric"
-                  max={LIMIT_RANGES[limit].max}
-                  min={LIMIT_RANGES[limit].min}
-                  name={limit}
-                  onChange={(e) => edit((l) => ({ ...l, limits: { ...l.limits, [limit]: Number(e.target.value) } }))}
-                  type="number"
-                  value={layout.limits[limit]}
-                />
+                <Stepper>
+                  <input
+                    className="form-control w-28 tabular-nums"
+                    inputMode="numeric"
+                    max={LIMIT_RANGES[limit].max}
+                    min={LIMIT_RANGES[limit].min}
+                    name={limit}
+                    onChange={(e) => edit((l) => ({ ...l, limits: { ...l.limits, [limit]: Number(e.target.value) } }))}
+                    type="number"
+                    value={layout.limits[limit]}
+                  />
+                </Stepper>
               </label>
             ))}
           </fieldset>

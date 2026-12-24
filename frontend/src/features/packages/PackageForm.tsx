@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { ArrowRight, LoaderCircle, SlidersHorizontal } from 'lucide-react';
@@ -316,11 +317,11 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
             </select>
           </label>
           <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">
-            <input checked={showInApp} onChange={(event) => setShowInApp(event.target.checked)} type="checkbox" />
+            <input checked={showInApp} onChange={(event) => setShowInApp(event.target.checked)} role="switch" type="checkbox" />
             {t.showInApp}
           </label>
           <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">
-            <input checked={guardianRequired} className="mt-1" onChange={(event) => setGuardianRequired(event.target.checked)} type="checkbox" />
+            <input checked={guardianRequired} className="mt-1" onChange={(event) => setGuardianRequired(event.target.checked)} role="switch" type="checkbox" />
             <span>{t.guardianRequired}<span className="block text-xs font-normal text-slate-500">{t.guardianRequiredHint}</span></span>
           </label>
           {editing ? (
@@ -372,17 +373,17 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           ) : (
             <>
               <label className="flex items-center gap-3 text-sm font-bold text-slate-700">
-                <input checked={attendanceLimitEnabled} onChange={(event) => { setAttendanceLimitEnabled(event.target.checked); setSessions(event.target.checked ? (sessions || '1') : ''); }} type="checkbox" />
+                <input checked={attendanceLimitEnabled} onChange={(event) => { setAttendanceLimitEnabled(event.target.checked); setSessions(event.target.checked ? (sessions || '1') : ''); }} role="switch" type="checkbox" />
                 {t.attendanceLimitToggle}
               </label>
               {attendanceLimitEnabled && <label className="grid gap-1 text-sm font-bold text-slate-700">{t.sessions}
-                <input className="form-control" inputMode="numeric" max={10000} min={1} name="sessions" onChange={(event) => setSessions(event.target.value)} type="number" value={sessions} />
+                <Stepper><input className="form-control" inputMode="numeric" max={10000} min={1} name="sessions" onChange={(event) => setSessions(event.target.value)} type="number" value={sessions} /></Stepper>
                 <span className="text-xs font-normal text-slate-500">{t.sessionsHelp}</span>
               </label>}
             </>
           )}
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.trainerSessions}
-            <input className="form-control" inputMode="numeric" max={10000} min={1} name="trainerSessions" onChange={(event) => setTrainerSessions(event.target.value)} type="number" value={trainerSessions} />
+            <Stepper><input className="form-control" inputMode="numeric" max={10000} min={1} name="trainerSessions" onChange={(event) => setTrainerSessions(event.target.value)} type="number" value={trainerSessions} /></Stepper>
             <span className="text-xs font-normal text-slate-500">{t.trainerSessionsHelp}</span>
           </label>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.trainerDeduction}
@@ -392,12 +393,12 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           </label>
           <div className="grid gap-3 rounded-xl border border-slate-200 p-3">
             <h3 className="text-sm font-extrabold text-slate-800">{t.attendanceDays}</h3>
-            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceDaysEnabled} onChange={(event) => { setAttendanceDaysEnabled(event.target.checked); if (!event.target.checked) setAttendanceDaysEnforced(false); }} type="checkbox" />{t.daysEnabled}</label>
-            {attendanceDaysEnabled && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{weekOrder.map((weekday) => <label className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm" key={weekday}><span>{t.weekdays[weekday]}</span><span className="relative inline-flex h-6 w-11 shrink-0 items-center"><input aria-label={t.weekdays[weekday]} checked={attendanceDays.includes(weekday)} className="peer sr-only" onChange={(event) => setAttendanceDays((items) => event.target.checked ? [...items, weekday].sort() : items.filter((item) => item !== weekday))} type="checkbox" /><span className="absolute inset-0 rounded-full bg-slate-300 transition peer-checked:bg-emerald-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-slate-700" /><span className="absolute start-0.5 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5 rtl:peer-checked:-translate-x-5" /></span></label>)}</div>}
-            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceDaysEnforced} disabled={!attendanceDaysEnabled} onChange={(event) => setAttendanceDaysEnforced(event.target.checked)} type="checkbox" />{t.daysEnforced}</label>
+            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceDaysEnabled} onChange={(event) => { setAttendanceDaysEnabled(event.target.checked); if (!event.target.checked) setAttendanceDaysEnforced(false); }} role="switch" type="checkbox" />{t.daysEnabled}</label>
+            {attendanceDaysEnabled && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{weekOrder.map((weekday) => <label className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm" key={weekday}><span>{t.weekdays[weekday]}</span><input aria-label={t.weekdays[weekday]} checked={attendanceDays.includes(weekday)} className="kit-switch" onChange={(event) => setAttendanceDays((items) => event.target.checked ? [...items, weekday].sort() : items.filter((item) => item !== weekday))} role="switch" type="checkbox" /></label>)}</div>}
+            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceDaysEnforced} disabled={!attendanceDaysEnabled} onChange={(event) => setAttendanceDaysEnforced(event.target.checked)} role="switch" type="checkbox" />{t.daysEnforced}</label>
           </div>
           <div className="grid gap-3 rounded-xl border border-slate-200 p-3">
-            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceTimesEnabled} onChange={(event) => { setAttendanceTimesEnabled(event.target.checked); if (!event.target.checked) setAttendanceTimesEnforced(false); }} type="checkbox" />{t.timesEnabled}</label>
+            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceTimesEnabled} onChange={(event) => { setAttendanceTimesEnabled(event.target.checked); if (!event.target.checked) setAttendanceTimesEnforced(false); }} role="switch" type="checkbox" />{t.timesEnabled}</label>
             {attendanceTimesEnabled && <div className="grid gap-2">{weekOrder.map((weekday) => {
               const day = t.weekdays[weekday];
               const window = accessWindows.find((item) => item.weekday === weekday);
@@ -408,13 +409,13 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
                 <label className="grid gap-1 text-xs text-slate-500">{t.timeEnd}<input aria-label={`${day} ${t.timeEnd}`} className="form-control" onChange={(event) => setAccessWindows((items) => { const current = items.find((item) => item.weekday === weekday); if (!event.target.value) return items.filter((item) => item.weekday !== weekday); return [...items.filter((item) => item.weekday !== weekday), { weekday, openMinute: current?.openMinute ?? 0, closeMinute: toMinute(event.target.value) }]; })} type="time" value={toTime(window?.closeMinute)} /></label>
               </div>;
             })}</div>}
-            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceTimesEnforced} disabled={!attendanceTimesEnabled} onChange={(event) => setAttendanceTimesEnforced(event.target.checked)} type="checkbox" />{t.timesEnforced}</label>
+            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceTimesEnforced} disabled={!attendanceTimesEnabled} onChange={(event) => setAttendanceTimesEnforced(event.target.checked)} role="switch" type="checkbox" />{t.timesEnforced}</label>
           </div>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.freeze}
-            <input className="form-control" max={365} min={0} name="maxFreezeDays" onChange={(event) => setFreeze(event.target.value)} placeholder={editing ? undefined : t.freezeDefault} required={Boolean(editing)} type="number" value={freeze} />
+            <Stepper><input className="form-control" max={365} min={0} name="maxFreezeDays" onChange={(event) => setFreeze(event.target.value)} placeholder={editing ? undefined : t.freezeDefault} required={Boolean(editing)} type="number" value={freeze} /></Stepper>
           </label>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.guestPasses}
-            <input className="form-control" inputMode="numeric" max={100} min={0} name="guestPasses" onChange={(event) => setGuestPasses(event.target.value)} type="number" value={guestPasses} />
+            <Stepper><input className="form-control" inputMode="numeric" max={100} min={0} name="guestPasses" onChange={(event) => setGuestPasses(event.target.value)} type="number" value={guestPasses} /></Stepper>
             <span className="text-xs font-normal text-slate-500">{t.guestPassesHint}</span>
           </label>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.discountCap}
@@ -462,7 +463,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           ) : (
             <div className="grid gap-2">
               <label className="grid gap-1 text-sm font-bold text-slate-700">{t.duration}
-                <input className="form-control" max={3660} min={1} name="durationDays" onChange={(event) => setDuration(event.target.value)} required type="number" value={duration} />
+                <Stepper><input className="form-control" max={3660} min={1} name="durationDays" onChange={(event) => setDuration(event.target.value)} required type="number" value={duration} /></Stepper>
               </label>
               <div className="flex flex-wrap gap-2" role="group" aria-label={t.durationChips}>
                 {DURATION_CHIPS.map((days) => (

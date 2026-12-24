@@ -336,7 +336,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
           <div className="grid gap-3 sm:grid-cols-3">
             {WIDGET_IDS.filter((id) => allowedWidgets[id]).map((id) => (
               <label className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={id}>
-                <input checked={visibleWidgets[id]} onChange={(event) => setVisibleWidgets((current) => ({ ...current, [id]: event.target.checked }))} type="checkbox" />
+                <input checked={visibleWidgets[id]} onChange={(event) => setVisibleWidgets((current) => ({ ...current, [id]: event.target.checked }))} role="switch" type="checkbox" />
                 {widgetLabels[id]}
               </label>
             ))}
@@ -350,7 +350,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
             <fieldset aria-label={t.quickActionsTitle} className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {permittedActions.map((action) => (
                 <label className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={action.id}>
-                  <input checked={quickActionVisibility[action.id] !== false} onChange={(event) => setQuickActionVisibility((current) => ({ ...current, [action.id]: event.target.checked }))} type="checkbox" />
+                  <input checked={quickActionVisibility[action.id] !== false} onChange={(event) => setQuickActionVisibility((current) => ({ ...current, [action.id]: event.target.checked }))} role="switch" type="checkbox" />
                   {action.label}
                 </label>
               ))}

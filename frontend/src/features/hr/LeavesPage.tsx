@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { DateTile, LevelBar, Monogram } from '../../shared/ui/Shapes';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
@@ -165,7 +166,7 @@ export default function LeavesPage({ isArabic }: Props) {
 
       {tab === 'balances' && balances && <section className="space-y-3">
         <label className="inline-flex items-center gap-2 text-sm"><span>{pick('السنة', 'Year')}</span>
-          <input className="form-control w-28" max={2100} min={2000} onChange={(e) => setYear(Number(e.target.value) || year)} type="number" value={year} />
+          <Stepper><input className="form-control w-28" max={2100} min={2000} onChange={(e) => setYear(Number(e.target.value) || year)} type="number" value={year} /></Stepper>
         </label>
         {balances.rows.length === 0 && <EmptyState icon={<Users className="h-6 w-6" />}>{pick('لا يوجد موظفون في هذا الفرع في هذه السنة.', 'Nobody works at this branch this year.')}</EmptyState>}
         {balances.rows.length > 0 && <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -233,8 +234,8 @@ function LeaveTypesEditor({ isArabic, types, busy, onSave }: EditorProps) {
 
   const form = <div className="grid gap-3 rounded-2xl border border-violet-200 bg-violet-50/40 p-4 sm:grid-cols-2 lg:grid-cols-4">
     <label className="space-y-1 text-sm"><span>{pick('الاسم', 'Name')}</span><input className="form-control" maxLength={60} onChange={(e) => setDraft({ ...draft, name: e.target.value })} value={draft.name} /></label>
-    <label className="space-y-1 text-sm"><span>{pick('أيام السنة (فارغ = بلا حد)', 'Days a year (empty = no limit)')}</span><input className="form-control" max={366} min={0} onChange={(e) => setDraft({ ...draft, yearlyDays: e.target.value })} type="number" value={draft.yearlyDays} /></label>
-    <label className="flex items-center gap-2 text-sm"><input checked={draft.paid} onChange={(e) => setDraft({ ...draft, paid: e.target.checked })} type="checkbox" />{pick('مدفوعة (علامة فقط)', 'Paid (a mark only)')}</label>
+    <label className="space-y-1 text-sm"><span>{pick('أيام السنة (فارغ = بلا حد)', 'Days a year (empty = no limit)')}</span><Stepper><input className="form-control" max={366} min={0} onChange={(e) => setDraft({ ...draft, yearlyDays: e.target.value })} type="number" value={draft.yearlyDays} /></Stepper></label>
+    <label className="flex items-center gap-2 text-sm"><input checked={draft.paid} onChange={(e) => setDraft({ ...draft, paid: e.target.checked })} role="switch" type="checkbox" />{pick('مدفوعة (علامة فقط)', 'Paid (a mark only)')}</label>
     <div className="flex flex-wrap items-center gap-1">{SHIFT_COLORS.map((c) => <button aria-label={c} aria-pressed={draft.color === c} className={`h-7 w-7 rounded-full ring-offset-2 ${draft.color === c ? 'ring-2 ring-slate-900' : ''}`} key={c} onClick={() => setDraft({ ...draft, color: c })} style={{ backgroundColor: c }} type="button" />)}</div>
     <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
       <button className="primary-button" disabled={busy || draft.name.trim().length < 2} onClick={save} type="button"><Save className="h-4 w-4" />{pick('حفظ', 'Save')}</button>

@@ -245,7 +245,7 @@ export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props)
           <input className="form-control" dir="ltr" max={1000} min={1} onChange={(e) => setDailyLimit(e.target.value)} required type="number" value={dailyLimit} />
         </label>
         <label className="flex items-center gap-2 pb-2 text-sm font-semibold text-slate-700">
-          <input checked={isAutoSend} onChange={(e) => setIsAutoSend(e.target.checked)} type="checkbox" />
+          <input checked={isAutoSend} onChange={(e) => setIsAutoSend(e.target.checked)} role="switch" type="checkbox" />
           {t.autoSend}
         </label>
         {branches.length > 0 && (

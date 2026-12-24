@@ -282,7 +282,7 @@ function CancelModal({ booking, isArabic, onClose, onDone }: { booking: Booking;
         {paid && (
           booking.member ? (
             <label className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-sm">
-              <input checked={refund} onChange={(e) => setRefund(e.target.checked)} type="checkbox" />
+              <input checked={refund} onChange={(e) => setRefund(e.target.checked)} role="switch" type="checkbox" />
               <span>{pick(`إرجاع المبلغ المدفوع (${booking.paid} ${booking.currency}) للعضو. بدون هذا يبقى المبلغ رصيداً للعضو.`, `Give the ${booking.paid} ${booking.currency} paid back to the member. Otherwise it stays on the member's balance.`)}</span>
             </label>
           ) : <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{pick(`يُرجَع المبلغ المدفوع (${booking.paid} ${booking.currency}) للزائر.`, `The ${booking.paid} ${booking.currency} paid goes back to the walk-in.`)}</p>

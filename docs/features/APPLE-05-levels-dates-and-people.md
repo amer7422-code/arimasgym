@@ -1,6 +1,6 @@
 # APPLE-05: levels, dates and people
 
-**Status:** verification pending (built on a local branch; no check has run yet).
+**Status:** live since 2026-12-24 (#325); CI passed. Not yet looked at in a real browser.
 
 The owner asked on 2026-12-24: "ضف مزيد من رموز و ارشادات و اشكال ابل". Every page of the Human Interface Guidelines was
 already read for [APPLE-03](APPLE-03-dark-mode-and-remaining-guidance.md), so this round looks for places where the system did not

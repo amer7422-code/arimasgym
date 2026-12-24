@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
@@ -187,15 +188,17 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
                 </label>
                 {item.kind === 'EVENT' && <label className="block space-y-2 text-sm font-semibold text-slate-700">
                   <span>{t.delay}</span>
-                  <input
-                    className="form-control"
-                    dir="ltr"
-                    max={1440}
-                    min={0}
-                    onChange={(e) => setDrafts({ ...drafts, [item.trigger]: { ...draft, delayMinutes: e.target.value } })}
-                    type="number"
-                    value={draft.delayMinutes}
-                  />
+                  <Stepper>
+                    <input
+                      className="form-control"
+                      dir="ltr"
+                      max={1440}
+                      min={0}
+                      onChange={(e) => setDrafts({ ...drafts, [item.trigger]: { ...draft, delayMinutes: e.target.value } })}
+                      type="number"
+                      value={draft.delayMinutes}
+                    />
+                  </Stepper>
                   <span className="block text-xs font-normal text-slate-500">{t.delayHelp}</span>
                 </label>}
               </div>
@@ -206,6 +209,7 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
                     className="mt-1 h-4 w-4"
                     name="attachMemberCode"
                     onChange={(e) => setDrafts({ ...drafts, [item.trigger]: { ...draft, attachMemberCode: e.target.checked } })}
+                    role="switch"
                     type="checkbox"
                   />
                   <span>

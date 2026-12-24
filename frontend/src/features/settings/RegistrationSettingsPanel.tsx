@@ -93,7 +93,7 @@ export default function RegistrationSettingsPanel({ isArabic }: { isArabic: bool
               <span className="block text-sm font-bold text-slate-800">{t.labels.requireGuardianForMinors}</span>
               <span className="block text-xs text-slate-500">{t.guardianHint}</span>
             </span>
-            <input checked={rules.requireGuardianForMinors} className="mt-1 h-5 w-5" onChange={(e) => change('requireGuardianForMinors', e.target.checked)} type="checkbox" />
+            <input checked={rules.requireGuardianForMinors} className="mt-1 h-5 w-5" onChange={(e) => change('requireGuardianForMinors', e.target.checked)} role="switch" type="checkbox" />
           </label>
 
           <label className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200 px-4 py-3">
@@ -101,7 +101,7 @@ export default function RegistrationSettingsPanel({ isArabic }: { isArabic: bool
               <span className="block text-sm font-bold text-slate-800">{t.labels.memberPhotoSelfService}</span>
               <span className="block text-xs text-slate-500">{t.photoSelfServiceHint}</span>
             </span>
-            <input checked={rules.memberPhotoSelfService} className="mt-1 h-5 w-5" name="memberPhotoSelfService" onChange={(e) => change('memberPhotoSelfService', e.target.checked)} type="checkbox" />
+            <input checked={rules.memberPhotoSelfService} className="mt-1 h-5 w-5" name="memberPhotoSelfService" onChange={(e) => change('memberPhotoSelfService', e.target.checked)} role="switch" type="checkbox" />
           </label>
 
           {error && <p className="flex items-center gap-2 text-sm text-rose-700" role="alert"><AlertCircle className="h-4 w-4" aria-hidden="true" />{error}</p>}

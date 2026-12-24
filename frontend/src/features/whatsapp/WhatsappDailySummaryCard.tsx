@@ -1,3 +1,4 @@
+import { HourSelect } from '../../shared/ui/HourSelect';
 import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { ClipboardList, Save } from '../../shared/ui/solidGlyphs';
@@ -161,22 +162,20 @@ export function WhatsappDailySummaryCard({ isArabic }: { isArabic: boolean }) {
                   setNotice(null);
                   setDraft({ ...draft, enabled: event.target.checked });
                 }}
+                role="switch"
                 type="checkbox"
               />
               {t.enabled}
             </label>
             <label className="block space-y-2 text-sm font-semibold text-slate-700">
               <span>{t.hour}</span>
-              <select
+              <HourSelect
                 className="form-control"
                 data-testid="whatsapp-daily-summary-hour"
+                locale={isArabic ? 'ar-EG' : 'en-GB'}
                 onChange={(event) => setDraft({ ...draft, hour: event.target.value })}
                 value={draft.hour}
-              >
-                {Array.from({ length: 24 }, (_, hour) => (
-                  <option key={hour} value={String(hour)}>{`${String(hour).padStart(2, '0')}:00`}</option>
-                ))}
-              </select>
+              />
               <span className="block text-xs font-normal text-slate-500">{t.hourHelp} ({summary.timezone})</span>
             </label>
 

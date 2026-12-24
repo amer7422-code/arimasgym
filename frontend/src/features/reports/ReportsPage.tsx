@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3 } from '../../shared/ui/solidGlyphs';
+import { AlertTriangle, BarChart3, CheckCircle2 } from '../../shared/ui/solidGlyphs';
+import { ChartKey, PartsBar, shareText } from '../../shared/ui/Charts';
+import { DateTile, LevelBar, Monogram, PaymentMethodMark } from '../../shared/ui/Shapes';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
@@ -33,6 +35,29 @@ const errorText = (error: unknown, fallback: string) => error instanceof ApiErro
 const currencyValues = (values: Record<string, string> | undefined) => Object.entries(values ?? {});
 const collectionValues = (values: Record<string, CurrencyBucket> | undefined) => Object.entries(values ?? {});
 
+/** APPLE-06: how the money came in. The bar shows only when every method is above zero, because a refund larger than what
+ *  was collected has no place in a whole. */
+function CollectionsByMethod({ methods, isArabic }: { methods: Record<string, string> | undefined; isArabic: boolean }) {
+  const rows = Object.entries(methods ?? {});
+  if (rows.length < 2) return null;
+  const amounts = rows.map(([, amount]) => Number(amount));
+  const whole = amounts.every((amount) => amount >= 0);
+  const locale = isArabic ? 'ar-EG' : 'en-GB';
+  return (
+    <div className="mt-2 space-y-2">
+      {whole && <PartsBar values={amounts} />}
+      <ul className="space-y-1 text-xs text-slate-600">
+        {rows.map(([method, amount], index) => (
+          <li className="flex items-center justify-between gap-3" key={method}>
+            <span className="inline-flex items-center gap-2">{whole && <ChartKey index={index} />}<PaymentMethodMark isArabic={isArabic} method={method} /></span>
+            <span className="tabular-nums"><span dir="ltr">{amount}</span>{whole && <> · {shareText(Number(amount), amounts, locale)}</>}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function ReportsPage({ isArabic }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
@@ -40,6 +65,7 @@ export default function ReportsPage({ isArabic }: Props) {
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
   const branch = auth.branches.find((item) => item.id === branchId);
+  const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [from, setFrom] = useState(initialDate);
   const [to, setTo] = useState(initialDate);
   const [month, setMonth] = useState(initialDate.slice(0, 7));
@@ -161,8 +187,8 @@ export default function ReportsPage({ isArabic }: Props) {
             <h3 className="font-bold">{currency}</h3>
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
               {value.sales !== undefined && <p>{t.sales}<strong className="mt-1 block" dir="ltr">{value.sales} ({value.salesCount ?? 0})</strong>{value.transferFees !== undefined && <span className="block text-xs text-slate-500">{t.transferFees}: <span dir="ltr">{value.transferFees}</span></span>}</p>}
-              <p>{t.revenue}<strong className="mt-1 block" dir="ltr">{value.revenue}</strong></p>
-              <p>{t.expenses}<strong className="mt-1 block" dir="ltr">{value.expenses}</strong></p>
+              <p>{t.revenue}<strong className="mt-1 block" dir="ltr">{value.revenue}</strong><LevelBar kind="compare" max={Math.max(1, Number(value.revenue), Number(value.expenses))} value={Number(value.revenue)} /></p>
+              <p>{t.expenses}<strong className="mt-1 block" dir="ltr">{value.expenses}</strong><LevelBar kind="compare" max={Math.max(1, Number(value.revenue), Number(value.expenses))} value={Number(value.expenses)} /></p>
               <p>{t.net}<strong className="mt-1 block" dir="ltr">{value.net}</strong></p>
               <p>{t.payments}<strong className="mt-1 block" dir="ltr">{value.payments}</strong></p>
               <p>{t.refunds}<strong className="mt-1 block" dir="ltr">{value.refunds}</strong></p>
@@ -178,8 +204,8 @@ export default function ReportsPage({ isArabic }: Props) {
               <table className="w-full min-w-[360px] text-start text-xs">
                 <thead className="text-slate-500"><tr><th className="p-2">{t.seller}</th><th className="p-2">{t.sales}</th><th className="p-2">{t.salesCount}</th>{row.salesBySeller.some((s) => s.transferFees !== undefined) && <th className="p-2">{t.transferFeesColumn}</th>}</tr></thead>
                 <tbody>{row.salesBySeller.map((seller, index) => <tr className="border-t border-slate-100" key={seller.sellerId ?? `unassigned-${seller.currency}-${index}`}>
-                  <td className="p-2">{seller.sellerName ?? (isArabic ? 'غير محدد' : 'Unassigned')} · {seller.currency}</td>
-                  <td className="p-2" dir="ltr">{seller.sales}</td>
+                  <td className="p-2"><span className="person-name">{seller.sellerName && <Monogram name={seller.sellerName} />}<span>{seller.sellerName ?? (isArabic ? 'غير محدد' : 'Unassigned')} · {seller.currency}</span></span></td>
+                  <td className="p-2"><span dir="ltr">{seller.sales}</span>{(row.salesBySeller ?? []).length > 1 && <LevelBar kind="compare" max={Math.max(1, ...(row.salesBySeller ?? []).filter((s) => s.currency === seller.currency).map((s) => Number(s.sales)))} value={Number(seller.sales)} />}</td>
                   <td className="p-2" dir="ltr">{seller.salesCount}</td>
                   {(row.salesBySeller ?? []).some((s) => s.transferFees !== undefined) && <td className="p-2" dir="ltr">{seller.transferFees ?? '0.00'}</td>}
                 </tr>)}</tbody>
@@ -191,7 +217,7 @@ export default function ReportsPage({ isArabic }: Props) {
 
         {data.summary.total && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {[[t.allowed,String(data.summary.total.checkInsAllowed)],[t.denied,String(data.summary.total.checkInsDenied)],[t.members,String(data.summary.total.newMembers)],[t.subscriptions,String(data.summary.total.newSubscriptions)]].map(([label,value]) => <div className="rounded-2xl border border-slate-200 bg-white p-5" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-black">{value}</p></div>)}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:col-span-2"><p className="text-xs text-slate-500">{t.revenue}</p>{currencyValues(data.summary.total.revenueByCurrency).map(([currency,value]) => <p className="mt-2 font-extrabold" dir="ltr" key={currency}>{value} {currency}</p>)}<p className="mt-3 text-xs text-slate-500">{t.collections}</p>{collectionValues(data.summary.total.collectionsByCurrency).map(([currency,value]) => <p className="mt-1 font-bold" dir="ltr" key={currency}>{value.net} {currency}</p>)}</div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:col-span-2"><p className="text-xs text-slate-500">{t.revenue}</p>{currencyValues(data.summary.total.revenueByCurrency).map(([currency,value]) => <p className="mt-2 font-extrabold" dir="ltr" key={currency}>{value} {currency}</p>)}<p className="mt-3 text-xs text-slate-500">{t.collections}</p>{collectionValues(data.summary.total.collectionsByCurrency).map(([currency,value]) => <div key={currency}><p className="mt-1 font-bold" dir="ltr">{value.net} {currency}</p><CollectionsByMethod isArabic={isArabic} methods={value.byMethod} /></div>)}</div>
         </section>}
         {!data.summary.total && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{isArabic ? 'تختلف عملات الفروع؛ لذلك لم يجمع النظام الإجماليات المالية في رقم واحد. تُعرض كل عملة منفصلة أدناه.' : 'Branch home currencies differ. Financial totals are not combined into one figure; each currency is shown separately below.'}</p>}
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -200,7 +226,7 @@ export default function ReportsPage({ isArabic }: Props) {
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">{row.branch.code} — {row.branch.name}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs">{row.branch.currency}</span></div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div><p className="text-xs text-slate-500">{t.revenue}</p>{currencyValues(row.revenueByCurrency).length ? currencyValues(row.revenueByCurrency).map(([currency,value]) => <p className="mt-1 text-sm font-bold" dir="ltr" key={currency}>{value} {currency}</p>) : <p className="text-sm text-slate-400">—</p>}</div>
-              <div><p className="text-xs text-slate-500">{t.collections}</p>{collectionValues(row.collectionsByCurrency).length ? collectionValues(row.collectionsByCurrency).map(([currency,value]) => <p className="mt-1 text-sm font-bold" dir="ltr" key={currency}>{value.net} {currency}</p>) : <p className="text-sm text-slate-400">—</p>}</div>
+              <div><p className="text-xs text-slate-500">{t.collections}</p>{collectionValues(row.collectionsByCurrency).length ? collectionValues(row.collectionsByCurrency).map(([currency,value]) => <div key={currency}><p className="mt-1 text-sm font-bold" dir="ltr">{value.net} {currency}</p>{!data.summary.total && <CollectionsByMethod isArabic={isArabic} methods={value.byMethod} />}</div>) : <p className="text-sm text-slate-400">—</p>}</div>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4"><p>{t.allowed}: <b>{row.checkInsAllowed}</b></p><p>{t.denied}: <b>{row.checkInsDenied}</b></p><p>{t.members}: <b>{row.newMembers}</b></p><p>{t.subscriptions}: <b>{row.newSubscriptions}</b></p></div>
           </article>)}</div>
@@ -208,12 +234,12 @@ export default function ReportsPage({ isArabic }: Props) {
 
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-extrabold">{t.expiring}</h2>
-          {data.expiring.length ? <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{t.member}</th><th className="p-2">{t.phone}</th><th className="p-2">{t.plan}</th><th className="p-2">{t.branch}</th><th className="p-2">{t.endDate}</th><th className="p-2">{t.sessions}</th></tr></thead><tbody>{data.expiring.map((row,index) => <tr className="border-t border-slate-100" key={row.member.id + row.endDate + index}><td className="p-2">{row.member.memberNo} — {row.member.fullName}</td><td className="p-2" dir="ltr">{row.member.phone}</td><td className="p-2">{row.plan}</td><td className="p-2">{row.branch}</td><td className="p-2">{row.endDate}</td><td className="p-2">{row.remainingSessions ?? '—'}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{t.noData}</p>}
+          {data.expiring.length ? <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{t.member}</th><th className="p-2">{t.phone}</th><th className="p-2">{t.plan}</th><th className="p-2">{t.branch}</th><th className="p-2">{t.endDate}</th><th className="p-2">{t.sessions}</th></tr></thead><tbody>{data.expiring.map((row,index) => <tr className="border-t border-slate-100" key={row.member.id + row.endDate + index}><td className="p-2"><span className="person-name"><Monogram id={row.member.id} name={row.member.fullName} /><span>{row.member.memberNo} — {row.member.fullName}</span></span></td><td className="p-2" dir="ltr">{row.member.phone}</td><td className="p-2">{row.plan}</td><td className="p-2">{row.branch}</td><td className="p-2"><span className="inline-flex items-center gap-2.5"><DateTile date={row.endDate} locale={locale} tone="warning" />{row.endDate}</span></td><td className="p-2">{row.remainingSessions ?? '—'}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{t.noData}</p>}
         </section>
 
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-extrabold">{t.debtors}</h2>
-          {data.debtors.length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{t.member}</th><th className="p-2">{t.phone}</th><th className="p-2">{t.branch}</th><th className="p-2">{t.balance}</th></tr></thead><tbody>{data.debtors.map((row,index) => <tr className="border-t border-slate-100" key={(row.member?.memberNo ?? 'unknown') + row.currency + index}><td className="p-2">{row.member ? `${row.member.memberNo} — ${row.member.fullName}` : '—'}</td><td className="p-2" dir="ltr">{row.member?.phone ?? '—'}</td><td className="p-2">{row.member?.homeBranch.code ?? '—'}</td><td className="p-2 font-bold" dir="ltr">{row.balance} {row.currency}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{t.noData}</p>}
+          {data.debtors.length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{t.member}</th><th className="p-2">{t.phone}</th><th className="p-2">{t.branch}</th><th className="p-2">{t.balance}</th></tr></thead><tbody>{data.debtors.map((row,index) => <tr className="border-t border-slate-100" key={(row.member?.memberNo ?? 'unknown') + row.currency + index}><td className="p-2">{row.member ? <span className="person-name"><Monogram name={row.member.fullName} /><span>{row.member.memberNo} — {row.member.fullName}</span></span> : '—'}</td><td className="p-2" dir="ltr">{row.member?.phone ?? '—'}</td><td className="p-2">{row.member?.homeBranch.code ?? '—'}</td><td className="p-2 font-bold" dir="ltr">{row.balance} {row.currency}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{t.noData}</p>}
         </section>
 
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -221,7 +247,7 @@ export default function ReportsPage({ isArabic }: Props) {
           {data.trialBalance.length ? data.trialBalance.map((report,index) => <article className="space-y-3 rounded-xl border border-slate-100 p-4" key={report.branch + report.currency + index}>
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">{t.branch}: {report.branch}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs">{report.currency}</span></div>
             <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{t.account}</th><th className="p-2">{t.debit}</th><th className="p-2">{t.credit}</th></tr></thead><tbody>{report.lines.map((line) => <tr className="border-t border-slate-100" key={line.account}><td className="p-2">{line.account}</td><td className="p-2" dir="ltr">{line.debit}</td><td className="p-2" dir="ltr">{line.credit}</td></tr>)}<tr className="border-t-2 border-slate-300 font-extrabold"><td className="p-2">{t.total}</td><td className="p-2" dir="ltr">{report.totalDebit}</td><td className="p-2" dir="ltr">{report.totalCredit}</td></tr></tbody></table></div>
-            <p className={`text-sm font-bold ${report.balanced ? 'text-emerald-700' : 'text-rose-700'}`} role="status">{report.balanced ? t.balanced : t.unbalanced}</p>
+            <p className={`flex items-center gap-1.5 text-sm font-bold ${report.balanced ? 'text-emerald-700' : 'text-rose-700'}`} role="status">{report.balanced ? <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" /> : <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />}{report.balanced ? t.balanced : t.unbalanced}</p>
           </article>) : <p className="text-sm text-slate-500">{t.noData}</p>}
         </section>
       </>}

@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
 import { Save } from '../../shared/ui/solidGlyphs';
@@ -74,7 +75,7 @@ export default function ShiftTemplateForm({ isArabic, initial, weekStartsOn, bus
           <input className="form-control" onChange={(e) => setEnd(e.target.value)} required type="time" value={end} />
         </label>
         <label className="space-y-1 text-sm"><span>{pick('الاستراحة (دقيقة)', 'Break (minutes)')}</span>
-          <input className="form-control" max={240} min={0} onChange={(e) => setDraft({ ...draft, breakMinutes: Math.max(0, Math.min(240, Number(e.target.value) || 0)) })} type="number" value={draft.breakMinutes} />
+          <Stepper><input className="form-control" max={240} min={0} onChange={(e) => setDraft({ ...draft, breakMinutes: Math.max(0, Math.min(240, Number(e.target.value) || 0)) })} type="number" value={draft.breakMinutes} /></Stepper>
         </label>
         <label className="space-y-1 text-sm"><span>{pick('نوع الوردية', 'Shift type')}</span>
           <select className="form-control" onChange={(e) => setDraft({ ...draft, kind: e.target.value as ShiftKind })} value={draft.kind}>
@@ -82,7 +83,7 @@ export default function ShiftTemplateForm({ isArabic, initial, weekStartsOn, bus
             <option value="FLEXIBLE">{pick('مرنة (تُحسب الساعات فقط)', 'Flexible (only hours count)')}</option>
           </select>
         </label>
-        <label className="flex items-center gap-2 self-end text-sm"><input checked={draft.overtimeAllowed} onChange={(e) => setDraft({ ...draft, overtimeAllowed: e.target.checked })} type="checkbox" />{pick('يُحسب العمل الإضافي', 'Overtime counts')}</label>
+        <label className="flex items-center gap-2 self-end text-sm"><input checked={draft.overtimeAllowed} onChange={(e) => setDraft({ ...draft, overtimeAllowed: e.target.checked })} role="switch" type="checkbox" />{pick('يُحسب العمل الإضافي', 'Overtime counts')}</label>
       </div>
       {overnight && <p className="text-xs font-semibold text-indigo-700">{pick('وردية ليلية: تنتهي في اليوم التالي.', 'Night shift: it ends the next day.')}</p>}
       <fieldset className="space-y-2">

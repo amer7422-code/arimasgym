@@ -1,4 +1,6 @@
 import { formatCurrency, formatDate } from '../../shared/formatters';
+import { ForwardArrow } from '../../shared/ui/DirectionIcons';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 
 // SUB-CHANGE-01: the member's package changes (upgrades and downgrades), newest first. The server sends the list only
 // while "Keep change history" is on in Subscription settings → 4, and the amounts only to staff with member.finance.read.
@@ -28,8 +30,10 @@ export default function MemberChangeHistory({ entries, isArabic }: Props) {
       <ul className="divide-y divide-slate-100">
         {entries.map((entry) => (
           <li className="py-2 text-xs" key={entry.id}>
-            <p className="font-bold">
-              {entry.direction === 'UPGRADE' ? (isArabic ? 'ترقية' : 'Upgrade') : (isArabic ? 'تخفيض' : 'Downgrade')}: {entry.fromPlanName} ← {entry.toPlanName}
+            <p className="flex flex-wrap items-center gap-1.5 font-bold">
+              {entry.direction === 'UPGRADE' ? <ArrowUp aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-emerald-700" /> : <ArrowDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-500" />}
+              <span>{entry.direction === 'UPGRADE' ? (isArabic ? 'ترقية' : 'Upgrade') : (isArabic ? 'تخفيض' : 'Downgrade')}:</span>
+              <span>{entry.fromPlanName}</span><ForwardArrow className="h-3.5 w-3.5 shrink-0" /><span>{entry.toPlanName}</span>
             </p>
             <p className="mt-1 text-slate-500">
               {formatDate(entry.createdAt, locale, { dateStyle: 'short' })}

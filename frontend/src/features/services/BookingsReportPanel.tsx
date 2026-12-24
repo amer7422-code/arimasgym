@@ -3,6 +3,8 @@ import { LoaderCircle } from 'lucide-react';
 import { BarChart3 } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { Panel } from '../../shared/ui/Primitives';
+import { ChartKey, PartsBar } from '../../shared/ui/Charts';
+import { LevelBar, Monogram } from '../../shared/ui/Shapes';
 import { errorText, localToday, query, STATUS_LABELS, type BookingStatus } from './servicesShared';
 
 // SRV-03: the branch's bookings over a period of at most three months: how many by status, which services and which
@@ -42,6 +44,10 @@ export default function BookingsReportPanel({ isArabic, branchId }: { isArabic: 
     }
   }
 
+  const statuses = Object.keys(STATUS_LABELS) as BookingStatus[];
+  const mostBookings = Math.max(1, ...(report?.byService.map((s) => s.bookings) ?? []));
+  const mostSessions = Math.max(1, ...(report?.bySpecialist.map((p) => p.completed) ?? []));
+
   return (
     <Panel>
       <details>
@@ -61,19 +67,20 @@ export default function BookingsReportPanel({ isArabic, branchId }: { isArabic: 
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{pick('وحدات مجانية استُخدمت', 'Free units used')}</p><p className="mt-1 font-black tabular-nums">{report.freeUnitsUsed}</p></div>
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{pick('أيام تجميد مُباعة', 'Freeze days sold')}</p><p className="mt-1 font-black tabular-nums">{pick(`${report.freezeSales.days} يوماً في ${report.freezeSales.count} بيع`, `${report.freezeSales.days} days in ${report.freezeSales.count} sales`)} <span className="text-sm font-bold text-slate-500" dir="ltr">({report.freezeSales.total})</span></p></div>
               </div>
+              <PartsBar values={statuses.map((s) => report.byStatus[s] ?? 0)} />
               <ul className="flex flex-wrap gap-2 text-sm">
-                {(Object.keys(STATUS_LABELS) as BookingStatus[]).map((s) => <li className="rounded-full bg-slate-100 px-3 py-1 font-bold" key={s}>{isArabic ? STATUS_LABELS[s].ar : STATUS_LABELS[s].en}: <span className="tabular-nums">{report.byStatus[s] ?? 0}</span></li>)}
+                {statuses.map((s, index) => <li className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 font-bold" key={s}><ChartKey index={index} /><span>{isArabic ? STATUS_LABELS[s].ar : STATUS_LABELS[s].en}: <span className="tabular-nums">{report.byStatus[s] ?? 0}</span></span></li>)}
               </ul>
               {report.byService.length > 0 && (
                 <table className="w-full text-sm">
                   <thead><tr className="text-start text-slate-500"><th className="p-2 text-start">{pick('الخدمة', 'Service')}</th><th className="p-2 text-start">{pick('الحجوزات', 'Bookings')}</th><th className="p-2 text-start">{pick('حضر', 'Done')}</th><th className="p-2 text-start">{pick('الإيراد', 'Revenue')}</th></tr></thead>
-                  <tbody>{report.byService.map((s) => <tr className="border-t border-slate-100" key={s.serviceId}><td className="p-2 font-bold">{s.name}</td><td className="p-2 tabular-nums">{s.bookings}</td><td className="p-2 tabular-nums">{s.completed}</td><td className="p-2 tabular-nums" dir="ltr">{s.revenue}</td></tr>)}</tbody>
+                  <tbody>{report.byService.map((s) => <tr className="border-t border-slate-100" key={s.serviceId}><td className="p-2 font-bold">{s.name}</td><td className="p-2 tabular-nums">{s.bookings}{report.byService.length > 1 && <LevelBar kind="compare" max={mostBookings} value={s.bookings} />}</td><td className="p-2 tabular-nums">{s.completed}</td><td className="p-2 tabular-nums" dir="ltr">{s.revenue}</td></tr>)}</tbody>
                 </table>
               )}
               {report.bySpecialist.length > 0 && (
                 <div>
                   <p className="mb-2 text-sm font-bold text-slate-600">{pick('جلسات منجزة لكل أخصائي', 'Completed sessions per specialist')}</p>
-                  <ul className="grid gap-1 text-sm">{report.bySpecialist.map((p) => <li className="flex justify-between rounded-xl bg-slate-50 px-3 py-2" key={p.specialistId}><span>{p.name ?? '—'}</span><span className="tabular-nums font-bold">{p.completed}</span></li>)}</ul>
+                  <ul className="grid gap-1 text-sm">{report.bySpecialist.map((p) => <li className="rounded-xl bg-slate-50 px-3 py-2" key={p.specialistId}><span className="flex items-center justify-between gap-3">{p.name ? <span className="person-name"><Monogram name={p.name} />{p.name}</span> : <span>—</span>}<span className="tabular-nums font-bold">{p.completed}</span></span>{report.bySpecialist.length > 1 && <LevelBar kind="compare" max={mostSessions} value={p.completed} />}</li>)}</ul>
                 </div>
               )}
             </div>

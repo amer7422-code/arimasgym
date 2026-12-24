@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
@@ -152,7 +153,7 @@ export default function PayrollPage({ isArabic }: Props) {
           </select>
         </label>
         <label className="space-y-1 text-sm"><span className="block font-semibold">{pick('السنة', 'Year')}</span>
-          <input className="form-control w-28" max={2100} min={2000} onChange={(e) => setYear(Number(e.target.value) || year)} type="number" value={year} />
+          <Stepper><input className="form-control w-28" max={2100} min={2000} onChange={(e) => setYear(Number(e.target.value) || year)} type="number" value={year} /></Stepper>
         </label>
         <button className="primary-button" disabled={busy || !branchId} onClick={() => void calculate(year, month)} type="button"><Calculator className="h-4 w-4" />{pick('حساب رواتب الشهر', 'Calculate the month')}</button>
         <p className="text-xs text-slate-500">{pick('إعادة الحساب قبل المراجعة تحتفظ بالبنود اليدوية والخصومات الملغاة.', 'Calculating again before review keeps manual lines and removed deductions.')}</p>

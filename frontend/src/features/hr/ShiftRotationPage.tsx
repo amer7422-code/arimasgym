@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { CalendarRange, Lock } from '../../shared/ui/solidGlyphs';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
@@ -142,7 +143,7 @@ export default function ShiftRotationPage({ isArabic, onOpenPlanner }: Props) {
           </fieldset>
           <div className="space-y-3">
             <label className="block space-y-1 text-sm"><span>{pick('يبدأ في', 'Starts on')}</span><input className="form-control" onChange={(e) => setStartDate(e.target.value)} required type="date" value={startDate} /></label>
-            <label className="block space-y-1 text-sm"><span>{pick('عدد الأسابيع', 'Number of weeks')}</span><input className="form-control" max={12} min={1} onChange={(e) => setWeeks(Math.max(1, Math.min(12, Number(e.target.value) || 1)))} type="number" value={weeks} /></label>
+            <label className="block space-y-1 text-sm"><span>{pick('عدد الأسابيع', 'Number of weeks')}</span><Stepper><input className="form-control" max={12} min={1} onChange={(e) => setWeeks(Math.max(1, Math.min(12, Number(e.target.value) || 1)))} type="number" value={weeks} /></Stepper></label>
             <button className="primary-button w-full" disabled={busy || chosen.size === 0 || !hasShift || !startDate} onClick={() => void generate()} type="button">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Repeat className="h-4 w-4" />}{pick('خطّط التناوب', 'Plan the rotation')}</button>
           </div>
         </section>

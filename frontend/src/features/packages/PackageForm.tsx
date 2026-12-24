@@ -95,6 +95,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     price: isArabic ? 'السعر الأساسي' : 'Base price',
     discountCap: isArabic ? 'أقصى خصم مسموح (%)' : 'Highest discount allowed (%)',
     discountCapHint: isArabic ? 'اتركه فارغًا لعدم وضع حد. من لديه صلاحية الخصم المفتوح يتجاوزه.' : 'Leave empty for no cap. Staff with the unlimited discount right can go above it.',
+    returningPrice: isArabic ? 'سعر العميل العائد' : 'Returning customer price',
+    returningPriceHint: isArabic ? 'اختياري وأقل من سعر الباقة. يُستخدم للعضو العائد بعد انقطاع حين تفعّل أيام العميل العائد في إعدادات الاشتراكات > التجديدات والعملاء العائدون، ويُباع به دون صلاحية الخصم.' : 'Optional, below the base price. Used for a member coming back after a break once the returning days are set in Subscription settings > Renewals and returning customers; staff sell at it without the discount right.',
     currency: isArabic ? 'العملة' : 'Currency',
     duration: isArabic ? 'المدة بالأيام' : 'Duration in days',
     chip: (days: number) => (isArabic
@@ -150,6 +152,9 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const startingDiscountCap = editing?.maxDiscountPercent ?? from?.maxDiscountPercent ?? '';
   const [discountCap, setDiscountCap] = useState(startingDiscountCap);
+  // SUB-RENEW-01: the price for a returning customer; empty = none.
+  const startingReturningPrice = editing?.returningPrice ?? from?.returningPrice ?? '';
+  const [returningPrice, setReturningPrice] = useState(startingReturningPrice);
   const [types, setTypes] = useState<PackageType[]>([]);
   const [typesLoading, setTypesLoading] = useState(true);
   const [typeId, setTypeId] = useState(editing?.typeId ?? from?.typeId ?? '');
@@ -188,7 +193,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
       if (editing) {
         // The discount cap is sent only when it changed, so other edits leave it as it is.
         const capChanged = discountCap.trim() !== (editing.maxDiscountPercent ?? '');
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, guestPasses: Number(guestPasses || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}) });
+        const returningChanged = returningPrice.trim() !== (editing.returningPrice ?? '');
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, guestPasses: Number(guestPasses || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}), ...(returningChanged ? { returningPrice: returningPrice.trim() || null } : {}) });
         onSaved(t.updated);
       } else {
         await packagesApi.create({
@@ -212,6 +218,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           guardianRequired,
           guestPasses: Number(guestPasses || 0),
           ...(discountCap.trim() ? { maxDiscountPercent: discountCap.trim() } : {}),
+          ...(returningPrice.trim() ? { returningPrice: returningPrice.trim() } : {}),
           ...(ownerBranchId ? { branchId: ownerBranchId } : {}),
           ...(access === 'SELECTED_BRANCHES' ? { allowedBranchIds: allowed } : {}),
         });
@@ -415,6 +422,10 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
               </label>
             )}
           </div>
+          <label className="grid gap-1 text-sm font-bold text-slate-700">{t.returningPrice}
+            <input className="form-control" dir="ltr" inputMode="decimal" name="returningPrice" onChange={(event) => setReturningPrice(event.target.value)} pattern={MONEY} placeholder="1200.00" value={returningPrice} />
+            <span className="text-xs font-normal text-slate-500">{t.returningPriceHint}</span>
+          </label>
           {editing ? (
             <dl className="grid gap-2 text-sm">
               <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.duration}</dt><dd className="font-bold">{editing.durationDays} {t.days}</dd></div>

@@ -772,6 +772,11 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
       subscriptionState = 'ACTIVE';
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'sub-1', state: 'ACTIVE' }) });
     }
+    if (path === '/subscriptions/sale-quote') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        renewal: false, returning: false, daysSinceLastEnd: null, returningDays: 0, listPrice: '1000.00', returningPrice: null, currency: 'SDG',
+      }) });
+    }
     if (path === '/subscriptions/sub-1/cancel-quote') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
         creditMode: 'FULL', credit: '1000.00', fee: '0.00', currency: 'SDG', remainingDays: 30, reasonMode: 'REQUIRED',

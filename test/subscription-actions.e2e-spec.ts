@@ -484,4 +484,58 @@ describe('subscription actions (e2e)', () => {
       cancelRefundNow: false, cancelReasonMode: 'REQUIRED',
     }).expect(200);
   });
+
+  // SUB-RENEW-01: renewals and returning customers follow the subscription settings and stay off until turned on.
+  it('marks renewals and sells a returning customer at the package returning price, by the settings', async () => {
+    // A package's returning price is below its price, or it is refused.
+    await as(tok.owner).post('/plans', { name: 'شهري عائد خطأ', durationDays: 30, price: '15000.00', returningPrice: '15000.00', access: 'HOME_BRANCH' }).expect(400);
+    const plan = (await as(tok.owner).post('/plans', { name: 'شهري للعائدين', durationDays: 30, price: '15000.00', returningPrice: '12000.00', access: 'HOME_BRANCH' }).expect(201)).body;
+    expect(plan.returningPrice).toBe('12000.00');
+    await as(tok.owner).patch(`/plans/${plan.id}`, { price: '11000.00' }).expect(400);
+
+    // The member's last subscription of this package ended 11 days ago.
+    const member = await newMember('عضو عائد');
+    const old = (await as(tok.owner).post('/subscriptions', { memberId: member, planId: plan.id, branchId: ids.b1, startDate: addDays(today, -30) }, idem()).expect(201)).body;
+    expect(old).toMatchObject({ isRenewal: false, isReturning: false });
+    await prisma.subscription.update({ where: { id: old.id }, data: { startDate: new Date(`${addDays(today, -40)}T00:00:00Z`), endDate: new Date(`${addDays(today, -11)}T00:00:00Z`) } });
+
+    const settings = await as(tok.owner).get('/subscription-settings').expect(200);
+    expect(settings.body).toMatchObject({ renewAutoTag: false, renewDashboardCard: false, returningDays: 0 });
+    const quoteUrl = `/subscriptions/sale-quote?branchId=${ids.b1}&memberId=${member}&planId=${plan.id}`;
+    const off = await as(tok.rec).get(quoteUrl).expect(200);
+    expect(off.body).toEqual({ renewal: false, returning: false, daysSinceLastEnd: 11, returningDays: 0, listPrice: '15000.00', returningPrice: null, currency: 'SDG' });
+    await as(tok.recB2).get(quoteUrl).expect(403);
+
+    await as(tok.manager).put('/subscription-settings', { renewAutoTag: true }).expect(403);
+    await as(tok.owner).put('/subscription-settings', { returningDays: -1 }).expect(400);
+    const saved = await as(tok.owner).put('/subscription-settings', { renewAutoTag: true, returningDays: 7 }).expect(200);
+    expect(saved.body).toMatchObject({ renewAutoTag: true, returningDays: 7, renewDashboardCard: false });
+    const on = await as(tok.rec).get(quoteUrl).expect(200);
+    expect(on.body).toMatchObject({ renewal: true, returning: true, daysSinceLastEnd: 11, returningPrice: '12000.00' });
+
+    // Staff without discount.apply sell at the returning price, not below it.
+    await as(tok.rec).post('/subscriptions', { memberId: member, planId: plan.id, branchId: ids.b1, price: '11000.00' }, idem()).expect(403);
+    const sale = (await as(tok.rec).post('/subscriptions', { memberId: member, planId: plan.id, branchId: ids.b1 }, idem()).expect(201)).body;
+    expect(sale).toMatchObject({ listPrice: '15000.00', price: '12000.00', isRenewal: true, isReturning: true });
+    const profile = await as(tok.rec).get(`/members/${member}`).expect(200);
+    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === sale.id)).toMatchObject({ isRenewal: true, isReturning: true });
+    // A subscription runs now, so the member is no longer returning.
+    const after = await as(tok.rec).get(quoteUrl).expect(200);
+    expect(after.body).toMatchObject({ returning: false, daysSinceLastEnd: null, returningPrice: null });
+
+    const stats = await as(tok.rec).get(`/subscriptions/stats?branchId=${ids.b1}`).expect(200);
+    expect(stats.body.renewals).toBeGreaterThanOrEqual(1);
+    expect(stats.body.returning).toBeGreaterThanOrEqual(1);
+
+    // The dashboard card counts only while it is on.
+    const hidden = await as(tok.rec).get(`/subscriptions/renewals-summary?branchId=${ids.b1}`).expect(200);
+    expect(hidden.body).toMatchObject({ cardEnabled: false, dueCount: 0 });
+    await as(tok.recB2).get(`/subscriptions/renewals-summary?branchId=${ids.b1}`).expect(403);
+    await as(tok.owner).put('/subscription-settings', { renewDashboardCard: true, expiringWindowDays: 60 }).expect(200);
+    const shown = await as(tok.rec).get(`/subscriptions/renewals-summary?branchId=${ids.b1}`).expect(200);
+    expect(shown.body).toMatchObject({ cardEnabled: true, withinDays: 60 });
+    expect(shown.body.dueCount).toBeGreaterThanOrEqual(1);
+
+    await as(tok.owner).put('/subscription-settings', { renewAutoTag: false, renewDashboardCard: false, returningDays: 0, expiringWindowDays: 7 }).expect(200);
+  });
 });

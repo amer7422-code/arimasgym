@@ -27,7 +27,8 @@ type RegisterRow = {
 };
 
 type RegisterResponse = { items: RegisterRow[]; page: number; pageSize: number; total: number };
-type RegisterStats = { total: number; active: number; upcoming: number; frozen: number; expired: number; cancelled: number; asOf: string };
+// SUB-RENEW-01: renewals and sales to returning customers, counted apart from new subscriptions.
+type RegisterStats = { total: number; active: number; upcoming: number; frozen: number; expired: number; cancelled: number; renewals?: number; returning?: number; asOf: string };
 type Filters = {
   q: string;
   status: '' | PersistedStatus;
@@ -247,6 +248,12 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
           { key: 'frozen', label: isArabic ? 'المجمّدة' : 'Frozen', value: stats ? formatNumber(stats.frozen, locale) : '—' },
           { key: 'expired', label: isArabic ? 'المنتهية' : 'Expired', value: stats ? formatNumber(stats.expired, locale) : '—' },
           { key: 'cancelled', label: isArabic ? 'الملغاة' : 'Cancelled', value: stats ? formatNumber(stats.cancelled, locale) : '—' },
+          // SUB-RENEW-01: shown once there is a renewal or a sale to a returning customer to count.
+          ...(stats && ((stats.renewals ?? 0) > 0 || (stats.returning ?? 0) > 0) ? [
+            { key: 'renewals', label: isArabic ? 'التجديدات' : 'Renewals', value: formatNumber(stats.renewals ?? 0, locale) },
+            { key: 'new', label: isArabic ? 'الاشتراكات الجديدة' : 'New subscriptions', value: formatNumber(Math.max(0, stats.total - (stats.renewals ?? 0)), locale) },
+            { key: 'returning', label: isArabic ? 'لعملاء عائدين' : 'To returning customers', value: formatNumber(stats.returning ?? 0, locale) },
+          ] : []),
         ]}
       />
 

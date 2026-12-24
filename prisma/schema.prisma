@@ -1348,6 +1348,9 @@ model Plan {
   // MEM-ADD-001: the largest discount a seller may give on this plan, in percent. Null = no cap.
   // discount.unlimited lets a holder go past it.
   maxDiscountPercent    Decimal?               @map("max_discount_percent") @db.Decimal(5, 2)
+  // SUB-RENEW-01: the price for a returning customer, in the package's currency; null = none. Staff sell at it
+  // without discount.apply; a lower price still needs discount.apply.
+  returningPrice        Decimal?               @map("returning_price") @db.Decimal(12, 2)
   // SUB-CHANGE-01: this package's own days for an upgrade or a downgrade after payment; null = the settings' days.
   changeUpgradeDays     Int?                   @map("change_upgrade_days") @db.SmallInt
   changeDowngradeDays   Int?                   @map("change_downgrade_days") @db.SmallInt
@@ -1475,6 +1478,9 @@ model Subscription {
   // SUB-CHANGE-01: package changes this subscription went through (copied on each change), the change that closed
   // it, and the one that created it.
   changeCount     Int                           @default(0) @map("change_count") @db.SmallInt
+  // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
+  isRenewal       Boolean                       @default(false) @map("is_renewal")
+  isReturning     Boolean                       @default(false) @map("is_returning")
   changedOut      SubscriptionChange?           @relation("SubscriptionChangeFrom")
   changedIn       SubscriptionChange?           @relation("SubscriptionChangeTo")
 
@@ -2857,6 +2863,14 @@ model SubscriptionSettings {
   cancelRefundNow              Boolean  @default(false) @map("cancel_refund_now")
   cancelReasonMode             String   @default("REQUIRED") @map("cancel_reason_mode") @db.VarChar(10)
   cancelReasons                String[] @default([]) @map("cancel_reasons") @db.VarChar(60)
+  // SUB-RENEW-01: 6. Renewals and returning customers. Every rule is off until the owner turns it on. The renewal list
+  // days are expiringWindowDays above.
+  // A sale to a member who had a subscription of the same package type is marked as a renewal.
+  renewAutoTag                 Boolean  @default(false) @map("renew_auto_tag")
+  // The dashboard card with the subscriptions due for renewal in the next expiringWindowDays days.
+  renewDashboardCard           Boolean  @default(false) @map("renew_dashboard_card")
+  // A member whose last subscription ended at least this many days ago is a returning customer; 0 = off.
+  returningDays                Int      @default(0) @map("returning_days") @db.SmallInt
   updatedById             String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

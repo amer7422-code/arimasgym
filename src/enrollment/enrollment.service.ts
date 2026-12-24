@@ -137,6 +137,9 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     cancelRefundNow: s.cancelRefundNow,
     cancelReasonMode: s.cancelReasonMode as SubscriptionSettingsResponse['cancelReasonMode'],
     cancelReasons: s.cancelReasons,
+    renewAutoTag: s.renewAutoTag,
+    renewDashboardCard: s.renewDashboardCard,
+    returningDays: s.returningDays,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -360,6 +363,9 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           cancelRefundNow: dto.cancelRefundNow,
           cancelReasonMode: dto.cancelReasonMode,
           cancelReasons,
+          renewAutoTag: dto.renewAutoTag,
+          renewDashboardCard: dto.renewDashboardCard,
+          returningDays: dto.returningDays,
           updatedById: staff.userId,
         },
       });

@@ -3,14 +3,14 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
 import {
-  CancelDto, ChangeQuoteQueryDto, ChangeSubscriptionDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RejectTransferRequestDto, SellSubscriptionDto, SetPlanBranchPriceDto,
+  CancelDto, ChangeQuoteQueryDto, ChangeSubscriptionDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RejectTransferRequestDto, RenewalsSummaryQueryDto, SaleQuoteQueryDto, SellSubscriptionDto, SetPlanBranchPriceDto,
   SubscriptionRegisterQueryDto, SuspendSubscriptionDto, TransferSubscriptionDto, UpdatePlanDto, UpdatePlanTypeDto, UpdateSellerDto,
 } from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
 import { SubscriptionTransferService } from './transfer.service';
 import { SubscriptionChangeService } from './change.service';
 import type {
-  CancelQuoteResponse, ChangeQuoteResponse, ChangeRulesResponse, ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
+  CancelQuoteResponse, ChangeQuoteResponse, ChangeRulesResponse, ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, RenewalsSummaryResponse, SaleQuoteResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
   SubscriptionChangeResponse, SubscriptionSaleResponse, SubscriptionTransferResponse, TransferRequestResponse, TransferRulesResponse,
 } from './subscriptions.response';
 
@@ -131,6 +131,20 @@ export class SubscriptionsController {
   @RequirePermission('subscription.expiring.manage', { scope: 'branch' })
   expiring(@CurrentStaff() staff: StaffContext, @Query() query: ExpiringSubscriptionsQueryDto): Promise<ExpiringSubscriptionsResponse> {
     return this.subs.listExpiring(staff, query);
+  }
+
+  // SUB-RENEW-01: whether a sale would be a renewal or to a returning customer, and the returning price, for the sell form.
+  @Get('sale-quote')
+  @RequirePermission('subscription.sell', { scope: 'branch' })
+  saleQuote(@CurrentStaff() staff: StaffContext, @Query() query: SaleQuoteQueryDto): Promise<SaleQuoteResponse> {
+    return this.subs.saleQuote(staff, query);
+  }
+
+  // SUB-RENEW-01: the dashboard card with the subscriptions due for renewal.
+  @Get('renewals-summary')
+  @RequirePermission('subscription.expiring.manage', { scope: 'branch' })
+  renewalsSummary(@CurrentStaff() staff: StaffContext, @Query() query: RenewalsSummaryQueryDto): Promise<RenewalsSummaryResponse> {
+    return this.subs.renewalsSummary(staff, query.branchId);
   }
 
   @Get('stats')

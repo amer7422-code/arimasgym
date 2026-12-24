@@ -56,6 +56,7 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       edit: { ar: 'زر تعديل بيانات العضو', en: 'Edit member button' },
       branchTransfer: { ar: 'زر النقل إلى فرع آخر', en: 'Move to another branch button' },
       statement: { ar: 'زر كشف الحساب', en: 'Account statement button' },
+      trainerSession: { ar: 'زر «اكتملت الجلسة» لجلسات المدرب', en: 'Trainer session completed button' },
     },
     columns: {
       phone: { ar: 'عمود الهاتف', en: 'Phone column' },

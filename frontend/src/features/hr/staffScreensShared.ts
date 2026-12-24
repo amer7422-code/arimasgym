@@ -62,7 +62,7 @@ export type PayrollCostReport = {
 };
 export type TrainerWorkspace = {
   today: string;
-  members: { subscriptionId: string; memberId: string; memberNo: number; memberName: string; planName: string; branchName: string; status: string; endDate: string; remainingSessions: number | null; preferredTime: string | null; trainerNote: string | null; expiringSoon: boolean }[];
+  members: { subscriptionId: string; memberId: string; memberNo: number; memberName: string; planName: string; branchName: string; status: string; endDate: string; remainingSessions: number | null; trainerSessions: number | null; sessionsByCompletion: boolean; preferredTime: string | null; trainerNote: string | null; expiringSoon: boolean }[];
   todayRows: FileAttendanceRow[];
   onLeaveToday: boolean;
 };

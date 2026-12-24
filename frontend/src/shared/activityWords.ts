@@ -63,6 +63,14 @@ export const ACTIVITY_WORDS: Record<string, Words> = {
     "Subscription settings changed",
   ],
   SUBSCRIPTION_CANCELLED: ["إلغاء اشتراك", "Subscription cancelled"],
+  SUBSCRIPTION_TRAINER_SESSION_COMPLETED: [
+    "اكتمال جلسة مدرب",
+    "Trainer session completed",
+  ],
+  SUBSCRIPTION_TRAINER_SESSION_REVERSED: [
+    "إلغاء جلسة مدرب مسجّلة",
+    "Trainer session taken back",
+  ],
   SUBSCRIPTION_CANCEL_REQUESTED: ["طلب إلغاء اشتراك", "Cancel requested"],
   SUBSCRIPTION_FIRST_VISIT_STARTED: [
     "بدء اشتراك بأول حضور",

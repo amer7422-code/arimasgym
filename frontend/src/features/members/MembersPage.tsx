@@ -20,6 +20,7 @@ import { MemberPointsPanel } from './MemberPointsPanel';
 import { Monogram } from '../../shared/ui/Shapes';
 import MemberPhotoPicker from './MemberPhotoPicker';
 import MemberProfilePhoto from './MemberProfilePhoto';
+import TrainerSessionsPanel from './TrainerSessionsPanel';
 import ServiceBalancesPanel from '../services/ServiceBalancesPanel';
 import MemberBookingsPanel from '../services/MemberBookingsPanel';
 import FreezeDaysSalePanel from '../services/FreezeDaysSalePanel';
@@ -45,6 +46,8 @@ type MemberSubscription = {
   currency?: string;
   access: string;
   remainingSessions: number | null;
+  // TRN-SESS-01: null when the package carries no trainer sessions.
+  remainingTrainerSessions?: number | null;
 };
 
 type MemberDetail = {
@@ -698,6 +701,8 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                 onChanged={() => loadMember(detail.id, true, true)}
               />
               {detail.changeHistory && <MemberChangeHistory entries={detail.changeHistory} isArabic={isArabic} />}
+              {/* TRN-SESS-01: trainer sessions left, and recording a completed one. */}
+              {detail.subscriptions.some((item) => typeof item.remainingTrainerSessions === 'number') && <TrainerSessionsPanel key={`trainer-sessions-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} showComplete={show('buttons', 'trainerSession')} />}
               {/* SRV-01: free services from the member's packages; shows nothing while services are off. */}
               {auth.hasPermission('service.read') && <ServiceBalancesPanel key={`services-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}
               {/* SRV-03: sell extra freeze days; shows nothing while services are off or the button is hidden. */}

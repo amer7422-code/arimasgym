@@ -120,7 +120,7 @@ export interface PayrollCostReport {
 
 export interface TrainerWorkspaceResponse {
   today: string;
-  members: { subscriptionId: string; memberId: string; memberNo: number; memberName: string; planName: string; branchName: string; status: string; endDate: string; remainingSessions: number | null; preferredTime: string | null; trainerNote: string | null; expiringSoon: boolean }[];
+  members: { subscriptionId: string; memberId: string; memberNo: number; memberName: string; planName: string; branchName: string; status: string; endDate: string; remainingSessions: number | null; trainerSessions: number | null; sessionsByCompletion: boolean; preferredTime: string | null; trainerNote: string | null; expiringSoon: boolean }[];
   todayRows: MyAttendanceResponse['rows'];
   onLeaveToday: boolean;
 }
@@ -431,7 +431,7 @@ export class StaffScreensService {
     const subscriptions = await this.prisma.subscription.findMany({
       where: { trainerId: actor.userId, status: { in: ['ACTIVE', 'FROZEN'] }, endDate: { gte: toDbDate(today) } },
       select: {
-        id: true, status: true, endDate: true, remainingSessions: true, preferredTime: true, trainerNote: true,
+        id: true, status: true, endDate: true, remainingSessions: true, remainingTrainerSessions: true, trainerSessionDeductionMode: true, preferredTime: true, trainerNote: true,
         member: { select: { id: true, memberNo: true, fullName: true } }, plan: { select: { name: true } }, soldAtBranch: { select: { name: true } },
       },
       orderBy: { endDate: 'asc' },
@@ -445,7 +445,9 @@ export class StaffScreensService {
         const endDate = fromDbDate(s.endDate);
         return {
           subscriptionId: s.id, memberId: s.member.id, memberNo: s.member.memberNo, memberName: s.member.fullName, planName: s.plan.name,
-          branchName: s.soldAtBranch.name, status: s.status, endDate, remainingSessions: s.remainingSessions, preferredTime: s.preferredTime,
+          branchName: s.soldAtBranch.name, status: s.status, endDate, remainingSessions: s.remainingSessions,
+          // TRN-SESS-01: the trainer records a completed session here when the package takes sessions on completion.
+          trainerSessions: s.remainingTrainerSessions, sessionsByCompletion: s.trainerSessionDeductionMode === 'ON_TRAINING_COMPLETION', preferredTime: s.preferredTime,
           trainerNote: s.trainerNote, expiringSoon: endDate <= soon,
         };
       }),

@@ -109,12 +109,12 @@
 | `service.read` (services, categories, prices and a member's included-service balances; SRV-01) | ✓ | ✓ | ✓ | — | — | — |
 | `service.manage` (a branch's own services; services for every branch and the categories are the owner's; SRV-01) | ✓ | ✓ | — | — | — | — |
 | `service.redeem` (record one use of a service included in a subscription; SRV-01) | ✓ | ✓ | ✓ | — | — | — |
-| `service.reverse` (give a wrong use back once, with a reason; SRV-01) | ✓ | ✓ | — | — | — | — |
+| `service.reverse` (give a wrong use or a wrongly recorded trainer session back once, with a reason; SRV-01, TRN-SESS-01) | ✓ | ✓ | — | — | — | — |
 | `service.settings.manage` (turn services on or off and set the service form layout; organization-level; SRV-01) | ✓ | — | — | — | — | — |
 | `service.booking.read` (see every booking at the branch and a member's bookings; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
-| `service.booking.own` (see and complete only the bookings where the caller is the specialist; SRV-02) | ✓ | — | — | — | ✓ | — |
+| `service.booking.own` (see and complete only the bookings where the caller is the specialist, and record completed trainer sessions of the caller's own members; SRV-02, TRN-SESS-01) | ✓ | — | — | — | ✓ | — |
 | `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
-| `service.booking.complete` (mark any booking done or no-show; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
+| `service.booking.complete` (mark any booking done or no-show, and record a completed trainer session of any member; SRV-02, TRN-SESS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
 | `service.sell` (sell a freeze-days service on its own: invoice, payment and a raised freeze limit; SRV-03) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.subscriptions` (receive subscription expiring/ended alerts; also needs `subscription.expiring.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
@@ -195,6 +195,9 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |
+| `GET /members/:id/trainer-sessions` (TRN-SESS-01) | `member.read`, branch in scope, member's home branch in scope |
+| `POST /subscriptions/:id/trainer-sessions` (TRN-SESS-01) | Staff authentication, branch in scope, idempotent; in the service `service.booking.complete` at the branch with the member's home branch in scope, or `service.booking.own` when the caller is the subscription's trainer; only packages that deduct on completion |
+| `POST /trainer-sessions/:id/reverse` (TRN-SESS-01) | `service.reverse` at the session's branch; once, with a reason |
 | `GET /service-bookings`, `GET /service-bookings/:id`, `GET /service-bookings/counts` (SRV-02) | Staff authentication; in the service: `service.booking.read` at the branch sees all, `service.booking.own` sees only the caller's own bookings, anyone else 403 |
 | `GET /service-bookings/availability`, `POST /service-bookings`, `POST /service-bookings/:id/confirm`, `POST /service-bookings/:id/payments` (SRV-02) | `service.booking.manage`, branch in scope; create and pay are idempotent; a discount also needs `discount.apply`; refused while services are off |
 | `POST /service-bookings/:id/complete` (SRV-02) | Staff authentication; in the service `service.booking.complete` at the branch, or `service.booking.own` when the caller is the booking's specialist |

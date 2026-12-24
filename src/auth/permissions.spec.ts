@@ -282,6 +282,10 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'InvoicesController.list': { kind: 'permission', permissions: ['invoice.read'] },
   'InvoicesController.get': { kind: 'permission', permissions: ['invoice.read'] },
   'PaymentAllocationsController.reverse': { kind: 'permission', permissions: ['payment.allocate'] },
+  // TRN-SESS-01: the desk completes with service.booking.complete, a trainer their own with service.booking.own (in the service).
+  'TrainerSessionsController.forMember': { kind: 'permission', permissions: ['member.read'] },
+  'TrainerSessionsController.complete': { kind: 'staff' },
+  'TrainerSessionsController.reverse': { kind: 'permission', permissions: ['service.reverse'] },
   'AttendanceController.checkIn': { kind: 'permission', permissions: ['checkin.record'] },
   'AttendanceController.list': { kind: 'permission', permissions: ['checkin.history.read'] },
   // SET-DEBT-06.

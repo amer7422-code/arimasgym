@@ -96,7 +96,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     discountCap: isArabic ? 'أقصى خصم مسموح (%)' : 'Highest discount allowed (%)',
     discountCapHint: isArabic ? 'اتركه فارغًا لعدم وضع حد. من لديه صلاحية الخصم المفتوح يتجاوزه.' : 'Leave empty for no cap. Staff with the unlimited discount right can go above it.',
     returningPrice: isArabic ? 'سعر العميل العائد' : 'Returning customer price',
-    returningPriceHint: isArabic ? 'اختياري وأقل من السعر الأساسي. يُستخدم للعضو العائد بعد انقطاع حين تفعّل أيام العميل العائد في إعدادات الاشتراكات > التجديدات والعملاء العائدون، ويُباع به دون صلاحية الخصم.' : 'Optional, below the base price. Used for a member coming back after a break once the returning days are set in Subscription settings > Renewals and returning customers; staff sell at it without the discount right.',
+    returningPriceHint: isArabic ? 'اختياري وأقل من سعر الباقة. يُستخدم للعضو العائد بعد انقطاع حين تفعّل أيام العميل العائد في إعدادات الاشتراكات > التجديدات والعملاء العائدون، ويُباع به دون صلاحية الخصم.' : 'Optional, below the base price. Used for a member coming back after a break once the returning days are set in Subscription settings > Renewals and returning customers; staff sell at it without the discount right.',
     currency: isArabic ? 'العملة' : 'Currency',
     duration: isArabic ? 'المدة بالأيام' : 'Duration in days',
     chip: (days: number) => (isArabic

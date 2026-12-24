@@ -303,7 +303,7 @@ export default function LeadsPage({ isArabic }: Props) {
             <button className="mt-3 font-bold underline" onClick={() => void load(page, dueOnly)} type="button">{text.retry}</button>
           </div>
         ) : !data?.items.length ? (
-          <div className="py-12 text-center text-sm text-slate-500">{text.empty}</div>
+          <div className="py-12 text-center text-sm text-slate-500"><p>{text.empty}</p>{dueOnly && <button className="secondary-button mt-3" onClick={() => setDueOnly(false)} type="button">{isArabic ? 'عرض كل العملاء' : 'Show every lead'}</button>}</div>
         ) : (
           <DataTable
             columns={leadColumns}

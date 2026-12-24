@@ -208,6 +208,11 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const filtered = Boolean(applied.q || applied.status || applied.from || applied.to);
+  const clearFilters = () => {
+    setQuery(''); setStatus(''); setFrom(''); setTo('');
+    setPage(1);
+    setApplied({ q: '', status: '', from: '', to: '' });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -254,7 +259,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
           {error && <InlineAlert message={error} />}
 
           {loading && !data ? <LoadingState label={t.loading} /> : !data || data.items.length === 0 ? (
-            <EmptyState>{filtered ? t.emptySearch : t.empty}</EmptyState>
+            <EmptyState action={filtered && <button className="secondary-button" onClick={clearFilters} type="button">{isArabic ? 'عرض كل الطلبات' : 'Show all orders'}</button>}>{filtered ? t.emptySearch : t.empty}</EmptyState>
           ) : (
             <section aria-label={t.title} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <div className="hidden grid-cols-[1.2fr_1.2fr_1.4fr_0.8fr_0.9fr_auto] gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-extrabold text-slate-500 lg:grid">

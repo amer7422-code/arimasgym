@@ -210,7 +210,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
     if (!assignmentDrafts.length || new Set(keys).size !== keys.length) {
       setError(pick('أضف تعييناً واحداً على الأقل دون تكرار الدور والفرع.', 'Add at least one unique role and branch.')); return;
     }
-    if (!(await askConfirm(pick('ستُستبدل أدوار الموظف وفروعه الحالية، وتنتهي جلساته. متابعة؟', 'This replaces the staff member\'s roles and branches and ends their sessions. Continue?'), 'danger'))) return;
+    if (!(await askConfirm({ title: pick('استبدال أدوار الموظف وفروعه؟', 'Replace the staff member\'s roles and branches?'), message: pick('تحل محل الأدوار والفروع الحالية، وتنتهي جلساته.', 'They take the place of the current ones, and the sessions end.'), tone: 'danger', confirmLabel: pick('استبدال', 'Replace') }))) return;
     await action(async () => {
       await apiRequest(`/staff/${member.id}/assignments`, { method: 'PUT', body: { assignments: assignmentDrafts.map((item) => ({ role: item.role, branchId: item.branchId === 'ALL' ? null : item.branchId, customRoleId: item.customRoleId })) } });
     }, pick('تم حفظ الأدوار والفروع.', 'Roles and branches saved.'));
@@ -240,7 +240,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
 
   async function resetPassword(member: Staff) {
     if (temporaryPassword.length < 12) { setError(pick('كلمة المرور المؤقتة يجب أن تكون 12 حرفاً على الأقل.', 'The temporary password must be at least 12 characters.')); return; }
-    if (!(await askConfirm(pick('ستنتهي جلسات الموظف ويُطلب منه تغيير كلمة المرور بعد الدخول. متابعة؟', 'This ends their sessions and asks for a new password at next sign-in. Continue?'), 'danger'))) return;
+    if (!(await askConfirm({ title: pick('إعادة تعيين كلمة المرور؟', 'Reset the password?'), message: pick('تنتهي جلسات الموظف، ويُطلب منه تغيير كلمة المرور عند الدخول.', 'This ends their sessions and asks for a new password at next sign-in.'), tone: 'danger', confirmLabel: pick('إعادة التعيين', 'Reset') }))) return;
     await action(async () => {
       await apiRequest(`/staff/${member.id}/password`, { method: 'POST', body: { password: temporaryPassword } });
       setTemporaryPassword('');
@@ -249,7 +249,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
 
   async function toggleStatus(member: Staff) {
     const enabling = member.status !== 'ACTIVE';
-    if (!(await askConfirm(enabling ? pick('تفعيل هذا الموظف؟', 'Enable this staff member?') : pick('تعطيل هذا الموظف وإنهاء جلساته؟', 'Disable this staff member and end their sessions?'), enabling ? 'default' : 'danger'))) return;
+    if (!(await askConfirm(enabling ? { title: pick('تفعيل هذا الموظف؟', 'Enable this staff member?'), confirmLabel: pick('تفعيل', 'Enable') } : { title: pick('تعطيل هذا الموظف؟', 'Disable this staff member?'), message: pick('تنتهي جلساته ولا يستطيع الدخول حتى يُفعَّل.', 'Their sessions end and they cannot sign in until enabled.'), tone: 'danger', confirmLabel: pick('تعطيل', 'Disable') }))) return;
     await action(async () => {
       await apiRequest(`/staff/${member.id}/${enabling ? 'enable' : 'disable'}`, { method: 'POST' });
     }, enabling ? pick('تم تفعيل الموظف.', 'Staff member enabled.') : pick('تم تعطيل الموظف وإنهاء جلساته.', 'Staff member disabled and sessions ended.'));
@@ -382,7 +382,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
                   </div>}
 
                   {canReset && !self && show('buttons', 'resetPassword') && <form className="grid gap-2 border-t border-slate-200 pt-3 sm:grid-cols-[1fr_auto]" onSubmit={(event) => { event.preventDefault(); void resetPassword(member); }}>
-                    <label className="space-y-1 text-sm"><span>{pick('كلمة مرور مؤقتة (12 حرفاً على الأقل)', 'Temporary password (12+ characters)')}</span><input className="form-control" minLength={12} onChange={(e) => setTemporaryPassword(e.target.value)} type="password" value={temporaryPassword} /></label>
+                    <label className="space-y-1 text-sm"><span>{pick('كلمة مرور مؤقتة (12 حرفاً على الأقل)', 'Temporary password (12+ characters)')}</span><input autoComplete="new-password" className="form-control" minLength={12} onChange={(e) => setTemporaryPassword(e.target.value)} type="password" value={temporaryPassword} /></label>
                     <button className="secondary-button self-end" disabled={busy || temporaryPassword.length < 12} type="submit">{pick('إعادة تعيين كلمة المرور', 'Reset password')}</button>
                   </form>}
 

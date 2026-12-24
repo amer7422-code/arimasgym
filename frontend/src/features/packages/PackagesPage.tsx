@@ -69,7 +69,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     inApp: isArabic ? 'ظاهرة في التطبيق' : 'Shown in app',
     archive: isArabic ? 'أرشفة' : 'Archive',
     unarchive: isArabic ? 'استعادة' : 'Restore',
-    archiveConfirm: isArabic ? 'هل تريد أرشفة هذه الباقة؟ لن تظهر للبيع أو في التطبيق.' : 'Archive this package? It will no longer be available for sale or in the app.',
+    archiveConfirm: isArabic ? 'أرشفة هذه الباقة؟' : 'Archive this package?', archiveConfirmText: isArabic ? 'لن تظهر للبيع أو في التطبيق.' : 'It will no longer be available for sale or in the app.', archiveConfirmButton: isArabic ? 'أرشفة' : 'Archive',
     sold: isArabic ? 'مبيعات الفرع' : 'Sold at branch',
     activeSubscriptions: isArabic ? 'اشتراكات نشطة' : 'Active subscriptions',
     activeMembers: isArabic ? 'أعضاء نشطون' : 'Active members',
@@ -245,7 +245,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   }
 
   async function archivePackage(pkg: Package) {
-    if (!pkg.archivedAt && !(await askConfirm(t.archiveConfirm, 'danger'))) return;
+    if (!pkg.archivedAt && !(await askConfirm({ title: t.archiveConfirm, message: t.archiveConfirmText, tone: 'danger', confirmLabel: t.archiveConfirmButton }))) return;
     setArchiving(pkg.id);
     setError(null);
     try {
@@ -422,7 +422,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
       </FilterBar>
 
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500" role="status"><LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />{t.loading}</p>}
-      {!loading && !error && packages.length === 0 && branch && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{t.empty}</p>}
+      {!loading && !error && packages.length === 0 && branch && <div className="grid justify-items-center gap-3 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500"><p>{t.empty}</p><button className="primary-button" onClick={() => setView({ kind: 'create' })} type="button">{isArabic ? 'أضف أول باقة' : 'Add the first package'}</button></div>}
       {!loading && packages.length > 0 && filtered.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{t.noMatch}</p>}
 
       <section aria-label={t.title} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

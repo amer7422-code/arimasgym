@@ -682,7 +682,8 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
               <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input
                 aria-label={isArabic ? 'البحث في الإشعارات' : 'Search notifications'}
-                className="form-control w-full ps-9"
+                enterKeyHint="search"
+                className="form-control w-full ps-9!"
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder={isArabic ? 'ابحث في العنوان أو التفاصيل أو الفرع…' : 'Search title, details or branch…'}
                 type="search"

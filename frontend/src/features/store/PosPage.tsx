@@ -2,6 +2,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Menu, Minus, Plus, X } from 'lucide-react';
 import { CheckCircle2, ReceiptText, UserRound, CirclePause, Search, Trash2 } from '../../shared/ui/solidGlyphs';
+import { ClearSearchButton } from '../../shared/ui/SearchField';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -829,11 +830,11 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
           <div className="flex min-w-0 flex-col gap-4">
             <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4">
               <form className="grid gap-3 md:grid-cols-[1fr_auto]" onSubmit={(event) => void submitSearch(event)} role="search">
-                <label className="relative">
+                <div className="relative"><label>
                   <span className="sr-only">{t.search}</span>
                   <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                  <input autoFocus className="form-control ps-11!" onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" value={search} />
-                </label>
+                  <input autoFocus autoComplete="off" className="kit-search form-control ps-11! pe-10!" enterKeyHint="search" onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" value={search} />
+                </label><ClearSearchButton label={isArabic ? 'مسح النص' : 'Clear text'} onClear={() => setSearch('')} shown={search !== ''} /></div>
                 <button className="primary-button" type="submit">{t.searchButton}</button>
               </form>
               {/* Owner-approved POS direction (APP-007 decision 22): categories as horizontal buttons; choosing one shows its products at once. */}
@@ -995,7 +996,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                     <form className="flex gap-2" onSubmit={(event) => void findMembers(event)} role="search">
                       <label className="flex-1">
                         <span className="sr-only">{t.findMember}</span>
-                        <input className="form-control" disabled={Boolean(pendingSale) || heldRecoveryPending} onChange={(event) => setMemberQuery(event.target.value)} placeholder={t.findMember} type="search" value={memberQuery} />
+                        <input autoComplete="off" className="form-control" enterKeyHint="search" disabled={Boolean(pendingSale) || heldRecoveryPending} onChange={(event) => setMemberQuery(event.target.value)} placeholder={t.findMember} type="search" value={memberQuery} />
                       </label>
                       <button aria-label={t.searchButton} className={SECONDARY_BUTTON} disabled={Boolean(pendingSale) || heldRecoveryPending} type="submit"><Search aria-hidden="true" className="h-4 w-4" /></button>
                     </form>

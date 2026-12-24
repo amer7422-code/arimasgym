@@ -116,7 +116,7 @@ export default function ServicesPage({ isArabic, layout }: Props) {
           </div>
           <div className="mt-4">
             {services === null ? <LoadingState label={pick('جارٍ التحميل', 'Loading')} /> : services.length === 0 ? (
-              <EmptyState>{pick('لا توجد خدمات بهذه الشروط.', 'No services match.')}</EmptyState>
+              <EmptyState action={(search || categoryId || status !== 'active') && <button className="secondary-button" onClick={() => { setSearch(''); setCategoryId(''); setStatus('active'); }} type="button">{pick('عرض الخدمات النشطة', 'Show active services')}</button>}>{pick('لا توجد خدمات بهذه الشروط.', 'No services match.')}</EmptyState>
             ) : (
               <ul className="grid gap-3 md:grid-cols-2">
                 {services.map((s) => (

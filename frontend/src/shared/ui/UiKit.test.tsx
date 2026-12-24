@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConfirmHost, askConfirm } from './ConfirmDialog';
+import { ConfirmHost, askConfirm, askText } from './ConfirmDialog';
 import { DataTable, type DataTableColumn } from './DataTable';
 import { SettingToggleRow } from './SettingToggleRow';
 import { StatusBadge, statusTone } from './StatusBadge';
@@ -71,6 +71,56 @@ describe('UI-KIT-01 shared components', () => {
     expect(container.textContent).toContain('Archive?');
     await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     expect(answer).toBe(false);
+  });
+
+  it('says the question in the title and names the step on the button', async () => {
+    act(() => root.render(<ConfirmHost isArabic />));
+    let answer: boolean | undefined;
+    await act(async () => {
+      void askConfirm({ title: 'أرشفة هذه الباقة؟', message: 'لن تظهر للبيع.', tone: 'danger', confirmLabel: 'أرشفة' }).then((ok) => { answer = ok; });
+    });
+    const dialog = container.querySelector('[role="alertdialog"]')!;
+    expect(dialog.querySelector('h2')?.textContent).toBe('أرشفة هذه الباقة؟');
+    expect(document.getElementById(dialog.getAttribute('aria-describedby') ?? '')?.textContent).toBe('لن تظهر للبيع.');
+    expect(Array.from(dialog.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['إلغاء', 'أرشفة']);
+    await act(async () => dialog.querySelector<HTMLButtonElement>('[data-confirm-role="confirm"]')!.click());
+    expect(answer).toBe(true);
+  });
+
+  it('shows a message without a title once, as the title', async () => {
+    act(() => root.render(<ConfirmHost isArabic />));
+    await act(async () => { void askConfirm('حذف الباقة؟', 'danger'); });
+    const dialog = container.querySelector('[role="alertdialog"]')!;
+    expect(dialog.textContent?.split('حذف الباقة؟')).toHaveLength(2);
+    expect(dialog.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('asks for a line of text, waits for a required one, and gives null on cancel', async () => {
+    act(() => root.render(<ConfirmHost isArabic />));
+    let answer: string | null | undefined;
+    const ask = async (required: boolean, initial?: string) => {
+      answer = undefined;
+      await act(async () => {
+        void askText({ title: 'نسخ الدور', label: 'اسم النسخة', initial, required, confirmLabel: 'إنشاء النسخة' }).then((text) => { answer = text; });
+      });
+    };
+    const button = (role: string) => container.querySelector<HTMLButtonElement>(`[data-confirm-role="${role}"]`)!;
+
+    await ask(true, 'استقبال 2');
+    const field = container.querySelector<HTMLInputElement>('[data-confirm-role="field"]')!;
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe('استقبال 2');
+    await act(async () => { field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    expect(answer).toBe('استقبال 2');
+
+    await ask(true);
+    expect(button('confirm').disabled).toBe(true);
+    await act(async () => button('cancel').click());
+    expect(answer).toBeNull();
+
+    await ask(false);
+    await act(async () => button('confirm').click());
+    expect(answer).toBe('');
   });
 
   it('falls back to the browser box when no window host is mounted', async () => {

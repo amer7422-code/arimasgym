@@ -82,10 +82,10 @@ export default function ShiftTemplatesPage({ isArabic, onOpenPlanner }: Props) {
   }
 
   async function remove(t: ShiftTemplate) {
-    const warning = t.assignedCount > 0
-      ? pick(`حذف «${t.name}»؟ ${t.assignedCount} موظف لديهم هذه الوردية مخططة؛ تبقى أيامهم المخططة كما هي.`, `Delete "${t.name}"? ${t.assignedCount} people have it planned; their planned days stay as they are.`)
-      : pick(`حذف «${t.name}» نهائياً؟`, `Delete "${t.name}" for good?`);
-    if (!(await askConfirm(warning, 'danger'))) return;
+    const planned = t.assignedCount > 0
+      ? pick(`${t.assignedCount} موظف لديهم هذه الوردية مخططة؛ تبقى أيامهم المخططة كما هي.`, `${t.assignedCount} people have it planned; their planned days stay as they are.`)
+      : undefined;
+    if (!(await askConfirm({ title: pick(`حذف «${t.name}» نهائياً؟`, `Delete "${t.name}" for good?`), message: planned, tone: 'danger', confirmLabel: pick('حذف', 'Delete') }))) return;
     void run(async () => {
       await apiRequest(`/hr/shift-templates/${t.id}`, { method: 'DELETE' });
       return pick('حُذفت الوردية.', 'Shift deleted.');
@@ -128,7 +128,7 @@ export default function ShiftTemplatesPage({ isArabic, onOpenPlanner }: Props) {
 
       <section className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <label className="min-w-48 flex-1 space-y-1 text-sm"><span className="flex items-center gap-1"><Search className="h-4 w-4" />{pick('بحث', 'Search')}</span>
-          <input className="form-control" onChange={(e) => setSearch(e.target.value)} placeholder={pick('اسم الوردية', 'Shift name')} value={search} />
+          <input autoComplete="off" className="form-control" enterKeyHint="search" onChange={(e) => setSearch(e.target.value)} placeholder={pick('اسم الوردية', 'Shift name')} type="search" value={search} />
         </label>
         <label className="space-y-1 text-sm"><span>{pick('الحالة', 'Status')}</span>
           <select className="form-control" onChange={(e) => setStatus(e.target.value as StatusFilter)} value={status}>

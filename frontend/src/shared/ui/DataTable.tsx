@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { BackChevron, ForwardChevron } from './DirectionIcons';
 import { Button } from './Controls';
 import { EmptyState, LoadingState } from './Primitives';
 
@@ -154,12 +155,12 @@ export function DataTable<Row>({
           </span>
           <div className="flex gap-2">
             <Button disabled={paging.page <= 1 || loading} onClick={() => paging.onPage(paging.page - 1)} size="sm" variant="secondary">
-              {isArabic ? <ChevronRight aria-hidden="true" className="h-4 w-4" /> : <ChevronLeft aria-hidden="true" className="h-4 w-4" />}
+              <BackChevron />
               {pick('السابق', 'Previous')}
             </Button>
             <Button disabled={paging.page >= paging.pages || loading} onClick={() => paging.onPage(paging.page + 1)} size="sm" variant="secondary">
               {pick('التالي', 'Next')}
-              {isArabic ? <ChevronLeft aria-hidden="true" className="h-4 w-4" /> : <ChevronRight aria-hidden="true" className="h-4 w-4" />}
+              <ForwardChevron />
             </Button>
           </div>
         </nav>

@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
-import { ChevronDown, Pin, PinOff, ArrowLeft, LoaderCircle, Menu } from 'lucide-react';
+import { ChevronDown, Pin, PinOff, LoaderCircle, Menu } from 'lucide-react';
+import { ForwardArrow } from './shared/ui/DirectionIcons';
 import { Building2, ShieldCheck, Activity, Globe2, LockKeyhole } from './shared/ui/solidGlyphs';
 import {
   AuthProvider,
@@ -284,7 +285,7 @@ function LoginScreen() {
             <label className="block space-y-2">
               <span className="text-sm font-semibold text-slate-700">رقم الهاتف أو اسم المستخدم</span>
               <input
-                autoComplete="username"
+                autoCapitalize="none" autoComplete="username" autoCorrect="off" enterKeyHint="next" spellCheck={false}
                 className="form-control"
                 dir="auto"
                 name="login"
@@ -296,7 +297,7 @@ function LoginScreen() {
             <label className="block space-y-2">
               <span className="text-sm font-semibold text-slate-700">كلمة المرور</span>
               <input
-                autoComplete="current-password"
+                autoComplete="current-password" enterKeyHint="go"
                 className="form-control"
                 name="password"
                 onChange={(event) => setPassword(event.target.value)}
@@ -307,7 +308,7 @@ function LoginScreen() {
             </label>
             {message && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700" role="alert">{message}</p>}
             <button className="primary-button w-full" disabled={status === 'checking'} type="submit">
-              {status === 'checking' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}
+              {status === 'checking' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ForwardArrow />}
               دخول إلى النظام
             </button>
           </form>
@@ -342,7 +343,7 @@ function BranchSelectionScreen() {
             </label>
             {message && <p className="mt-4 text-sm text-rose-700" role="alert">{message}</p>}
             <button className="primary-button mt-6 w-full" disabled={!branchId} onClick={() => selectBranch(branchId)} type="button">
-              متابعة إلى النظام <ArrowLeft className="h-4 w-4" />
+              متابعة إلى النظام <ForwardArrow />
             </button>
           </>
         ) : (
@@ -384,15 +385,15 @@ function PasswordChangeScreen() {
         <form className="space-y-4" onSubmit={submit}>
           <label className="block space-y-2">
             <span className="text-sm font-semibold text-slate-700">كلمة المرور الحالية</span>
-            <input className="form-control" onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />
+            <input autoComplete="current-password" className="form-control" enterKeyHint="next" onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />
           </label>
           <label className="block space-y-2">
             <span className="text-sm font-semibold text-slate-700">كلمة المرور الجديدة</span>
-            <input className="form-control" minLength={12} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />
+            <input autoComplete="new-password" className="form-control" enterKeyHint="next" minLength={12} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />
           </label>
           <label className="block space-y-2">
             <span className="text-sm font-semibold text-slate-700">تأكيد كلمة المرور الجديدة</span>
-            <input className="form-control" minLength={12} onChange={(event) => setConfirmation(event.target.value)} required type="password" value={confirmation} />
+            <input autoComplete="new-password" className="form-control" enterKeyHint="done" minLength={12} onChange={(event) => setConfirmation(event.target.value)} required type="password" value={confirmation} />
           </label>
           {newPassword && confirmation && newPassword !== confirmation && <p className="text-sm text-rose-700" role="alert">كلمتا المرور غير متطابقتين.</p>}
           {message && <p className="text-sm text-rose-700" role="alert">{message}</p>}

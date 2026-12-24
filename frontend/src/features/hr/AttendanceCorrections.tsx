@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Check, X } from 'lucide-react';
 import { Send } from '../../shared/ui/solidGlyphs';
+import { askText } from '../../shared/ui/ConfirmDialog';
 import { apiRequest } from '../../api/client';
 import { formatDate, formatTime } from '../../shared/formatters';
 import { errorText, type AttendanceCorrection, type AttendanceEvent, type CorrectionAction } from './hrShared';
@@ -113,7 +114,7 @@ export function PendingCorrections({ isArabic, corrections, timeZone, canDecide,
   const [error, setError] = useState<string | null>(null);
 
   async function decide(c: AttendanceCorrection, decision: 'approve' | 'reject') {
-    const note = decision === 'reject' ? window.prompt(pick('سبب الرفض (اختياري):', 'Reason for rejecting (optional):')) : '';
+    const note = decision === 'reject' ? await askText({ title: pick('رفض طلب التصحيح؟', 'Reject this correction?'), label: pick('سبب الرفض (اختياري)', 'Reason (optional)'), tone: 'danger', confirmLabel: pick('رفض', 'Reject') }) : '';
     if (note === null) return;
     setBusyId(c.id); setError(null);
     try {

@@ -1,6 +1,7 @@
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, LoaderCircle, Plus } from 'lucide-react';
+import { LoaderCircle, Plus } from 'lucide-react';
+import { BackArrow, ForwardArrow } from '../../shared/ui/DirectionIcons';
 import { ImagePlus, Sparkles, Barcode as BarcodeIcon, Trash2 } from '../../shared/ui/solidGlyphs';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -103,7 +104,7 @@ export default function ProductEditor({ isArabic, branchId, currency, units, cat
     addBarcode: isArabic ? 'إضافة باركود' : 'Add barcode',
     generate: isArabic ? 'توليد EAN-13' : 'Generate EAN-13',
     retire: isArabic ? 'إيقاف' : 'Retire',
-    retireConfirm: isArabic ? 'إيقاف هذا الباركود؟ سيبقى في السجل ولن يُعاد استخدامه تلقائياً.' : 'Retire this barcode? It stays in history and is never reused automatically.',
+    retireConfirm: isArabic ? 'إيقاف هذا الباركود؟' : 'Retire this barcode?', retireConfirmText: isArabic ? 'يبقى في السجل ولن يُعاد استخدامه تلقائياً.' : 'It stays in history and is never reused automatically.',
     noBarcodes: isArabic ? 'لا يوجد باركود نشط.' : 'No active barcode.',
     history: isArabic ? 'باركود موقوف سابقاً' : 'Retired barcodes',
     reuseReason: isArabic ? 'سبب إعادة استخدام باركود موقوف سابقاً' : 'Reason to reuse a retired barcode',
@@ -290,10 +291,10 @@ export default function ProductEditor({ isArabic, branchId, currency, units, cat
                     {index === 0 ? <span className="rounded-full bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">{t.primary}</span> : <span />}
                     <span className="flex">
                       <button aria-label={t.moveEarlier} className="icon-button" disabled={busy || index === 0} onClick={() => moveImage(index, -1)} type="button">
-                        {isArabic ? <ArrowRight aria-hidden="true" className="h-4 w-4" /> : <ArrowLeft aria-hidden="true" className="h-4 w-4" />}
+                        <BackArrow />
                       </button>
                       <button aria-label={t.moveLater} className="icon-button" disabled={busy || index === product.images.length - 1} onClick={() => moveImage(index, 1)} type="button">
-                        {isArabic ? <ArrowLeft aria-hidden="true" className="h-4 w-4" /> : <ArrowRight aria-hidden="true" className="h-4 w-4" />}
+                        <ForwardArrow />
                       </button>
                       <button aria-label={t.removeImage} className="icon-button" disabled={busy} onClick={() => void run(() => catalogApi.removeImage(product.id, image.id))} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></button>
                     </span>
@@ -323,7 +324,7 @@ export default function ProductEditor({ isArabic, branchId, currency, units, cat
                       <span className="font-bold text-slate-500">{SYMBOLOGY_LABEL[barcode.symbology]}</span>
                       <span className="truncate font-mono text-slate-900" dir="ltr">{barcode.value}</span>
                     </span>
-                    <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => { void askConfirm(t.retireConfirm, 'danger').then((ok) => { if (ok) void run(() => catalogApi.retireBarcode(product.id, barcode.id)); }); }} type="button">{t.retire}</button>
+                    <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => { void askConfirm({ title: t.retireConfirm, message: t.retireConfirmText, tone: 'danger', confirmLabel: t.retire }).then((ok) => { if (ok) void run(() => catalogApi.retireBarcode(product.id, barcode.id)); }); }} type="button">{t.retire}</button>
                   </li>
                 ))}
               </ul>

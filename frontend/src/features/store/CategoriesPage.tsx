@@ -116,7 +116,7 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
   }
 
   async function archive(category: Category) {
-    if (!(await askConfirm(t.removeConfirm(category.name), 'danger'))) return;
+    if (!(await askConfirm({ title: t.removeConfirm(category.name), tone: 'danger', confirmLabel: isArabic ? 'حذف' : 'Delete' }))) return;
     setBusy(true);
     setError(null);
     try {
@@ -166,7 +166,10 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
           {error && <InlineAlert message={error} />}
 
           {loading ? <LoadingState label={t.loading} /> : visible.length === 0 ? (
-            <EmptyState>{needle ? t.emptySearch : t.empty}</EmptyState>
+            <EmptyState action={needle
+              ? <button className="secondary-button" onClick={() => setSearch('')} type="button">{isArabic ? 'عرض كل الأقسام' : 'Show all sections'}</button>
+              : canManage && <button className="primary-button" onClick={() => { setFormError(null); setDraft({ id: null, name: '', parentId: '', sortOrder: '0' }); }} type="button">{isArabic ? 'أضف أول قسم' : 'Create the first section'}</button>}
+            >{needle ? t.emptySearch : t.empty}</EmptyState>
           ) : (
             <ul aria-label={t.title} className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
               {visible.map(({ category, depth }) => (

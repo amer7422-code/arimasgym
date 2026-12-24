@@ -72,7 +72,7 @@ export default function StaffTeamsPanel({ isArabic, teams, staff, branches, defa
   }
 
   async function archive(team: TeamRow) {
-    if (!(await askConfirm(pick(`أرشفة فريق «${team.name}»؟ يختفي من القوائم والفلاتر.`, `Archive the team "${team.name}"? It leaves every list and filter.`), 'danger'))) return;
+    if (!(await askConfirm({ title: pick(`أرشفة فريق «${team.name}»؟`, `Archive the team "${team.name}"?`), message: pick('يختفي من القوائم والفلاتر.', 'It leaves every list and filter.'), tone: 'danger', confirmLabel: pick('أرشفة', 'Archive') }))) return;
     await run(async () => { await apiRequest(`/hr/teams/${team.id}`, { method: 'PATCH', body: { archived: true } }); });
   }
 

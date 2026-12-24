@@ -83,7 +83,7 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
 
   return (
     <div aria-labelledby="invite-title" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4" role="dialog">
-      <div className="max-h-[90vh] w-full max-w-md space-y-4 overflow-auto rounded-3xl bg-white p-5 shadow-xl" dir={isArabic ? 'rtl' : 'ltr'}>
+      <div className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-auto rounded-3xl bg-white p-5 shadow-xl" dir={isArabic ? 'rtl' : 'ltr'}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-black" id="invite-title">{t.title}</h2>
           <button aria-label={t.close} className="icon-button" onClick={onClose} type="button"><X className="h-4 w-4" /></button>
@@ -119,7 +119,7 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
               ) : (
                 <span className="relative block">
                   <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-slate-400" />
-                  <input className="form-control ps-9" onChange={(e) => setQuery(e.target.value)} placeholder={t.searchHint} value={query} />
+                  <input autoComplete="off" className="form-control ps-9! pe-10!" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} placeholder={t.searchHint} value={query} />
                 </span>
               )}
             </label>

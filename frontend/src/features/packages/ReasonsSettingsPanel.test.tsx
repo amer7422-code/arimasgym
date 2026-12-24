@@ -77,7 +77,7 @@ describe('Subscription settings → Reasons for financial changes', () => {
     await act(async () => { setValue(view.querySelector('input[name="new-creditNoteReasons"]') as HTMLInputElement, 'خطأ في الفاتورة'); });
     const addButtons = Array.from(view.querySelectorAll('button')).filter((b) => b.textContent?.includes('إضافة سبب'));
     await act(async () => { addButtons[2]?.click(); });
-    await act(async () => { button(view, 'حذف السبب: دفع مكرر').click(); });
+    await act(async () => { (view.querySelector('button[aria-label="حذف السبب: دفع مكرر"]') as HTMLButtonElement).click(); });
     await act(async () => { button(view, 'حفظ').click(); });
 
     const put = mocks.apiRequest.mock.calls.find(([path, init]) => path === '/subscription-settings' && init?.method === 'PUT');

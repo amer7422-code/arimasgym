@@ -1,3 +1,4 @@
+import { ModeReasonField } from '../../shared/financialReasons';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import { AlertCircle, PlayCircle, PauseCircle, XCircle } from '../../shared/ui/solidGlyphs';
@@ -126,7 +127,7 @@ type FreezeRules = {
   blockLastDays: number;
 };
 
-type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string; instalments?: InstalmentRow[]; startOnFirstVisit?: boolean };
+type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string; instalments?: InstalmentRow[]; startOnFirstVisit?: boolean; discountReason?: string };
 
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -195,6 +196,8 @@ export default function SubscriptionsPanel(props: Props) {
   const [saleRound, setSaleRound] = useState(0);
   const onInstalmentsChange = useCallback((rows: InstalmentRow[] | null, valid: boolean) => { setInstalmentRows(rows); setInstalmentsValid(valid); }, []);
   const [overrideReason, setOverrideReason] = useState(() => pendingSale?.body?.overrideReason ?? '');
+  // SUB-REASONS-01: the reason for a discount, when Subscription settings → 10 asks for one.
+  const [discountReason, setDiscountReason] = useState(() => pendingSale?.body?.discountReason ?? '');
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -230,6 +233,7 @@ export default function SubscriptionsPanel(props: Props) {
     startDate: isArabic ? 'تاريخ البداية (اختياري)' : 'Start date (optional)',
     salePrice: isArabic ? 'سعر البيع بعد الخصم (اختياري)' : 'Discounted sale price (optional)',
     overrideReason: isArabic ? 'سبب تجاوز شرط التسجيل (عند الحاجة)' : 'Reason to pass a registration rule (if needed)',
+    discountReason: isArabic ? 'سبب الخصم' : 'Discount reason',
     automaticDate: isArabic ? 'اتركه فارغًا ليحدد النظام بداية التجديد تلقائيًا بعد آخر اشتراك.' : 'Leave blank to schedule renewal after the latest subscription.',
     sellButton: isArabic ? 'تأكيد البيع' : 'Confirm sale',
     loadingPlans: isArabic ? 'جارٍ تحميل الخطط…' : 'Loading plans…',
@@ -317,6 +321,7 @@ export default function SubscriptionsPanel(props: Props) {
     return {
       memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}),
       ...(props.canOverrideRules && overrideReason.trim() ? { overrideReason: overrideReason.trim() } : {}),
+      ...(canDiscount && salePrice.trim() && discountReason.trim() ? { discountReason: discountReason.trim() } : {}),
       ...(instalmentRows ? { instalments: instalmentRows } : {}),
       ...(offersFirstVisit && firstVisitChoice !== null ? { startOnFirstVisit: firstVisitChoice } : {}),
     };
@@ -523,6 +528,7 @@ export default function SubscriptionsPanel(props: Props) {
                 </label>
               )}
               {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={saleQuote?.returningPrice ?? plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
+              {canDiscount && salePrice.trim() && Number(salePrice) < Number(saleQuote?.returningPrice ?? plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? 0) && <ModeReasonField disabled={busy || saleNeedsRefresh || actionNeedsRefresh} fallback="HIDDEN" isArabic={isArabic} label={words.discountReason} list="discountReasons" mode="discountReasonMode" name="discountReason" onChange={setDiscountReason} value={discountReason} />}
               {saleQuote?.returning && saleQuote.returningPrice && saleQuote.currency && (
                 <p className="rounded-xl bg-emerald-50 p-2 text-xs leading-6 text-emerald-800" data-testid="sale-returning" role="status">
                   {isArabic ? 'عميل عائد' : 'Returning customer'}{saleQuote.daysSinceLastEnd !== null ? ` · ${isArabic ? `انتهى آخر اشتراك منذ ${formatNumber(saleQuote.daysSinceLastEnd, locale)} يوماً` : `last subscription ended ${formatNumber(saleQuote.daysSinceLastEnd, locale)} days ago`}` : ''} · {isArabic ? 'سعر العائد' : 'returning price'}: {formatCurrency(saleQuote.returningPrice, saleQuote.currency, locale)}

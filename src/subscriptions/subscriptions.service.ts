@@ -18,6 +18,7 @@ import { copyServiceBalances } from '../services/balances';
 import { assessCancel, readCancelSettings } from './cancel-rules';
 import { daysSinceLastEnd, isRenewalSale, isReturningMember, pastSubscriptions, readRenewSettings, returningPriceFor } from './renew-rules';
 import { readPlanPolicy, sameTypeWhere } from './plan-policy';
+import { readFinancialReasons, reasonFor } from './financial-reasons';
 import { readStartSettings, startDateProblem, startsOnFirstVisitByDefault, WAITING_FOR_FIRST_VISIT, waitingWindow } from './start-rules';
 import {
   dueNowRemaining, instalmentStates, minFirstPayment, openInstalments, paidOnSubscription, readInstalmentSettings, rescheduleProblem,
@@ -604,6 +605,10 @@ export class SubscriptionsService {
       if (discountAboveCap && !hasPermission(staff, 'discount.unlimited', dto.branchId)) {
         throw new ForbiddenException(`The discount is above this plan's limit of ${fmtPercent(plan.maxDiscountPercent!)}%`);
       }
+      // SUB-REASONS-01: the discount reason, as the reasons section asks.
+      const discounted = charged.lessThan(basePrice);
+      const discountRule = discounted ? reasonFor((await readFinancialReasons(tx)).discountReasonMode, dto.discountReason) : { reason: null, problem: null };
+      if (discountRule.problem) throw new BadRequestException('A reason is required for the discount');
       const sellerId = dto.sellerId ?? staff.userId;
       if (dto.sellerId && !(await staffAtBranch(tx, dto.sellerId, branch.id))) throw new BadRequestException('The seller is not active staff at this branch');
       if (dto.trainerId && !(await trainerAtBranch(tx, dto.trainerId, branch.id))) throw new BadRequestException('The trainer is not an active trainer at this branch');
@@ -741,6 +746,7 @@ export class SubscriptionsService {
           firstVisitBy: waiting ? toDbDate(waiting.firstVisitBy) : null,
           runDays: waiting ? plan.durationDays : null,
           firstVisitLapse: waiting ? startRules.lapse : null,
+          discountReason: discountRule.reason,
         },
       });
       // SRV-01: the services the package includes become this subscription's own balances.
@@ -790,6 +796,7 @@ export class SubscriptionsService {
             memberId: member.id, planId: plan.id, price: fmt(price), listPrice: fmt(listPrice), startDate, endDate,
             sellerId, trainerId: dto.trainerId ?? null, source: dto.source?.trim() || null,
             ...(discountAboveCap ? { discountAboveCap: true } : {}),
+            ...(discountRule.reason ? { discountReason: discountRule.reason } : {}),
             ...(overrideReason ? { overrideReason } : {}),
             ...(overridden.length ? { overridden } : {}),
             ...(change ? { changeCredit: fmt(credit), changedFromSubscriptionId: change.fromSubscriptionId } : {}),
@@ -1646,6 +1653,9 @@ export class SubscriptionsService {
       const rows = dto.rows.map((row) => ({ dueDate: row.dueDate, amount: toMoney(row.amount) }));
       const problem = rescheduleProblem(states, rows, today);
       if (problem) throw new BadRequestException(problem);
+      // SUB-REASONS-01: the reschedule reason, as the reasons section asks.
+      const why = reasonFor((await readFinancialReasons(tx)).rescheduleReasonMode, dto.reason);
+      if (why.problem) throw new BadRequestException('A reason is required to reschedule the instalments');
       const locked = states.filter((row) => row.state === 'PAID').length;
       await tx.subscriptionInstalment.deleteMany({ where: { subscriptionId: id, seq: { gt: locked } } });
       await tx.subscriptionInstalment.createMany({
@@ -1659,7 +1669,7 @@ export class SubscriptionsService {
         data: {
           before: states.filter((row) => row.state !== 'PAID').map((row) => ({ dueDate: row.dueDate, amount: fmt(row.amount) })),
           after: rows.map((row) => ({ dueDate: row.dueDate, amount: fmt(row.amount) })),
-          ...(dto.reason?.trim() ? { reason: dto.reason.trim() } : {}),
+          ...(why.reason ? { reason: why.reason } : {}),
         },
       }, tx);
       return this.instalmentSchedule(staff, id, tx);

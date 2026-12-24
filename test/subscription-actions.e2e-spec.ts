@@ -680,6 +680,15 @@ describe('subscription actions (e2e)', () => {
       expect.objectContaining({ seq: 3, dueDate: addDays(today, 40), amount: '8000.00', paid: '0.00', state: 'UPCOMING' }),
     ]);
     expect(await prisma.auditLog.count({ where: { action: 'SUBSCRIPTION_INSTALMENTS_RESCHEDULED', entityId: sale.id } })).toBe(1);
+    // SUB-REASONS-01: with the reschedule reason required, a reschedule without one is refused; hidden keeps none.
+    await as(tok.owner).put('/subscription-settings', { rescheduleReasonMode: 'REQUIRED' }).expect(200);
+    expect((await put(tok.owner, scheduleUrl, { rows: rows([12, '4000.00'], [40, '8000.00']) }).expect(400)).body.message).toContain('A reason is required');
+    await put(tok.owner, scheduleUrl, { rows: rows([12, '4000.00'], [40, '8000.00']), reason: 'ظروف مالية' }).expect(200);
+    await as(tok.owner).put('/subscription-settings', { rescheduleReasonMode: 'HIDDEN' }).expect(200);
+    await put(tok.owner, scheduleUrl, { rows: rows([10, '4000.00'], [40, '8000.00']), reason: 'لا يُحفظ' }).expect(200);
+    const hiddenAudit = await prisma.auditLog.findFirst({ where: { action: 'SUBSCRIPTION_INSTALMENTS_RESCHEDULED', entityId: sale.id }, orderBy: { createdAt: 'desc' } });
+    expect(JSON.stringify(hiddenAudit?.data ?? {})).not.toContain('لا يُحفظ');
+    await as(tok.owner).put('/subscription-settings', { rescheduleReasonMode: 'OPTIONAL' }).expect(200);
 
     // The dashboard bar and the bell count overdue instalments only while they are on.
     const summaryUrl = `/subscriptions/instalments-summary?branchId=${ids.b1}`;
@@ -879,5 +888,55 @@ describe('subscription actions (e2e)', () => {
     expect((await sell(member, pt).expect(201)).body).toMatchObject({ startDate: addDays(today, 30) });
 
     await as(tok.owner).put('/subscription-settings', { overlapByType: false }).expect(200);
+  });
+
+  // SUB-REASONS-01: Subscription settings → 10. Reasons for financial changes.
+  it('offers the ready-made financial reasons and asks for a discount reason when the settings say so', async () => {
+    const settings = (await as(tok.owner).get('/subscription-settings').expect(200)).body;
+    expect(settings).toMatchObject({ discountReasonMode: 'HIDDEN', rescheduleReasonMode: 'OPTIONAL' });
+    expect(Array.isArray(settings.refundReasons)).toBe(true);
+    // Any signed-in staff member reads the lists (the reception's forms offer them); the settings stay with the owner.
+    const lists = (await as(tok.rec).get('/financial-reasons').expect(200)).body;
+    expect(Object.keys(lists).sort()).toEqual(['creditNoteReasons', 'discountReasonMode', 'discountReasons', 'refundReasons', 'rescheduleReasonMode', 'rescheduleReasons', 'saleCancelReasons', 'sellerChangeReasons']);
+    await as(tok.rec).put('/subscription-settings', { refundReasons: ['تجربة'] }).expect(403);
+    await http().get('/financial-reasons').expect(401);
+
+    // The lists are cleaned: spaces trimmed, repeats dropped; more than 20 or longer than 60 letters is refused.
+    const saved = (await as(tok.owner).put('/subscription-settings', { sellerChangeReasons: [' خطأ في التسجيل ', 'خطأ في التسجيل', 'نقل العميل'] }).expect(200)).body;
+    expect(saved.sellerChangeReasons).toEqual(['خطأ في التسجيل', 'نقل العميل']);
+    await as(tok.owner).put('/subscription-settings', { refundReasons: Array.from({ length: 21 }, (_, i) => `سبب ${i}`) }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { refundReasons: ['س'.repeat(61)] }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { discountReasonMode: 'ALWAYS' }).expect(400);
+
+    const sell = (memberId: string, extra: object = {}) =>
+      as(tok.owner).post('/subscriptions', { memberId, planId: ids.plan, branchId: ids.b1, ...extra }, idem());
+    // Hidden, as before: a discount needs no reason and keeps none.
+    const before = (await sell(await newMember('خصم بلا سبب'), { price: '10000.00', discountReason: 'لا يُحفظ' }).expect(201)).body;
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: before.id } })).discountReason).toBeNull();
+
+    // Required: a discount without a reason is refused; the reason is kept with the subscription and its audit entry.
+    await as(tok.owner).put('/subscription-settings', { discountReasonMode: 'REQUIRED' }).expect(200);
+    const member = await newMember('خصم بسبب');
+    expect((await sell(member, { price: '10000.00' }).expect(400)).body.message).toContain('A reason is required for the discount');
+    const sale = (await sell(member, { price: '10000.00', discountReason: ' عرض ترويجي ' }).expect(201)).body;
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: sale.id } })).discountReason).toBe('عرض ترويجي');
+    const audit = await prisma.auditLog.findFirst({ where: { action: 'SUBSCRIPTION_SOLD', entityId: sale.id } });
+    expect(JSON.stringify(audit?.data ?? {})).toContain('عرض ترويجي');
+    // A sale at the full price asks for nothing.
+    await sell(await newMember('بلا خصم')).expect(201);
+    // The add-member screen passes the reason on.
+    await as(tok.owner).post('/enrollments', {
+      branchId: ids.b1,
+      member: { fullName: 'عضو جديد بخصم', phone: nextPhone() },
+      subscription: { planId: ids.plan, paymentMode: 'FULL', discountAmount: '1000.00', payments: [{ method: 'CASH', amount: '14000.00' }] },
+    }, idem()).expect(400);
+    const enrolled = await as(tok.owner).post('/enrollments', {
+      branchId: ids.b1,
+      member: { fullName: 'عضو جديد بخصم وسبب', phone: nextPhone() },
+      subscription: { planId: ids.plan, paymentMode: 'FULL', discountAmount: '1000.00', discountReason: 'عضو قديم', payments: [{ method: 'CASH', amount: '14000.00' }] },
+    }, idem()).expect(201);
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: enrolled.body.subscription.id } })).discountReason).toBe('عضو قديم');
+
+    await as(tok.owner).put('/subscription-settings', { discountReasonMode: 'HIDDEN' }).expect(200);
   });
 });

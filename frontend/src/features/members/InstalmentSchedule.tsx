@@ -1,3 +1,4 @@
+import { ModeReasonField } from '../../shared/financialReasons';
 import { useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { AlertCircle, CheckCircle2 } from '../../shared/ui/solidGlyphs';
@@ -135,7 +136,7 @@ export default function InstalmentSchedule({ subscriptionId, isArabic, locale }:
                     </div>
                   ))}
                   <button className="text-xs font-bold text-slate-700 underline" disabled={editing.length >= 24} onClick={() => setEditing((rows) => [...rows!, { dueDate: '', amount: '' }])} type="button">{t.addRow}</button>
-                  <label className="block space-y-1"><span className="text-xs font-semibold">{t.reason}</span><input className="form-control" maxLength={500} onChange={(event) => setReason(event.target.value)} value={reason} /></label>
+                  <ModeReasonField fallback="OPTIONAL" isArabic={isArabic} label={t.reason} list="rescheduleReasons" mode="rescheduleReasonMode" name="rescheduleReason" onChange={setReason} value={reason} />
                   <p className="text-xs text-slate-600">{t.total}: {formatCurrency(fromCents(editCents), schedule.currency, locale)} / {formatCurrency(fromCents(owedCents), schedule.currency, locale)}</p>
                   {!editValid && <p className="text-xs font-bold text-rose-700" role="alert">{t.invalid}</p>}
                   <div className="flex gap-2">
@@ -180,7 +181,7 @@ function text(ar: boolean) {
     rescheduleHint: (owed: string) => (ar ? `الأقساط الجديدة تحل محل غير المدفوعة، ومجموعها ${owed}. المدفوع يبقى كما هو.` : `The new instalments replace the unpaid ones and add up to ${owed}. Paid ones stay as they are.`),
     addRow: p('إضافة قسط', 'Add an instalment'),
     removeRow: p('حذف القسط', 'Remove the instalment'),
-    reason: p('السبب (اختياري)', 'Reason (optional)'),
+    reason: p('السبب', 'Reason'),
     total: p('المجموع', 'Total'),
     invalid: p('المجموع يجب أن يساوي المتبقي، والتواريخ من اليوم فصاعداً وكل قسط بعد الذي قبله.', 'The total must equal what is left, with dates from today on, each after the one before.'),
     save: p('حفظ الأقساط الجديدة', 'Save the new instalments'),

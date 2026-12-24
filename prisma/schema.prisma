@@ -1526,6 +1526,8 @@ model Subscription {
   firstVisitBy    DateTime?                     @map("first_visit_by") @db.Date
   runDays         Int?                          @map("run_days") @db.SmallInt
   firstVisitLapse String?                       @map("first_visit_lapse") @db.VarChar(16)
+  // SUB-REASONS-01: the reason given for a discount at sale, when the settings ask for one.
+  discountReason  String?                       @map("discount_reason") @db.VarChar(500)
   firstVisitAt    DateTime?                     @map("first_visit_at") @db.Timestamptz(6)
   noShowFollowUpAt DateTime?                    @map("no_show_follow_up_at") @db.Timestamptz(6)
   // SUB-INST-01: the instalment schedule of a sale on instalments; empty for any other sale.
@@ -2974,6 +2976,16 @@ model SubscriptionSettings {
   // subscriptions of the same package type are kept from overlapping (off: none overlap, as today).
   planTypesFirst               Boolean  @default(true) @map("plan_types_first")
   overlapByType                Boolean  @default(false) @map("overlap_by_type")
+  // SUB-REASONS-01: 10. Reasons for financial changes. Ready-made reasons per money step (they only suggest), and
+  // HIDDEN, OPTIONAL or REQUIRED for the discount and instalment-reschedule reasons.
+  discountReasonMode           String   @default("HIDDEN") @map("discount_reason_mode") @db.VarChar(10)
+  discountReasons              String[] @default([]) @map("discount_reasons") @db.VarChar(60)
+  refundReasons                String[] @default([]) @map("refund_reasons") @db.VarChar(60)
+  creditNoteReasons            String[] @default([]) @map("credit_note_reasons") @db.VarChar(60)
+  saleCancelReasons            String[] @default([]) @map("sale_cancel_reasons") @db.VarChar(60)
+  sellerChangeReasons          String[] @default([]) @map("seller_change_reasons") @db.VarChar(60)
+  rescheduleReasonMode         String   @default("OPTIONAL") @map("reschedule_reason_mode") @db.VarChar(10)
+  rescheduleReasons            String[] @default([]) @map("reschedule_reasons") @db.VarChar(60)
   // SUB-RENEW-01: 6. Renewals and returning customers. Every rule is off until the owner turns it on. The renewal list
   // days are expiringWindowDays above.
   // A sale to a member who had a subscription of the same package type is marked as a renewal.

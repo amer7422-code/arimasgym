@@ -39,6 +39,7 @@ import { SubscriptionTransferService } from './subscriptions/transfer.service';
 import { SubscriptionCancelRequestsService } from './subscriptions/cancel-requests.service';
 import { SubscriptionChangeService } from './subscriptions/change.service';
 import { EnrollmentsController, SubscriptionSettingsController } from './enrollment/enrollment.controller';
+import { FinancialReasonsController } from './subscriptions/financial-reasons.controller';
 import { EnrollmentService } from './enrollment/enrollment.service';
 import { MemberCareController, MemberFollowUpsController } from './member-care/member-care.controller';
 import { MemberCareService } from './member-care/member-care.service';
@@ -95,7 +96,7 @@ export class MemberCareModule {}
 // and owns the subscription settings and the add-member drafts.
 @Module({
   imports: [FinanceModule, MembersModule, SubscriptionsModule, MemberCareModule],
-  controllers: [EnrollmentsController, SubscriptionSettingsController],
+  controllers: [EnrollmentsController, SubscriptionSettingsController, FinancialReasonsController],
   providers: [EnrollmentService],
 })
 export class EnrollmentModule {}

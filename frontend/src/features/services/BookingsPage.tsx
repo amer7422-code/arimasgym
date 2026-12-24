@@ -1,3 +1,4 @@
+import { ReasonChips } from '../../shared/financialReasons';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { type BadgeTone } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
@@ -290,6 +291,7 @@ function CancelModal({ booking, isArabic, onClose, onDone }: { booking: Booking;
         <label className="grid gap-1 text-sm font-bold text-slate-700">{pick('سبب الإلغاء', 'Reason')}
           <textarea className="form-control" maxLength={300} onChange={(e) => setReason(e.target.value)} rows={2} value={reason} />
         </label>
+        {paid && <ReasonChips isArabic={isArabic} list="creditNoteReasons" onPick={setReason} />}
         {error && <InlineAlert message={error} />}
         <div className="flex justify-end gap-2">
           <button className="secondary-button" onClick={onClose} type="button">{pick('رجوع', 'Back')}</button>

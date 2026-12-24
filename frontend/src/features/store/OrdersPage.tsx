@@ -1,3 +1,4 @@
+import { ReasonChips } from '../../shared/financialReasons';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { type BadgeTone } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -350,6 +351,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
                 <label className="grid gap-1 text-sm font-bold text-slate-700">{t.reason}
                   <textarea className="form-control min-h-20" maxLength={300} minLength={2} onChange={(event) => setReason(event.target.value)} required value={reason} />
                 </label>
+                <ReasonChips isArabic={isArabic} list="saleCancelReasons" onPick={setReason} />
                 {detail.method !== 'CASH' && (
                   <label className="grid gap-1 text-sm font-bold text-slate-700">{t.refundReference}
                     <input className="form-control" dir="ltr" maxLength={100} onChange={(event) => setRefundReference(event.target.value)} value={refundReference} />

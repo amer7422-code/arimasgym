@@ -76,6 +76,8 @@ export class EnrollmentSubscriptionDto {
   // SUB-INST-01: with a partial payment, the number of instalments, first payment included. The rest is split
   // equally, every interval of the subscription settings, while instalments are turned on there.
   @IsOptional() @Type(() => Number) @IsInt() @Min(2) @Max(24) instalmentCount?: number;
+  // SUB-REASONS-01: the reason for a discount, when the settings ask for one.
+  @IsOptional() @IsString() @MaxLength(500) discountReason?: string;
   // SUB-START-01: start on the member's first attendance (a start today or later); omitted = the package's policy.
   @IsOptional() @IsBoolean() startOnFirstVisit?: boolean;
   // MEM-ADD-002: extra preferences for the trainer.
@@ -239,6 +241,15 @@ export class UpdateSubscriptionSettingsDto {
   // SUB-PLANS-01: the package policy section.
   @IsOptional() @IsBoolean() planTypesFirst?: boolean;
   @IsOptional() @IsBoolean() overlapByType?: boolean;
+  // SUB-REASONS-01: the reasons for financial changes.
+  @IsOptional() @IsIn(['HIDDEN', 'OPTIONAL', 'REQUIRED']) discountReasonMode?: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) discountReasons?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) refundReasons?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) creditNoteReasons?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) saleCancelReasons?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) sellerChangeReasons?: string[];
+  @IsOptional() @IsIn(['HIDDEN', 'OPTIONAL', 'REQUIRED']) rescheduleReasonMode?: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) rescheduleReasons?: string[];
   // SUB-RENEW-01: the renewals-and-returning-customers section. 0 returning days turns the returning price off.
   @IsOptional() @IsBoolean() renewAutoTag?: boolean;
   @IsOptional() @IsBoolean() renewDashboardCard?: boolean;

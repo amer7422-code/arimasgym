@@ -17,6 +17,7 @@ import { grantReferralReward } from '../members/referrals';
 import { copyServiceBalances } from '../services/balances';
 import { assessCancel, readCancelSettings } from './cancel-rules';
 import { daysSinceLastEnd, isRenewalSale, isReturningMember, pastSubscriptions, readRenewSettings, returningPriceFor } from './renew-rules';
+import { readPlanPolicy, sameTypeWhere } from './plan-policy';
 import { readStartSettings, startDateProblem, startsOnFirstVisitByDefault, WAITING_FOR_FIRST_VISIT, waitingWindow } from './start-rules';
 import {
   dueNowRemaining, instalmentStates, minFirstPayment, openInstalments, paidOnSubscription, readInstalmentSettings, rescheduleProblem,
@@ -610,8 +611,11 @@ export class SubscriptionsService {
       const today = todayIn(branch.timezone);
       let startDate = dto.startDate ?? today;
       if (!isDateString(startDate)) throw new BadRequestException('startDate is not a valid date');
+      // SUB-PLANS-01: with the package policy's overlapByType, only subscriptions of this package's type count here.
+      const planPolicy = await readPlanPolicy(tx);
+      const sameType = sameTypeWhere(planPolicy, plan.typeId);
       const frozen = await tx.subscription.findFirst({
-        where: { memberId: member.id, status: 'FROZEN' },
+        where: { memberId: member.id, status: 'FROZEN', ...sameType },
         select: { id: true },
       });
       if (frozen) throw new ConflictException('Unfreeze or cancel the current subscription before selling another one');
@@ -621,7 +625,7 @@ export class SubscriptionsService {
         // An omitted start date schedules renewal for the day after the latest
         // non-cancelled current/future subscription ends.
         const latest = await tx.subscription.findFirst({
-          where: { memberId: member.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) } },
+          where: { memberId: member.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) }, ...sameType },
           orderBy: { endDate: 'desc' },
         });
         if (latest) startDate = addDays(fromDbDate(latest.endDate), 1);
@@ -645,10 +649,15 @@ export class SubscriptionsService {
           status: { not: 'CANCELLED' },
           startDate: { lte: toDbDate(endDate) },
           endDate: { gte: toDbDate(startDate) },
+          ...sameType,
         },
         select: { id: true },
       });
-      if (overlap) throw new ConflictException('Subscription dates overlap an existing non-cancelled subscription');
+      if (overlap) {
+        throw new ConflictException(planPolicy.overlapByType
+          ? 'Subscription dates overlap an existing subscription of the same package type'
+          : 'Subscription dates overlap an existing non-cancelled subscription');
+      }
 
       // A sale from the member's profile follows the same registration rules as the add-member form:
       // identity, guardian for minors, the plan's age and gender, and personal training.
@@ -1076,6 +1085,10 @@ export class SubscriptionsService {
       const rules = await this.freezeRules(tx);
       const charged = rules.minDaysEnabled ? Math.min(Math.max(frozenDays, rules.minDays), remaining) : credited;
       const proposedEndDate = addDays(fromDbDate(current.endDate), credited);
+      const unfreezePolicy = await readPlanPolicy(tx);
+      const unfreezeType = unfreezePolicy.overlapByType
+        ? (await tx.plan.findUniqueOrThrow({ where: { id: current.planId }, select: { typeId: true } })).typeId
+        : null;
       const overlap = await tx.subscription.findFirst({
         where: {
           memberId: current.memberId,
@@ -1083,6 +1096,7 @@ export class SubscriptionsService {
           status: { not: 'CANCELLED' },
           startDate: { lte: toDbDate(proposedEndDate) },
           endDate: { gte: current.endDate },
+          ...sameTypeWhere(unfreezePolicy, unfreezeType),
         },
         select: { id: true },
       });
@@ -1390,8 +1404,12 @@ export class SubscriptionsService {
         if (used > 0) throw new ConflictException('The member already entered on this subscription; its dates cannot move');
         if (freezes > 0) throw new ConflictException('This subscription was frozen; its dates cannot move');
         const endDate = addDays(dto.startDate, daysBetween(fromDbDate(current.startDate), fromDbDate(current.endDate)));
+        const movePolicy = await readPlanPolicy(tx);
+        const moveType = movePolicy.overlapByType
+          ? (await tx.plan.findUniqueOrThrow({ where: { id: current.planId }, select: { typeId: true } })).typeId
+          : null;
         const overlap = await tx.subscription.findFirst({
-          where: { memberId: current.memberId, id: { not: id }, status: { not: 'CANCELLED' }, startDate: { lte: toDbDate(endDate) }, endDate: { gte: toDbDate(dto.startDate) } },
+          where: { memberId: current.memberId, id: { not: id }, status: { not: 'CANCELLED' }, startDate: { lte: toDbDate(endDate) }, endDate: { gte: toDbDate(dto.startDate) }, ...sameTypeWhere(movePolicy, moveType) },
           select: { id: true },
         });
         if (overlap) throw new ConflictException('The new dates overlap another subscription of this member');

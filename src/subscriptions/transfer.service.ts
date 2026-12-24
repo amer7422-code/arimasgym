@@ -9,6 +9,7 @@ import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WAITING_FOR_FIRST_VISIT } from './start-rules';
+import { readPlanPolicy, sameTypeWhere } from './plan-policy';
 import { subscriptionState } from './state';
 import type {
   SubscriptionTransferResponse, TransferRequestResponse, TransferRequestStatus, TransferRulesResponse,
@@ -375,7 +376,7 @@ export class SubscriptionTransferService {
     const rules = await readTransferSettings(tx);
     if (!rules.enabled) throw new ConflictException('Transfers between members are turned off in the subscription settings');
     const [current, giver, receiver] = await Promise.all([
-      tx.subscription.findUnique({ where: { id }, include: { transferredIn: { select: { id: true } }, serviceBalances: true } }),
+      tx.subscription.findUnique({ where: { id }, include: { transferredIn: { select: { id: true } }, serviceBalances: true, plan: { select: { typeId: true } } } }),
       tx.member.findUnique({ where: { id: giverId }, select: { id: true, memberNo: true, fullName: true, homeBranchId: true } }),
       tx.member.findUnique({ where: { id: input.toMemberId }, select: { id: true, memberNo: true, fullName: true, homeBranchId: true, status: true } }),
     ]);
@@ -402,10 +403,12 @@ export class SubscriptionTransferService {
       if (owed.greaterThan(0)) refuse('debt', `The member giving the subscription owes ${fmt(owed)} ${current.currency}`);
     }
 
-    const receiverFrozen = await tx.subscription.findFirst({ where: { memberId: receiver.id, status: 'FROZEN' }, select: { id: true } });
+    // SUB-PLANS-01: with overlapByType, only the receiver's subscriptions of the same package type count.
+    const sameType = sameTypeWhere(await readPlanPolicy(tx), current.plan.typeId);
+    const receiverFrozen = await tx.subscription.findFirst({ where: { memberId: receiver.id, status: 'FROZEN', ...sameType }, select: { id: true } });
     if (receiverFrozen) throw new ConflictException('The receiving member has a frozen subscription; unfreeze it first');
     const latest = await tx.subscription.findFirst({
-      where: { memberId: receiver.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) } },
+      where: { memberId: receiver.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) }, ...sameType },
       orderBy: { endDate: 'desc' },
       select: { endDate: true },
     });
@@ -420,7 +423,7 @@ export class SubscriptionTransferService {
       refuse('minRemainingDays', `Only ${dates.remainingDays} days are left; a transfer needs at least ${rules.minRemainingDays}`);
     }
     const overlap = await tx.subscription.findFirst({
-      where: { memberId: receiver.id, status: { not: 'CANCELLED' }, startDate: { lte: toDbDate(dates.endDate) }, endDate: { gte: toDbDate(dates.startDate) } },
+      where: { memberId: receiver.id, status: { not: 'CANCELLED' }, startDate: { lte: toDbDate(dates.endDate) }, endDate: { gte: toDbDate(dates.startDate) }, ...sameType },
       select: { id: true },
     });
     if (overlap) {

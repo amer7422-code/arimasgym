@@ -2970,6 +2970,10 @@ model SubscriptionSettings {
   // A call follow-up for the seller when the member has not come noShowDays after the start.
   noShowFollowUp               Boolean  @default(false) @map("no_show_follow_up")
   noShowDays                   Int      @default(3) @map("no_show_days") @db.SmallInt
+  // SUB-PLANS-01: 9. Package policy. The add-member form shows the package types first (as today), and only
+  // subscriptions of the same package type are kept from overlapping (off: none overlap, as today).
+  planTypesFirst               Boolean  @default(true) @map("plan_types_first")
+  overlapByType                Boolean  @default(false) @map("overlap_by_type")
   // SUB-RENEW-01: 6. Renewals and returning customers. Every rule is off until the owner turns it on. The renewal list
   // days are expiringWindowDays above.
   // A sale to a member who had a subscription of the same package type is marked as a renewal.

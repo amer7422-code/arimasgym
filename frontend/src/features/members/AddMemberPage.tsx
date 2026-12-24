@@ -34,6 +34,8 @@ type Options = {
     instalmentsEnabled?: boolean;
     instalmentMaxCount?: number;
     instalmentIntervalDays?: number;
+    // SUB-PLANS-01: package types as cards first (true, as before) or one list of every package.
+    planTypesFirst?: boolean;
   };
   capabilities: {
     canSell: boolean; canDiscount: boolean; unlimitedDiscount: boolean; canOverride: boolean; canCollect: boolean; canManageSettings: boolean;
@@ -300,6 +302,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
     const price = chosen?.price ?? '0.00';
     setSub({
       planId,
+      // SUB-PLANS-01: in the one-list view the chosen package sets its type.
+      ...(chosen ? { typeId: chosen.typeId ?? NO_TYPE } : {}),
       discountAmount: '',
       discountPercent: '',
       payments: sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? withFirstAmount(sub.payments, price) : sub?.payments ?? [],
@@ -535,7 +539,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                   <p className="p-5 text-sm text-slate-500">{t.noSellRight}</p>
                 ) : sub.enabled ? (
                   <div className="space-y-5 p-5">
-                    <div>
+                    {/* SUB-PLANS-01: the package policy may show every package in one list instead of type cards first. */}
+                    {settings.planTypesFirst !== false && <div>
                       <p className={`${label} mb-2 flex items-center gap-2`}><Layers className="h-4 w-4 text-teal-700" />{t.packageType}</p>
                       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                         {options.packageTypes.map((pt) => {
@@ -550,12 +555,26 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                           );
                         })}
                       </div>
-                    </div>
+                    </div>}
                     <label className={field}><span className={label}>{t.plan} *</span>
-                      <select className="form-control" disabled={!sub.typeId || plansOfType.length === 0} onChange={(e) => choosePlan(e.target.value)} value={sub.planId}>
-                        <option value="">{sub.typeId ? (plansOfType.length ? t.choose : t.noPlansForType) : t.chooseTypeFirst}</option>
-                        {plansOfType.map((p) => <option key={p.id} value={p.id}>{p.name} — {formatCurrency(p.price, p.currency, locale)}</option>)}
-                      </select>
+                      {settings.planTypesFirst !== false ? (
+                        <select className="form-control" disabled={!sub.typeId || plansOfType.length === 0} onChange={(e) => choosePlan(e.target.value)} value={sub.planId}>
+                          <option value="">{sub.typeId ? (plansOfType.length ? t.choose : t.noPlansForType) : t.chooseTypeFirst}</option>
+                          {plansOfType.map((p) => <option key={p.id} value={p.id}>{p.name} — {formatCurrency(p.price, p.currency, locale)}</option>)}
+                        </select>
+                      ) : (
+                        <select className="form-control" disabled={options.plans.length === 0} name="planAll" onChange={(e) => choosePlan(e.target.value)} value={sub.planId}>
+                          <option value="">{t.choose}</option>
+                          {options.packageTypes.map((pt) => {
+                            const inType = options.plans.filter((p) => p.typeId === pt.id);
+                            return inType.length === 0 ? null : (
+                              <optgroup key={pt.id ?? NO_TYPE} label={pt.name}>
+                                {inType.map((p) => <option key={p.id} value={p.id}>{p.name} — {formatCurrency(p.price, p.currency, locale)}</option>)}
+                              </optgroup>
+                            );
+                          })}
+                        </select>
+                      )}
                     </label>
                     <div className="grid gap-4 md:grid-cols-3">
                       {shown(layout, 'seller') && (

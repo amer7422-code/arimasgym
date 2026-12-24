@@ -16,8 +16,9 @@ import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrol
 import { grantReferralReward } from '../members/referrals';
 import { copyServiceBalances } from '../services/balances';
 import { assessCancel, readCancelSettings } from './cancel-rules';
-import type { CancelQuoteResponse, CancelRefundSuggestion, ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
-import type { CancelDto, CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
+import { daysSinceLastEnd, isRenewalSale, isReturningMember, pastSubscriptions, readRenewSettings, returningPriceFor } from './renew-rules';
+import type { CancelQuoteResponse, CancelRefundSuggestion, ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, RenewalsSummaryResponse, SaleQuoteResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
+import type { CancelDto, CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SaleQuoteQueryDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
 
 // SRV-01: the services a package includes are shown with it.
 const PLAN_INCLUDE = {
@@ -76,6 +77,7 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     changeDowngradeDays: p.changeDowngradeDays,
     guardianRequired: p.guardianRequired,
     guestPasses: p.guestPasses,
+    returningPrice: p.returningPrice === null ? null : fmt(p.returningPrice),
     isActive: p.isActive,
     branchPrices: p.branchPrices.map((b) => ({ branchId: b.branchId, price: fmt(b.price), currency: b.currency })).sort((a, b) => a.branchId.localeCompare(b.branchId)),
     priceAtBranch: branch && at ? { branchId: branch.id, price: fmt(at.price), currency: at.currency } : null,
@@ -151,6 +153,7 @@ export class SubscriptionsService {
   async createPlan(staff: StaffContext, dto: CreatePlanDto): Promise<PlanResponse> {
     this.assertCanManagePlan(staff, dto.branchId ?? null);
     this.validateAttendancePolicy(dto);
+    assertReturningPrice(toMoney(dto.price), dto.returningPrice ? toMoney(dto.returningPrice) : null);
     if (!staff.roles.includes('OWNER') && dto.access !== 'HOME_BRANCH') {
       throw new ForbiddenException('Only an owner can create plans that give access to other branches');
     }
@@ -192,6 +195,7 @@ export class SubscriptionsService {
             maxDiscountPercent: dto.maxDiscountPercent === undefined || dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
             guardianRequired: dto.guardianRequired ?? false,
             guestPasses: dto.guestPasses ?? 0,
+            returningPrice: dto.returningPrice ? toMoney(dto.returningPrice) : null,
             allowedBranches: { create: allowed.map((branchId) => ({ branchId })) },
           },
           include: PLAN_INCLUDE,
@@ -219,6 +223,10 @@ export class SubscriptionsService {
       this.assertCanManagePlan(staff, before.branchId);
       if (before.archivedAt) throw new ConflictException('Restore the archived package before editing it');
       this.validateAttendancePolicy({ attendanceDays: dto.attendanceDays ?? before.attendanceDays, attendanceDaysEnabled: dto.attendanceDaysEnabled ?? before.attendanceDaysEnabled, attendanceDaysEnforced: dto.attendanceDaysEnforced ?? before.attendanceDaysEnforced, attendanceTimesEnabled: dto.attendanceTimesEnabled ?? before.attendanceTimesEnabled, attendanceTimesEnforced: dto.attendanceTimesEnforced ?? before.attendanceTimesEnforced, accessWindows: dto.accessWindows ?? before.accessWindows });
+      assertReturningPrice(
+        dto.price ? toMoney(dto.price) : before.price,
+        dto.returningPrice === undefined ? before.returningPrice : dto.returningPrice === null ? null : toMoney(dto.returningPrice),
+      );
       if (dto.typeId) {
         const type = await tx.planType.findUnique({ where: { id: dto.typeId }, select: { isActive: true } });
         if (!type || !type.isActive) throw new BadRequestException('Choose an active package type');
@@ -230,6 +238,7 @@ export class SubscriptionsService {
           maxDiscountPercent: dto.maxDiscountPercent === undefined ? undefined : dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
           guardianRequired: dto.guardianRequired,
           guestPasses: dto.guestPasses,
+          returningPrice: dto.returningPrice === undefined ? undefined : dto.returningPrice === null ? null : toMoney(dto.returningPrice),
           trainerSessions: dto.trainerSessions,
           trainerSessionDeductionMode: dto.trainerSessionDeductionMode,
           attendanceDays: dto.attendanceDays,
@@ -250,7 +259,7 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses'] as const)
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses', 'returningPrice'] as const)
         .filter((field) => JSON.stringify(beforeView[field]) !== JSON.stringify(afterView[field]));
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
@@ -557,14 +566,22 @@ export class SubscriptionsService {
       const listPrice = change?.listPrice ?? list.price;
       const currency = list.currency;
       const credit = change?.credit ?? new Prisma.Decimal(0);
+      // SUB-RENEW-01: a renewal of the same package type, and a returning customer's price. A package change is neither.
+      const renew = change ? null : await readRenewSettings(tx);
+      const past = renew && (renew.autoTag || renew.returningDays > 0) ? await pastSubscriptions(tx, member.id) : [];
+      const isRenewal = renew ? isRenewalSale(renew, plan, past) : false;
+      const isReturning = renew ? isReturningMember(renew, past, todayIn(branch.timezone)) : false;
+      const returningPrice = isReturning ? returningPriceFor(plan, list) : null;
+      // What staff may sell at without discount.apply: the returning price for a returning customer, else the list price.
+      const basePrice = returningPrice ?? listPrice;
 
-      const price = dto.price ? toMoney(dto.price) : Prisma.Decimal.max(0, listPrice.minus(credit));
+      const price = dto.price ? toMoney(dto.price) : Prisma.Decimal.max(0, basePrice.minus(credit));
       if (price.greaterThan(listPrice)) throw new BadRequestException('price cannot exceed the plan price');
       // The credit of a change is not a discount; only what staff take off beyond it is.
       const charged = Prisma.Decimal.min(listPrice, price.plus(credit));
-      if (charged.lessThan(listPrice) && !hasPermission(staff, 'discount.apply', dto.branchId)) throw new ForbiddenException('Discounts need discount.apply');
-      // MEM-ADD-001: the plan's discount cap; discount.unlimited goes past it.
-      const discountAboveCap = plan.maxDiscountPercent !== null && charged.lessThan(discountFloor(listPrice, plan.maxDiscountPercent));
+      if (charged.lessThan(basePrice) && !hasPermission(staff, 'discount.apply', dto.branchId)) throw new ForbiddenException('Discounts need discount.apply');
+      // MEM-ADD-001: the plan's discount cap; discount.unlimited goes past it. For a returning customer it counts from the returning price.
+      const discountAboveCap = plan.maxDiscountPercent !== null && charged.lessThan(discountFloor(basePrice, plan.maxDiscountPercent));
       if (discountAboveCap && !hasPermission(staff, 'discount.unlimited', dto.branchId)) {
         throw new ForbiddenException(`The discount is above this plan's limit of ${fmtPercent(plan.maxDiscountPercent!)}%`);
       }
@@ -668,6 +685,8 @@ export class SubscriptionsService {
           preferredTime: dto.preferredTime ?? null,
           trainerNote: dto.trainerNote?.trim() || null,
           changeCount: change?.changeCount ?? 0,
+          isRenewal,
+          isReturning,
         },
       });
       // SRV-01: the services the package includes become this subscription's own balances.
@@ -770,7 +789,8 @@ export class SubscriptionsService {
 
     const q = dto.q?.trim();
     const phoneQuery = q?.replace(/[\s\-()]/g, '');
-    const totals = { total: 0, active: 0, upcoming: 0, frozen: 0, expired: 0, cancelled: 0 };
+    // SUB-RENEW-01: renewals and sales to returning customers are counted apart from new subscriptions.
+    const totals = { total: 0, active: 0, upcoming: 0, frozen: 0, expired: 0, cancelled: 0, renewals: 0, returning: 0 };
     for (const branch of branches) {
       const today = todayIn(branch.timezone);
       const from = period === 'today' ? today
@@ -803,14 +823,18 @@ export class SubscriptionsService {
       };
       const count = (extra: Prisma.SubscriptionWhereInput = {}) =>
         this.prisma.subscription.count({ where: { AND: [where, extra] } });
-      const [total, cancelled, expired, frozen, upcoming, active] = await Promise.all([
+      const [total, cancelled, expired, frozen, upcoming, active, renewals, returning] = await Promise.all([
         count(),
         count({ status: 'CANCELLED' }),
         count({ status: { not: 'CANCELLED' }, endDate: { lt: toDbDate(today) } }),
         count({ status: 'FROZEN', endDate: { gte: toDbDate(today) } }),
         count({ status: 'ACTIVE', startDate: { gt: toDbDate(today) }, endDate: { gte: toDbDate(today) } }),
         count({ status: 'ACTIVE', startDate: { lte: toDbDate(today) }, endDate: { gte: toDbDate(today) } }),
+        count({ isRenewal: true }),
+        count({ isReturning: true }),
       ]);
+      totals.renewals += renewals;
+      totals.returning += returning;
       totals.total += total;
       totals.cancelled += cancelled;
       totals.expired += expired;
@@ -1422,6 +1446,43 @@ export class SubscriptionsService {
     return { ...pageResult(all.slice(skip, skip + take), all.length, page, pageSize), withinDays, expiredDays, truncated: rows.length === EXPIRING_SCAN_LIMIT };
   }
 
+  // SUB-RENEW-01: what selling this package to this member would be: a renewal, a returning customer and their price.
+  async saleQuote(staff: StaffContext, query: SaleQuoteQueryDto): Promise<SaleQuoteResponse> {
+    assertBranch(staff, query.branchId);
+    const [member, plan, branch] = await Promise.all([
+      this.prisma.member.findUnique({ where: { id: query.memberId }, select: { id: true, homeBranchId: true } }),
+      this.prisma.plan.findUnique({ where: { id: query.planId }, include: PLAN_INCLUDE }),
+      this.prisma.branch.findUnique({ where: { id: query.branchId }, select: { id: true, currency: true, timezone: true } }),
+    ]);
+    if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
+    if (!plan || (plan.branchId && plan.branchId !== query.branchId)) throw new BadRequestException('Plan is not sold at this branch');
+    if (!branch) throw new NotFoundException('Branch not found');
+    const settings = await readRenewSettings(this.prisma);
+    const past = await pastSubscriptions(this.prisma, member.id);
+    const today = todayIn(branch.timezone);
+    const list = listPriceAt(plan, branch);
+    const returning = isReturningMember(settings, past, today);
+    const returningPrice = returning && list ? returningPriceFor(plan, list) : null;
+    return {
+      renewal: isRenewalSale(settings, plan, past),
+      returning,
+      daysSinceLastEnd: daysSinceLastEnd(past, today),
+      returningDays: settings.returningDays,
+      listPrice: list ? fmt(list.price) : null,
+      returningPrice: returningPrice ? fmt(returningPrice) : null,
+      currency: list?.currency ?? null,
+    };
+  }
+
+  // SUB-RENEW-01: the dashboard card. It counts the subscriptions the renewal list shows by default, only while it is on.
+  async renewalsSummary(staff: StaffContext, branchId: string): Promise<RenewalsSummaryResponse> {
+    assertBranch(staff, branchId);
+    const settings = await readRenewSettings(this.prisma);
+    if (!settings.dashboardCard) return { cardEnabled: false, withinDays: settings.windowDays, dueCount: 0 };
+    const due = await this.listExpiring(staff, { branchId, page: 1, pageSize: 1 });
+    return { cardEnabled: true, withinDays: due.withinDays, dueCount: due.total };
+  }
+
   private async lockMember(tx: Prisma.TransactionClient, memberId: string): Promise<void> {
     await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "members" WHERE "id" = CAST(${memberId} AS uuid) FOR UPDATE`);
   }
@@ -1465,6 +1526,13 @@ export class SubscriptionsService {
       preferredTime: sub.preferredTime,
       trainerNote: sub.trainerNote,
       maxFreezeDays: sub.maxFreezeDays,
+      isRenewal: sub.isRenewal,
+      isReturning: sub.isReturning,
     };
   }
+}
+
+// SUB-RENEW-01: a returning-customer price is below the package price, or it would never apply.
+function assertReturningPrice(price: Prisma.Decimal, returningPrice: Prisma.Decimal | null): void {
+  if (returningPrice && !returningPrice.lessThan(price)) throw new BadRequestException('The returning-customer price must be below the package price');
 }

@@ -33,6 +33,8 @@ export interface PlanResponse {
   guardianRequired: boolean;
   // REF-001: friends a member of this package may invite during one subscription.
   guestPasses: number;
+  // SUB-RENEW-01: the price for a returning customer, in the package's currency; null = none.
+  returningPrice: string | null;
   isActive: boolean;
   // F-53: list prices at branches that override the plan price (organization-wide plans only).
   branchPrices: { branchId: string; price: string; currency: string }[];
@@ -72,6 +74,33 @@ export interface SubscriptionResponse {
   trainerNote: string | null;
   trainerId: string | null;
   source: string | null;
+  // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
+  isRenewal: boolean;
+  isReturning: boolean;
+}
+
+// SUB-RENEW-01: what selling this package to this member would be.
+export interface SaleQuoteResponse {
+  // The sale will be marked as a renewal (renewal tagging is on and the member had this package type).
+  renewal: boolean;
+  // The member counts as a returning customer.
+  returning: boolean;
+  // Days since the member's last subscription ended; null when they never had one or one still runs.
+  daysSinceLastEnd: number | null;
+  // The settings' days for a returning customer; 0 = off.
+  returningDays: number;
+  // The list price at this branch and the returning price staff may sell at without discount.apply.
+  listPrice: string | null;
+  returningPrice: string | null;
+  currency: string | null;
+}
+
+// SUB-RENEW-01: the dashboard card with the subscriptions due for renewal.
+export interface RenewalsSummaryResponse {
+  cardEnabled: boolean;
+  withinDays: number;
+  // Subscriptions of the branch's members ending within withinDays and not yet renewed.
+  dueCount: number;
 }
 
 // SUB-CHANGE-01: the change rules the change form needs, for staff who may change packages (they may not open Settings).

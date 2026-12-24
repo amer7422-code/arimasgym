@@ -315,6 +315,8 @@ export class MembersService {
         changedBy: s.changedIn ? (s.changedIn.direction === 'DOWNGRADE' ? 'DOWNGRADE' as const : 'UPGRADE' as const) : null,
         changedAway: s.changedOut ? (s.changedOut.direction === 'DOWNGRADE' ? 'DOWNGRADE' as const : 'UPGRADE' as const) : null,
         editLocked: Boolean(changeSettings?.changeLockEdit) && s.changeCount > 0,
+        isRenewal: s.isRenewal,
+        isReturning: s.isReturning,
         pendingTransfer: s.transferRequests[0]
           ? {
             id: s.transferRequests[0].id,

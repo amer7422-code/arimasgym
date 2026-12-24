@@ -42,11 +42,13 @@ describe('subscription register counters', () => {
     prisma.subscription.count.mockResolvedValue(1);
   });
 
-  it('counts the six computed states using each branch local date and only the selected branch by default', async () => {
+  it('counts the six computed states, renewals and returning customers using each branch local date and only the selected branch by default', async () => {
     const result = await service.registerStats(staff, { branchId: B1 } as never);
     expect(result).toMatchObject({ branchId: B1, branchIds: [B1], dataScope: 'currentBranch', total: 1 });
     expect(prisma.branch.findMany).not.toHaveBeenCalled();
-    expect(prisma.subscription.count).toHaveBeenCalledTimes(6);
+    // SUB-RENEW-01: two more counters, renewals and sales to returning customers.
+    expect(prisma.subscription.count).toHaveBeenCalledTimes(8);
+    expect(result).toMatchObject({ renewals: 1, returning: 1 });
     expect(prisma.subscription.count).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ AND: expect.arrayContaining([
         expect.objectContaining({ member: { homeBranchId: B1 } }),
@@ -63,12 +65,12 @@ describe('subscription register counters', () => {
     expect(prisma.branch.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: { in: [B1, B2] } },
     }));
-    expect(prisma.subscription.count).toHaveBeenCalledTimes(12);
+    expect(prisma.subscription.count).toHaveBeenCalledTimes(16);
     const createdAtWindows = prisma.subscription.count.mock.calls
       .map(([args]) => (args as { where: { AND: [{ createdAt?: { gte: Date; lt: Date } }] } }).where.AND[0].createdAt)
       .filter((range): range is { gte: Date; lt: Date } => Boolean(range));
-    expect(createdAtWindows).toHaveLength(12);
-    expect(createdAtWindows[0]?.gte.getTime()).not.toBe(createdAtWindows[6]?.gte.getTime());
+    expect(createdAtWindows).toHaveLength(16);
+    expect(createdAtWindows[0]?.gte.getTime()).not.toBe(createdAtWindows[8]?.gte.getTime());
   });
 
   it('applies the register search, status, plan and date filters to every counter query', async () => {
@@ -81,7 +83,7 @@ describe('subscription register counters', () => {
       endDateTo: '2026-01-31',
     } as never);
 
-    expect(prisma.subscription.count).toHaveBeenCalledTimes(6);
+    expect(prisma.subscription.count).toHaveBeenCalledTimes(8);
     for (const [args] of prisma.subscription.count.mock.calls) {
       const where = (args as { where: { AND: [Record<string, unknown>, Record<string, unknown>] } }).where.AND[0];
       expect(where).toMatchObject({

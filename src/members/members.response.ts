@@ -46,6 +46,9 @@ export interface MemberSubscriptionSummary {
   changedBy: 'UPGRADE' | 'DOWNGRADE' | null;
   changedAway: 'UPGRADE' | 'DOWNGRADE' | null;
   editLocked: boolean;
+  // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
+  isRenewal: boolean;
+  isReturning: boolean;
   // SUB-TRANSFER-02: the transfer request waiting for approval, if there is one.
   pendingTransfer: PendingTransferRequest | null;
 }

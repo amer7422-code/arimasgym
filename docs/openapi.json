@@ -38435,6 +38435,166 @@
           }
         }
       }
+    },
+    "/entry-settings": {
+      "get": {
+        "operationId": "get_entry_settings",
+        "summary": "A branch's entry rule for members who owe money (BLOCK, WARN or IGNORE, and the allowance)",
+        "tags": [
+          "Access"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "membership.policy.manage"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntrySettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_entry_settings",
+        "summary": "Change a branch's entry rule for members who owe money",
+        "tags": [
+          "Access"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "membership.policy.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntrySettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEntrySettingsDto"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -42553,6 +42713,7 @@
           "member",
           "balance",
           "balanceCurrency",
+          "debtWarning",
           "subscription",
           "guest"
         ],
@@ -42629,6 +42790,10 @@
                 "type": "null"
               }
             ]
+          },
+          "debtWarning": {
+            "type": "boolean",
+            "description": "True when the member was let in while owing more than the branch's allowance (entry rule WARN)"
           },
           "subscription": {
             "oneOf": [
@@ -57571,6 +57736,65 @@
           },
           "canOverride": {
             "type": "boolean"
+          }
+        }
+      },
+      "EntrySettingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "currency",
+          "debtMode",
+          "debtAllowance"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "debtMode": {
+            "type": "string",
+            "enum": [
+              "BLOCK",
+              "WARN",
+              "IGNORE"
+            ]
+          },
+          "debtAllowance": {
+            "type": "string",
+            "pattern": "^\\d{1,12}\\.\\d{2}$",
+            "description": "The amount a member may owe before the rule applies, in the branch currency"
+          }
+        }
+      },
+      "UpdateEntrySettingsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "debtMode": {
+            "type": "string",
+            "enum": [
+              "BLOCK",
+              "WARN",
+              "IGNORE"
+            ]
+          },
+          "debtAllowance": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
           }
         }
       }

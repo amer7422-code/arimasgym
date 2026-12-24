@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
+import { EntrySettingsController } from '../attendance/entry-settings.controller';
 import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
 import { BrandingController } from '../branding/branding.controller';
 import { NotificationsController } from '../notifications/notifications.controller';
@@ -50,7 +51,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController,
+  AttendanceController, EntrySettingsController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
@@ -253,6 +254,9 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PaymentAllocationsController.reverse': { kind: 'permission', permissions: ['payment.allocate'] },
   'AttendanceController.checkIn': { kind: 'permission', permissions: ['checkin.record'] },
   'AttendanceController.list': { kind: 'permission', permissions: ['checkin.history.read'] },
+  // SET-DEBT-06.
+  'EntrySettingsController.get': { kind: 'permission', permissions: ['membership.policy.manage'] },
+  'EntrySettingsController.update': { kind: 'permission', permissions: ['membership.policy.manage'] },
   'ReportsController.summary': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.monthly': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.expiring': { kind: 'permission', permissions: ['report.view'] },

@@ -9,6 +9,7 @@ import BrandIdentityPanel from './BrandIdentityPanel';
 import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
 import PayrollSettingsPanel from './PayrollSettingsPanel';
 import AttendanceSettingsPanel from './AttendanceSettingsPanel';
+import MemberEntrySettingsPanel from './MemberEntrySettingsPanel';
 import StaffScreensSettingsPanel from './StaffScreensSettingsPanel';
 import RegistrationSettingsPanel from './RegistrationSettingsPanel';
 import ServicesSettingsPanel from './ServicesSettingsPanel';
@@ -20,7 +21,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'receptionLayout' | 'posLayout' | 'invoicesLayout' | 'notificationCenter' | 'payroll' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'invoicesLayout' | 'notificationCenter' | 'payroll' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -46,6 +47,8 @@ export type SettingsAccess = {
   services: boolean;
   // SET-LAYOUT-04: the reception screen layout (membership.policy.manage).
   receptionLayout: boolean;
+  // SET-DEBT-06: what the door does with a member who owes money, per branch (membership.policy.manage).
+  memberEntry?: boolean;
   // SET-LAYOUT-04: the point of sale and invoices layouts (role.manage).
   salesLayout: boolean;
   // SET-NOTIFY-05: the notification centre's club-wide switches (role.manage).
@@ -117,6 +120,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
       ar: ['الاستقبال والمبيعات', 'شاشات الاستقبال ونقطة البيع والفواتير'], en: ['Reception and sales', 'Reception, point of sale and invoice screens'],
       items: [
         { id: 'receptionLayout', view: 'receptionLayout', icon: 'checkins', allowed: access.receptionLayout, ar: ['تخصيص شاشة الاستقبال', 'إظهار وإخفاء سطور النتيجة وعمود السبب'], en: ['Customise reception', 'Show or hide result lines and the reason column'] },
+        { id: 'memberEntry', view: 'memberEntry', icon: 'wallet', allowed: access.memberEntry ?? false, ar: ['قاعدة دخول المدينين', 'منع العضو المدين أو السماح له مع تنبيه، ومن أي مبلغ'], en: ['Entry rule for members who owe money', 'Block or allow with a warning, and from what amount'] },
         { id: 'posLayout', view: 'posLayout', icon: 'pos', allowed: access.salesLayout, ar: ['تخصيص نقطة البيع', 'إظهار وإخفاء أزرار السلة وقسمي العميل والخصم'], en: ['Customise point of sale', 'Show or hide cart buttons and the customer and discount sections'] },
         { id: 'invoicesLayout', view: 'invoicesLayout', icon: 'invoices', allowed: access.salesLayout, ar: ['تخصيص شاشة الفواتير', 'إظهار وإخفاء أعمدة الجدول وزر الطباعة'], en: ['Customise invoices', 'Show or hide table columns and the print button'] },
       ],
@@ -231,6 +235,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'receptionLayout' && access.receptionLayout && <ScreenLayoutPanel icon="checkins" isArabic={isArabic} screen="reception" />}
           {view === 'posLayout' && access.salesLayout && <ScreenLayoutPanel icon="pos" isArabic={isArabic} screen="pos" />}
           {view === 'invoicesLayout' && access.salesLayout && <ScreenLayoutPanel icon="invoices" isArabic={isArabic} screen="invoices" />}
+          {view === 'memberEntry' && access.memberEntry && <MemberEntrySettingsPanel canOpenPolicies={access.policies} canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'notificationCenter' && access.notificationCenter && <NotificationSettingsPanel canOpenRoles={access.roles} canOpenSubscriptionSettings={access.subscriptionSettings ?? false} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}
           {view === 'attendance' && access.attendance && <AttendanceSettingsPanel isArabic={isArabic} onOpen={onNavigate} />}

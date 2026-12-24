@@ -38,6 +38,8 @@ type CheckInResponse = {
   member: { id: string; memberNo: number; fullName: string } | null;
   balance: string | null;
   balanceCurrency: string | null;
+  // SET-DEBT-06: let in while owing more than the branch allows (entry rule: allow with a warning).
+  debtWarning?: boolean;
   subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
   // REF-001: an invited friend's one-visit pass.
   guest?: { leadId: string; fullName: string; invitedBy: string | null } | null;
@@ -100,6 +102,8 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
     remaining: isArabic ? 'جلسات متبقية' : 'Sessions remaining',
     expires: isArabic ? 'ينتهي الاشتراك' : 'Subscription ends',
     balance: isArabic ? 'المستحق' : 'Balance due',
+    debtWarning: isArabic ? 'دخل وعليه مبلغ مستحق' : 'Let in with a balance due',
+    debtWarningHint: isArabic ? 'ذكّر العضو بالسداد.' : 'Remind the member to pay.',
     allowedBadge: isArabic ? 'مسموح' : 'Allowed',
     deniedBadge: isArabic ? 'مرفوض' : 'Denied',
     methodManual: isArabic ? 'تسجيل يدوي' : 'Manual',
@@ -301,7 +305,12 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                     {result.subscription.remainingSessions !== null ? ` · ${text.remaining}: ${formatNumber(result.subscription.remainingSessions, isArabic ? 'ar-EG' : 'en-GB')}` : ''}
                   </p>
                 )}
-                {show('balance') && result.balance !== null && result.balanceCurrency && Number(result.balance) > 0 && (
+                {result.debtWarning && result.balance !== null && result.balanceCurrency && (
+                  <p className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" role="status">
+                    {text.debtWarning}: {formatCurrency(result.balance, result.balanceCurrency, isArabic ? 'ar-EG' : 'en-GB')}. {text.debtWarningHint}
+                  </p>
+                )}
+                {!result.debtWarning && show('balance') && result.balance !== null && result.balanceCurrency && Number(result.balance) > 0 && (
                   <p className="mt-1 text-xs font-semibold text-slate-700">{text.balance}: {formatCurrency(result.balance, result.balanceCurrency, isArabic ? 'ar-EG' : 'en-GB')}</p>
                 )}
               </div>

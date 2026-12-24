@@ -1146,6 +1146,7 @@ function DashboardShell() {
                 staffScreens: auth.hasPermission('hr.screens.manage'),
                 services: auth.hasPermission('service.settings.manage'),
                 receptionLayout: auth.hasPermission('membership.policy.manage'),
+                memberEntry: auth.hasPermission('membership.policy.manage'),
                 salesLayout: auth.hasPermission('role.manage'),
                 notificationCenter: auth.hasPermission('role.manage'),
                 subscriptionSettings: canOpenSubscriptionSettings,

@@ -4,6 +4,7 @@ import { CheckCircle2, UserRound, Clock3, ShieldAlert, Pencil, Search } from '..
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { parseCheckInInput } from '../reception/parse-check-in';
+import { formatCurrency } from '../../shared/formatters';
 import { newIdempotencyKey, type StaffScanResult } from '../hr/hrShared';
 
 type MemberSearchResult = {
@@ -14,7 +15,8 @@ type MemberSearchResult = {
   status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
 };
 type MemberSearchResponse = { items: MemberSearchResult[]; total: number };
-type CheckInResponse = { result: 'ALLOWED' | 'DENIED'; reasonText: string; decidedAt: string; member: { fullName: string; memberNo: number } | null };
+// SET-DEBT-06: debtWarning marks a member let in while owing more than the branch allows (entry rule: allow with a warning).
+type CheckInResponse = { result: 'ALLOWED' | 'DENIED'; reasonText: string; decidedAt: string; member: { fullName: string; memberNo: number } | null; balance?: string | null; balanceCurrency?: string | null; debtWarning?: boolean };
 type CheckInHistoryRow = { id: string; decidedAt: string; result: 'ALLOWED' | 'DENIED'; reasonText: string; method: string; member: { fullName: string; memberNo: number } | null };
 type CheckInHistoryResponse = { items: CheckInHistoryRow[]; total: number };
 
@@ -210,6 +212,10 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
     }
   }
 
+  const debtNote = (r: CheckInResponse): string | null =>
+    r.debtWarning && r.balance && r.balanceCurrency
+      ? `${isArabic ? 'دخل وعليه مبلغ مستحق' : 'Let in with a balance due'}: ${formatCurrency(r.balance, r.balanceCurrency, isArabic ? 'ar-EG' : 'en-GB')}`
+      : null;
   const labels = {
     placeholder: canSearchMembers ? (isArabic ? 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' : 'Search members by name, phone or member number…') : (isArabic ? 'امسح رمز دخول الموظف أو العضو…' : 'Scan a staff or member access code…'),
     title: isArabic ? 'بحث سريع' : 'Quick search',
@@ -287,6 +293,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
           <strong>{scanResult.result === 'ALLOWED' ? labels.allowed : labels.denied}</strong>
           <span className="ms-2">{scanResult.reasonText}</span>
           {scanResult.member && <span className="ms-2">{scanResult.member.fullName} · #{scanResult.member.memberNo}</span>}
+          {debtNote(scanResult) && <span className="mt-1 block font-bold text-amber-800">{debtNote(scanResult)}</span>}
         </div>
       )}
       {staffScanResult && <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800" role="status">{staffScanResult.type === 'IN' ? (isArabic ? 'تم تسجيل حضور الموظف' : 'Staff clock-in recorded') : (isArabic ? 'تم تسجيل انصراف الموظف' : 'Staff clock-out recorded')} · {staffScanResult.fullName}</p>}
@@ -344,6 +351,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
                     </div>
                     {actionMemberId === member.id && <p className="mt-2 flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />{isArabic ? 'جارٍ إرسال طلب الحضور…' : 'Submitting check-in…'}</p>}
                     {checkInResult?.member?.memberNo === member.memberNo && <p className={`mt-2 flex items-center gap-2 text-xs font-semibold ${checkInResult.result === 'ALLOWED' ? 'text-emerald-700' : 'text-rose-700'}`}>{checkInResult.result === 'ALLOWED' ? <CheckCircle2 className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}{checkInResult.result === 'ALLOWED' ? labels.allowed : labels.denied}: {checkInResult.reasonText}</p>}
+                    {checkInResult?.member?.memberNo === member.memberNo && debtNote(checkInResult) && <p className="mt-1 text-xs font-bold text-amber-800" role="status">{debtNote(checkInResult)}</p>}
                     {checkInErrorMemberId === member.id && checkInError && <p className="mt-2 text-xs text-rose-700" role="alert">{checkInError}</p>}
                     {historyMemberId === member.id && <div className="mt-3 rounded-xl bg-slate-50 p-3">
                       {historyLoading ? <p className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />{labels.loading}</p>

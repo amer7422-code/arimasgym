@@ -12,6 +12,7 @@ import { BranchScheduleService } from '../org/branch-schedule.service';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { decideAccess } from './decide';
+import { debtRule, loadEntrySettings } from './entry-settings';
 import { shouldConsumeTrainerSessionOnCheckIn } from './trainer-session-policy';
 import { deriveQrKey, issueQr, verifyQr } from './qr';
 import type { CheckInGuestSummary, CheckInPageResponse, CheckInResponse } from './attendance.response';
@@ -155,7 +156,7 @@ export class AttendanceService {
 
       const clock = localClock(branch.timezone, now);
       const today = clock.date;
-      const [recent, balance, subscriptions] = await Promise.all([
+      const [recent, balance, subscriptions, entry] = await Promise.all([
         tx.accessDecision.findFirst({
           where: { memberId: member.id, branchId: branch.id, result: 'ALLOWED', decidedAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) } },
           select: { id: true },
@@ -164,14 +165,18 @@ export class AttendanceService {
         tx.subscription.findMany({
           where: { memberId: member.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) } },
         }),
+        loadEntrySettings(tx, branch.id),
       ]);
+      // SET-DEBT-06: the branch decides whether a balance above its allowance blocks the door, only warns, or is
+      // ignored. A branch that never saved the page keeps F-37: any amount above zero blocks.
+      const debt = debtRule(balance, entry);
       const decision = decideAccess({
         branchId: branch.id,
         today,
         weekday: clock.weekday,
         minute: clock.minute,
         member,
-        balanceOwed: balance.greaterThan(0),
+        balanceOwed: debt === 'BLOCK',
         allowedRecently: recent !== null,
         subscriptions,
       });
@@ -213,6 +218,7 @@ export class AttendanceService {
         member,
         balance: fmt(balance),
         balanceCurrency: branch.currency,
+        debtWarning: result === 'ALLOWED' && debt === 'WARN',
         subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions, remainingTrainerSessions: sub.remainingTrainerSessions } : null,
       } : null);
     });
@@ -347,6 +353,7 @@ export class AttendanceService {
       member: { id: string; memberNo: number; fullName: string };
       balance: string;
       balanceCurrency: string;
+      debtWarning?: boolean;
       subscription: { id: string; endDate: string; remainingSessions: number | null; remainingTrainerSessions: number | null } | null;
     } | null,
     guest: CheckInGuestSummary | null = null,
@@ -360,6 +367,7 @@ export class AttendanceService {
       member: extra ? { id: extra.member.id, memberNo: extra.member.memberNo, fullName: extra.member.fullName } : null,
       balance: extra?.balance ?? null,
       balanceCurrency: extra?.balanceCurrency ?? null,
+      debtWarning: extra?.debtWarning ?? false,
       subscription: extra?.subscription ?? null,
       guest,
     };

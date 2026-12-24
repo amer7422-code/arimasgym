@@ -1,4 +1,5 @@
 import { DateTile, LevelBar } from '../../shared/ui/Shapes';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
@@ -104,7 +105,7 @@ export default function MyAttendancePage({ isArabic }: Props) {
     <div className="space-y-6">
       <header>
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{pick('الورديات والحضور', 'SHIFTS & ATTENDANCE')}</p>
-        <h1 className="mt-2 text-2xl font-black text-slate-950">{pick('حضوري', 'My attendance')}</h1>
+        <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="myAttendance" />{pick('حضوري', 'My attendance')}</h1>
         <p className="mt-2 text-sm text-slate-500">{pick('اعرض هذا الرمز على ماسح الاستقبال عند الحضور والانصراف. يتغير الرمز كل دقيقة.', 'Show this code to the reception scanner when you arrive and leave. It changes every minute.')}</p>
       </header>
 

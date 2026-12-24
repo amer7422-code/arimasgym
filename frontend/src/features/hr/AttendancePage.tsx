@@ -1,4 +1,5 @@
 import { EmptyState } from '../../shared/ui/Primitives';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
@@ -122,7 +123,7 @@ export default function AttendancePage({ isArabic }: Props) {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{pick('الورديات والحضور', 'SHIFTS & ATTENDANCE')}</p>
-          <h1 className="mt-2 text-2xl font-black text-slate-950">{pick('سجلات حضور الموظفين', 'Staff attendance')}</h1>
+          <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="staffAttendance" />{pick('سجلات حضور الموظفين', 'Staff attendance')}</h1>
           {data && <p className="mt-2 text-sm text-slate-500">{pick(`مهلة التأخير ${data.lateGraceMinutes} د، ومهلة الخروج المبكر ${data.earlyLeaveGraceMinutes} د، على الورديات الصارمة فقط.`, `Late grace ${data.lateGraceMinutes} min and early-leave grace ${data.earlyLeaveGraceMinutes} min, on strict shifts only.`)}</p>}
         </div>
         <div className="flex gap-2">

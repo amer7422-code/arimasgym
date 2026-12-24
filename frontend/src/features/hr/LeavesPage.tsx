@@ -1,4 +1,5 @@
 import { Stepper } from '../../shared/ui/Stepper';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { DateTile, LevelBar, Monogram } from '../../shared/ui/Shapes';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
@@ -99,7 +100,7 @@ export default function LeavesPage({ isArabic }: Props) {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{pick('الورديات والحضور', 'SHIFTS & ATTENDANCE')}</p>
-          <h1 className="mt-2 text-2xl font-black text-slate-950">{pick('إجازات الموظفين', 'Staff leave')}</h1>
+          <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="staffLeaves" />{pick('إجازات الموظفين', 'Staff leave')}</h1>
           <p className="mt-2 text-sm text-slate-500">{pick('أيام تقويمية كاملة. لا يعتمد أحد إجازته بنفسه. أيام الإجازة «بدون أجر» تُخصم من الراتب الشهري عندما تسمح إعدادات الرواتب بذلك.', 'Whole calendar days. Nobody approves their own leave. Unpaid leave days are deducted from the monthly salary when the payroll settings say so.')}</p>
         </div>
         <div className="flex gap-2">

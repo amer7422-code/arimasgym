@@ -21,7 +21,7 @@ describe('shared dashboard interface primitives', () => {
 
   it('renders a consistent page heading with optional context and actions', () => {
     act(() => root.render(
-      <PageHeader
+      <PageHeader icon="members"
         eyebrow="CRM"
         title="الأعضاء"
         description="إدارة ملفات الأعضاء"

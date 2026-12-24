@@ -1,4 +1,5 @@
 import { Stepper } from '../../shared/ui/Stepper';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { DateTile } from '../../shared/ui/Shapes';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
@@ -73,7 +74,7 @@ export default function ExpiringSubscriptionsPage({ isArabic }: { isArabic: bool
     <div className="space-y-6" dir={isArabic ? 'rtl' : 'ltr'}>
       <header>
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{t.eyebrow}</p>
-        <h1 className="mt-2 text-2xl font-black text-slate-950">{t.title}</h1>
+        <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="expiring" />{t.title}</h1>
         <p className="mt-2 text-sm leading-7 text-slate-500">{t.description}</p>
       </header>
       <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">

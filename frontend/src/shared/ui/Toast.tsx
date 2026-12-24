@@ -80,7 +80,7 @@ export function ToastHost({ isArabic }: { isArabic: boolean }) {
   }, []);
   if (shown.length === 0) return null;
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] mx-auto flex w-full max-w-sm flex-col gap-2 px-4" dir={isArabic ? 'rtl' : 'ltr'}>
+    <div aria-live="polite" className="toast-stack pointer-events-none fixed inset-x-0 bottom-4 z-[60] mx-auto flex w-full max-w-sm flex-col gap-2 px-4" dir={isArabic ? 'rtl' : 'ltr'}>
       {shown.map((item) => <ToastCard closeLabel={isArabic ? 'إغلاق' : 'Close'} item={item} key={item.id} />)}
     </div>
   );

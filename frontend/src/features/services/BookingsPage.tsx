@@ -98,7 +98,7 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
 
   return (
     <div className="grid gap-5">
-      <PageHeader
+      <PageHeader icon="serviceBookings"
         actions={(
           <div className="flex flex-wrap gap-2">
             {canSeeServices && <button className="secondary-button" onClick={onOpenServices} type="button"><Flower2 className="h-4 w-4" />{pick('الخدمات', 'Services')}</button>}

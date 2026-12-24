@@ -252,7 +252,7 @@ export default function RolesPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-5" dir={ar ? 'rtl' : 'ltr'}>
-      <PageHeader
+      <PageHeader icon="roles"
         title={t.title}
         description={t.description}
       />

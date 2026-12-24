@@ -1,20 +1,24 @@
 import { useId, type ReactNode } from 'react';
+import { PageIcon } from './PageIcon';
+import type { AppIconName } from './AppIcon';
 import { SkeletonRows } from '../liveSync/Skeleton';
 import { Inbox } from './solidGlyphs';
 
 type PageHeaderProps = {
+  /** APPLE-08: the page's section icon. Required, so a new page can't open without one. */
+  icon: AppIconName;
   eyebrow?: string;
   title: string;
   description?: string;
   actions?: ReactNode;
 };
 
-export function PageHeader({ eyebrow, title, description, actions }: PageHeaderProps) {
+export function PageHeader({ icon, eyebrow, title, description, actions }: PageHeaderProps) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         {eyebrow && <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{eyebrow}</p>}
-        <h1 className="mt-2 text-2xl font-black text-slate-950">{title}</h1>
+        <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name={icon} />{title}</h1>
         {description && <p className="mt-2 text-sm text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}

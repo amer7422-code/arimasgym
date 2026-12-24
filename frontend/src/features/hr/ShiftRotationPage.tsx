@@ -1,4 +1,5 @@
 import { Stepper } from '../../shared/ui/Stepper';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { CalendarRange, Lock } from '../../shared/ui/solidGlyphs';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
@@ -92,7 +93,7 @@ export default function ShiftRotationPage({ isArabic, onOpenPlanner }: Props) {
     <div className="space-y-6">
       <header>
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{pick('الورديات والحضور', 'SHIFTS & ATTENDANCE')}</p>
-        <h1 className="mt-2 text-2xl font-black text-slate-950">{pick('تناوب الورديات', 'Shift rotation')}</h1>
+        <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="shiftRotation" />{pick('تناوب الورديات', 'Shift rotation')}</h1>
         <p className="mt-2 text-sm text-slate-500">{pick('نمط يتكرر كل أسبوع إلى أربعة أسابيع، مثل أسبوع صباحي ثم أسبوع مسائي. يُكتب ورديات عادية يمكنك تعديلها من مخطط الأسبوع.', 'A pattern that repeats every one to four weeks, like a morning week then an evening week. It is written as ordinary shifts you can adjust in the weekly planner.')}</p>
       </header>
 

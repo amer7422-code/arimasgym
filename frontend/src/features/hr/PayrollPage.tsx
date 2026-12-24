@@ -1,4 +1,5 @@
 import { Stepper } from '../../shared/ui/Stepper';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
@@ -132,7 +133,7 @@ export default function PayrollPage({ isArabic }: Props) {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{pick('الموظفون', 'STAFF')}</p>
-          <h1 className="mt-2 text-2xl font-black text-slate-950">{pick('الرواتب الشهرية', 'Monthly payroll')}</h1>
+          <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="payroll" />{pick('الرواتب الشهرية', 'Monthly payroll')}</h1>
           <p className="mt-2 max-w-3xl text-sm text-slate-500">
             {pick('حساب، ثم مراجعة من شخص آخر، ثم اعتماد بعد انتهاء الشهر، ثم صرف كل قسيمة مرة واحدة. بعد الاعتماد لا تعديل، والتصحيح يكون تسوية في الشهر التالي.',
               'Calculate, then someone else reviews, then approval after the month ends, then each payslip is paid once. After approval nothing changes; a correction is an adjustment in the next month.')}

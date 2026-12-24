@@ -1,4 +1,5 @@
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
+import { Stepper } from '../../shared/ui/Stepper';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus } from 'lucide-react';
 import { Package, Archive, FolderTree, Pencil, Building2 } from '../../shared/ui/solidGlyphs';
@@ -211,7 +212,7 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
               </select>
             </label>
             <label className={LABEL}>{t.order}
-              <input className="form-control" inputMode="numeric" max={10000} min={0} onChange={(event) => setDraft({ ...draft, sortOrder: event.target.value })} type="number" value={draft.sortOrder} />
+              <Stepper><input className="form-control" inputMode="numeric" max={10000} min={0} onChange={(event) => setDraft({ ...draft, sortOrder: event.target.value })} type="number" value={draft.sortOrder} /></Stepper>
             </label>
             <div className="flex flex-wrap gap-2">
               <button className="primary-button" disabled={busy} type="submit">{busy && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />}{t.save}</button>

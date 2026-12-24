@@ -238,7 +238,7 @@ export default function WhatsappTemplatesPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon="whatsappTemplates"
         eyebrow={t.eyebrow}
         title={t.title}
         description={t.description}

@@ -1,4 +1,5 @@
 import { LevelBar } from '../../shared/ui/Shapes';
+import { Stepper } from '../../shared/ui/Stepper';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -219,7 +220,7 @@ export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props)
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
+      <PageHeader icon="whatsappAccounts" eyebrow={t.eyebrow} title={t.title} description={t.description} />
 
       <p className="flex items-start gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" data-testid="whatsapp-risk">
         <CircleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />{t.risk}
@@ -242,7 +243,7 @@ export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props)
         </label>
         <label className="block w-40 space-y-2 text-sm font-semibold text-slate-700">
           <span>{t.limit}</span>
-          <input className="form-control" dir="ltr" max={1000} min={1} onChange={(e) => setDailyLimit(e.target.value)} required type="number" value={dailyLimit} />
+          <Stepper><input className="form-control" dir="ltr" max={1000} min={1} onChange={(e) => setDailyLimit(e.target.value)} required type="number" value={dailyLimit} /></Stepper>
         </label>
         <label className="flex items-center gap-2 pb-2 text-sm font-semibold text-slate-700">
           <input checked={isAutoSend} onChange={(e) => setIsAutoSend(e.target.checked)} role="switch" type="checkbox" />

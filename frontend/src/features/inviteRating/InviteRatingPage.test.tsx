@@ -15,6 +15,8 @@ vi.mock('../../api/client', () => ({
 import { ApiError } from '../../api/client';
 import InviteRatingPage, { ratingTokenFromHash } from './InviteRatingPage';
 
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz012345';
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
@@ -68,7 +70,7 @@ describe('invite rating page', () => {
   });
 
   it('says when the link has ended', async () => {
-    mocks.apiRequest.mockRejectedValue(new ApiError('This rating link has ended', 410));
+    mocks.apiRequest.mockImplementation(() => Promise.reject(new ApiError('This rating link has ended', 410)));
     const view = await render();
     expect(view.textContent).toContain('انتهت مدة الرابط');
   });

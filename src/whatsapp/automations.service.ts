@@ -36,6 +36,7 @@ import { openInstalments, readInstalmentSettings } from '../subscriptions/instal
 import { WhatsappDailySummaryService } from './daily-summary.service';
 import { sendRules, WhatsappMessagesService } from './messages.service';
 import { toE164 } from './phone';
+import { ratingLink } from '../members/invite-ratings.service';
 import { renderTemplate } from './placeholders';
 import { AUTOMATION_TIMING_DEFAULTS } from './send-rules';
 import type { UpdateWhatsappAutomationDto } from './whatsapp.dto';
@@ -99,7 +100,22 @@ export const TRIGGERS: Record<WhatsappAutomationTrigger, TriggerDefinition> = {
   // SUB-INST-01: an instalment due in the settings' reminder days, and one still unpaid the day after it fell due.
   INSTALMENT_DUE_SOON: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.INSTALMENT, consentKind: WhatsappConsentKind.SERVICE },
   INSTALMENT_OVERDUE: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.INSTALMENT, consentKind: WhatsappConsentKind.SERVICE },
+  // SUB-INVITES-02: the pass to the invited guest, a word to the inviting member when the guest comes, and the rating
+  // link to the guest after the visit. A guest is not a member: their messages go only where staff recorded the
+  // guest's agreement on the invitation (the send rules ask for a GRANTED consent for any number not a member's).
+  INVITE_CREATED: { kind: 'EVENT', eventType: 'crm.lead.invite_created', category: WhatsappTemplateCategory.INVITATION },
+  INVITE_VISITED: { kind: 'EVENT', eventType: 'crm.lead.invite_visited', category: WhatsappTemplateCategory.INVITATION },
+  INVITE_RATING: { kind: 'EVENT', eventType: 'crm.lead.invite_rating', category: WhatsappTemplateCategory.INVITATION },
 };
+
+// SUB-INVITES-02: automations whose message goes to the invited guest (a lead), not to a member.
+const GUEST_TRIGGERS: readonly WhatsappAutomationTrigger[] = [WhatsappAutomationTrigger.INVITE_CREATED, WhatsappAutomationTrigger.INVITE_RATING];
+
+// How long after its event a message waits when the owner has not chosen: ten minutes, and two hours for the
+// rating link (owner's yes, 2026-12-24: "after the visit by two hours").
+export function defaultDelayMinutes(trigger: WhatsappAutomationTrigger): number {
+  return trigger === WhatsappAutomationTrigger.INVITE_RATING ? 120 : 10;
+}
 
 // The event automations whose message speaks of the subscription in the event (package and dates).
 const SUBSCRIPTION_EVENT_TRIGGERS: readonly WhatsappAutomationTrigger[] = [
@@ -148,7 +164,7 @@ function toResponse(trigger: WhatsappAutomationTrigger, row: AutomationWithTempl
     category: def.category,
     enabled: row?.enabled ?? false,
     enabledAt: row?.enabledAt?.toISOString() ?? null,
-    delayMinutes: row?.delayMinutes ?? 10,
+    delayMinutes: row?.delayMinutes ?? defaultDelayMinutes(trigger),
     supportsMemberCode: MEMBER_CODE_TRIGGERS.includes(trigger),
     attachMemberCode: row?.attachMemberCode ?? false,
     templateId: row?.templateId ?? null,
@@ -249,7 +265,7 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
       const attachMemberCode = dto.attachMemberCode ?? before?.attachMemberCode ?? false;
       // Turning on starts the clock: only events from now on send. Staying on keeps the original time.
       const enabledAt = enabled ? (before?.enabled ? before.enabledAt : new Date()) : null;
-      const data = { templateId, enabled, enabledAt, delayMinutes: dto.delayMinutes ?? before?.delayMinutes ?? 10, attachMemberCode, updatedById: staff.userId };
+      const data = { templateId, enabled, enabledAt, delayMinutes: dto.delayMinutes ?? before?.delayMinutes ?? defaultDelayMinutes(trigger), attachMemberCode, updatedById: staff.userId };
       const row = await tx.whatsappAutomation.upsert({
         where: { trigger },
         create: { trigger, ...data },
@@ -320,8 +336,35 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
       this.logger.warn(`automation ${trigger} skipped event ${event.id}: its template is missing or archived`);
       return;
     }
+    if (GUEST_TRIGGERS.includes(trigger)) {
+      const leadId = stringField(event.payload, 'leadId');
+      if (!leadId) return;
+      const timing = await this.timing();
+      const now = new Date();
+      const message = await this.composeGuest(automation.template, timing, now, trigger, leadId);
+      if (!message) return;
+      await this.messages.enqueueAutomatic({
+        outboxEventId: event.id,
+        trigger,
+        toPhone: message.toPhone,
+        templateId: automation.template.id,
+        body: message.body,
+        notBefore: new Date(Math.max(now.getTime(), event.occurredAt.getTime() + automation.delayMinutes * 60_000)),
+        // The pass goes as its own picture (QR and barcode of the code), the caption under it.
+        memberCode: trigger === WhatsappAutomationTrigger.INVITE_CREATED ? message.code : null,
+        branchId: message.branchId,
+      });
+      return;
+    }
     const memberId = stringField(event.payload, 'memberId');
     if (!memberId) return;
+    let guestValues: Record<string, string> | undefined;
+    if (trigger === WhatsappAutomationTrigger.INVITE_VISITED) {
+      const leadId = stringField(event.payload, 'leadId');
+      const lead = leadId ? await this.prisma.lead.findUnique({ where: { id: leadId }, select: { fullName: true, branchId: true } }) : null;
+      if (!lead) return;
+      guestValues = { friend_name: lead.fullName.trim().split(/\s+/)[0] ?? lead.fullName };
+    }
     const subscriptionId = SUBSCRIPTION_EVENT_TRIGGERS.includes(trigger) ? stringField(event.payload, 'subscriptionId') : null;
     if (SUBSCRIPTION_EVENT_TRIGGERS.includes(trigger) && !subscriptionId) return;
     let booking: { extra: Record<string, string>; branchId: string } | null = null;
@@ -332,7 +375,7 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     }
     const timing = await this.timing();
     const now = new Date();
-    const message = await this.compose(automation.template, timing, now, { key: '', memberId, subscriptionId, extra: booking?.extra, branchId: booking?.branchId });
+    const message = await this.compose(automation.template, timing, now, { key: '', memberId, subscriptionId, extra: booking?.extra ?? guestValues, branchId: booking?.branchId });
     if (!message) return;
     await this.messages.enqueueAutomatic({
       outboxEventId: event.id,
@@ -644,4 +687,62 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     if (body === '') return null;
     return { toPhone, body: body.slice(0, 4096), memberCode: String(member.memberNo), branchId };
   }
+
+  // SUB-INVITES-02: a message to the invited guest: the pass (when the invitation has one) or the rating link (once
+  // the guest came, until they rated). The rating link needs the club's site address (the first CORS origin).
+  private async composeGuest(
+    template: TemplateRef,
+    timing: Timing,
+    now: Date,
+    trigger: WhatsappAutomationTrigger,
+    leadId: string,
+  ): Promise<{ toPhone: string; body: string; code: string | null; branchId: string } | null> {
+    const lead = await this.prisma.lead.findUnique({
+      where: { id: leadId },
+      select: {
+        fullName: true, phone: true, branchId: true, inviteCode: true, inviteExpiresAt: true, inviteUsedAt: true, ratingToken: true, ratedAt: true,
+        branch: { select: { name: true, timezone: true } }, referredBy: { select: { fullName: true } },
+      },
+    });
+    if (!lead) return null;
+    const toPhone = toE164(lead.phone, timing.defaultCountryCode);
+    if (!toPhone) return null;
+    let link: string | null = null;
+    if (trigger === WhatsappAutomationTrigger.INVITE_CREATED) {
+      if (!lead.inviteCode || !lead.inviteExpiresAt || lead.inviteUsedAt) return null;
+    } else {
+      if (!lead.ratingToken || lead.ratedAt) return null;
+      link = ratingLink(this.env.corsOrigins, lead.ratingToken);
+      if (!link) {
+        this.logger.warn(`automation ${trigger} skipped lead ${leadId}: no site address (CORS_ORIGINS) for the rating link`);
+        return null;
+      }
+    }
+    const first = lead.fullName.trim().split(/\s+/)[0] ?? lead.fullName;
+    const values: Record<string, string | null> = {
+      name: first,
+      client_name: lead.fullName,
+      friend_name: first,
+      phone: toPhone,
+      gym_name: GYM_NAME,
+      branch_name: lead.branch.name,
+      staff_name: null,
+      date: todayIn(timing.timezone, now),
+      time: new Intl.DateTimeFormat('en-GB', { timeZone: timing.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now),
+      inviter_name: lead.referredBy?.fullName ?? null,
+      invite_code: lead.inviteCode,
+      pass_until: lead.inviteExpiresAt ? passUntil(lead.inviteExpiresAt, lead.branch.timezone) : null,
+      guest_rate_link: link,
+    };
+    const body = renderTemplate(template.body, values);
+    if (body === '') return null;
+    return { toPhone, body: body.slice(0, 4096), code: lead.inviteCode, branchId: lead.branchId };
+  }
+}
+
+// When the pass ends, in the branch's time: 2026-12-31 23:59.
+function passUntil(at: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(at);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
 }

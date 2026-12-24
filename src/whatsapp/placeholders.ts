@@ -35,6 +35,11 @@ export const PLACEHOLDERS: readonly PlaceholderDefinition[] = [
   { key: 'sessions_remaining', source: 'SESSION', labelAr: 'الجلسات المتبقية', labelEn: 'Sessions remaining', sample: '8' },
   { key: 'rate_link', source: 'SESSION', labelAr: 'رابط التقييم', labelEn: 'Rating link', sample: 'https://arimasgym.com/r/abc123' },
   { key: 'friend_name', source: 'INVITATION', labelAr: 'اسم الصديق', labelEn: 'Friend name', sample: 'عمر' },
+  // SUB-INVITES-02: the invited guest's pass and rating link.
+  { key: 'inviter_name', source: 'INVITATION', labelAr: 'صاحب الدعوة', labelEn: 'Inviting member', sample: 'أحمد محمد' },
+  { key: 'invite_code', source: 'INVITATION', labelAr: 'رمز الدعوة', labelEn: 'Invitation code', sample: 'INV-7KQ2M9XP' },
+  { key: 'pass_until', source: 'INVITATION', labelAr: 'صلاحية التذكرة حتى', labelEn: 'Pass valid until', sample: '2026-12-31 23:59' },
+  { key: 'guest_rate_link', source: 'INVITATION', labelAr: 'رابط تقييم الزيارة', labelEn: 'Visit rating link', sample: 'https://arimasgym.com/#/rate/abc123' },
   // SRV-03: a service booking.
   { key: 'service_name', source: 'BOOKING', labelAr: 'الخدمة', labelEn: 'Service', sample: 'مساج' },
   { key: 'booking_date', source: 'BOOKING', labelAr: 'تاريخ الحجز', labelEn: 'Booking date', sample: '2026-12-20' },

@@ -50,6 +50,7 @@ export interface SubscriptionSettingsResponse {
   staffInvitePeriod: 'DAY' | 'WEEK' | 'MONTH';
   staffReinviteBlock: boolean;
   inviteNationalIdPolicy: 'ALLOW' | 'WARN' | 'BLOCK';
+  inviteOverrideRequestsEnabled: boolean;
   // MEM-APP-PHOTO.
   memberPhotoSelfService: boolean;
   // MEM-ADD-005: every field and button of the add-member screen with its mode, and the extra rules.

@@ -9,6 +9,7 @@ import { fmt, ZERO } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
 import { LedgerService } from '../finance/ledger.service';
 import { OutboxService } from '../events/outbox.service';
+import { newRatingToken } from '../members/invite-ratings.service';
 import { BranchScheduleService } from '../org/branch-schedule.service';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
@@ -98,7 +99,7 @@ export class AttendanceService {
       if (req.inviteCode) {
         const lead = await tx.lead.findUnique({
           where: { inviteCode: req.inviteCode },
-          select: { id: true, branchId: true, fullName: true, status: true, inviteExpiresAt: true, inviteUsedAt: true, referredBy: { select: { fullName: true } } },
+          select: { id: true, branchId: true, fullName: true, status: true, inviteExpiresAt: true, inviteUsedAt: true, referredByMemberId: true, referredBy: { select: { fullName: true } } },
         });
         // SUB-INVITES-01: the invitation policy can let the pass work at any branch.
         if (!lead || (lead.branchId !== branch.id && !(await loadInvitePolicy(tx)).anyBranch)) {
@@ -119,8 +120,21 @@ export class AttendanceService {
         await tx.lead.update({
           where: { id: lead.id },
           // The visit moves the lead on to TRIAL, so the leads list shows who already came.
-          data: { inviteUsedAt: new Date(), ...(lead.status === 'NEW' || lead.status === 'CONTACTED' ? { status: 'TRIAL' as const } : {}) },
+          // SUB-INVITES-02: and gives the guest a one-use link to rate the visit.
+          data: { inviteUsedAt: new Date(), ratingToken: newRatingToken(), ...(lead.status === 'NEW' || lead.status === 'CONTACTED' ? { status: 'TRIAL' as const } : {}) },
         });
+        // SUB-INVITES-02: one event for the word to the inviting member, one for the guest's rating link; each
+        // WhatsApp automation is off until the owner turns it on.
+        if (lead.referredByMemberId) {
+          await this.outbox.append(tx, {
+            eventType: 'crm.lead.invite_visited', aggregateType: 'lead', aggregateId: lead.id,
+            branchId: branch.id, payload: { leadId: lead.id, memberId: lead.referredByMemberId },
+          });
+          await this.outbox.append(tx, {
+            eventType: 'crm.lead.invite_rating', aggregateType: 'lead', aggregateId: lead.id,
+            branchId: branch.id, payload: { leadId: lead.id },
+          });
+        }
         return this.view(await record(null, 'ALLOWED', 'OK', null, lead.id), null, guest);
       }
 

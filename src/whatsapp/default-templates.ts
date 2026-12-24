@@ -11,6 +11,25 @@ export interface DefaultTemplate {
 }
 
 export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
+  // SUB-INVITES-02: for the three invitation automations.
+  {
+    key: 'invite_pass',
+    name: 'تذكرة دعوة الضيف',
+    category: 'INVITATION',
+    body: 'مرحباً {name}، دعاك {inviter_name} لزيارة {gym_name} - {branch_name}. هذه تذكرتك لزيارة واحدة، صالحة حتى {pass_until}. أظهرها عند الاستقبال. رمزها: {invite_code}',
+  },
+  {
+    key: 'invite_visited',
+    name: 'زيارة ضيفك',
+    category: 'INVITATION',
+    body: 'مرحباً {name}، زارنا ضيفك {friend_name} اليوم في {branch_name}. شكراً لدعوتك من {gym_name}.',
+  },
+  {
+    key: 'invite_rating',
+    name: 'تقييم زيارة الضيف',
+    category: 'INVITATION',
+    body: 'مرحباً {name}، شكراً لزيارتك {gym_name} - {branch_name}. نسعد برأيك في الزيارة، قيّمها من هنا: {guest_rate_link}',
+  },
   // SUB-TRANSFER-01: for the two transfer automations (to the giver and to the receiver).
   {
     key: 'subscription_transfer_out',

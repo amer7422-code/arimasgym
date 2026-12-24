@@ -26,6 +26,9 @@ type Lead = {
   inviteCode?: string | null;
   inviteExpiresAt?: string | null;
   inviteUsedAt?: string | null;
+  // SUB-INVITES-02: the guest's rating of the visit.
+  ratingScore?: number | null;
+  ratingComment?: string | null;
 };
 
 type LeadPageResponse = {
@@ -92,6 +95,7 @@ export default function LeadsPage({ isArabic }: Props) {
     source: isArabic ? 'المصدر' : 'Source',
     followDate: isArabic ? 'موعد المتابعة' : 'Next follow-up',
     invite: isArabic ? 'الدعوة' : 'Invitation',
+    rated: (score: number) => (isArabic ? `قيّم الزيارة ${'★'.repeat(score)} (${score} من 5)` : `Rated the visit ${'★'.repeat(score)} (${score} of 5)`),
     invitedBy: (name: string, no: number) => (isArabic ? `دعاه ${name} · #${no}` : `Invited by ${name} · #${no}`),
     passUsed: isArabic ? 'استُخدمت التذكرة' : 'Pass used',
     passExpired: isArabic ? 'انتهت التذكرة' : 'Pass expired',
@@ -266,6 +270,7 @@ export default function LeadsPage({ isArabic }: Props) {
       <span className="grid text-xs text-slate-600">
         <span className="font-bold text-slate-800">{text.invitedBy(lead.referredBy.fullName, lead.referredBy.memberNo)}</span>
         <span>{!lead.inviteCode ? text.noPass : lead.inviteUsedAt ? text.passUsed : lead.inviteExpiresAt && new Date(lead.inviteExpiresAt) <= new Date() ? text.passExpired : lead.inviteExpiresAt ? text.passValid(formatDate(lead.inviteExpiresAt, locale)) : text.noPass}</span>
+        {lead.ratingScore ? <span className="font-semibold text-amber-700" title={lead.ratingComment ?? undefined}>{text.rated(lead.ratingScore)}</span> : null}
       </span>
     ) : <span className="text-slate-400">—</span>), sortValue: (lead) => lead.referredBy?.fullName ?? '', hidden: !isShown(layout, 'columns', 'invite') },
     { key: 'followDate', header: text.followDate, cell: (lead) => <span className="text-slate-600">{lead.nextFollowUpAt ? formatDate(lead.nextFollowUpAt, locale) : '—'}</span>, sortValue: (lead) => lead.nextFollowUpAt, hidden: !isShown(layout, 'columns', 'followDate') },

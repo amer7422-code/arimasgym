@@ -9,9 +9,11 @@ import { ApiError, apiRequest } from '../../api/client';
 // SUB-INVITES-01: Subscription settings → 11. Invitation policy (owner approved the proposal and his reference
 // pictures on 2026-12-24). Every rule starts off or at today's value: the pass stays on, valid 7 days at the inviting
 // branch only; no guest or staff limit; a national ID used before is allowed. "Override invitation limits"
-// (lead.invite.override) passes the guest and staff limits with a written reason. Rows that need a part the system
-// does not have yet (WhatsApp sending of the pass and the rating message, the customer app, reading ID cards) show
-// as coming, so the page matches the reference. Only these fields are sent, so the other sections keep what they have.
+// (lead.invite.override) passes the guest and staff limits with a written reason. SUB-INVITES-02: staff without it may
+// send an override request to the approvals center (off); the pass and the rating link go on WhatsApp through their
+// automatic messages (each off until turned on there, and only to a guest who agreed). Rows that need a part the
+// system does not have yet (the customer app, reading ID cards) show as coming, so the page matches the reference.
+// Only these fields are sent, so the other sections keep what they have.
 
 export type InvitePolicySettings = {
   invitePassEnabled: boolean;
@@ -26,11 +28,13 @@ export type InvitePolicySettings = {
   staffInvitePeriod: 'DAY' | 'WEEK' | 'MONTH';
   staffReinviteBlock: boolean;
   inviteNationalIdPolicy: 'ALLOW' | 'WARN' | 'BLOCK';
+  inviteOverrideRequestsEnabled: boolean;
 };
 
 const KEYS: (keyof InvitePolicySettings)[] = [
   'invitePassEnabled', 'inviteValidDays', 'inviteValidUnit', 'inviteAnyBranch', 'guestInviteLimitEnabled', 'guestInviteMax',
   'guestInviteReset', 'staffInviteLimitEnabled', 'staffInviteMax', 'staffInvitePeriod', 'staffReinviteBlock', 'inviteNationalIdPolicy',
+  'inviteOverrideRequestsEnabled',
 ];
 
 export function pickInvitePolicy(s: InvitePolicySettings): InvitePolicySettings {
@@ -110,11 +114,12 @@ export default function InvitePolicySettingsPanel({ isArabic }: { isArabic: bool
               </div>
             </div>
             <SettingToggleRow checked={settings.inviteAnyBranch} description={t.anyBranchHint} disabled={!settings.invitePassEnabled} isArabic={isArabic} label={t.anyBranch} onChange={(on) => patch({ inviteAnyBranch: on })} />
-            <Coming label={t.sendPass} note={t.nextPhase} />
+            <Automation href={AUTOMATIONS} label={t.sendPass} link={t.openAutomations} note={t.sendPassHint} />
           </Card>
 
           <Card title={t.ratingTitle}>
-            <Coming label={t.rating} note={t.nextPhaseRating} />
+            <Automation href={AUTOMATIONS} label={t.rating} link={t.openAutomations} note={t.ratingHint} />
+            <Automation href={AUTOMATIONS} label={t.inviterNote} link={t.openAutomations} note={t.inviterNoteHint} />
           </Card>
 
           <Card title={t.guestTitle}>
@@ -150,6 +155,7 @@ export default function InvitePolicySettingsPanel({ isArabic }: { isArabic: bool
               </div>
             </SettingToggleRow>
             <SettingToggleRow checked={settings.staffReinviteBlock} description={t.reinviteHint} isArabic={isArabic} label={t.reinvite} onChange={(on) => patch({ staffReinviteBlock: on })} />
+            <SettingToggleRow checked={settings.inviteOverrideRequestsEnabled} description={t.requestsHint} isArabic={isArabic} label={t.requests} onChange={(on) => patch({ inviteOverrideRequestsEnabled: on })} />
             <p className="py-3 text-xs leading-6 text-slate-500">{t.overrideNote}</p>
           </Card>
 
@@ -198,6 +204,21 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+const AUTOMATIONS = '#/marketing/whatsapp/automations';
+
+// SUB-INVITES-02: a message that is turned on, with its template and delay, on the WhatsApp automatic messages page.
+function Automation({ label, note, link, href }: { label: string; note: string; link: string; href: string }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-slate-100 py-3 last:border-b-0" data-automation="true">
+      <div className="grid gap-0.5">
+        <span className="text-sm font-bold text-slate-700">{label}</span>
+        <span className="text-xs leading-6 text-slate-500">{note}</span>
+      </div>
+      <a className="secondary-button shrink-0" href={href}>{link}</a>
+    </div>
+  );
+}
+
 // A row of the reference that needs a part the system does not have yet.
 function Coming({ label, note }: { label: string; note: string }) {
   return (
@@ -230,6 +251,13 @@ function text(ar: boolean) {
     sendPass: p('إرسال التذكرة عبر واتساب عند القبول', 'Send the pass on WhatsApp when the invitation is saved'),
     nextPhase: p('في المرحلة التالية. اليوم يرسلها الموظف من واتساب على هاتفه.', 'In the next phase. Today staff send it from WhatsApp on their phone.'),
     ratingTitle: p('رسالة تقييم الضيف', 'Guest rating message'),
+    openAutomations: p('الرسائل التلقائية', 'Automatic messages'),
+    sendPassHint: p('تُرسل صورة التذكرة ورمزها على واتساب فور حفظ الدعوة، للضيف الذي وافق على الرسائل في نافذة الدعوة. تشغيلها وقالبها من «دعوة: تذكرة الضيف» في الرسائل التلقائية.', 'The pass picture and its code go on WhatsApp as soon as the invitation is saved, to a guest who agreed in the invite window. Turn it on and pick its template at "Invitation: guest pass" in the automatic messages.'),
+    ratingHint: p('بعد زيارة الضيف بساعتين يصله رابط صفحة قصيرة يقيّم فيها الزيارة من نجمة إلى خمس مع ملاحظة، ويعمل الرابط مرة واحدة. يظهر التقييم في قائمة العملاء المحتملين. تشغيلها من «دعوة: تقييم الزيارة».', 'Two hours after the visit the guest gets a link to a short page to rate it from one to five stars with a note; the link works once. The rating shows in the leads list. Turn it on at "Invitation: visit rating".'),
+    inviterNote: p('رسالة للعضو صاحب الدعوة عند زيارة ضيفه', 'A message to the inviting member when the guest visits'),
+    inviterNoteHint: p('تشغيلها من «دعوة: زيارة ضيفك» في الرسائل التلقائية.', 'Turn it on at "Invitation: your guest visited" in the automatic messages.'),
+    requests: p('إرسال طلب تجاوز للمدير', 'Send an override request to a manager'),
+    requestsHint: p('الموظف الذي لا يملك «تجاوز حدود الدعوات» يرسل الدعوة التي أوقفها الحد مع سبب. تظهر في مركز الموافقات، ويوافق عليها من يملك الصلاحية فتُحفظ الدعوة. لا يوافق أحد على طلبه.', 'Staff without "Override invitation limits" send the invitation a limit stopped, with a reason. It shows in the approvals center; someone with the permission approves it and the invitation is saved. Nobody approves their own request.'),
     rating: p('إرسال رسالة تقييم بعد حضور الضيف', 'Send a rating message after the guest visits'),
     nextPhaseRating: p('في المرحلة التالية، مع صفحة التقييم التي يفتحها الضيف من الرابط.', 'In the next phase, with the rating page the guest opens from the link.'),
     guestTitle: p('حد دعوات الضيف', 'Guest invitation limit'),

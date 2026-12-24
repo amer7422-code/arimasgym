@@ -508,6 +508,76 @@ describe('add member and subscription (e2e)', () => {
     await as(tok.owner).put('/subscription-settings', { staffReinviteBlock: false, inviteFriendEnabled: start.inviteFriendEnabled, inviteValidDays: start.inviteValidDays }).expect(200);
   });
 
+  // SUB-INVITES-02: override requests to a manager, the guest's WhatsApp agreement, the visit events and the rating page.
+  it('sends a stopped invitation for approval, records the guest agreement, and lets the guest rate the visit once', async () => {
+    const start = (await as(tok.owner).get('/subscription-settings').expect(200)).body;
+    expect(start.inviteOverrideRequestsEnabled).toBe(false);
+    const plan = await as(tok.owner).post('/plans', { name: 'جيم بدعوات للطلبات', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: ids.gymType, guestPasses: 10 }).expect(201);
+    const inviter = await as(tok.rec).post('/enrollments', {
+      branchId: ids.b1, member: member({ fullName: 'عضو يطلب تجاوزاً' }),
+      subscription: { planId: plan.body.id, paymentMode: 'FULL', payments: [{ method: 'CARD', amount: '15000.00' }] },
+    }, idem()).expect(201);
+    const inviterId = inviter.body.member.id;
+    const guest = (extra: object = {}) => ({ branchId: ids.b1, fullName: 'ضيف الطلب', phone: nextPhone(), source: 'دعوة صديق', referredByMemberId: inviterId, ...extra });
+    await as(tok.owner).put('/subscription-settings', { inviteFriendEnabled: true, guestInviteLimitEnabled: true, guestInviteMax: 1 }).expect(200);
+
+    // The guest's agreement to WhatsApp is recorded with the invitation, and the invitation is an event.
+    const first = guest({ whatsappConsent: true });
+    const lead = (await as(tok.rec).post('/leads', first).expect(201)).body;
+    expect(await prisma.whatsappConsent.findUniqueOrThrow({ where: { phone_kind: { phone: first.phone, kind: 'SERVICE' } } })).toMatchObject({ status: 'GRANTED', source: 'STAFF' });
+    expect(await prisma.outboxEvent.count({ where: { eventType: 'crm.lead.invite_created', aggregateId: lead.id } })).toBe(1);
+
+    // Requests off: the limit stops the desk. On: the desk can send a request with a reason.
+    const again = guest({ phone: first.phone });
+    expect((await as(tok.rec).post('/leads', again).expect(409)).body.message).not.toContain('Send an override request');
+    await as(tok.owner).put('/subscription-settings', { inviteOverrideRequestsEnabled: true }).expect(200);
+    expect((await as(tok.rec).post('/leads', again).expect(409)).body.message).toContain('Send an override request');
+    await as(tok.rec).post('/leads/invite-override-requests', { invite: guest(), reason: 'ضيف جديد' }).expect(409);
+    await as(tok.rec).post('/leads/invite-override-requests', { invite: again, reason: 'x' }).expect(400);
+    const asked = (await as(tok.rec).post('/leads/invite-override-requests', { invite: again, reason: 'ضيف مهم للنادي' }).expect(201)).body;
+    expect(asked).toMatchObject({ status: 'PENDING', rules: ['GUEST_LIMIT'], guestPhone: first.phone, referredBy: { id: inviterId, fullName: 'عضو يطلب تجاوزاً' }, leadId: null });
+
+    // The approvals center: the owner decides it, the desk may only withdraw it.
+    const center = (token: string) => as(token).get('/approvals?status=PENDING&type=INVITE_OVERRIDE').expect(200);
+    expect((await center(tok.owner)).body.items.find((i: { id: string }) => i.id === asked.id)).toMatchObject({ type: 'INVITE_OVERRIDE', subject: 'ضيف الطلب', actions: { approve: true, reject: true, withdraw: false }, link: { kind: 'leads' } });
+    expect((await center(tok.rec)).body.items.find((i: { id: string }) => i.id === asked.id)).toMatchObject({ actions: { approve: false, reject: false, withdraw: true } });
+    await as(tok.rec).post(`/leads/invite-override-requests/${asked.id}/approve`, {}).expect(403);
+    const approved = (await as(tok.owner).post(`/leads/invite-override-requests/${asked.id}/approve`, {}).expect(200)).body;
+    expect(approved).toMatchObject({ status: 'APPROVED', decidedById: ids.owner });
+    const made = await prisma.lead.findUniqueOrThrow({ where: { id: approved.leadId } });
+    expect(made).toMatchObject({ phone: first.phone, createdById: ids.rec, referredByMemberId: inviterId });
+    expect((await prisma.auditLog.findFirstOrThrow({ where: { action: 'LEAD_CREATED', entityId: made.id } })).data).toMatchObject({ overridden: ['GUEST_LIMIT'], overrideRequestId: asked.id, approvedById: ids.owner });
+    await as(tok.owner).post(`/leads/invite-override-requests/${asked.id}/approve`, {}).expect(409);
+
+    // A rejection needs a note; the requester withdraws another.
+    const second = (await as(tok.rec).post('/leads/invite-override-requests', { invite: guest({ phone: first.phone }), reason: 'مرة أخرى' }).expect(201)).body;
+    await as(tok.owner).post(`/leads/invite-override-requests/${second.id}/reject`, {}).expect(400);
+    expect((await as(tok.owner).post(`/leads/invite-override-requests/${second.id}/reject`, { note: 'يكفي هذا الشهر' }).expect(200)).body).toMatchObject({ status: 'REJECTED', decisionNote: 'يكفي هذا الشهر' });
+    const third = (await as(tok.rec).post('/leads/invite-override-requests', { invite: guest({ phone: first.phone }), reason: 'سأسحبه' }).expect(201)).body;
+    await as(tok.owner).post(`/leads/invite-override-requests/${third.id}/withdraw`).expect(404);
+    expect((await as(tok.rec).post(`/leads/invite-override-requests/${third.id}/withdraw`).expect(200)).body.status).toBe('CANCELLED');
+
+    // The visit gives the guest a rating link and two events (to the inviter, and the rating message).
+    await as(tok.rec).post('/check-ins', { branchId: ids.b1, inviteCode: lead.inviteCode }).expect(201)
+      .then((r) => expect(r.body.result).toBe('ALLOWED'));
+    const visited = await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } });
+    expect(visited.ratingToken).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(await prisma.outboxEvent.count({ where: { aggregateId: lead.id, eventType: { in: ['crm.lead.invite_visited', 'crm.lead.invite_rating'] } } })).toBe(2);
+
+    // The rating page needs no sign-in, rates once, and shows only the first name, the club and the branch.
+    const page = (await request(app.getHttpServer()).get(`/invite-ratings/${visited.ratingToken}`).expect(200)).body;
+    expect(page).toEqual({ gymName: 'ARIMAS GYM', branchName: 'فرع التسجيل', guestFirstName: 'ضيف', rated: false });
+    await request(app.getHttpServer()).get('/invite-ratings/not-a-token').expect(404);
+    await request(app.getHttpServer()).post(`/invite-ratings/${visited.ratingToken}`).send({ score: 6 }).expect(400);
+    await request(app.getHttpServer()).post(`/invite-ratings/${visited.ratingToken}`).send({ score: 5, comment: ' مكان رائع ' }).expect(204);
+    await request(app.getHttpServer()).post(`/invite-ratings/${visited.ratingToken}`).send({ score: 1 }).expect(409);
+    expect((await request(app.getHttpServer()).get(`/invite-ratings/${visited.ratingToken}`).expect(200)).body.rated).toBe(true);
+    expect(await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).toMatchObject({ ratingScore: 5, ratingComment: 'مكان رائع' });
+
+    // Back to how the earlier tests left it.
+    await as(tok.owner).put('/subscription-settings', { inviteOverrideRequestsEnabled: false, guestInviteLimitEnabled: false, inviteFriendEnabled: start.inviteFriendEnabled }).expect(200);
+  });
+
   // MEM-ADD-005: the owner's add-member layout, member email, optional phone and the invite code on the form.
   it('lets the owner customise the add-member screen: fields, buttons and rules, kept on the server too', async () => {
     const start = await as(tok.owner).get('/subscription-settings').expect(200);

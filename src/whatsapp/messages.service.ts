@@ -27,7 +27,8 @@ import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsappConsentService } from './consent.service';
 import { WhatsappLease } from './lease';
-import { memberCodePng } from './member-code';
+import { inviteCodePng, memberCodePng } from './member-code';
+import { INVITE_CODE_PATTERN } from '../members/referrals';
 import { MetaCloudProvider } from './providers/meta-cloud.provider';
 import { NotConnectedError, type WhatsappChannelProvider } from './providers/provider';
 import { WebQrProvider } from './providers/web-qr.provider';
@@ -379,7 +380,8 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     try {
       const provider = this.providers[account.provider];
       // The membership image is made before the lease check, so nothing awaits between the check and the send.
-      const image = message.memberCode ? await memberCodePng(message.memberCode) : null;
+      // SUB-INVITES-02: an invitation code is drawn as the guest's pass instead.
+      const image = !message.memberCode ? null : INVITE_CODE_PATTERN.test(message.memberCode) ? await inviteCodePng(message.memberCode) : await memberCodePng(message.memberCode);
       // WA-009: check the lease once more right before sending; another instance may have taken the number, or
       // this one's lease may have run out, since the pass started. The message goes back to the queue untouched.
       // The provider call is outside the database, so the number can still move in the moment after this check;

@@ -171,6 +171,8 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsIn(['DAY', 'WEEK', 'MONTH']) staffInvitePeriod?: 'DAY' | 'WEEK' | 'MONTH';
   @IsOptional() @IsBoolean() staffReinviteBlock?: boolean;
   @IsOptional() @IsIn(['ALLOW', 'WARN', 'BLOCK']) inviteNationalIdPolicy?: 'ALLOW' | 'WARN' | 'BLOCK';
+  // SUB-INVITES-02: staff without lead.invite.override may send an override request to the approvals center.
+  @IsOptional() @IsBoolean() inviteOverrideRequestsEnabled?: boolean;
   // MEM-APP-PHOTO: members may change their own photo from the member app.
   @IsOptional() @IsBoolean() memberPhotoSelfService?: boolean;
   // MEM-ADD-005: { fields: { key: HIDDEN|OPTIONAL|REQUIRED }, buttons: { key: SHOWN|HIDDEN }, rules: { key: boolean } }.

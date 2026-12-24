@@ -28,11 +28,40 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
   const [askOverride, setAskOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState('');
   const [askConfirm, setAskConfirm] = useState(false);
+  // SUB-INVITES-02: the guest's agreement to WhatsApp, and an override request when a limit stops the invitation.
+  const [whatsappConsent, setWhatsappConsent] = useState(false);
+  const [askRequest, setAskRequest] = useState(false);
+  const [requestReason, setRequestReason] = useState('');
+  const [requestSent, setRequestSent] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const close = useUnsavedGuard(panel, onClose, isArabic, saved === null);
+  const close = useUnsavedGuard(panel, onClose, isArabic, saved === null && !requestSent);
+
+  function inviteBody(): Record<string, unknown> {
+    return {
+      branchId, fullName: friendName.trim(), phone: friendPhone.trim(), source: INVITE_SOURCE, referredByMemberId: inviter?.id,
+      ...(nationalId.trim() ? { nationalId: nationalId.trim() } : {}),
+      ...(confirmNationalId ? { confirmNationalId: true } : {}),
+      ...(askOverride && overrideReason.trim() ? { overrideReason: overrideReason.trim() } : {}),
+      ...(whatsappConsent ? { whatsappConsent: true } : {}),
+    };
+  }
+
+  async function sendRequest() {
+    if (requestReason.trim().length < 3) { setError(t.requestReasonNeeded); return; }
+    setSaving(true);
+    setError(null);
+    try {
+      await apiRequest('/leads/invite-override-requests', { method: 'POST', body: { invite: inviteBody(), reason: requestReason.trim() } });
+      setRequestSent(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t.failed);
+    } finally {
+      setSaving(false);
+    }
+  }
   useDialogFocus(panel, close);
 
   useEffect(() => {
@@ -71,12 +100,7 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
     try {
       const lead = await apiRequest<{ id: string; phone: string; inviteCode: string | null; inviteExpiresAt: string | null }>('/leads', {
         method: 'POST',
-        body: {
-          branchId, fullName: friendName.trim(), phone: friendPhone.trim(), source: INVITE_SOURCE, referredByMemberId: inviter.id,
-          ...(nationalId.trim() ? { nationalId: nationalId.trim() } : {}),
-          ...(confirmNationalId ? { confirmNationalId: true } : {}),
-          ...(askOverride && overrideReason.trim() ? { overrideReason: overrideReason.trim() } : {}),
-        },
+        body: inviteBody(),
       });
       const lastDay = lead.inviteExpiresAt ? passLastDay(lead.inviteExpiresAt, 'ar-EG') : null;
       const pass = lead.inviteCode && lastDay ? { code: lead.inviteCode, lastDay } : undefined;
@@ -98,6 +122,10 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
       } else if (err instanceof ApiError && err.status === 409 && err.message.includes('Write an override reason')) {
         setAskOverride(true);
         setError(t.overrideNeeded(err.message.split('. Write')[0] ?? err.message));
+      } else if (err instanceof ApiError && err.status === 409 && err.message.includes('Send an override request')) {
+        // SUB-INVITES-02: without the permission, the invitation can wait for a manager's approval.
+        setAskRequest(true);
+        setError(t.requestNeeded(err.message.split('. Send')[0] ?? err.message));
       } else {
         setError(err instanceof ApiError ? err.message : t.failed);
       }
@@ -114,7 +142,13 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
           <button aria-label={t.close} className="icon-button" onClick={close} type="button"><X className="h-4 w-4" /></button>
         </div>
 
-        {saved ? (
+        {requestSent ? (
+          <div className="space-y-3" role="status">
+            <p className="flex items-center gap-2 font-bold text-emerald-700"><CheckCircle2 className="h-5 w-5" />{t.requestSent}</p>
+            <p className="text-sm text-slate-600">{t.requestSentNote}</p>
+            <button className="primary-button w-full justify-center" onClick={onClose} type="button">{t.done}</button>
+          </div>
+        ) : saved ? (
           <div className="space-y-3" role="status">
             <p className="flex items-center gap-2 font-bold text-emerald-700"><CheckCircle2 className="h-5 w-5" />{t.saved}</p>
             {saved.code && (
@@ -174,6 +208,16 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
             {askOverride && (
               <label className="block space-y-1.5"><span className="text-sm font-semibold">{t.overrideReason} *</span><input className="form-control" maxLength={500} minLength={3} name="overrideReason" onChange={(e) => setOverrideReason(e.target.value)} value={overrideReason} /></label>
             )}
+            <label className="setting-toggle-row flex items-start gap-2 rounded-xl p-1 text-sm">
+              <input checked={whatsappConsent} className="kit-switch mt-0.5" name="whatsappConsent" onChange={(e) => setWhatsappConsent(e.target.checked)} role="switch" type="checkbox" />
+              <span><span className="font-semibold">{t.consent}</span><span className="block text-xs text-slate-500">{t.consentHint}</span></span>
+            </label>
+            {askRequest && (
+              <div className="space-y-2 rounded-xl bg-amber-50 p-3">
+                <label className="block space-y-1.5"><span className="text-sm font-semibold text-amber-900">{t.requestReason} *</span><input className="form-control" maxLength={500} minLength={3} name="requestReason" onChange={(e) => setRequestReason(e.target.value)} value={requestReason} /></label>
+                <button className="secondary-button w-full justify-center" disabled={saving} onClick={() => void sendRequest()} type="button">{t.sendRequest}</button>
+              </div>
+            )}
             <p className="text-xs text-slate-500">{allowance && !blocker ? (allowance.passEnabled === false ? t.noteNoPass(allowance.rewardDays) : t.notePass(allowance.validDays, allowance.rewardDays, allowance.validUnit === 'HOURS')) : t.note}</p>
             {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
             <button className="primary-button w-full justify-center" disabled={saving || Boolean(blocker)} type="submit">{saving && <LoaderCircle className="h-4 w-4 animate-spin" />}{t.save}</button>
@@ -195,7 +239,7 @@ function text(ar: boolean) {
     friendName: p('اسم الصديق', "Friend's name"),
     friendPhone: p('هاتف الصديق', "Friend's phone"),
     left: (remaining: number, total: number) => p(`الدعوات المتبقية في اشتراكه: ${remaining} من ${total}`, `Invitations left on this subscription: ${remaining} of ${total}`),
-    note: p('يُسجَّل الصديق عميلاً محتملاً مرتبطاً بالعضو. الدعوة تُرسل من واتساب على هاتفك، ولا يُرسل شيء تلقائياً.', 'The friend is saved as a lead linked to the member. You send the invitation from WhatsApp on your phone; nothing is sent automatically.'),
+    note: p('يُسجَّل الصديق عميلاً محتملاً مرتبطاً بالعضو. الدعوة تُرسل من واتساب على هاتفك، ولا يُرسل للضيف شيء تلقائياً إلا بموافقته.', 'The friend is saved as a lead linked to the member. You send the invitation from WhatsApp on your phone; nothing goes to the guest automatically without their agreement.'),
     notePass: (days: number, reward: number, hours = false) => p(
       `يحصل الصديق على رمز لزيارة واحدة صالح ${days} ${hours ? 'ساعة' : 'أيام'}.${reward > 0 ? ` وعند أول اشتراك مدفوع له تُضاف ${reward} أيام لاشتراك العضو.` : ''} الدعوة تُرسل من واتساب على هاتفك.`,
       `The friend gets a one-visit code valid for ${days} ${hours ? 'hours' : 'days'}.${reward > 0 ? ` When they first pay for a subscription, the member gets ${reward} extra days.` : ''} You send it from WhatsApp on your phone.`,
@@ -205,6 +249,15 @@ function text(ar: boolean) {
     nationalIdSeen: p('هذا الرقم القومي استُخدم من قبل لعضو أو لدعوة سابقة. فعّل التأكيد لتدعو رغم ذلك.', 'This national ID was used before by a member or an earlier invitation. Turn on the confirmation to invite anyway.'),
     confirmNationalId: p('أؤكد الدعوة رغم تكرار الرقم القومي', 'Invite anyway, though the national ID was used before'),
     overrideReason: p('سبب تجاوز حد الدعوات', 'Reason to pass the invitation limit'),
+    consent: p('الضيف موافق على رسائل واتساب من النادي', 'The guest agrees to WhatsApp messages from the club'),
+    consentHint: p('تذكرة الدعوة ورابط تقييم الزيارة، حين تكون رسائلهما التلقائية مشغّلة.', 'The pass and the visit rating link, when their automatic messages are on.'),
+    requestNeeded: (why: string) => p(`${why}. يمكنك إرسال طلب تجاوز للمدير، ويظهر له في مركز الموافقات.`, `${why}. You can send an override request to a manager; it shows in the approvals center.`),
+    requestReason: p('سبب طلب التجاوز', 'Reason for the override request'),
+    requestReasonNeeded: p('اكتب سبب طلب التجاوز.', 'Write the reason for the override request.'),
+    sendRequest: p('إرسال طلب للمدير', 'Send the request to a manager'),
+    requestSent: p('أُرسل طلب التجاوز', 'Override request sent'),
+    requestSentNote: p('تُحفظ الدعوة حين يوافق عليها من يملك صلاحية التجاوز في مركز الموافقات.', 'The invitation is saved when someone with the override permission approves it in the approvals center.'),
+    done: p('تم', 'Done'),
     overrideNeeded: (why: string) => p(`تجاوزت الدعوة حداً في سياسة الدعوات (${why}). اكتب سبب التجاوز ثم احفظ.`, `This invitation passes a limit of the invitation policy (${why}). Write the reason, then save.`),
     noteNoPass: (reward: number) => p(
       `يُسجَّل الصديق عميلاً محتملاً بلا تذكرة دخول.${reward > 0 ? ` وعند أول اشتراك مدفوع له تُضاف ${reward} أيام لاشتراك العضو.` : ''}`,

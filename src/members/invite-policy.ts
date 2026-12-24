@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { hasPermission, type StaffContext } from '../auth/staff-scope';
 import { addDays, localMidnightUtc } from '../common/dates';
@@ -27,6 +27,8 @@ export interface InvitePolicy {
   staffPeriod: StaffInvitePeriod;
   staffReinviteBlock: boolean;
   nationalIdPolicy: NationalIdPolicy;
+  // SUB-INVITES-02: staff without the permission may send an override request instead of being stopped.
+  overrideRequestsEnabled: boolean;
 }
 
 type Db = Pick<Prisma.TransactionClient, 'subscriptionSettings'>;
@@ -38,7 +40,7 @@ export async function loadInvitePolicy(db: Db): Promise<InvitePolicy> {
       invitePassEnabled: true, inviteValidDays: true, inviteValidUnit: true, inviteAnyBranch: true,
       guestInviteLimitEnabled: true, guestInviteMax: true, guestInviteReset: true,
       staffInviteLimitEnabled: true, staffInviteMax: true, staffInvitePeriod: true, staffReinviteBlock: true,
-      inviteNationalIdPolicy: true,
+      inviteNationalIdPolicy: true, inviteOverrideRequestsEnabled: true,
     },
   });
   return {
@@ -54,6 +56,7 @@ export async function loadInvitePolicy(db: Db): Promise<InvitePolicy> {
     staffPeriod: (['DAY', 'WEEK', 'MONTH'].includes(s?.staffInvitePeriod ?? '') ? s!.staffInvitePeriod : 'MONTH') as StaffInvitePeriod,
     staffReinviteBlock: s?.staffReinviteBlock ?? false,
     nationalIdPolicy: (['ALLOW', 'WARN', 'BLOCK'].includes(s?.inviteNationalIdPolicy ?? '') ? s!.inviteNationalIdPolicy : 'ALLOW') as NationalIdPolicy,
+    overrideRequestsEnabled: s?.inviteOverrideRequestsEnabled ?? false,
   };
 }
 
@@ -88,6 +91,16 @@ export interface InviteRuleInput {
   nationalId: string | null;
   confirmNationalId?: boolean;
   overrideReason?: string;
+  // SUB-INVITES-02: request = staff ask for an override with this reason; approved = a manager approved a request
+  // for these rules, so the limits are not counted again.
+  mode?: { request: string } | { approved: { rules: string[]; reason: string } };
+}
+
+export interface InviteRuleResult {
+  overridden: string[];
+  overrideReason: string | null;
+  // Set in request mode when a limit stops the invitation: what the request is for.
+  request?: { rules: string[]; message: string };
 }
 
 // Checks one new invitation against the rules, inside the invitation's transaction. Returns the rules it passed by
@@ -97,7 +110,7 @@ export async function checkInviteRules(
   staff: StaffContext,
   policy: InvitePolicy,
   input: InviteRuleInput,
-): Promise<{ overridden: string[]; overrideReason: string | null }> {
+): Promise<InviteRuleResult> {
   const invited = { referredByMemberId: { not: null } } as const;
   const sameGuest: Prisma.LeadWhereInput = {
     OR: [{ phone: input.phone }, ...(input.nationalId ? [{ nationalId: input.nationalId }] : [])],
@@ -114,6 +127,8 @@ export async function checkInviteRules(
     }
   }
 
+  if (input.mode && 'approved' in input.mode) return { overridden: input.mode.approved.rules, overrideReason: input.mode.approved.reason };
+
   const breaks: { rule: string; message: string }[] = [];
   if (policy.guestLimitEnabled) {
     const from = periodStart(policy.guestReset, input.today, input.timeZone);
@@ -129,9 +144,19 @@ export async function checkInviteRules(
     const before = await tx.lead.findFirst({ where: { ...invited, ...sameGuest, createdById: staff.userId }, select: { id: true } });
     if (before) breaks.push({ rule: 'STAFF_REINVITE', message: 'You invited this guest before' });
   }
-  if (breaks.length === 0) return { overridden: [], overrideReason: null };
+  const requested = input.mode && 'request' in input.mode ? input.mode.request.trim() : null;
+  if (breaks.length === 0) {
+    if (requested !== null) throw new ConflictException('No limit stops this invitation: save it without a request');
+    return { overridden: [], overrideReason: null };
+  }
   const reason = input.overrideReason?.trim() ?? '';
-  if (!hasPermission(staff, 'lead.invite.override', input.branchId)) throw new ConflictException(breaks[0].message);
+  if (!hasPermission(staff, 'lead.invite.override', input.branchId)) {
+    if (!policy.overrideRequestsEnabled) throw new ConflictException(breaks[0].message);
+    if (requested === null) throw new ConflictException(`${breaks[0].message}. Send an override request to a manager`);
+    if (requested.length < 3) throw new BadRequestException('Write the reason for the override request');
+    return { overridden: [], overrideReason: null, request: { rules: breaks.map((b) => b.rule), message: breaks.map((b) => b.message).join('; ').slice(0, 300) } };
+  }
+  if (requested !== null) throw new ConflictException('You may override this limit yourself: write an override reason and save');
   if (reason.length < 3) throw new ConflictException(`${breaks[0].message}. Write an override reason to invite anyway`);
   return { overridden: breaks.map((b) => b.rule), overrideReason: reason };
 }

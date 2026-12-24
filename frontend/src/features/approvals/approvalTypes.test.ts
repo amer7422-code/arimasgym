@@ -11,12 +11,14 @@ describe('approvals center routes', () => {
     expect(actionPath({ type: 'LEAVE', id: 'l-1' }, 'withdraw')).toBeNull();
     expect(actionPath({ type: 'CONTRACT', id: 'v-1' }, 'approve')).toBeNull();
     expect(actionPath({ type: 'PAYROLL', id: 'p-1' }, 'approve')).toBeNull();
+    expect(actionPath({ type: 'INVITE_OVERRIDE', id: 'i-1' }, 'withdraw')).toBe('/leads/invite-override-requests/i-1/withdraw');
   });
 
   it('opens the screen that shows the request in full, and keys the approvals that move money', () => {
     expect(linkRoute({ kind: 'member', memberId: 'm 1' })).toBe('#/members/m%201');
     expect(linkRoute({ kind: 'employee', employeeProfileId: 'e-1' })).toBe('#/hr/employees/e-1');
     expect(linkRoute({ kind: 'payroll' })).toBe('#/hr/payroll');
+    expect(linkRoute({ kind: 'leads' })).toBe('#/leads');
     expect(needsIdempotencyKey({ type: 'SUBSCRIPTION_CANCEL' }, 'approve')).toBe(true);
     expect(needsIdempotencyKey({ type: 'SUBSCRIPTION_CANCEL' }, 'reject')).toBe(false);
     expect(needsIdempotencyKey({ type: 'LEAVE' }, 'approve')).toBe(false);

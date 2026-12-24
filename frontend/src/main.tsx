@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import InviteRatingPage, { ratingTokenFromHash } from './features/inviteRating/InviteRatingPage';
 import './styles.css';
 import './shared/liveSync/liveSync.css';
 import './shared/ui/appIcon.css';
@@ -21,8 +22,11 @@ if (!rootElement) {
 startAppearance();
 startDeviceDetails();
 
+// SUB-INVITES-02: an invited guest's rating link opens its own page, with no sign-in and none of the staff app.
+const ratingToken = ratingTokenFromHash(window.location.hash);
+
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    {ratingToken ? <InviteRatingPage isArabic={!navigator.language.toLowerCase().startsWith('en')} token={ratingToken} /> : <App />}
   </StrictMode>,
 );

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { LeadsService } from './leads.service';
@@ -6,6 +6,8 @@ import {
   ConvertLeadDto,
   CreateLeadDto,
   InviteAllowanceQueryDto,
+  InviteOverrideDecisionDto,
+  InviteOverrideRequestDto,
   CreateMemberDto,
   FollowUpDto,
   ListLeadsDto,
@@ -17,7 +19,7 @@ import {
 } from './members.dto';
 import { MembersService } from './members.service';
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberPhotoResponse, MemberStatementLine } from './members.response';
-import type { InviteAllowanceResponse, InviteCardResponse, LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
+import type { InviteAllowanceResponse, InviteCardResponse, InviteOverrideRequestResponse, LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
 
 @Controller('members')
 export class MembersController {
@@ -99,6 +101,32 @@ export class LeadsController {
   @RequirePermission('lead.manage', 'member.read', { scope: 'branch' })
   inviteAllowance(@CurrentStaff() staff: StaffContext, @Query() query: InviteAllowanceQueryDto): Promise<InviteAllowanceResponse> {
     return this.leads.inviteAllowance(staff, query);
+  }
+
+  // SUB-INVITES-02: an invitation a limit stopped, sent for the approval of a holder of lead.invite.override.
+  @Post('invite-override-requests')
+  requestOverride(@CurrentStaff() staff: StaffContext, @Body() dto: InviteOverrideRequestDto): Promise<InviteOverrideRequestResponse> {
+    return this.leads.requestOverride(staff, dto);
+  }
+
+  @Post('invite-override-requests/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('lead.invite.override', { scope: 'branch' })
+  approveOverride(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: InviteOverrideDecisionDto): Promise<InviteOverrideRequestResponse> {
+    return this.leads.decideOverride(staff, id, true, dto);
+  }
+
+  @Post('invite-override-requests/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('lead.invite.override', { scope: 'branch' })
+  rejectOverride(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: InviteOverrideDecisionDto): Promise<InviteOverrideRequestResponse> {
+    return this.leads.decideOverride(staff, id, false, dto);
+  }
+
+  @Post('invite-override-requests/:id/withdraw')
+  @HttpCode(HttpStatus.OK)
+  withdrawOverride(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<InviteOverrideRequestResponse> {
+    return this.leads.withdrawOverride(staff, id);
   }
 
   // REF-001: the invited friend's pass picture.

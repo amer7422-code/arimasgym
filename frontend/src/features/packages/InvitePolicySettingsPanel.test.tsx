@@ -19,7 +19,7 @@ const defaults: InvitePolicySettings = {
   invitePassEnabled: true, inviteValidDays: 7, inviteValidUnit: 'DAYS', inviteAnyBranch: false,
   guestInviteLimitEnabled: false, guestInviteMax: 2, guestInviteReset: 'CALENDAR_MONTH',
   staffInviteLimitEnabled: false, staffInviteMax: 10, staffInvitePeriod: 'MONTH', staffReinviteBlock: false,
-  inviteNationalIdPolicy: 'ALLOW',
+  inviteNationalIdPolicy: 'ALLOW', inviteOverrideRequestsEnabled: false,
 };
 
 let root: Root | undefined;
@@ -64,19 +64,22 @@ describe('Subscription settings → Invitation policy', () => {
     expect(view.textContent).toContain('سياسة الدعوات');
     expect(view.textContent).toContain('تذكرة الدعوة');
     expect(view.textContent).toContain('حدود دعوات الموظفين');
-    expect(view.querySelectorAll('[data-coming="true"]').length).toBe(8);
+    // SUB-INVITES-02: the pass, the rating link and the word to the inviter link to their automatic messages.
+    expect(view.querySelectorAll('[data-coming="true"]').length).toBe(6);
+    expect(Array.from(view.querySelectorAll<HTMLAnchorElement>('[data-automation="true"] a')).map((a) => a.getAttribute('href'))).toEqual(Array(3).fill('#/marketing/whatsapp/automations'));
     expect((view.querySelector('input[name="inviteValidDays"]') as HTMLInputElement).value).toBe('7');
     expect((view.querySelector('select[name="inviteNationalIdPolicy"]') as HTMLSelectElement).value).toBe('ALLOW');
 
     await act(async () => { choose(view.querySelector('select[name="inviteValidUnit"]') as HTMLSelectElement, 'HOURS'); });
     await act(async () => { choose(view.querySelector('select[name="inviteNationalIdPolicy"]') as HTMLSelectElement, 'WARN'); });
     await act(async () => { switchFor(view, 'تحديد عدد مرات دعوة الضيف').click(); });
+    await act(async () => { switchFor(view, 'إرسال طلب تجاوز للمدير').click(); });
     expect(view.querySelector('select[name="guestInviteReset"]')).not.toBeNull();
     await act(async () => { (Array.from(view.querySelectorAll('button')).find((b) => b.textContent?.includes('حفظ')) as HTMLButtonElement).click(); });
 
     const put = mocks.apiRequest.mock.calls.find(([path, init]) => path === '/subscription-settings' && init?.method === 'PUT');
-    expect(put?.[1].body).toEqual({ ...defaults, inviteValidUnit: 'HOURS', inviteNationalIdPolicy: 'WARN', guestInviteLimitEnabled: true });
+    expect(put?.[1].body).toEqual({ ...defaults, inviteValidUnit: 'HOURS', inviteNationalIdPolicy: 'WARN', guestInviteLimitEnabled: true, inviteOverrideRequestsEnabled: true });
     expect(view.textContent).toContain('حُفظت سياسة الدعوات.');
-    expect(Object.keys(pickInvitePolicy({ ...defaults, freezeDefaultMaxDays: 30 } as InvitePolicySettings))).toHaveLength(12);
+    expect(Object.keys(pickInvitePolicy({ ...defaults, freezeDefaultMaxDays: 30 } as InvitePolicySettings))).toHaveLength(13);
   });
 });

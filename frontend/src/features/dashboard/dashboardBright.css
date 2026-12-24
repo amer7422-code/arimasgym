@@ -1,84 +1,43 @@
-/* DASH-LOOK-02 (owner, 24 Dec: "جعل التصميم الحالي اكثر اشراقاً ... بالاوان فاقعة و اكثر حيوية", then "زجاج أبيض وألوان
-   زاهية"): the dashboard with white glass cards over a coloured background and vivid icons, buttons and bars.
-   It applies only in the liquid glass colour style, and only while the club keeps "bright colours" on in Settings >
-   General > Customise the dashboard. Only colours, corners and shadows change here: no size, no order, no data.
-   The section colours share one strength (about the same OKLCH lightness), as the owner asked on 22 Dec. White drawings and
-   the large button words keep at least 3:1 on them; every smaller word keeps at least 4.5:1.
-   The glass is a translucent white with no blur, so a long page stays quick on a phone. */
-
-[data-accent-mode="liquid"]:has(.dash-look[data-bright]) {
-  background-color: #f3f7ff;
-  background-image:
-    radial-gradient(30rem 28rem at 96% 3rem, rgb(0 192 232 / 0.36), transparent 72%),
-    radial-gradient(30rem 28rem at 2% 14rem, rgb(203 48 224 / 0.22), transparent 72%),
-    radial-gradient(32rem 30rem at 100% 42rem, rgb(255 141 40 / 0.24), transparent 72%),
-    radial-gradient(34rem 32rem at 0% 62rem, rgb(0 136 255 / 0.24), transparent 72%),
-    radial-gradient(34rem 32rem at 100% 100rem, rgb(203 48 224 / 0.18), transparent 72%),
-    radial-gradient(34rem 32rem at 0% 136rem, rgb(0 192 232 / 0.26), transparent 72%),
-    radial-gradient(34rem 32rem at 100% 172rem, rgb(255 141 40 / 0.2), transparent 72%),
-    linear-gradient(180deg, #ecf6ff 0%, #fbf4ff 100%);
-}
+/* DASH-LOOK-02 (owner, 24 Dec: "جعل التصميم الحالي اكثر اشراقاً ... بالاوان فاقعة و اكثر حيوية", "زجاج أبيض وألوان زاهية"), brought in
+   line with Apple's published guidance on the owner's "من الان و صاعدا عتمد علي تصميم ابل الاخير" (APPLE-01).
+   The page background, the accent, the section colours and the buttons come from shared/ui/appleDesign.css; this file only
+   holds what is particular to the dashboard. It applies in the liquid glass colour style, and only while the club keeps
+   "bright colours" on in Settings > General > Customise the dashboard. No size, no order and no data change here.
+   One button is filled with colour, the first thing people come to do; the others are quiet, with a coloured drawing. */
 
 [data-accent-mode="liquid"] .dash-look[data-bright] {
-  --bright-glass: rgb(255 255 255 / 0.8);
-  --bright-edge: rgb(255 255 255 / 0.95);
-  --bright-shadow: 0 14px 34px -22px rgb(30 58 138 / 0.45);
-  --icon-l: 0.62;
-  --icon-glow-l: 0.04;
-  --acc-home: #0a7cff;
-  --acc-members: #0d9488;
-  --acc-memberCreate: #0a7cff;
-  --acc-followUps: #0891b2;
-  --acc-expiring: #e0660a;
-  --acc-subscriptions: #0a7cff;
-  --acc-leads: #16a34a;
-  --acc-import: #0e9aa0;
-  --acc-plans: #a855f7;
-  --acc-packageCreate: #a855f7;
-  --acc-subscriptionSettings: #8b5cf6;
-  --acc-products: #ea580c;
-  --acc-categories: #f5333f;
-  --acc-pos: #ea580c;
-  --acc-orders: #e0660a;
-  --acc-cash: #059669;
-  --acc-invoices: #5a9a0c;
-  --acc-reports: #b97f04;
-  --acc-audit: #5f7fae;
-  --acc-administration: #5f7fae;
-  --acc-services: #8b5cf6;
-  --acc-serviceBookings: #ec4899;
+  --bright-glass: rgb(255 255 255 / 0.88);
+  --bright-edge: var(--ap-hairline);
 }
-/* The registry icons in the headings carry their own calmer colour; lift it to sit with the cards. */
-[data-accent-mode="liquid"] .dash-look[data-bright] :is(.app-icon-badge, .app-icon-tile) { --icon-vivid: 1.4; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-card[data-section="endedSubscriptions"] { --item-accent: #f5333f; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-card[data-section="frozenSubscriptions"] { --item-accent: #0891b2; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-card[data-section="staffUsers"] { --item-accent: #6366f1; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-card[data-section="endedSubscriptions"] { --item-accent: #e9152d; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-card[data-section="frozenSubscriptions"] { --item-accent: #007eae; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-card[data-section="staffUsers"] { --item-accent: #564ade; }
 
-/* White glass surfaces. The search box is its first child only: the list of results under it stays solid. */
-[data-accent-mode="liquid"] .dash-look[data-bright] :is(.dash-glance, .dash-shortcuts, .dash-card, .dash-alerts, article.bg-white, #dashboard-global-search > div:first-child) {
-  border-color: var(--bright-edge);
+/* White surfaces with a hairline edge and no shadow. The search box is its first child only: the list of results under it stays solid. */
+[data-accent-mode="liquid"] .dash-look[data-bright] :is(.dash-glance, .dash-card, .dash-alerts, article.bg-white, #dashboard-global-search > div:first-child) {
+  border: 1px solid var(--bright-edge);
   background: var(--bright-glass);
-  box-shadow: var(--bright-shadow);
+  box-shadow: none;
 }
-[data-accent-mode="liquid"] .dash-look[data-bright] :is(.dash-glance, .dash-shortcuts, .dash-card, .dash-alerts, article.bg-white, .dash-overdue) { border-radius: 1.6rem; }
+[data-accent-mode="liquid"] .dash-look[data-bright] :is(.dash-glance, .dash-card, .dash-alerts, article.bg-white, .dash-overdue) { border-radius: 1.6rem; }
 [data-accent-mode="liquid"] .dash-look[data-bright] #dashboard-global-search > div:first-child { border-radius: 1.75rem; }
 [data-accent-mode="liquid"] .dash-look[data-bright] .dash-card:hover { background: #fff; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-card .dashboard-action-icon { border-radius: 1.1rem; }
-/* The vivid tile carries the colour, so the thin line above each card goes. */
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-card .dashboard-action-icon { border-radius: 0.95rem; }
+/* The tile carries the colour, so the thin line above each card goes. */
 [data-accent-mode="liquid"] .dash-look[data-bright] .dashboard-card-accent { display: none; }
 /* Grey words get a step darker, because the glass lets some colour through. */
 [data-accent-mode="liquid"] .dash-look[data-bright] :is(.dash-figure-label, .dash-card .text-slate-500, article .text-slate-500, .dash-glance .text-slate-500, .dash-alerts-list .text-slate-500) { color: #475569; }
 
-/* The welcome card: blue, violet and pink, each dark enough for small white words. */
+/* The welcome card: blue, indigo and purple, each dark enough for small white words. */
 [data-accent-mode="liquid"] .dash-look[data-bright] .welcome-hero {
-  border-color: rgb(255 255 255 / 0.5);
-  background: linear-gradient(115deg, #0a6fe0 0%, #6155f5 48%, #db2777 100%);
+  border-color: rgb(255 255 255 / 0.4);
+  background: var(--ap-hero);
 }
 [data-accent-mode="liquid"] .dash-look[data-bright] .welcome-hero :is(h1, h2, p, [class*="text-slate-4"]) { color: #fff; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .welcome-hero .welcome-hero-accent { color: #ffe66b; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .welcome-hero .welcome-hero-accent { color: #fff; }
 [data-accent-mode="liquid"] .dash-look[data-bright] .welcome-hero span.rounded-full.border {
-  border-color: rgb(255 255 255 / 0.45);
-  background: rgb(15 23 42 / 0.2);
+  border-color: rgb(255 255 255 / 0.4);
+  background: rgb(0 0 0 / 0.16);
   color: #fff;
 }
 [data-accent-mode="liquid"] .dash-look[data-bright] .welcome-hero .bg-slate-500 { background: rgb(255 255 255 / 0.65); }
@@ -91,51 +50,58 @@
 [data-accent-mode="liquid"] .dash-look[data-bright] .welcome-hero-art :is(.wh-c-fill-stage, .wh-c-fill-shadow) { fill: rgb(30 27 75 / 0.45); }
 [data-accent-mode="liquid"] .dash-look[data-bright] .welcome-hero-art :is(.wh-c-stroke-hill2, .wh-c-stroke-outline, .wh-c-stroke-stageLine, .wh-c-stroke-steam) { stroke: rgb(255 255 255 / 0.5); }
 
-/* The revenue card. */
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-glance::before { background: linear-gradient(180deg, #22c55e 0%, #0a9cff 55%, #7c3aed 100%); }
-[data-accent-mode="liquid"] .dash-look[data-bright] :is(.dash-figure, .dash-bars) { border: 1px solid var(--bright-edge); background: rgb(255 255 255 / 0.85); }
+/* The revenue card: the figures sit on Apple's grouped grey, so the numbers lead. */
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-glance::before { background: linear-gradient(180deg, #34c759 0%, #0088ff 55%, #6155f5 100%); }
+[data-accent-mode="liquid"] .dash-look[data-bright] :is(.dash-figure, .dash-bars) { border: 0; border-radius: 1rem; background: var(--ap-group); }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-figure-value { font-weight: 700; }
 [data-accent-mode="liquid"] .dash-look[data-bright] .dash-figure-value[data-tone="good"] { color: #087a2f; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-figure-value[data-tone="bad"] { color: #d11a2a; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-bar { fill: #2fc866; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-bar[data-today] { fill: #0a7cff; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-report-link { border-color: transparent; background: #0a6fe0; color: #fff; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-report-link:hover { background: #075cbd; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-figure-value[data-tone="bad"] { color: #c40f26; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-bar { fill: #34c759; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-bar[data-today] { fill: #0088ff; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-report-link { border-color: transparent; background: var(--ap-fill); color: var(--ap-accent-text); }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-report-link:is(:hover, :active) { background: var(--ap-fill-press); }
 
 [data-accent-mode="liquid"] .dash-look[data-bright] .dash-chip { border-radius: 999px; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-chip[data-tone="good"] { background: #c9f7d6; color: #05652a; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-chip[data-tone="info"] { background: #cfe7ff; color: #0050ad; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-chip[data-tone="bad"] { background: #ffd5da; color: #a8001e; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-chip[data-tone="warn"] { background: #ffe6c2; color: #854000; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-chip[data-tone="good"] { background: #d3f5dc; color: #05652a; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-chip[data-tone="info"] { background: #d6e7ff; color: #0050ad; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-chip[data-tone="bad"] { background: #ffdade; color: #a8001e; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-chip[data-tone="warn"] { background: #ffe8c9; color: #854000; }
 
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-overdue { background: linear-gradient(90deg, #e11d48 0%, #dc2626 50%, #c2410c 100%); box-shadow: 0 16px 30px -18px rgb(225 29 72 / 0.75); }
-[dir="ltr"] [data-accent-mode="liquid"] .dash-look[data-bright] .dash-overdue { background: linear-gradient(270deg, #e11d48 0%, #dc2626 50%, #c2410c 100%); }
+/* Overdue money is the one red surface. */
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-overdue { background: var(--ap-danger); box-shadow: none; }
 
-/* The four buttons: full colour, one strength. Their words are large and heavy, which white needs on these colours. */
+/* The four buttons: one filled with the accent, three quiet, all one size. */
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcuts { border: 0; padding: 0; background: none; }
 [data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut {
-  --shortcut: #0a7cff;
-  --shortcut-deep: #0a68d6;
-  border-color: transparent;
-  border-radius: 1.15rem;
-  background: linear-gradient(160deg, var(--shortcut) 0%, var(--shortcut-deep) 100%);
-  color: #fff;
-  font-size: 1.1875rem;
-  line-height: 1.35;
+  --shortcut: #1e6ef4;
+  border-color: var(--ap-hairline);
+  border-radius: 999px;
+  background: var(--bright-glass);
+  color: #1c1c1e;
+  font-size: 1.0625rem;
+  font-weight: 600;
 }
-[data-accent-mode="liquid"][data-color-icons] .dash-look[data-bright] .dash-shortcut > svg.lucide:not([class*="text-"]) { color: #fff; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut:hover { background: var(--shortcut-deep); }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut[data-shortcut="newSubscription"] { --shortcut: #a855f7; --shortcut-deep: #8b35e0; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut[data-shortcut="checkIn"] { --shortcut: #16a34a; --shortcut-deep: #12883e; }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut[data-shortcut="payment"] { --shortcut: #ea580c; --shortcut-deep: #cc4a08; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut:is(:hover, :active) { border-color: var(--ap-field-edge); background: #fff; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut[data-shortcut="newSubscription"] { --shortcut: #b02fc2; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut[data-shortcut="checkIn"] { --shortcut: #008932; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut[data-shortcut="payment"] { --shortcut: #c55300; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut[data-shortcut="addMember"] { border-color: transparent; background: var(--ap-accent); color: #fff; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut[data-shortcut="addMember"]:is(:hover, :active) { background: var(--ap-accent-press); }
+[data-accent-mode="liquid"][data-color-icons] .dash-look[data-bright] .dash-shortcut[data-shortcut="addMember"] > svg.lucide:not([class*="text-"]) { color: #fff; }
 
 /* The notifications panel. */
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-alerts-head { background: linear-gradient(120deg, #6155f5 0%, #9b35dd 58%, #db2777 100%); }
-[data-accent-mode="liquid"] .dash-look[data-bright] .dash-alerts-list > li[data-unread] { background: rgb(97 85 245 / 0.08); }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-alerts-head { background: none; color: #1c1c1e; }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-alerts-mark { background: var(--ap-accent-tint); color: var(--ap-accent-text); }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-alerts-tab[aria-pressed="true"] { border-bottom-color: var(--ap-accent); color: var(--ap-accent-text); }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-alerts-count { background: var(--ap-accent-tint); color: var(--ap-accent-text); }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-alerts-open { color: var(--ap-accent-text); }
+[data-accent-mode="liquid"] .dash-look[data-bright] .dash-alerts-list > li[data-unread] { background: rgb(30 110 244 / 0.06); }
 
 @media (prefers-reduced-transparency: reduce) {
   [data-accent-mode="liquid"] .dash-look[data-bright] { --bright-glass: #fff; }
 }
 @media (prefers-contrast: more) {
-  [data-accent-mode="liquid"] .dash-look[data-bright] { --bright-glass: #fff; --bright-edge: #475569; }
+  [data-accent-mode="liquid"] .dash-look[data-bright] { --bright-glass: #fff; }
 }
 @media print {
   [data-accent-mode="liquid"] .dash-look[data-bright] :is(.welcome-hero, .dash-shortcut) { print-color-adjust: exact; }

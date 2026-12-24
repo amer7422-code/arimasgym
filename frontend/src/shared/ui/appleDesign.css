@@ -1,0 +1,341 @@
+/* APPLE-01 (owner, 24 Dec: "من الان و صاعدا عتمد علي تصميم ابل الاخير", then "واجع اشادات ابل و طبقها في سائر النظام"):
+   Apple's published interface guidance, applied to every screen through the shared classes the screens already use.
+
+   It belongs to the liquid glass colour style, which is the default. The functional, club and current styles are untouched,
+   so they stay optional choices. Loaded last in main.tsx. No rule here hides, moves or renames anything.
+
+   What the guidance asks for, and where it is below:
+     - Glass is for navigation and controls, content stays solid ............ page, top bar, sidebar, cards
+     - One accent colour marks the main action; red only destroys ........... buttons
+     - A touch target is 44 points ........................................... buttons, fields, icon buttons
+     - Edges are drawn with a hairline, not a shadow; corners are concentric . cards, sheets
+     - Wide tables alternate their rows ..................................... tables
+     - Words are 11 points or more, headings bold and not heavier ........... type
+     - Reduce transparency, more contrast and reduce motion are respected .... end of file
+   Small words keep at least 4.5:1 on their surface, drawings and large words at least 3:1 (appleDesign.test.ts). */
+
+[data-accent-mode="liquid"] {
+  /* One accent, Apple's higher-contrast blue, so white words on it stay readable. */
+  --ap-accent: #1e6ef4;
+  --ap-accent-press: #1a5fd6;
+  --ap-accent-text: #1553bd;
+  --ap-accent-tint: #dfeafd;
+  --ap-danger: #d9142b;
+  --ap-danger-press: #b81024;
+  --ap-danger-text: #b81024;
+  --ap-card: #fff;
+  --ap-group: #f2f2f7;
+  --ap-fill: rgb(118 118 128 / 0.12);
+  --ap-fill-press: rgb(118 118 128 / 0.2);
+  --ap-hairline: rgb(60 60 67 / 0.14);
+  --ap-field-edge: rgb(60 60 67 / 0.3);
+  --ap-row: rgb(118 118 128 / 0.06);
+  --ap-hero: linear-gradient(115deg, #1e6ef4 0%, #564ade 52%, #b02fc2 100%);
+
+  /* The shared components read these tokens (design-tokens.css). */
+  --ui-brand-primary: var(--ap-accent);
+  --ui-brand-primary-hover: var(--ap-accent-press);
+  --ui-focus-ring: var(--ap-accent);
+  --ui-danger: var(--ap-danger);
+  --ui-radius-card: 1.375rem;
+  --ui-radius-dialog: 1.75rem;
+
+  /* Corners and weights of the utility classes, in one place. */
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.625rem;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 700;
+  --font-weight-black: 700;
+
+  /* Glass of the top bar: more white than before, so words stay clear while the page scrolls under it. */
+  --glass-bg: rgb(255 255 255 / 0.74);
+  --glass-border: var(--ap-hairline);
+
+  /* Section colours: Apple's system colours in their higher-contrast values, all of one strength (OKLCH 0.51 to 0.6). */
+  --acc-home: #1e6ef4;
+  --acc-members: #008575;
+  --acc-memberCreate: #1e6ef4;
+  --acc-followUps: #007eae;
+  --acc-expiring: #c55300;
+  --acc-subscriptions: #1e6ef4;
+  --acc-leads: #008932;
+  --acc-import: #007f89;
+  --acc-plans: #b02fc2;
+  --acc-packageCreate: #b02fc2;
+  --acc-subscriptionSettings: #564ade;
+  --acc-products: #c55300;
+  --acc-categories: #e9152d;
+  --acc-pos: #c55300;
+  --acc-orders: #956d51;
+  --acc-whatsappTemplates: #e7124d;
+  --acc-whatsappAccounts: #b02fc2;
+  --acc-whatsappConsents: #e7124d;
+  --acc-whatsappSettings: #956d51;
+  --acc-cash: #008932;
+  --acc-invoices: #008575;
+  --acc-reports: #a16a00;
+  --acc-audit: #6c6c70;
+  --acc-administration: #6c6c70;
+  --acc-roles: #564ade;
+  --acc-policies: #956d51;
+  --acc-services: #564ade;
+  --acc-serviceBookings: #e7124d;
+
+  background-color: #f4f7fd;
+  background-image:
+    radial-gradient(46rem 34rem at 96% -4%, rgb(0 192 232 / 0.24), transparent 70%),
+    radial-gradient(44rem 34rem at 0% 12%, rgb(203 48 224 / 0.13), transparent 70%),
+    radial-gradient(46rem 34rem at 100% 78%, rgb(255 141 40 / 0.14), transparent 70%),
+    radial-gradient(48rem 36rem at 2% 104%, rgb(0 136 255 / 0.16), transparent 70%),
+    linear-gradient(180deg, #eef6ff 0%, #f8f5ff 100%);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Arabic", Inter, "Segoe UI", "Noto Sans Arabic", "Noto Sans", Tahoma, Arial, sans-serif;
+}
+
+/* The colours of loose icons, by job (appIcon.css), from the same palette. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) {
+  --fn-danger: #e9152d;
+  --fn-warning: #a16a00;
+  --fn-success: #008932;
+  --fn-money: #008575;
+  --fn-info: #007eae;
+  --fn-star: #c55300;
+  --fn-records: #564ade;
+  --fn-people: #007f89;
+  --fn-time: #1e6ef4;
+  --fn-message: #e7124d;
+  --fn-security: #6c6c70;
+  --icon-glow-l: 0.08;
+}
+
+/* ---------- Top bar ---------- */
+[data-accent-mode="liquid"] header.sticky { box-shadow: none; }
+[data-accent-mode="liquid"] header.sticky select { border-color: var(--ap-hairline); border-radius: 999px; }
+
+/* ---------- Sidebar: a glass panel that floats over the page ---------- */
+[data-accent-mode="liquid"] .app-sidebar { --sb-focus: var(--ap-accent); }
+[data-accent-mode="liquid"] .app-sidebar .nav-item { border-radius: 999px; }
+[data-accent-mode="liquid"] .app-sidebar .nav-item-active,
+[data-accent-mode="liquid"] .app-sidebar .nav-item-active:hover { box-shadow: none; }
+[data-accent-mode="liquid"] .app-sidebar[data-sidebar-theme="glass"] {
+  --sb-border: rgb(255 255 255 / 0.85);
+  --sb-active-bg: rgb(30 110 244 / 0.14);
+  --sb-active-text: #124aa8;
+  --sb-active-tile: rgb(30 110 244 / 0.14);
+  --sb-heading: #1c1c1e;
+  --sb-text: #2c2c2e;
+}
+/* On a phone the drawer keeps to the edge and rounds the side that faces the page. */
+[data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="start"] { border-start-end-radius: 1.75rem; border-end-end-radius: 1.75rem; }
+[data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="end"] { border-start-start-radius: 1.75rem; border-end-start-radius: 1.75rem; }
+@media (min-width: 1024px) {
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side] {
+    inset-block: 0.5rem;
+    border-width: 1px;
+    border-radius: 1.75rem;
+  }
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="start"] { inset-inline-start: 0.5rem; }
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="end"] { inset-inline-end: 0.5rem; }
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="start"] + .lg\:ps-20 { padding-inline-start: 5.5rem; }
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="start"] + .lg\:ps-72 { padding-inline-start: 18.5rem; }
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="end"] + .lg\:pe-20 { padding-inline-end: 5.5rem; }
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="end"] + .lg\:pe-72 { padding-inline-end: 18.5rem; }
+}
+
+/* ---------- Type ---------- */
+[data-accent-mode="liquid"] h1.text-2xl:not([class*="sm:text-3xl"]) { font-size: 1.75rem; line-height: 1.25; }
+[data-accent-mode="liquid"] :is(.text-\[10px\], .text-\[11px\]) { font-size: 0.6875rem; }
+
+/* ---------- Buttons ---------- */
+/* The main action: the only filled button. */
+[data-accent-mode="liquid"] .primary-button {
+  min-height: 2.75rem;
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--ap-accent);
+  padding: 0.6rem 1.25rem;
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+[data-accent-mode="liquid"] .primary-button:is(:hover, :active):not(:disabled) { border-color: transparent; background: var(--ap-accent-press); }
+[data-accent-mode="liquid"] .primary-button.bg-rose-700 { background: var(--ap-danger); }
+[data-accent-mode="liquid"] .primary-button.bg-rose-700:is(:hover, :active):not(:disabled) { background: var(--ap-danger-press); }
+[data-accent-mode="liquid"] button.rounded-ui-control { border-radius: 999px; }
+
+/* Every other action: a quiet grey capsule with the accent on its words. .secondary-button had no style of its own. */
+[data-accent-mode="liquid"] .secondary-button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--ap-fill);
+  padding: 0.6rem 1.25rem;
+  color: var(--ap-accent-text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition: background-color 150ms ease;
+}
+[data-accent-mode="liquid"] .secondary-button.px-2 { padding-inline: 0.75rem; }
+[data-accent-mode="liquid"] .secondary-button:is(:hover, :active):not(:disabled) { background: var(--ap-fill-press); }
+[data-accent-mode="liquid"] .secondary-button:disabled { cursor: not-allowed; opacity: 0.5; }
+[data-accent-mode="liquid"] .secondary-button.text-rose-700 { color: var(--ap-danger-text); }
+
+/* The same quiet button where a screen spells it out with utility classes. Choices ([aria-pressed]) and rows are not buttons of this kind. */
+[data-accent-mode="liquid"] :is(button, a).border:is(.border-slate-200, .border-slate-300):is(.rounded-lg, .rounded-xl):is(.py-1, .py-1\.5, .py-2):not(.w-full, .text-start, [aria-pressed], [role]) {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--ap-fill);
+}
+[data-accent-mode="liquid"] :is(button, a).border:is(.border-slate-200, .border-slate-300):is(.rounded-lg, .rounded-xl):is(.py-1, .py-1\.5, .py-2):not(.w-full, .text-start, [aria-pressed], [role]):is(:hover, :active):not(:disabled) { background: var(--ap-fill-press); }
+[data-accent-mode="liquid"] :is(button, a).border:is(.border-slate-200, .border-slate-300):is(.rounded-lg, .rounded-xl):is(.py-1, .py-1\.5, .py-2):not(.w-full, .text-start, [aria-pressed], [role], [class*="text-rose"]) { color: var(--ap-accent-text); }
+/* The destructive ones keep red words and take the capsule. */
+[data-accent-mode="liquid"] :is(button, a).border.border-rose-200:is(.rounded-lg, .rounded-xl):is(.py-1\.5, .py-2) {
+  border-color: transparent;
+  border-radius: 999px;
+  background: rgb(217 20 43 / 0.1);
+  color: var(--ap-danger-text);
+}
+
+/* Filled buttons that screens draw in the old navy take the accent. */
+[data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is(button, a):is(.bg-slate-900, .bg-slate-950) {
+  border-color: transparent;
+  background-color: var(--ap-accent);
+  background-image: none;
+  box-shadow: none;
+}
+[data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is(button, a):is(.bg-slate-900, .bg-slate-950):is(:hover, :active):not(:disabled) { background-color: var(--ap-accent-press); }
+
+/* The chosen one of several: a tint, so it is not taken for the main action. */
+[data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is(
+  button:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]):is(.bg-slate-900, .bg-slate-950, .bg-teal-700, .bg-indigo-600),
+  button.w-full.text-start:is(.bg-slate-900, .bg-slate-950)
+),
+[data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is(
+  button:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]):is(.bg-slate-900, .bg-slate-950, .bg-teal-700, .bg-indigo-600),
+  button.w-full.text-start:is(.bg-slate-900, .bg-slate-950)
+):is(:hover, :active):not(:disabled) {
+  border-color: rgb(30 110 244 / 0.45);
+  background-color: var(--ap-accent-tint);
+  background-image: none;
+  color: var(--ap-accent-text);
+}
+[data-accent-mode="liquid"] [role="tab"].border-violet-600 { border-color: var(--ap-accent); color: var(--ap-accent-text); }
+[data-accent-mode="liquid"] :is(button, a):is(.text-violet-700, .text-indigo-700) { color: var(--ap-accent-text); }
+
+/* Icon buttons: a round 44-point target. The sidebar keeps its own size, because its narrow rail has no room for more. */
+[data-accent-mode="liquid"] .icon-button:not(.app-sidebar *) { border-radius: 999px; }
+[data-accent-mode="liquid"] .icon-button:not(.app-sidebar *, header.sticky *) { min-width: 2.75rem; min-height: 2.75rem; }
+/* The top bar of a small phone has no room to spare, so its buttons grow to 44 points from a wide phone up. */
+@media (min-width: 640px) {
+  [data-accent-mode="liquid"] header.sticky .icon-button { min-width: 2.75rem; min-height: 2.75rem; }
+  [data-accent-mode="liquid"] header.sticky select { min-height: 2.75rem; }
+}
+
+/* A finger needs the full target; a mouse does not, so dense tables keep their rows on a computer. */
+@media (pointer: coarse) {
+  [data-accent-mode="liquid"] main button:is(.py-1, .py-1\.5, .py-2) { min-height: 2.75rem; }
+}
+
+/* ---------- Fields and switches ---------- */
+[data-accent-mode="liquid"] .form-control { border-color: var(--ap-field-edge); border-radius: 0.875rem; }
+[data-accent-mode="liquid"] .form-control:focus { border-color: var(--ap-accent); box-shadow: 0 0 0 3px rgb(30 110 244 / 0.22); }
+[data-accent-mode="liquid"] :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--ap-accent); }
+/* A switch looks like a switch everywhere, also where a screen still shows a plain tick box with role="switch". */
+[data-accent-mode="liquid"] input[type="checkbox"][role="switch"] {
+  position: relative;
+  width: 3.1875rem;
+  height: 1.9375rem;
+  flex-shrink: 0;
+  appearance: none;
+  border-radius: 999px;
+  background: #b4b4bb;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+[data-accent-mode="liquid"] input[type="checkbox"][role="switch"]::after {
+  position: absolute;
+  top: 0.125rem;
+  inset-inline-start: 0.125rem;
+  width: 1.6875rem;
+  height: 1.6875rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  content: "";
+  transition: inset-inline-start 150ms ease;
+}
+[data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:checked { background: #34c759; }
+[data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:checked::after { inset-inline-start: 1.375rem; }
+[data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:focus-visible { outline: 3px solid rgb(30 110 244 / 0.45); outline-offset: 2px; }
+[data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* ---------- Cards ---------- */
+[data-accent-mode="liquid"] :is(section, article, div, form, li, details, fieldset, aside).border.border-slate-200.bg-white:is(.rounded-2xl, .rounded-3xl):not([class*="ring-"]) {
+  border-color: var(--ap-hairline);
+  border-radius: 1.375rem;
+  background: var(--ap-card);
+  box-shadow: none;
+}
+
+/* The dark banner at the top of the store and package screens takes the dashboard's welcome colours. */
+[data-accent-mode="liquid"] :is(.bg-linear-to-br.from-slate-950, .apple-hero) {
+  border-color: rgb(255 255 255 / 0.4);
+  background: var(--ap-hero);
+}
+[data-accent-mode="liquid"] :is(.bg-linear-to-br.from-slate-950, .apple-hero) :is(.text-slate-300, .text-slate-400) { color: #fff; }
+[data-accent-mode="liquid"] :is(.bg-linear-to-br.from-slate-950, .apple-hero) span.rounded-full.border-slate-700 { border-color: rgb(255 255 255 / 0.4); background: rgb(0 0 0 / 0.16); color: #fff; }
+[data-accent-mode="liquid"] .bg-linear-to-br.from-slate-950 :is(button, a) { border-radius: 999px; }
+[data-accent-mode="liquid"] .bg-linear-to-br.from-slate-950 :is(button, a).border-slate-600 { border-color: rgb(255 255 255 / 0.55); background: rgb(0 0 0 / 0.12); }
+[data-accent-mode="liquid"] .bg-linear-to-br.from-slate-950 :is(button, a).border-slate-600:is(:hover, :active) { background: rgb(0 0 0 / 0.24); }
+
+/* ---------- Tables ---------- */
+@media screen {
+  [data-accent-mode="liquid"] main table tbody > tr:nth-child(even):not([class^="bg-"], [class*=" bg-"]) { background: var(--ap-row); }
+}
+@media (hover: hover) {
+  [data-accent-mode="liquid"] main table tbody > tr.cursor-pointer:hover { background: rgb(30 110 244 / 0.08); }
+}
+@media (max-width: 639px) {
+  /* On a phone each row is a card of its own, so it stays white. */
+  [data-accent-mode="liquid"] main .kit-table[data-stack="true"] tbody > tr { border-color: var(--ap-hairline); border-radius: 1.25rem; background: var(--ap-card); }
+}
+
+/* ---------- Sheets, drawers and messages ---------- */
+[data-accent-mode="liquid"] .fixed.inset-0.bg-slate-950\/40 { background: rgb(0 0 0 / 0.32); }
+[data-accent-mode="liquid"] .kit-toast { border-radius: 1.375rem; }
+[data-accent-mode="liquid"] .kit-drawer { border-start-start-radius: 1.75rem; border-end-start-radius: 1.75rem; }
+
+/* ---------- What the person asked the device for ---------- */
+@media (prefers-reduced-transparency: reduce) {
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-theme="glass"] {
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  [data-accent-mode="liquid"] {
+    --ap-accent: #0a4fc0;
+    --ap-accent-press: #083f9b;
+    --ap-accent-text: #083f9b;
+    --ap-danger: #a80f20;
+    --ap-hairline: #6c6c70;
+    --ap-field-edge: #48484a;
+    --ap-fill: #e2e2e8;
+    --ap-row: #ececf1;
+  }
+  [data-accent-mode="liquid"] .secondary-button { border-color: #6c6c70; }
+  [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:checked { background: #008932; }
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-theme="glass"] { --sb-border: #6c6c70; background: #fff; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-accent-mode="liquid"] :is(.secondary-button, input[role="switch"]) { transition: none; }
+  [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]::after { transition: none; }
+}
+@media print {
+  [data-accent-mode="liquid"] { background: none; }
+}

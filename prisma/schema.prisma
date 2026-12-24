@@ -1377,6 +1377,9 @@ model Plan {
   // SUB-CHANGE-01: this package's own days for an upgrade or a downgrade after payment; null = the settings' days.
   changeUpgradeDays     Int?                   @map("change_upgrade_days") @db.SmallInt
   changeDowngradeDays   Int?                   @map("change_downgrade_days") @db.SmallInt
+  // SUB-INST-01: this package's own minimum first payment for an instalment sale; null = the settings' minimum.
+  instalmentMinFirstType  String?              @map("instalment_min_first_type") @db.VarChar(8)
+  instalmentMinFirstValue Decimal?             @map("instalment_min_first_value") @db.Decimal(12, 2)
   createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1504,6 +1507,8 @@ model Subscription {
   // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
   isRenewal       Boolean                       @default(false) @map("is_renewal")
   isReturning     Boolean                       @default(false) @map("is_returning")
+  // SUB-INST-01: the instalment schedule of a sale on instalments; empty for any other sale.
+  instalments     SubscriptionInstalment[]
   changedOut      SubscriptionChange?           @relation("SubscriptionChangeFrom")
   changedIn       SubscriptionChange?           @relation("SubscriptionChangeTo")
 
@@ -2442,6 +2447,8 @@ enum WhatsappTemplateCategory {
   GENERAL
   // SRV-03: messages about a service booking.
   BOOKING
+  // SUB-INST-01: reminders about an instalment due or overdue.
+  INSTALMENT
 }
 
 enum WhatsappMediaType {
@@ -2703,6 +2710,9 @@ enum WhatsappAutomationTrigger {
   SUBSCRIPTION_CHANGED
   // SUB-CANCEL-01: a subscription cancelled.
   SUBSCRIPTION_CANCELLED
+  // SUB-INST-01: an instalment due in the settings' reminder days, and an instalment left unpaid after its due day.
+  INSTALMENT_DUE_SOON
+  INSTALMENT_OVERDUE
 }
 
 // WA-004: automatic messages on events. Off until the owner turns one on with a template; events that happened
@@ -2894,6 +2904,22 @@ model SubscriptionSettings {
   renewDashboardCard           Boolean  @default(false) @map("renew_dashboard_card")
   // A member whose last subscription ended at least this many days ago is a returning customer; 0 = off.
   returningDays                Int      @default(0) @map("returning_days") @db.SmallInt
+  // SUB-INST-01: 7. Instalments and debt. Off until the owner turns it on; then staff with
+  // subscription.instalment.sell sell a package with a first payment now and the rest in dated instalments.
+  instalmentsEnabled           Boolean  @default(false) @map("instalments_enabled")
+  // The most instalments in one schedule, first payment included, and the days between two instalments.
+  instalmentMaxCount           Int      @default(3) @map("instalment_max_count") @db.SmallInt
+  instalmentIntervalDays       Int      @default(30) @map("instalment_interval_days") @db.SmallInt
+  // The smallest first payment: a fixed amount or a percent of the price; 0 = none. A package can set its own.
+  instalmentMinFirstType       String   @default("FIXED") @map("instalment_min_first_type") @db.VarChar(8)
+  instalmentMinFirstValue      Decimal  @default(0) @map("instalment_min_first_value") @db.Decimal(12, 2)
+  // A member may pay an instalment before its due day; off, a payment settles only what is due.
+  instalmentEarlyPay           Boolean  @default(true) @map("instalment_early_pay")
+  // Bell alerts this many days before an instalment is due, and for overdue instalments.
+  instalmentBell               Boolean  @default(false) @map("instalment_bell")
+  instalmentRemindDays         Int      @default(3) @map("instalment_remind_days") @db.SmallInt
+  // A warning bar above the dashboard search while instalments are overdue.
+  instalmentOverdueBanner      Boolean  @default(false) @map("instalment_overdue_banner")
   updatedById             String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -3284,4 +3310,22 @@ model ServiceSale {
   @@index([subscriptionId])
   @@index([branchId, createdAt])
   @@map("service_sales")
+}
+
+// SUB-INST-01: one dated part of an instalment sale. The parts add up to the subscription price; the payments
+// on the subscription's invoice settle them oldest first, so a part's state is worked out when it is read.
+model SubscriptionInstalment {
+  id             String   @id @default(uuid()) @db.Uuid
+  subscriptionId String   @map("subscription_id") @db.Uuid
+  seq            Int      @db.SmallInt
+  dueDate        DateTime @map("due_date") @db.Date
+  amount         Decimal  @db.Decimal(12, 2)
+  createdById    String?  @map("created_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, seq])
+  @@index([dueDate])
+  @@map("subscription_instalments")
 }

@@ -109,6 +109,16 @@ export interface SubscriptionSettingsResponse {
   renewAutoTag: boolean;
   renewDashboardCard: boolean;
   returningDays: number;
+  // SUB-INST-01: the instalments-and-debt section.
+  instalmentsEnabled: boolean;
+  instalmentMaxCount: number;
+  instalmentIntervalDays: number;
+  instalmentMinFirstType: 'FIXED' | 'PERCENT';
+  instalmentMinFirstValue: string;
+  instalmentEarlyPay: boolean;
+  instalmentBell: boolean;
+  instalmentRemindDays: number;
+  instalmentOverdueBanner: boolean;
   updatedAt: string;
 }
 
@@ -132,6 +142,8 @@ export interface EnrollmentOptionsResponse {
     canManageSettings: boolean;
     canFollowUp: boolean;
     canWriteHealth: boolean;
+    // SUB-INST-01: may sell on instalments (while the settings turn instalments on).
+    canSellInstalments: boolean;
   };
   // Cash needs an open drawer at the branch.
   cashSessionOpen: boolean;

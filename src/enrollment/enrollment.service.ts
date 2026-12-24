@@ -14,6 +14,7 @@ import { LedgerService } from '../finance/ledger.service';
 import { MembersService } from '../members/members.service';
 import { discountFloor, fmtPercent, quotePrice, staffAtBranch } from '../subscriptions/sale-rules';
 import { listPriceAt, SubscriptionsService } from '../subscriptions/subscriptions.service';
+import { evenSchedule, readInstalmentSettings } from '../subscriptions/instalment-rules';
 import { PrismaService } from '../prisma/prisma.service';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
@@ -140,6 +141,15 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     renewAutoTag: s.renewAutoTag,
     renewDashboardCard: s.renewDashboardCard,
     returningDays: s.returningDays,
+    instalmentsEnabled: s.instalmentsEnabled,
+    instalmentMaxCount: s.instalmentMaxCount,
+    instalmentIntervalDays: s.instalmentIntervalDays,
+    instalmentMinFirstType: s.instalmentMinFirstType as SubscriptionSettingsResponse['instalmentMinFirstType'],
+    instalmentMinFirstValue: fmt(s.instalmentMinFirstValue),
+    instalmentEarlyPay: s.instalmentEarlyPay,
+    instalmentBell: s.instalmentBell,
+    instalmentRemindDays: s.instalmentRemindDays,
+    instalmentOverdueBanner: s.instalmentOverdueBanner,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -279,6 +289,9 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
       const cancelFeeType = dto.cancelFeeType ?? before.cancelFeeType;
       const cancelFeeValue = dto.cancelFeeValue === undefined ? before.cancelFeeValue : new Prisma.Decimal(dto.cancelFeeValue);
       if (cancelFeeType === 'PERCENT' && cancelFeeValue.greaterThan(100)) throw new BadRequestException('A percent cancellation fee is at most 100');
+      const instalmentMinFirstType = dto.instalmentMinFirstType ?? before.instalmentMinFirstType;
+      const instalmentMinFirstValue = dto.instalmentMinFirstValue === undefined ? before.instalmentMinFirstValue : new Prisma.Decimal(dto.instalmentMinFirstValue);
+      if (instalmentMinFirstType === 'PERCENT' && instalmentMinFirstValue.greaterThan(100)) throw new BadRequestException('A percent minimum first payment is at most 100');
       const after = await tx.subscriptionSettings.update({
         where: { id: 1 },
         data: {
@@ -366,6 +379,15 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           renewAutoTag: dto.renewAutoTag,
           renewDashboardCard: dto.renewDashboardCard,
           returningDays: dto.returningDays,
+          instalmentsEnabled: dto.instalmentsEnabled,
+          instalmentMaxCount: dto.instalmentMaxCount,
+          instalmentIntervalDays: dto.instalmentIntervalDays,
+          instalmentMinFirstType: dto.instalmentMinFirstType,
+          instalmentMinFirstValue: dto.instalmentMinFirstValue === undefined ? undefined : instalmentMinFirstValue,
+          instalmentEarlyPay: dto.instalmentEarlyPay,
+          instalmentBell: dto.instalmentBell,
+          instalmentRemindDays: dto.instalmentRemindDays,
+          instalmentOverdueBanner: dto.instalmentOverdueBanner,
           updatedById: staff.userId,
         },
       });
@@ -475,6 +497,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         canManageSettings: hasPermission(staff, 'subscription.settings.manage', branchId),
         canFollowUp: hasPermission(staff, 'member.followup.manage', branchId),
         canWriteHealth: hasPermission(staff, 'member.health.write', branchId),
+        canSellInstalments: hasPermission(staff, 'subscription.instalment.sell', branchId),
       },
       cashSessionOpen: openSession !== null,
       packageTypes: [
@@ -633,6 +656,17 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
       let subscription: EnrollmentResponse['subscription'] = null;
       const payments: EnrollmentResponse['payments'] = [];
       if (sub && planInfo && finalPrice) {
+        // SUB-INST-01: the payment now is the first instalment; the rest is split equally. sell() checks the settings,
+        // the permission and the minimum first payment.
+        let instalments: { dueDate: string; amount: string }[] | undefined;
+        if (sub.instalmentCount) {
+          if (sub.paymentMode !== 'PARTIAL' || sub.payments.length === 0) throw new BadRequestException('A sale on instalments needs a partial first payment now');
+          const instalmentSettings = await readInstalmentSettings(tx);
+          const branchRow = await tx.branch.findUniqueOrThrow({ where: { id: dto.branchId }, select: { timezone: true } });
+          const firstPayment = sub.payments.reduce((sum, p) => sum.plus(toMoney(p.amount)), new Prisma.Decimal(0));
+          instalments = evenSchedule(finalPrice, sub.instalmentCount, todayIn(branchRow.timezone), instalmentSettings.intervalDays, firstPayment)
+            .map((row) => ({ dueDate: row.dueDate, amount: fmt(row.amount) }));
+        }
         const sale = await this.subscriptions.sell(staff, {
           memberId: member.id,
           planId: sub.planId,
@@ -644,6 +678,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           source: sub.source,
           preferredTime: sub.preferredTime,
           trainerNote: sub.trainerNote,
+          instalments,
         }, tx, { rulesChecked: true, overrideReason: overridden.length ? overrideReason : undefined });
         subscription = sale;
         for (const payment of sub.payments) {

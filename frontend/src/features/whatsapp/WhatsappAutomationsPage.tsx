@@ -47,6 +47,8 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
       SUBSCRIPTION_TRANSFERRED_IN: isArabic ? 'تحويل الاشتراك: للعضو المستلم' : 'Subscription transfer: to the member who got it',
       SUBSCRIPTION_CHANGED: isArabic ? 'تغيير الباقة' : 'Package change',
       SUBSCRIPTION_CANCELLED: isArabic ? 'إلغاء الاشتراك' : 'Subscription cancelled',
+      INSTALMENT_DUE_SOON: isArabic ? 'تذكير بقسط قادم' : 'Upcoming instalment reminder',
+      INSTALMENT_OVERDUE: isArabic ? 'قسط متأخر' : 'Overdue instalment',
     } as Record<string, string>,
     when: {
       MEMBER_CREATED: isArabic ? 'عند تسجيل عضو جديد.' : 'When a new member is registered.',
@@ -62,6 +64,8 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
       SUBSCRIPTION_TRANSFERRED_IN: isArabic ? 'عند تحويل اشتراك إلى عضو آخر، للعضو الذي استلمه، مع باقته وتواريخه.' : 'When a subscription is transferred, to the member who got it, with its package and dates.',
       SUBSCRIPTION_CHANGED: isArabic ? 'عند ترقية الاشتراك أو تخفيضه إلى باقة أخرى، مع الباقة الجديدة وتواريخها.' : 'When a subscription is upgraded or downgraded to another package, with the new package and its dates.',
       SUBSCRIPTION_CANCELLED: isArabic ? 'عند إلغاء اشتراك العضو من ملفه، مع اسم الباقة.' : 'When a member\'s subscription is cancelled from the profile, with the package name.',
+      INSTALMENT_DUE_SOON: isArabic ? 'قبل استحقاق القسط بأيام التذكير في إعدادات الاشتراكات، ما دام غير مدفوع، مع المبلغ والتاريخ.' : 'The reminder days of the subscription settings before an unpaid instalment falls due, with its amount and date.',
+      INSTALMENT_OVERDUE: isArabic ? 'في اليوم التالي لاستحقاق قسط لم يُدفع، مع المبلغ المتبقي والتاريخ.' : 'The day after an instalment fell due unpaid, with what is left of it and its date.',
     } as Record<string, string>,
     sent: isArabic ? 'أُرسلت خلال 30 يوماً' : 'Sent in 30 days',
     waiting: isArabic ? 'تنتظر الإرسال' : 'Waiting',

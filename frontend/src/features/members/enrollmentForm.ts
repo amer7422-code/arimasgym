@@ -45,6 +45,8 @@ export type SubscriptionStep = {
   paymentMode: 'FULL' | 'PARTIAL';
   payments: PaymentLine[];
   note: string;
+  // SUB-INST-01: with a partial payment, the number of instalments, first payment included; 0 = no schedule.
+  instalmentCount: number;
   // MEM-ADD-002: extra preferences for the trainer.
   preferredTime: '' | TimeOfDay;
   trainerNote: string;
@@ -127,7 +129,7 @@ export function emptySubscription(today: string, sellerId = ''): SubscriptionSte
   return {
     enabled: true, typeId: '', planId: '', sellerId, trainerId: '', source: '', startDate: today,
     discountPercent: '', discountAmount: '', paymentMode: 'FULL', payments: [{ method: 'CASH', amount: '', reference: '' }], note: '',
-    preferredTime: '', trainerNote: '',
+    instalmentCount: 0, preferredTime: '', trainerNote: '',
   };
 }
 
@@ -291,6 +293,7 @@ export function enrollmentBody(form: EnrollmentForm, branchId: string, draftId: 
     if (s.note.trim()) subscription.paymentNote = s.note.trim();
     if (s.preferredTime) subscription.preferredTime = s.preferredTime;
     if (s.trainerNote.trim()) subscription.trainerNote = s.trainerNote.trim();
+    if (s.paymentMode === 'PARTIAL' && s.instalmentCount >= 2) subscription.instalmentCount = s.instalmentCount;
     body.subscription = subscription;
   }
   const f = form.followUp;

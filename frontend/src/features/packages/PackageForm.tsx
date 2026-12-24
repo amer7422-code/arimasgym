@@ -96,6 +96,13 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     discountCap: isArabic ? 'أقصى خصم مسموح (%)' : 'Highest discount allowed (%)',
     discountCapHint: isArabic ? 'اتركه فارغًا لعدم وضع حد. من لديه صلاحية الخصم المفتوح يتجاوزه.' : 'Leave empty for no cap. Staff with the unlimited discount right can go above it.',
     returningPrice: isArabic ? 'سعر العميل العائد' : 'Returning customer price',
+    minFirstType: isArabic ? 'الحد الأدنى للدفعة الأولى عند التقسيط' : 'Minimum first payment on instalments',
+    minFirstSettings: isArabic ? 'حسب إعدادات الاشتراكات' : 'As in the subscription settings',
+    minFirstFixed: isArabic ? 'مبلغ ثابت لهذه الباقة' : 'A fixed amount for this package',
+    minFirstPercent: isArabic ? 'نسبة من السعر لهذه الباقة' : 'A percent of the price for this package',
+    minFirstAmount: isArabic ? 'المبلغ' : 'Amount',
+    minFirstPercentValue: isArabic ? 'النسبة %' : 'Percent',
+    minFirstHint: isArabic ? 'يُستخدم حين تبيع هذه الباقة بالتقسيط في إعدادات الاشتراكات > الأقساط والمديونية. 0 يعني بلا حد لهذه الباقة.' : 'Used when this package is sold on instalments, in Subscription settings > Instalments and debt. 0 means no minimum for this package.',
     returningPriceHint: isArabic ? 'اختياري وأقل من سعر الباقة. يُستخدم للعضو العائد بعد انقطاع حين تفعّل أيام العميل العائد في إعدادات الاشتراكات > التجديدات والعملاء العائدون، ويُباع به دون صلاحية الخصم.' : 'Optional, below the base price. Used for a member coming back after a break once the returning days are set in Subscription settings > Renewals and returning customers; staff sell at it without the discount right.',
     currency: isArabic ? 'العملة' : 'Currency',
     duration: isArabic ? 'المدة بالأيام' : 'Duration in days',
@@ -155,6 +162,11 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   // SUB-RENEW-01: the price for a returning customer; empty = none.
   const startingReturningPrice = editing?.returningPrice ?? from?.returningPrice ?? '';
   const [returningPrice, setReturningPrice] = useState(startingReturningPrice);
+  // SUB-INST-01: the package's own minimum first payment for an instalment sale; empty type = the settings' minimum.
+  const startingMinFirstType = editing?.instalmentMinFirstType ?? from?.instalmentMinFirstType ?? '';
+  const startingMinFirstValue = editing?.instalmentMinFirstValue ?? from?.instalmentMinFirstValue ?? '';
+  const [minFirstType, setMinFirstType] = useState<'' | 'FIXED' | 'PERCENT'>(startingMinFirstType);
+  const [minFirstValue, setMinFirstValue] = useState(startingMinFirstValue);
   const [types, setTypes] = useState<PackageType[]>([]);
   const [typesLoading, setTypesLoading] = useState(true);
   const [typeId, setTypeId] = useState(editing?.typeId ?? from?.typeId ?? '');
@@ -194,7 +206,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
         // The discount cap is sent only when it changed, so other edits leave it as it is.
         const capChanged = discountCap.trim() !== (editing.maxDiscountPercent ?? '');
         const returningChanged = returningPrice.trim() !== (editing.returningPrice ?? '');
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, guestPasses: Number(guestPasses || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}), ...(returningChanged ? { returningPrice: returningPrice.trim() || null } : {}) });
+        const minFirstChanged = minFirstType !== (editing.instalmentMinFirstType ?? '') || (minFirstType !== '' && minFirstValue.trim() !== (editing.instalmentMinFirstValue ?? ''));
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, guestPasses: Number(guestPasses || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}), ...(returningChanged ? { returningPrice: returningPrice.trim() || null } : {}), ...(minFirstChanged ? (minFirstType ? { instalmentMinFirstType: minFirstType, instalmentMinFirstValue: minFirstValue.trim() || '0' } : { instalmentMinFirstType: null, instalmentMinFirstValue: null }) : {}) });
         onSaved(t.updated);
       } else {
         await packagesApi.create({
@@ -219,6 +232,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           guestPasses: Number(guestPasses || 0),
           ...(discountCap.trim() ? { maxDiscountPercent: discountCap.trim() } : {}),
           ...(returningPrice.trim() ? { returningPrice: returningPrice.trim() } : {}),
+          ...(minFirstType ? { instalmentMinFirstType: minFirstType, instalmentMinFirstValue: minFirstValue.trim() || '0' } : {}),
           ...(ownerBranchId ? { branchId: ownerBranchId } : {}),
           ...(access === 'SELECTED_BRANCHES' ? { allowedBranchIds: allowed } : {}),
         });
@@ -426,6 +440,21 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
             <input className="form-control" dir="ltr" inputMode="decimal" name="returningPrice" onChange={(event) => setReturningPrice(event.target.value)} pattern={MONEY} placeholder="1200.00" value={returningPrice} />
             <span className="text-xs font-normal text-slate-500">{t.returningPriceHint}</span>
           </label>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm font-bold text-slate-700">{t.minFirstType}
+              <select className="form-control" name="instalmentMinFirstType" onChange={(event) => setMinFirstType(event.target.value === 'FIXED' || event.target.value === 'PERCENT' ? event.target.value : '')} value={minFirstType}>
+                <option value="">{t.minFirstSettings}</option>
+                <option value="FIXED">{t.minFirstFixed}</option>
+                <option value="PERCENT">{t.minFirstPercent}</option>
+              </select>
+            </label>
+            {minFirstType && (
+              <label className="grid gap-1 text-sm font-bold text-slate-700">{minFirstType === 'PERCENT' ? t.minFirstPercentValue : t.minFirstAmount}
+                <input className="form-control" dir="ltr" inputMode="decimal" name="instalmentMinFirstValue" onChange={(event) => setMinFirstValue(event.target.value)} pattern={MONEY} placeholder={minFirstType === 'PERCENT' ? '25' : '100000.00'} required value={minFirstValue} />
+              </label>
+            )}
+            <span className="text-xs font-normal text-slate-500 sm:col-span-2">{t.minFirstHint}</span>
+          </div>
           {editing ? (
             <dl className="grid gap-2 text-sm">
               <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.duration}</dt><dd className="font-bold">{editing.durationDays} {t.days}</dd></div>

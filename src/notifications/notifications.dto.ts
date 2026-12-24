@@ -6,6 +6,8 @@ export type NotificationKind =
   | 'subscriptions.expiring'
   | 'subscriptions.ended'
   | 'subscriptions.freeze_used_up'
+  | 'subscriptions.instalment_due'
+  | 'subscriptions.instalment_overdue'
   | 'subscriptions.transfer_first_pending'
   | 'subscriptions.transfer_pending'
   | 'leads.follow_up_due'

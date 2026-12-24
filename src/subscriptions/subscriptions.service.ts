@@ -17,8 +17,12 @@ import { grantReferralReward } from '../members/referrals';
 import { copyServiceBalances } from '../services/balances';
 import { assessCancel, readCancelSettings } from './cancel-rules';
 import { daysSinceLastEnd, isRenewalSale, isReturningMember, pastSubscriptions, readRenewSettings, returningPriceFor } from './renew-rules';
-import type { CancelQuoteResponse, CancelRefundSuggestion, ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, RenewalsSummaryResponse, SaleQuoteResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
-import type { CancelDto, CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SaleQuoteQueryDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
+import {
+  dueNowRemaining, instalmentStates, minFirstPayment, openInstalments, paidOnSubscription, readInstalmentSettings, rescheduleProblem,
+  scheduleProblem, storedInstalments, type ScheduleRow,
+} from './instalment-rules';
+import type { CancelQuoteResponse, CancelRefundSuggestion, ExpiringSubscriptionsResponse, FreezeRulesResponse, InstalmentScheduleResponse, InstalmentsSummaryResponse, PlanResponse, RenewalsSummaryResponse, SaleQuoteResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
+import type { CancelDto, CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RescheduleInstalmentsDto, SaleQuoteQueryDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
 
 // SRV-01: the services a package includes are shown with it.
 const PLAN_INCLUDE = {
@@ -78,6 +82,8 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     guardianRequired: p.guardianRequired,
     guestPasses: p.guestPasses,
     returningPrice: p.returningPrice === null ? null : fmt(p.returningPrice),
+    instalmentMinFirstType: p.instalmentMinFirstType as PlanResponse['instalmentMinFirstType'],
+    instalmentMinFirstValue: p.instalmentMinFirstValue === null ? null : fmt(p.instalmentMinFirstValue),
     isActive: p.isActive,
     branchPrices: p.branchPrices.map((b) => ({ branchId: b.branchId, price: fmt(b.price), currency: b.currency })).sort((a, b) => a.branchId.localeCompare(b.branchId)),
     priceAtBranch: branch && at ? { branchId: branch.id, price: fmt(at.price), currency: at.currency } : null,
@@ -154,6 +160,7 @@ export class SubscriptionsService {
     this.assertCanManagePlan(staff, dto.branchId ?? null);
     this.validateAttendancePolicy(dto);
     assertReturningPrice(toMoney(dto.price), dto.returningPrice ? toMoney(dto.returningPrice) : null);
+    assertPlanMinFirst(dto.instalmentMinFirstType ?? null, dto.instalmentMinFirstValue ?? null);
     if (!staff.roles.includes('OWNER') && dto.access !== 'HOME_BRANCH') {
       throw new ForbiddenException('Only an owner can create plans that give access to other branches');
     }
@@ -196,6 +203,8 @@ export class SubscriptionsService {
             guardianRequired: dto.guardianRequired ?? false,
             guestPasses: dto.guestPasses ?? 0,
             returningPrice: dto.returningPrice ? toMoney(dto.returningPrice) : null,
+            instalmentMinFirstType: dto.instalmentMinFirstType ?? null,
+            instalmentMinFirstValue: dto.instalmentMinFirstValue ? toMoney(dto.instalmentMinFirstValue) : null,
             allowedBranches: { create: allowed.map((branchId) => ({ branchId })) },
           },
           include: PLAN_INCLUDE,
@@ -227,6 +236,9 @@ export class SubscriptionsService {
         dto.price ? toMoney(dto.price) : before.price,
         dto.returningPrice === undefined ? before.returningPrice : dto.returningPrice === null ? null : toMoney(dto.returningPrice),
       );
+      const minFirstType = dto.instalmentMinFirstType === undefined ? before.instalmentMinFirstType : dto.instalmentMinFirstType;
+      const minFirstValue = dto.instalmentMinFirstValue === undefined ? (before.instalmentMinFirstValue === null ? null : fmt(before.instalmentMinFirstValue)) : dto.instalmentMinFirstValue;
+      assertPlanMinFirst(minFirstType, minFirstValue);
       if (dto.typeId) {
         const type = await tx.planType.findUnique({ where: { id: dto.typeId }, select: { isActive: true } });
         if (!type || !type.isActive) throw new BadRequestException('Choose an active package type');
@@ -239,6 +251,8 @@ export class SubscriptionsService {
           guardianRequired: dto.guardianRequired,
           guestPasses: dto.guestPasses,
           returningPrice: dto.returningPrice === undefined ? undefined : dto.returningPrice === null ? null : toMoney(dto.returningPrice),
+          instalmentMinFirstType: dto.instalmentMinFirstType,
+          instalmentMinFirstValue: dto.instalmentMinFirstValue === undefined ? undefined : dto.instalmentMinFirstValue === null ? null : toMoney(dto.instalmentMinFirstValue),
           trainerSessions: dto.trainerSessions,
           trainerSessionDeductionMode: dto.trainerSessionDeductionMode,
           attendanceDays: dto.attendanceDays,
@@ -259,7 +273,7 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses', 'returningPrice'] as const)
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses', 'returningPrice', 'instalmentMinFirstType', 'instalmentMinFirstValue'] as const)
         .filter((field) => JSON.stringify(beforeView[field]) !== JSON.stringify(afterView[field]));
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
@@ -652,6 +666,18 @@ export class SubscriptionsService {
         overridden = enforceEligibility(issues, hasPermission(staff, 'member.identity.override', dto.branchId), reason).map((i) => i.code);
         if (overridden.length) overrideReason = reason;
       }
+      // SUB-INST-01: a sale on instalments, while the settings turn it on. The parts add up to the price; the
+      // first falls due today and is at least the minimum first payment.
+      let instalmentRows: ScheduleRow[] = [];
+      if (dto.instalments) {
+        if (change) throw new BadRequestException('A package change cannot be sold on instalments');
+        const instalmentSettings = await readInstalmentSettings(tx);
+        if (!instalmentSettings.enabled) throw new BadRequestException('Instalments are turned off in the subscription settings');
+        if (!hasPermission(staff, 'subscription.instalment.sell', dto.branchId)) throw new ForbiddenException('Selling on instalments needs subscription.instalment.sell');
+        instalmentRows = dto.instalments.map((row) => ({ dueDate: row.dueDate, amount: toMoney(row.amount) }));
+        const problem = scheduleProblem(instalmentRows, price, instalmentSettings, minFirstPayment(instalmentSettings, plan, price), today);
+        if (problem) throw new BadRequestException(problem);
+      }
       const allowedBranchIds =
         plan.access === 'HOME_BRANCH' ? [member.homeBranchId] : plan.access === 'SELECTED_BRANCHES' ? plan.allowedBranches.map((b) => b.branchId) : [];
 
@@ -691,6 +717,11 @@ export class SubscriptionsService {
       });
       // SRV-01: the services the package includes become this subscription's own balances.
       await copyServiceBalances(tx, plan.id, sub.id);
+      if (instalmentRows.length > 0) {
+        await tx.subscriptionInstalment.createMany({
+          data: instalmentRows.map((row, i) => ({ subscriptionId: sub.id, seq: i + 1, dueDate: toDbDate(row.dueDate), amount: row.amount, createdById: staff.userId })),
+        });
+      }
       let invoiceId: string | null = null;
       if (price.greaterThan(0)) {
         const saleEntryId = await this.ledger.post(tx, {
@@ -734,6 +765,7 @@ export class SubscriptionsService {
             ...(overrideReason ? { overrideReason } : {}),
             ...(overridden.length ? { overridden } : {}),
             ...(change ? { changeCredit: fmt(credit), changedFromSubscriptionId: change.fromSubscriptionId } : {}),
+            ...(instalmentRows.length ? { instalments: instalmentRows.map((row) => ({ dueDate: row.dueDate, amount: fmt(row.amount) })) } : {}),
           },
         },
         tx,
@@ -1463,6 +1495,8 @@ export class SubscriptionsService {
     const list = listPriceAt(plan, branch);
     const returning = isReturningMember(settings, past, today);
     const returningPrice = returning && list ? returningPriceFor(plan, list) : null;
+    const instalmentSettings = await readInstalmentSettings(this.prisma);
+    const basePrice = returningPrice ?? list?.price ?? null;
     return {
       renewal: isRenewalSale(settings, plan, past),
       returning,
@@ -1471,6 +1505,15 @@ export class SubscriptionsService {
       listPrice: list ? fmt(list.price) : null,
       returningPrice: returningPrice ? fmt(returningPrice) : null,
       currency: list?.currency ?? null,
+      instalments: instalmentSettings.enabled
+        ? {
+          allowed: hasPermission(staff, 'subscription.instalment.sell', query.branchId),
+          maxCount: instalmentSettings.maxCount,
+          intervalDays: instalmentSettings.intervalDays,
+          minFirst: basePrice ? fmt(minFirstPayment(instalmentSettings, plan, basePrice)) : null,
+          today,
+        }
+        : null,
     };
   }
 
@@ -1481,6 +1524,89 @@ export class SubscriptionsService {
     if (!settings.dashboardCard) return { cardEnabled: false, withinDays: settings.windowDays, dueCount: 0 };
     const due = await this.listExpiring(staff, { branchId, page: 1, pageSize: 1 });
     return { cardEnabled: true, withinDays: due.withinDays, dueCount: due.total };
+  }
+
+  // SUB-INST-01: the instalments of a sale on instalments and what the payments so far settle of each, oldest first.
+  async instalmentSchedule(staff: StaffContext, id: string, db: Prisma.TransactionClient | PrismaService = this.prisma): Promise<InstalmentScheduleResponse> {
+    const sub = await db.subscription.findUnique({
+      where: { id },
+      select: { id: true, status: true, price: true, currency: true, member: { select: { homeBranchId: true, homeBranch: { select: { timezone: true } } } } },
+    });
+    if (!sub || !canAccessBranch(staff, sub.member.homeBranchId)) throw new NotFoundException();
+    const [rows, paid, settings] = await Promise.all([storedInstalments(db, id), paidOnSubscription(db, id), readInstalmentSettings(db)]);
+    if (rows.length === 0) throw new NotFoundException('This subscription was not sold on instalments');
+    const today = todayIn(sub.member.homeBranch.timezone);
+    const states = instalmentStates(rows, paid, today);
+    const total = rows.reduce((sum, row) => sum.plus(row.amount), new Prisma.Decimal(0));
+    const remaining = states.reduce((sum, row) => sum.plus(row.remaining), new Prisma.Decimal(0));
+    const closed = sub.status === 'CANCELLED';
+    return {
+      subscriptionId: sub.id,
+      currency: sub.currency,
+      total: fmt(total),
+      paid: fmt(Prisma.Decimal.min(paid, total)),
+      remaining: fmt(remaining),
+      dueNow: fmt(closed ? new Prisma.Decimal(0) : dueNowRemaining(rows, paid, today)),
+      closed,
+      earlyPay: !settings.enabled || settings.earlyPay,
+      canReschedule: !closed && remaining.greaterThan(0) && hasPermission(staff, 'subscription.instalment.reschedule', sub.member.homeBranchId),
+      today,
+      rows: states.map((row) => ({ seq: row.seq, dueDate: row.dueDate, amount: fmt(row.amount), paid: fmt(row.paid), remaining: fmt(row.remaining), state: row.state })),
+    };
+  }
+
+  // SUB-INST-01: new dates and amounts for the instalments not yet paid. Paid instalments stay as they are.
+  async rescheduleInstalments(staff: StaffContext, id: string, dto: RescheduleInstalmentsDto): Promise<InstalmentScheduleResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      const sub = await tx.subscription.findUnique({ where: { id }, select: { id: true, memberId: true, status: true, member: { select: { homeBranchId: true, homeBranch: { select: { timezone: true } } } } } });
+      if (!sub || !canAccessBranch(staff, sub.member.homeBranchId)) throw new NotFoundException();
+      if (!hasPermission(staff, 'subscription.instalment.reschedule', sub.member.homeBranchId)) throw new ForbiddenException('Rescheduling instalments needs subscription.instalment.reschedule');
+      await this.lockMember(tx, sub.memberId);
+      if (sub.status === 'CANCELLED') throw new ConflictException('A cancelled subscription has nothing left to reschedule');
+      const [stored, paid] = await Promise.all([storedInstalments(tx, id), paidOnSubscription(tx, id)]);
+      if (stored.length === 0) throw new NotFoundException('This subscription was not sold on instalments');
+      const today = todayIn(sub.member.homeBranch.timezone);
+      const states = instalmentStates(stored, paid, today);
+      const rows = dto.rows.map((row) => ({ dueDate: row.dueDate, amount: toMoney(row.amount) }));
+      const problem = rescheduleProblem(states, rows, today);
+      if (problem) throw new BadRequestException(problem);
+      const locked = states.filter((row) => row.state === 'PAID').length;
+      await tx.subscriptionInstalment.deleteMany({ where: { subscriptionId: id, seq: { gt: locked } } });
+      await tx.subscriptionInstalment.createMany({
+        data: rows.map((row, i) => ({ subscriptionId: id, seq: locked + i + 1, dueDate: toDbDate(row.dueDate), amount: row.amount, createdById: staff.userId })),
+      });
+      await this.audit.record({
+        action: 'SUBSCRIPTION_INSTALMENTS_RESCHEDULED',
+        entity: 'subscription',
+        entityId: id,
+        branchId: sub.member.homeBranchId,
+        data: {
+          before: states.filter((row) => row.state !== 'PAID').map((row) => ({ dueDate: row.dueDate, amount: fmt(row.amount) })),
+          after: rows.map((row) => ({ dueDate: row.dueDate, amount: fmt(row.amount) })),
+          ...(dto.reason?.trim() ? { reason: dto.reason.trim() } : {}),
+        },
+      }, tx);
+      return this.instalmentSchedule(staff, id, tx);
+    });
+  }
+
+  // SUB-INST-01: the dashboard warning bar. It counts the overdue instalments of the branch's members, only while it is on.
+  async instalmentsSummary(staff: StaffContext, branchId: string): Promise<InstalmentsSummaryResponse> {
+    assertBranch(staff, branchId);
+    const settings = await readInstalmentSettings(this.prisma);
+    const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { timezone: true, currency: true } });
+    if (!branch) throw new NotFoundException('Branch not found');
+    if (!settings.enabled || !settings.overdueBanner) return { bannerEnabled: false, overdueCount: 0, overdueMembers: 0, overdueAmount: '0.00', currency: branch.currency };
+    const today = todayIn(branch.timezone);
+    const { rows } = await openInstalments(this.prisma, { branchIds: [branchId], dueTo: addDays(today, -1), today: () => today });
+    const own = rows.filter((row) => row.currency === branch.currency);
+    return {
+      bannerEnabled: true,
+      overdueCount: own.length,
+      overdueMembers: new Set(own.map((row) => row.memberId)).size,
+      overdueAmount: fmt(own.reduce((sum, row) => sum.plus(row.remaining), new Prisma.Decimal(0))),
+      currency: branch.currency,
+    };
   }
 
   private async lockMember(tx: Prisma.TransactionClient, memberId: string): Promise<void> {
@@ -1533,6 +1659,12 @@ export class SubscriptionsService {
 }
 
 // SUB-RENEW-01: a returning-customer price is below the package price, or it would never apply.
+// SUB-INST-01: a package's own minimum first payment is set whole (type and value) or not at all.
+function assertPlanMinFirst(type: string | null, value: string | null): void {
+  if ((type === null) !== (value === null)) throw new BadRequestException('Set both the type and the value of the minimum first payment, or neither');
+  if (type === 'PERCENT' && value !== null && toMoney(value).greaterThan(100)) throw new BadRequestException('A percent minimum first payment is at most 100');
+}
+
 function assertReturningPrice(price: Prisma.Decimal, returningPrice: Prisma.Decimal | null): void {
   if (returningPrice && !returningPrice.lessThan(price)) throw new BadRequestException('The returning-customer price must be below the package price');
 }

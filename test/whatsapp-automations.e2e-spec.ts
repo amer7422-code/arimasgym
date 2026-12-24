@@ -118,6 +118,8 @@ describe('whatsapp automations on events (e2e)', () => {
       expect.objectContaining({ trigger: 'SUBSCRIPTION_TRANSFERRED_IN', kind: 'EVENT', eventType: 'membership.subscription.transferred_in', category: 'GENERAL', enabled: false }),
       expect.objectContaining({ trigger: 'SUBSCRIPTION_CHANGED', kind: 'EVENT', eventType: 'membership.subscription.changed', category: 'GENERAL', enabled: false }),
       expect.objectContaining({ trigger: 'SUBSCRIPTION_CANCELLED', kind: 'EVENT', eventType: 'membership.subscription.cancelled', category: 'GENERAL', enabled: false }),
+      expect.objectContaining({ trigger: 'INSTALMENT_DUE_SOON', kind: 'SCHEDULE', eventType: null, category: 'INSTALMENT', enabled: false }),
+      expect.objectContaining({ trigger: 'INSTALMENT_OVERDUE', kind: 'SCHEDULE', eventType: null, category: 'INSTALMENT', enabled: false }),
     ]);
     expect((await owner.put('/whatsapp/automations/MEMBER_CREATED', { enabled: true }).expect(422)).body.error).toBe('TEMPLATE_REQUIRED');
     expect((await owner.put('/whatsapp/automations/MEMBER_CREATED', { enabled: true, templateId: paymentId }).expect(422)).body.error).toBe('TEMPLATE_CATEGORY_MISMATCH');

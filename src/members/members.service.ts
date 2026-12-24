@@ -222,6 +222,7 @@ export class MembersService {
             transferredIn: { select: { fromMember: { select: { id: true, memberNo: true, fullName: true } } } },
             // SUB-CHANGE-01: whether a package change made or closed this subscription.
             changedIn: { select: { direction: true } },
+            _count: { select: { instalments: true } },
             changedOut: { select: { direction: true } },
             transferRequests: {
               where: { status: { in: ['PENDING_FIRST', 'PENDING_FINAL'] } },
@@ -317,6 +318,7 @@ export class MembersService {
         editLocked: Boolean(changeSettings?.changeLockEdit) && s.changeCount > 0,
         isRenewal: s.isRenewal,
         isReturning: s.isReturning,
+        instalmentCount: s._count.instalments,
         pendingTransfer: s.transferRequests[0]
           ? {
             id: s.transferRequests[0].id,

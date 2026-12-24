@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -13,6 +14,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import type { BranchAccess } from '@prisma/client';
 import { MONEY_PATTERN } from '../common/money';
@@ -50,6 +52,9 @@ export class CreatePlanDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) guestPasses?: number;
   // SUB-RENEW-01: the price for a returning customer, below the package price; omitted or null = none.
   @IsOptional() @Matches(MONEY_PATTERN, { message: 'returningPrice must be a decimal string like "12000.00"' }) returningPrice?: string | null;
+  // SUB-INST-01: this package's own minimum first payment for an instalment sale; both null = the settings' minimum.
+  @IsOptional() @IsIn(['FIXED', 'PERCENT']) instalmentMinFirstType?: 'FIXED' | 'PERCENT' | null;
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'instalmentMinFirstValue must be a decimal string like "0.00"' }) instalmentMinFirstValue?: string | null;
 }
 
 // Changing a plan affects future sales only; sold subscriptions keep their copy.
@@ -76,6 +81,9 @@ export class UpdatePlanDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) guestPasses?: number;
   // SUB-RENEW-01: the price for a returning customer (new sales only); null removes it.
   @IsOptional() @Matches(MONEY_PATTERN, { message: 'returningPrice must be a decimal string like "12000.00"' }) returningPrice?: string | null;
+  // SUB-INST-01: this package's own minimum first payment for an instalment sale; both null = the settings' minimum.
+  @IsOptional() @IsIn(['FIXED', 'PERCENT']) instalmentMinFirstType?: 'FIXED' | 'PERCENT' | null;
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'instalmentMinFirstValue must be a decimal string like "0.00"' }) instalmentMinFirstValue?: string | null;
 }
 
 export class CreatePlanTypeDto {
@@ -87,6 +95,18 @@ export class UpdatePlanTypeDto {
   @IsOptional() @IsString() @Length(2, 60) name?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100000) sortOrder?: number;
   @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+// SUB-INST-01: one dated part of a sale on instalments.
+export class InstalmentRowDto {
+  @Matches(DATE, { message: 'dueDate must be a date like 2026-12-31' }) dueDate!: string;
+  @Matches(MONEY_PATTERN, { message: 'amount must be a decimal string like "25000.00"' }) amount!: string;
+}
+
+// SUB-INST-01: new dates and amounts for the instalments not yet paid. They add up to what is still owed.
+export class RescheduleInstalmentsDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(24) @ValidateNested({ each: true }) @Type(() => InstalmentRowDto) rows!: InstalmentRowDto[];
+  @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
 
 export class SellSubscriptionDto {
@@ -106,6 +126,9 @@ export class SellSubscriptionDto {
   // The registration rules (identity, guardian, plan age and gender, personal training) apply here too;
   // an overridable one is passed with member.identity.override and this reason.
   @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
+  // SUB-INST-01: sell on instalments while the settings allow it, with subscription.instalment.sell: the dated
+  // parts, the first due today and at least the minimum first payment, adding up to the price.
+  @IsOptional() @IsArray() @ArrayMinSize(2) @ArrayMaxSize(24) @ValidateNested({ each: true }) @Type(() => InstalmentRowDto) instalments?: InstalmentRowDto[];
 }
 
 export class FreezeDto {

@@ -73,6 +73,9 @@ export class EnrollmentSubscriptionDto {
   @IsIn(['FULL', 'PARTIAL']) paymentMode!: 'FULL' | 'PARTIAL';
   @IsArray() @ArrayMaxSize(5) @ValidateNested({ each: true }) @Type(() => EnrollmentPaymentDto) payments!: EnrollmentPaymentDto[];
   @IsOptional() @IsString() @MaxLength(500) paymentNote?: string;
+  // SUB-INST-01: with a partial payment, the number of instalments, first payment included. The rest is split
+  // equally, every interval of the subscription settings, while instalments are turned on there.
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2) @Max(24) instalmentCount?: number;
   // MEM-ADD-002: extra preferences for the trainer.
   @IsOptional() @IsIn(TIMES_OF_DAY) preferredTime?: TimeOfDay;
   @IsOptional() @IsString() @MaxLength(500) trainerNote?: string;
@@ -224,6 +227,16 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsBoolean() renewAutoTag?: boolean;
   @IsOptional() @IsBoolean() renewDashboardCard?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(3650) returningDays?: number;
+  // SUB-INST-01: the instalments-and-debt section. A percent minimum is at most 100 (checked in the service).
+  @IsOptional() @IsBoolean() instalmentsEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2) @Max(24) instalmentMaxCount?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(365) instalmentIntervalDays?: number;
+  @IsOptional() @IsIn(['FIXED', 'PERCENT']) instalmentMinFirstType?: 'FIXED' | 'PERCENT';
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'instalmentMinFirstValue must be a decimal string like "0.00"' }) instalmentMinFirstValue?: string;
+  @IsOptional() @IsBoolean() instalmentEarlyPay?: boolean;
+  @IsOptional() @IsBoolean() instalmentBell?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(60) instalmentRemindDays?: number;
+  @IsOptional() @IsBoolean() instalmentOverdueBanner?: boolean;
 }
 
 // SUB-CHANGE-01: a package's own days for an upgrade or a downgrade after payment, for several packages at once.

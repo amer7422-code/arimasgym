@@ -14,6 +14,8 @@ export type KnownNotificationKind =
   | 'subscriptions.expiring'
   | 'subscriptions.ended'
   | 'subscriptions.freeze_used_up'
+  | 'subscriptions.instalment_due'
+  | 'subscriptions.instalment_overdue'
   | 'subscriptions.transfer_first_pending'
   | 'subscriptions.transfer_pending'
   | 'leads.follow_up_due'
@@ -107,6 +109,8 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'subscriptions.expiring': Timer,
   'subscriptions.ended': TimerOff,
   'subscriptions.freeze_used_up': Snowflake,
+  'subscriptions.instalment_due': Banknote,
+  'subscriptions.instalment_overdue': Banknote,
   'subscriptions.transfer_first_pending': Handshake,
   'subscriptions.transfer_pending': Handshake,
   'leads.follow_up_due': Bell,
@@ -142,6 +146,8 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
         { id: 'renewals', label: isArabic ? 'قائمة التجديد' : 'Renewals list', route: '#/club/expiring', icon: Crown },
       ];
     case 'subscriptions.freeze_used_up':
+    case 'subscriptions.instalment_due':
+    case 'subscriptions.instalment_overdue':
     case 'subscriptions.transfer_first_pending':
     case 'subscriptions.transfer_pending':
       return item.memberId
@@ -242,6 +248,18 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: `${name}: طلب تحويل اشتراك بانتظار ${first ? 'الموافقة الأولى' : 'الموافقة النهائية'}`, body: `طُلب تحويل اشتراك «${plan}» إلى ${to}. يرجى الموافقة عليه أو رفضه من ملف العميل.`, time: when }
         : { title: `${name}: transfer request waiting for ${first ? 'the first approval' : 'the final approval'}`, body: `Moving the «${plan}» subscription to ${to} was requested. Please approve or reject it from the member's profile.`, time: when };
+    }
+    // SUB-INST-01: an instalment due within the reminder days of the subscription settings, or past its due day.
+    case 'subscriptions.instalment_due':
+    case 'subscriptions.instalment_overdue': {
+      const day = item.key.slice(-10);
+      const late = item.kind === 'subscriptions.instalment_overdue';
+      const when = formatRelative(dayDiff(localDay(now), day), 'day', isArabic);
+      const name = item.memberName ?? (isArabic ? 'عميل' : 'A member');
+      const plan = item.planName ?? '';
+      return isArabic
+        ? { title: `${name}: ${late ? 'قسط متأخر' : 'قسط قادم'}`, body: late ? `قسط اشتراك «${plan}» استحق في ${day} ولم يُسدد بالكامل. يمكن تحصيله من ملف العميل.` : `قسط اشتراك «${plan}» يستحق في ${day}. يمكن تذكير العميل أو تحصيله من ملفه.`, time: late ? `استحق ${when}` : `يستحق ${when}` }
+        : { title: `${name}: ${late ? 'instalment overdue' : 'instalment coming up'}`, body: late ? `An instalment of the «${plan}» subscription fell due on ${day} and is not fully paid. It can be collected from the member's profile.` : `An instalment of the «${plan}» subscription falls due on ${day}. Remind the member or collect it from their profile.`, time: late ? `Due ${when}` : `Due ${when}` };
     }
     case 'subscriptions.freeze_used_up': {
       const day = item.key.slice(-10);

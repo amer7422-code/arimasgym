@@ -10,6 +10,7 @@ import { pageResult, pageWindow } from '../common/pagination';
 import { LedgerService } from '../finance/ledger.service';
 import { OutboxService } from '../events/outbox.service';
 import { newRatingToken } from '../members/invite-ratings.service';
+import { awardVisitPoints } from '../members/points';
 import { BranchScheduleService } from '../org/branch-schedule.service';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
@@ -259,6 +260,10 @@ export class AttendanceService {
             }, tx);
           }
         }
+      }
+      // SUB-POINTS-01: an allowed visit earns the visit points once a day, when the rewards section is on.
+      if (result === 'ALLOWED' && reason === 'OK') {
+        await awardVisitPoints(tx, { memberId: member.id, branchId: branch.id, subscriptionId: subscriptionId ?? null, today });
       }
       const sub = subscriptionId ? await tx.subscription.findUnique({ where: { id: subscriptionId } }) : null;
       const mayDiscloseMember = member.homeBranchId === branch.id || result === 'ALLOWED';

@@ -33,6 +33,8 @@ export interface PlanResponse {
   guardianRequired: boolean;
   // REF-001: friends a member of this package may invite during one subscription.
   guestPasses: number;
+  // SUB-POINTS-01: points a paid sale of the package earns.
+  points: number;
   // SUB-RENEW-01: the price for a returning customer, in the package's currency; null = none.
   returningPrice: string | null;
   // SUB-START-01: INHERIT follows the settings' first-attendance default, ON always starts on it, OFF never does.

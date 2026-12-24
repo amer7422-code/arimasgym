@@ -58,6 +58,8 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'member.contact.read': { group: 'MEMBERS', label: 'عرض بيانات ولي الأمر وجهة الطوارئ', description: 'رؤية اسم ولي الأمر وهاتفه وصلته، واسم جهة الطوارئ وهاتفها في ملف العضو.' },
   'member.identity.read': { group: 'MEMBERS', label: 'عرض رقم الهوية', description: 'رؤية رقم وثيقة الهوية في ملف العضو. من لا يملكها يرى أن الوثيقة مسجلة دون رقمها.' },
   'subscription.settings.manage': { group: 'SUBSCRIPTIONS', label: 'إعدادات الاشتراكات', description: 'ضبط السلوك الافتراضي عند إضافة عضو واشتراك لكل الفروع: هل الاشتراك اختياري، وشروط الهوية وولي الأمر والتدريب الشخصي، ومصادر الاشتراك.' },
+  'member.points.redeem': { group: 'MEMBERS', label: 'استبدال نقاط العضو', description: 'استبدال نقاط العضو بأيام مجانية تضاف إلى اشتراكه الحالي، حسب عدد النقاط لليوم في إعدادات الاشتراكات.' },
+  'member.points.adjust': { group: 'MEMBERS', label: 'تعديل نقاط العضو يدوياً', description: 'إضافة نقاط إلى العضو أو خصمها منه يدوياً مع كتابة السبب، ولا ينزل رصيده تحت الصفر.' },
   'member.followup.manage': { group: 'MEMBERS', label: 'متابعات الأعضاء', description: 'تحديد موعد المتابعة القادمة للعضو (اتصال أو واتساب أو زيارة)، وإنجازها أو إلغاؤها، وعرض قائمة المتابعات المستحقة في الفرع.' },
   'member.health.read': { group: 'MEMBERS', label: 'عرض الملف الرياضي والصحي', description: 'عرض الأهداف ومستوى اللياقة والإصابات والأمراض والأدوية والحساسية وإذن الطبيب. بيانات صحية حساسة.' },
   'member.health.write': { group: 'MEMBERS', label: 'تعديل الملف الرياضي والصحي', description: 'إدخال الملف الرياضي والصحي للعضو أو تعديله، عند التسجيل أو من ملف العضو. يُسجَّل في سجل التدقيق أي الحقول تغيّرت دون قيمها.' },

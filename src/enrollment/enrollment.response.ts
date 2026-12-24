@@ -51,6 +51,18 @@ export interface SubscriptionSettingsResponse {
   staffReinviteBlock: boolean;
   inviteNationalIdPolicy: 'ALLOW' | 'WARN' | 'BLOCK';
   inviteOverrideRequestsEnabled: boolean;
+  // SUB-POINTS-01: 12. Rewards and points.
+  pointsEnabled: boolean;
+  pointsPerVisit: number;
+  pointsPerFreeDay: number;
+  /** 0 = points never expire. */
+  pointsExpiryDays: number;
+  pointsRenewalEnabled: boolean;
+  /** A renewal earns only this many days or fewer before the current subscription ends; 0 = any time. */
+  pointsRenewalDays: number;
+  pointsReminderEnabled: boolean;
+  pointsInviteEnabled: boolean;
+  pointsPerInvite: number;
   // MEM-APP-PHOTO.
   memberPhotoSelfService: boolean;
   // MEM-ADD-005: every field and button of the add-member screen with its mode, and the extra rules.

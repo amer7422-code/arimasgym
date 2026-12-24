@@ -16,6 +16,7 @@ import PaymentsPanel from './PaymentsPanel';
 import MemberActivityTimeline from './MemberActivityTimeline';
 import MemberAttendanceCalendar from '../attendance/MemberAttendanceCalendar';
 import { MemberCodeCard, MemberFollowUpsPanel, MemberHealthPanel } from './MemberCarePanels';
+import { MemberPointsPanel } from './MemberPointsPanel';
 import { Monogram } from '../../shared/ui/Shapes';
 import MemberPhotoPicker from './MemberPhotoPicker';
 import MemberProfilePhoto from './MemberProfilePhoto';
@@ -718,6 +719,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               <MemberCodeCard isArabic={isArabic} key={`code-${detail.id}`} memberId={detail.id} />
               {auth.hasPermission('member.followup.manage') && <MemberFollowUpsPanel isArabic={isArabic} key={`follow-ups-${detail.id}`} memberId={detail.id} />}
               {auth.hasPermission('member.health.read') && <MemberHealthPanel canWrite={auth.hasPermission('member.health.write')} isArabic={isArabic} key={`health-${detail.id}`} memberId={detail.id} />}
+              <MemberPointsPanel isArabic={isArabic} key={`points-${detail.id}`} memberId={detail.id} onChanged={() => loadMember(detail.id, true, true)} />
               {canReadFinancials && show('buttons', 'statement') && (
                 <div className="border-t border-slate-100 pt-4">
                   <button

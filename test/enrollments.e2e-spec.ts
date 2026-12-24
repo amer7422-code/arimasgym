@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { EnrollmentService } from '../src/enrollment/enrollment.service';
+import { MemberPointsExpiryService } from '../src/members/points-expiry.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
@@ -579,6 +580,134 @@ describe('add member and subscription (e2e)', () => {
   });
 
   // MEM-ADD-005: the owner's add-member layout, member email, optional phone and the invite code on the form.
+  it('earns points on a paid sale and a visit, swaps them for free days, changes them by hand, and takes them back', async () => {
+    // SUB-POINTS-01: off and at zero until the owner sets them.
+    const start = (await as(tok.owner).get('/subscription-settings').expect(200)).body;
+    expect(start).toMatchObject({ pointsEnabled: false, pointsPerVisit: 0, pointsPerFreeDay: 100, pointsExpiryDays: 365 });
+    const plan = await as(tok.owner).post('/plans', { name: 'جيم بالنقاط', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: ids.gymType, points: 250 }).expect(201);
+    expect(plan.body.points).toBe(250);
+    const sell = (identityNumber: string) => as(tok.owner).post('/enrollments', {
+      branchId: ids.b1,
+      member: member({ identityType: 'OTHER', identityNumber }),
+      subscription: { planId: plan.body.id, paymentMode: 'FULL', payments: [{ method: 'CARD', amount: '15000.00' }] },
+    }, idem()).expect(201);
+
+    // Off: a sale earns nothing and the acts are refused.
+    const quiet = await sell('PTS-0001');
+    const quietPoints = await as(tok.owner).get(`/members/${quiet.body.member.id}/points`).expect(200);
+    expect(quietPoints.body).toMatchObject({ enabled: false, balance: 0, entries: [], canRedeem: true, canAdjust: true });
+    await as(tok.owner).post(`/members/${quiet.body.member.id}/points/adjust`, { points: 10, reason: 'تجربة' }).expect(409);
+
+    await as(tok.owner).put('/subscription-settings', { pointsEnabled: true, pointsPerVisit: 10, pointsPerFreeDay: 100 }).expect(200);
+    const sold = await sell('PTS-0002');
+    const memberId = sold.body.member.id;
+    const subId = sold.body.subscription.id;
+    const after = await as(tok.rec).get(`/members/${memberId}/points`).expect(200);
+    expect(after.body).toMatchObject({ enabled: true, balance: 250, freeDaysAvailable: 2, canRedeem: false, canAdjust: false });
+    expect(after.body.entries[0]).toMatchObject({ kind: 'SALE', points: 250, subscriptionId: subId });
+    expect(after.body.nextExpiry).toMatchObject({ points: 250 });
+
+    // A visit earns the visit points once a day.
+    await as(tok.rec).post('/check-ins', { branchId: ids.b1, memberId }).expect(201);
+    await as(tok.rec).post('/check-ins', { branchId: ids.b1, memberId }).expect(201);
+    expect((await as(tok.owner).get(`/members/${memberId}/points`).expect(200)).body.balance).toBe(260);
+
+    // Free days: the reception needs the permission; the cost has to fit the balance.
+    await as(tok.rec).post(`/members/${memberId}/points/redeem`, { days: 1 }).expect(403);
+    await as(tok.owner).post(`/members/${memberId}/points/redeem`, { days: 3 }).expect(409);
+    const before = await prisma.subscription.findUniqueOrThrow({ where: { id: subId }, select: { endDate: true } });
+    const redeemed = await as(tok.owner).post(`/members/${memberId}/points/redeem`, { days: 2 }).expect(200);
+    expect(redeemed.body).toMatchObject({ balance: 60, freeDaysAvailable: 0 });
+    expect(redeemed.body.entries[0]).toMatchObject({ kind: 'REDEEM', points: -200, reason: '2', subscriptionId: subId });
+    const extended = await prisma.subscription.findUniqueOrThrow({ where: { id: subId }, select: { endDate: true } });
+    expect(extended.endDate.getTime() - before.endDate.getTime()).toBe(2 * 86_400_000);
+    expect(await prisma.auditLog.count({ where: { action: 'MEMBER_POINTS_REDEEMED', entityId: subId } })).toBe(1);
+
+    // By hand: with a reason, and never below zero.
+    await as(tok.rec).post(`/members/${memberId}/points/adjust`, { points: 40, reason: 'هدية' }).expect(403);
+    await as(tok.owner).post(`/members/${memberId}/points/adjust`, { points: 40, reason: 'ab' }).expect(400);
+    await as(tok.owner).post(`/members/${memberId}/points/adjust`, { points: -100, reason: 'خصم كبير' }).expect(409);
+    const added = await as(tok.owner).post(`/members/${memberId}/points/adjust`, { points: 40, reason: 'هدية العيد' }).expect(200);
+    expect(added.body.balance).toBe(100);
+
+    // A cancelled sale takes back what is left of its own points (250 earned, 200 of them spent first).
+    await as(tok.owner).post(`/subscriptions/${subId}/cancel`, { reason: 'إلغاء للتجربة' }).expect(200);
+    const back = await as(tok.owner).get(`/members/${memberId}/points`).expect(200);
+    expect(back.body.balance).toBe(50);
+    expect(back.body.entries[0]).toMatchObject({ kind: 'REVERSE', points: -50, subscriptionId: subId });
+    const member_ = await prisma.member.findUniqueOrThrow({ where: { id: memberId }, select: { pointsBalance: true } });
+    expect(member_.pointsBalance).toBe(50);
+
+    // Points end on their last day plus one.
+    await prisma.memberPointEntry.updateMany({ where: { memberId, remaining: { gt: 0 } }, data: { expiresOn: new Date('2020-01-01T00:00:00.000Z') } });
+    expect(await app.get(MemberPointsExpiryService).expireDue()).toBeGreaterThanOrEqual(50);
+    const ended = await as(tok.owner).get(`/members/${memberId}/points`).expect(200);
+    expect(ended.body).toMatchObject({ balance: 0, nextExpiry: null });
+    expect(ended.body.entries[0]).toMatchObject({ kind: 'EXPIRE', points: -50 });
+
+    await as(tok.owner).put('/subscription-settings', { pointsEnabled: false, pointsPerVisit: 0 }).expect(200);
+  });
+
+  it('matches the owner\'s picture: renewals earn within the days, and points come off a price at a currency rate', async () => {
+    // SUB-POINTS-01: the switches of the picture start off.
+    const start = (await as(tok.owner).get('/subscription-settings').expect(200)).body;
+    expect(start).toMatchObject({ pointsRenewalEnabled: false, pointsRenewalDays: 7, pointsReminderEnabled: false, pointsInviteEnabled: false, pointsPerInvite: 100 });
+    await as(tok.owner).put('/subscription-settings', { pointsEnabled: true, pointsRenewalDays: 91 }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { pointsEnabled: true }).expect(200);
+    const plan = await as(tok.owner).post('/plans', { name: 'جيم بنقاط التجديد', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: ids.gymType, points: 100 }).expect(201);
+    const first = await as(tok.owner).post('/enrollments', {
+      branchId: ids.b1,
+      member: member({ identityType: 'OTHER', identityNumber: 'PTS-0101' }),
+      subscription: { planId: plan.body.id, paymentMode: 'FULL', payments: [{ method: 'CARD', amount: '15000.00' }] },
+    }, idem()).expect(201);
+    const memberId = first.body.member.id;
+    const balance = async () => (await as(tok.owner).get(`/members/${memberId}/points`).expect(200)).body.balance as number;
+    const renew = (extra: object = {}) => as(tok.owner).post('/subscriptions', { memberId, planId: plan.body.id, branchId: ids.b1, ...extra }, idem());
+    expect(await balance()).toBe(100);
+
+    // A renewal earns nothing while its switch is off, nor with more days left than the setting.
+    await renew().expect(201);
+    expect(await balance()).toBe(100);
+    await as(tok.owner).put('/subscription-settings', { pointsRenewalEnabled: true, pointsRenewalDays: 7 }).expect(200);
+    await renew().expect(201);
+    expect(await balance()).toBe(100);
+    await as(tok.owner).put('/subscription-settings', { pointsRenewalDays: 0 }).expect(200);
+    await renew().expect(201);
+    expect(await balance()).toBe(200);
+    await as(tok.owner).put('/subscription-settings', { pointsRenewalEnabled: false }).expect(200);
+
+    // Rates: the settings' permission; one active rate a currency.
+    await as(tok.rec).post('/subscription-settings/point-rates', { currency: 'SDG', amount: '10.00', points: 1 }).expect(403);
+    await as(tok.owner).post('/subscription-settings/point-rates', { currency: 'SD', amount: '10.00', points: 1 }).expect(400);
+    const r1 = await as(tok.owner).post('/subscription-settings/point-rates', { currency: 'SDG', amount: '10.00', points: 1 }).expect(201);
+    const r2 = await as(tok.owner).post('/subscription-settings/point-rates', { currency: 'SDG', amount: '5.00', points: 1 }).expect(201);
+    await as(tok.owner).patch(`/subscription-settings/point-rates/${r1.body.id}`, { isActive: true }).expect(200);
+    const listed = await as(tok.owner).get('/subscription-settings/point-rates').expect(200);
+    expect(listed.body.currencies).toContain('SDG');
+    expect(listed.body.rates.filter((r: { isActive: boolean }) => r.isActive).map((r: { id: string }) => r.id)).toEqual([r1.body.id]);
+    expect((await as(tok.owner).get(`/members/${memberId}/points`).expect(200)).body.discountRates).toEqual([{ currency: 'SDG', amount: '10.00', points: 1 }]);
+
+    // A sale takes 150 points off its price (1,500 at 10 a point), with the permission and within the balance.
+    await renew({ pointsUsed: 150 }).expect(201);
+    const used = await prisma.subscription.findFirstOrThrow({ where: { memberId, pointsUsed: 150 }, select: { id: true, price: true, pointsDiscount: true } });
+    expect(used.price.toFixed(2)).toBe('13500.00');
+    expect(used.pointsDiscount.toFixed(2)).toBe('1500.00');
+    expect(await balance()).toBe(50);
+    await as(tok.rec).post('/subscriptions', { memberId, planId: plan.body.id, branchId: ids.b1, pointsUsed: 10 }, idem()).expect(403);
+    await renew({ pointsUsed: 100 }).expect(409);
+    const history = (await as(tok.owner).get(`/members/${memberId}/points`).expect(200)).body.entries;
+    expect(history[0]).toMatchObject({ kind: 'DISCOUNT', points: -150, reason: '1500.00 SDG', subscriptionId: used.id });
+
+    // Cancelling that sale gives the points back.
+    await as(tok.owner).post(`/subscriptions/${used.id}/cancel`, { reason: 'إلغاء للتجربة' }).expect(200);
+    expect(await balance()).toBe(200);
+    expect(await prisma.auditLog.count({ where: { action: 'MEMBER_POINTS_RETURNED', entityId: used.id } })).toBe(1);
+
+    await as(tok.owner).del(`/subscription-settings/point-rates/${r1.body.id}`).expect(204);
+    await as(tok.owner).del(`/subscription-settings/point-rates/${r2.body.id}`).expect(204);
+    await as(tok.owner).put('/subscription-settings', { pointsEnabled: false, pointsRenewalDays: 7 }).expect(200);
+  });
+
   it('lets the owner customise the add-member screen: fields, buttons and rules, kept on the server too', async () => {
     const start = await as(tok.owner).get('/subscription-settings').expect(200);
     expect(start.body.addMemberLayout.fields).toMatchObject({ phone: 'REQUIRED', email: 'HIDDEN', inviteCode: 'HIDDEN', notes: 'OPTIONAL', gender: 'OPTIONAL' });

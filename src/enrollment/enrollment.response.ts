@@ -105,6 +105,10 @@ export interface SubscriptionSettingsResponse {
   cancelRefundNow: boolean;
   cancelReasonMode: FreezeReasonMode;
   cancelReasons: string[];
+  // SUB-RENEW-01: the renewals-and-returning-customers section.
+  renewAutoTag: boolean;
+  renewDashboardCard: boolean;
+  returningDays: number;
   updatedAt: string;
 }
 

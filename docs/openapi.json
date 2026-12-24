@@ -38436,6 +38436,168 @@
         }
       }
     },
+    "/subscriptions/sale-quote": {
+      "get": {
+        "operationId": "get_subscriptions_sale_quote",
+        "summary": "SUB-RENEW-01: whether selling a package to a member would be a renewal or to a returning customer, and the returning price",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.sell"
+        ],
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch",
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "planId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaleQuoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query or the package is not sold at this branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Member or branch not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscriptions/renewals-summary": {
+      "get": {
+        "operationId": "get_subscriptions_renewals_summary",
+        "summary": "SUB-RENEW-01: the dashboard card with the subscriptions due for renewal",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.expiring.manage"
+        ],
+        "x-branch-scope": "subscription.expiring.manage in branchId.",
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The card's figures",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenewalsSummaryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/entry-settings": {
       "get": {
         "operationId": "get_entry_settings",
@@ -39210,6 +39372,18 @@
             "minimum": 0,
             "maximum": 100,
             "description": "REF-001: friends a member of this package may invite during one subscription."
+          },
+          "returningPrice": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-RENEW-01: the price for a returning customer, below price; omitted or null = none"
           }
         }
       },
@@ -39266,6 +39440,18 @@
             "minimum": 0,
             "maximum": 100,
             "description": "REF-001: friends a member of this package may invite during one subscription."
+          },
+          "returningPrice": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-RENEW-01: the price for a returning customer (new sales only), below price; null removes it"
           }
         }
       },
@@ -40884,6 +41070,14 @@
           "editLocked": {
             "type": "boolean",
             "description": "The settings lock editing of subscriptions that came from a change"
+          },
+          "isRenewal": {
+            "type": "boolean",
+            "description": "SUB-RENEW-01: the sale renewed a subscription of the same package type"
+          },
+          "isReturning": {
+            "type": "boolean",
+            "description": "SUB-RENEW-01: the subscription was sold to a returning customer"
           }
         }
       },
@@ -41935,7 +42129,8 @@
           "guardianRequired",
           "guestPasses",
           "changeUpgradeDays",
-          "changeDowngradeDays"
+          "changeDowngradeDays",
+          "returningPrice"
         ],
         "properties": {
           "id": {
@@ -42121,6 +42316,18 @@
             "minimum": 0,
             "maximum": 3650,
             "description": "SUB-CHANGE-01: the package's own downgrade days after payment; null uses the settings"
+          },
+          "returningPrice": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-RENEW-01: the price for a returning customer, in the package currency; null = none"
           }
         }
       },
@@ -42261,6 +42468,14 @@
               "string",
               "null"
             ]
+          },
+          "isRenewal": {
+            "type": "boolean",
+            "description": "SUB-RENEW-01: the sale renewed a subscription of the same package type"
+          },
+          "isReturning": {
+            "type": "boolean",
+            "description": "SUB-RENEW-01: the subscription was sold to a returning customer"
           }
         }
       },
@@ -49607,7 +49822,10 @@
           "cancelBlockAfterVisit",
           "cancelRefundNow",
           "cancelReasonMode",
-          "cancelReasons"
+          "cancelReasons",
+          "renewAutoTag",
+          "renewDashboardCard",
+          "returningDays"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -50044,6 +50262,20 @@
               "minLength": 1,
               "maxLength": 60
             }
+          },
+          "renewAutoTag": {
+            "type": "boolean",
+            "description": "SUB-RENEW-01: a sale to a member who had a subscription of the same package type (or the same package when it has no type) is marked as a renewal"
+          },
+          "renewDashboardCard": {
+            "type": "boolean",
+            "description": "The dashboard shows a card with the subscriptions ending within expiringWindowDays and not yet renewed"
+          },
+          "returningDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "A member whose last subscription ended at least this many days ago is a returning customer and may be sold the package's returning price; 0 = off"
           }
         }
       },
@@ -50506,6 +50738,20 @@
               "minLength": 1,
               "maxLength": 60
             }
+          },
+          "renewAutoTag": {
+            "type": "boolean",
+            "description": "SUB-RENEW-01: a sale to a member who had a subscription of the same package type (or the same package when it has no type) is marked as a renewal"
+          },
+          "renewDashboardCard": {
+            "type": "boolean",
+            "description": "The dashboard shows a card with the subscriptions ending within expiringWindowDays and not yet renewed"
+          },
+          "returningDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "A member whose last subscription ended at least this many days ago is a returning customer and may be sold the package's returning price; 0 = off"
           }
         }
       },
@@ -52057,6 +52303,16 @@
           "cancelled": {
             "type": "integer",
             "minimum": 0
+          },
+          "renewals": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "SUB-RENEW-01: subscriptions marked as renewals, counted apart from new ones"
+          },
+          "returning": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "SUB-RENEW-01: subscriptions sold to returning customers"
           }
         }
       },
@@ -57736,6 +57992,105 @@
           },
           "canOverride": {
             "type": "boolean"
+          }
+        }
+      },
+      "SaleQuoteResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "renewal",
+          "returning",
+          "daysSinceLastEnd",
+          "returningDays",
+          "listPrice",
+          "returningPrice",
+          "currency"
+        ],
+        "properties": {
+          "renewal": {
+            "type": "boolean",
+            "description": "The sale will be marked as a renewal"
+          },
+          "returning": {
+            "type": "boolean",
+            "description": "The member counts as a returning customer"
+          },
+          "daysSinceLastEnd": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Days since the member's last subscription ended; null when they never had one or one still runs"
+          },
+          "returningDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "listPrice": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The list price at this branch; null when the package has no price in the branch currency"
+          },
+          "returningPrice": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The returning price staff may sell at without discount.apply; null when it does not apply"
+          },
+          "currency": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RenewalsSummaryResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cardEnabled",
+          "withinDays",
+          "dueCount"
+        ],
+        "properties": {
+          "cardEnabled": {
+            "type": "boolean",
+            "description": "The owner shows the card (renewDashboardCard)"
+          },
+          "withinDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dueCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Subscriptions of the branch's members ending within withinDays and not yet renewed; 0 while the card is off"
           }
         }
       },

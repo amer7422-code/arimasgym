@@ -48,6 +48,8 @@ export class CreatePlanDto {
   @IsOptional() @IsBoolean() guardianRequired?: boolean;
   // REF-001: friends a member of this package may invite during one subscription.
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) guestPasses?: number;
+  // SUB-RENEW-01: the price for a returning customer, below the package price; omitted or null = none.
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'returningPrice must be a decimal string like "12000.00"' }) returningPrice?: string | null;
 }
 
 // Changing a plan affects future sales only; sold subscriptions keep their copy.
@@ -72,6 +74,8 @@ export class UpdatePlanDto {
   @IsOptional() @IsBoolean() guardianRequired?: boolean;
   // REF-001: friends a member of this package may invite during one subscription (new sales only).
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) guestPasses?: number;
+  // SUB-RENEW-01: the price for a returning customer (new sales only); null removes it.
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'returningPrice must be a decimal string like "12000.00"' }) returningPrice?: string | null;
 }
 
 export class CreatePlanTypeDto {
@@ -195,6 +199,18 @@ export class UpdateSellerDto {
 
 export class SuspendSubscriptionDto {
   @IsString() @Length(3, 300) reason!: string;
+}
+
+// SUB-RENEW-01: what selling this package to this member would be, for the sell form.
+export class SaleQuoteQueryDto {
+  @IsUUID() branchId!: string;
+  @IsUUID() memberId!: string;
+  @IsUUID() planId!: string;
+}
+
+// SUB-RENEW-01: the dashboard card with the subscriptions due for renewal.
+export class RenewalsSummaryQueryDto {
+  @IsUUID() branchId!: string;
 }
 
 export class ExpiringSubscriptionsQueryDto extends PaginationDto {

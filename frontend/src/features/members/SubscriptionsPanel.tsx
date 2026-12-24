@@ -37,7 +37,13 @@ type SubscriptionSummary = {
   changedBy?: 'UPGRADE' | 'DOWNGRADE' | null;
   changedAway?: 'UPGRADE' | 'DOWNGRADE' | null;
   editLocked?: boolean;
+  // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
+  isRenewal?: boolean;
+  isReturning?: boolean;
 };
+
+// SUB-RENEW-01: what selling the chosen package to this member would be.
+type SaleQuote = { renewal: boolean; returning: boolean; daysSinceLastEnd: number | null; returningPrice: string | null; currency: string | null };
 
 type Plan = {
   id: string;
@@ -130,6 +136,7 @@ export default function SubscriptionsPanel(props: Props) {
   const [planId, setPlanId] = useState(() => pendingSale?.body?.planId ?? '');
   const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
   const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');
+  const [saleQuote, setSaleQuote] = useState<SaleQuote | null>(null);
   const [overrideReason, setOverrideReason] = useState(() => pendingSale?.body?.overrideReason ?? '');
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
@@ -223,6 +230,19 @@ export default function SubscriptionsPanel(props: Props) {
       });
     return () => { active = false; };
   }, [branchId, canSell, isArabic]);
+
+  // SUB-RENEW-01: whether the sale will be a renewal or to a returning customer, and the returning price. Without
+  // a price typed in, the server sells a returning customer at that price.
+  useEffect(() => {
+    setSaleQuote(null);
+    if (!canSell || !branchId || !planId) return undefined;
+    let active = true;
+    const query = new URLSearchParams({ branchId, memberId, planId });
+    apiRequest<SaleQuote>(`/subscriptions/sale-quote?${query.toString()}`)
+      .then((quote) => { if (active) setSaleQuote(quote ?? null); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [canSell, branchId, memberId, planId]);
 
   function currentSaleBody(): SaleBody | null {
     if (!branchId || !planId) return null;
@@ -419,7 +439,13 @@ export default function SubscriptionsPanel(props: Props) {
                 <span className="text-sm font-semibold">{words.startDate}</span>
                 <input className="form-control" disabled={busy || saleNeedsRefresh} onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
               </label>
-              {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
+              {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={saleQuote?.returningPrice ?? plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
+              {saleQuote?.returning && saleQuote.returningPrice && saleQuote.currency && (
+                <p className="rounded-xl bg-emerald-50 p-2 text-xs leading-6 text-emerald-800" data-testid="sale-returning" role="status">
+                  {isArabic ? 'عميل عائد' : 'Returning customer'}{saleQuote.daysSinceLastEnd !== null ? ` · ${isArabic ? `انتهى آخر اشتراك منذ ${formatNumber(saleQuote.daysSinceLastEnd, locale)} يوماً` : `last subscription ended ${formatNumber(saleQuote.daysSinceLastEnd, locale)} days ago`}` : ''} · {isArabic ? 'سعر العائد' : 'returning price'}: {formatCurrency(saleQuote.returningPrice, saleQuote.currency, locale)}
+                </p>
+              )}
+              {saleQuote?.renewal && <p className="text-xs leading-6 text-slate-600" data-testid="sale-renewal">{isArabic ? 'سيُسجَّل هذا البيع تجديداً لأن العضو كان لديه اشتراك من نوع الباقة نفسه.' : 'This sale will be marked as a renewal because the member had a subscription of the same package type.'}</p>}
               {props.canOverrideRules && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.overrideReason}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} maxLength={500} onChange={(event) => setOverrideReason(event.target.value)} value={overrideReason} /></label>}
               <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
               {pendingSale && (
@@ -447,6 +473,12 @@ export default function SubscriptionsPanel(props: Props) {
               </div>
               {subscription.transferredTo && <p className="mt-2 text-xs text-slate-600">{isArabic ? 'حُوِّل إلى' : 'Transferred to'} <a className="font-bold underline" href={`#/members/${subscription.transferredTo.id}`}>{subscription.transferredTo.fullName} ({subscription.transferredTo.memberNo})</a></p>}
               {subscription.transferredFrom && <p className="mt-2 text-xs text-slate-600">{isArabic ? 'وصل بالتحويل من' : 'Transferred from'} <a className="font-bold underline" href={`#/members/${subscription.transferredFrom.id}`}>{subscription.transferredFrom.fullName} ({subscription.transferredFrom.memberNo})</a></p>}
+              {(subscription.isRenewal || subscription.isReturning) && (
+                <p className="mt-2 flex flex-wrap gap-1 text-xs">
+                  {subscription.isRenewal && <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700">{isArabic ? 'تجديد' : 'Renewal'}</span>}
+                  {subscription.isReturning && <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700">{isArabic ? 'عميل عائد' : 'Returning customer'}</span>}
+                </p>
+              )}
               {subscription.changedBy && <p className="mt-2 text-xs text-slate-600">{subscription.changedBy === 'UPGRADE' ? (isArabic ? 'وصل بترقية من باقة سابقة' : 'Came from an upgrade') : (isArabic ? 'وصل بتخفيض من باقة سابقة' : 'Came from a downgrade')}{(subscription.changeCount ?? 0) > 1 ? ` · ${isArabic ? 'عدد التغييرات' : 'changes'}: ${formatNumber(subscription.changeCount ?? 0, locale)}` : ''}</p>}
               <p className="mt-2 text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
               <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>

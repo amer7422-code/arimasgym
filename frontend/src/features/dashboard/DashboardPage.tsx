@@ -16,6 +16,7 @@ import { NumberTicker } from '../../shared/magic-ui/NumberTicker';
 import { AnimatedValue } from '../../shared/liveSync/AnimatedValue';
 import { isEffectActive, useVisualEffects, type VisualEffectId } from '../../shared/visualEffectsPreference';
 import { useServiceQuickActions } from '../services/useServiceQuickActions';
+import { useRenewalsQuickAction } from './useRenewalsQuickAction';
 import DashboardGlobalSearch from './DashboardGlobalSearch';
 import DashboardActionCard from './DashboardActionCard';
 import { useDragReorder, type ReorderHandleProps } from './useDragReorder';
@@ -38,13 +39,13 @@ type SummaryTotal = {
   newSubscriptions: number;
 };
 type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; total: SummaryTotal | null };
-type Destination = 'memberCreate' | 'members' | 'leads' | 'pos' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'services' | 'serviceBookings';
+type Destination = 'memberCreate' | 'members' | 'leads' | 'pos' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'services' | 'serviceBookings' | 'expiring';
 type QuickActionId = Exclude<Destination, 'memberCreate'>;
 type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
 type WidgetId = 'attendance' | 'summary' | 'quick';
 const WIDGET_IDS: WidgetId[] = ['attendance', 'summary', 'quick'];
 // DASH-DND-01: services and bookings are quick actions too, last by default, ordered and hidden like the others.
-const QUICK_ACTION_IDS: QuickActionId[] = ['members', 'leads', 'pos', 'cash', 'invoices', 'audit', 'reports', 'import', 'administration', 'services', 'serviceBookings'];
+const QUICK_ACTION_IDS: QuickActionId[] = ['members', 'leads', 'pos', 'cash', 'invoices', 'audit', 'reports', 'import', 'administration', 'services', 'serviceBookings', 'expiring'];
 
 function readQuickActionOrder(userId: string | undefined): QuickActionId[] {
   if (!userId) return [...QUICK_ACTION_IDS];
@@ -127,6 +128,8 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const widgetDrag = useDragReorder({ group: 'dashboard-widgets', order: widgetOrder, onReorder: setWidgetOrder });
   const quickDrag = useDragReorder({ group: 'dashboard-quick-actions', order: quickActionOrder, onReorder: setQuickActionOrder });
   const serviceActions = useServiceQuickActions(isArabic);
+  // SUB-RENEW-01: the renewals-due card, while the owner shows it in the subscription settings.
+  const renewalActions = useRenewalsQuickAction(isArabic);
   const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
 
   // A quiet reload (LIVE-SYNC-01) keeps today's figures on screen and never cancels a reload the staff member started.
@@ -246,6 +249,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     { id: 'administration', label: t.administration, description: isArabic ? 'إدارة الفروع والخطط والفريق' : 'Manage branches, plans and staff', icon: APP_ICONS.administration.icon, allowed: auth.hasPermission('branch.manage') || auth.hasPermission('plan.manage') || auth.hasPermission('staff.manage') || auth.hasPermission('staff.read') },
     // Present only while services are on, the owner shows that card in Settings, and the account may open its page.
     ...serviceActions.map((action) => ({ ...action, allowed: true })),
+    ...renewalActions.map((action) => ({ ...action, allowed: true })),
   ];
   const permittedActions = actions.filter((action) => action.allowed);
   const visibleActions = quickActionOrder

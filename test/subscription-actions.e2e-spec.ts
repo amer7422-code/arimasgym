@@ -928,12 +928,12 @@ describe('subscription actions (e2e)', () => {
     await as(tok.owner).post('/enrollments', {
       branchId: ids.b1,
       member: { fullName: 'عضو جديد بخصم', phone: nextPhone() },
-      subscription: { planId: ids.plan, paymentMode: 'FULL', discountAmount: '1000.00', payments: [{ method: 'CASH', amount: '14000.00' }] },
+      subscription: { planId: ids.plan, paymentMode: 'FULL', discountAmount: '1000.00', payments: [{ method: 'CARD', amount: '14000.00' }] },
     }, idem()).expect(400);
     const enrolled = await as(tok.owner).post('/enrollments', {
       branchId: ids.b1,
       member: { fullName: 'عضو جديد بخصم وسبب', phone: nextPhone() },
-      subscription: { planId: ids.plan, paymentMode: 'FULL', discountAmount: '1000.00', discountReason: 'عضو قديم', payments: [{ method: 'CASH', amount: '14000.00' }] },
+      subscription: { planId: ids.plan, paymentMode: 'FULL', discountAmount: '1000.00', discountReason: 'عضو قديم', payments: [{ method: 'CARD', amount: '14000.00' }] },
     }, idem()).expect(201);
     expect((await prisma.subscription.findUniqueOrThrow({ where: { id: enrolled.body.subscription.id } })).discountReason).toBe('عضو قديم');
 

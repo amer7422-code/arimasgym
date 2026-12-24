@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LayoutPanelTop, PanelsTopLeft, RefreshCw, Repeat, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
-import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, TrendingUp } from './solidGlyphs';
+import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, TimerOff, TrendingUp } from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the
@@ -30,6 +30,9 @@ const ENTRIES = {
   followUps: { icon: CalendarClock, tone: 'var(--acc-followUps)' },
   expiring: { icon: Hourglass, tone: 'var(--acc-expiring)' },
   subscriptions: { icon: SolidTicket, tone: '#796ac7' },
+  // DASH-LOOK-01: the dashboard cards that open the subscription register already filtered.
+  endedSubscriptions: { icon: TimerOff, tone: '#bf5257' },
+  frozenSubscriptions: { icon: Snowflake, tone: '#1886a9' },
   leads: { icon: Handshake, tone: 'var(--acc-leads)' },
   import: { icon: FileUp, tone: 'var(--acc-import)' },
   plans: { icon: Tags, tone: 'var(--acc-plans)' },

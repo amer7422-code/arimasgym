@@ -32,7 +32,7 @@ describe('screen layouts (e2e)', () => {
 
   it('starts every screen at its defaults and tells each reader whether they may change it', async () => {
     const asOwner = (await as(tok.owner).get('/screen-layouts').expect(200)).body;
-    expect(asOwner.map((layout: { screen: string }) => layout.screen)).toEqual(['leads', 'members', 'staff', 'reception', 'pos', 'invoices']);
+    expect(asOwner.map((layout: { screen: string }) => layout.screen)).toEqual(['leads', 'members', 'staff', 'reception', 'pos', 'invoices', 'dashboard']);
     expect(asOwner[0]).toEqual({
       screen: 'leads',
       fields: { source: 'OPTIONAL', nextFollowUpAt: 'OPTIONAL' },
@@ -58,6 +58,14 @@ describe('screen layouts (e2e)', () => {
     });
     expect(asOwner[4]).toMatchObject({ screen: 'pos', buttons: { hold: 'SHOWN', clear: 'SHOWN', orders: 'SHOWN' }, columns: { customer: 'SHOWN', discount: 'SHOWN' } });
     expect(asOwner[5]).toMatchObject({ screen: 'invoices', buttons: { print: 'SHOWN' }, columns: { member: 'SHOWN', date: 'SHOWN', outstanding: 'SHOWN', currency: 'SHOWN' } });
+    // DASH-LOOK-01: the dashboard's parts start shown.
+    expect(asOwner[6]).toEqual({
+      screen: 'dashboard',
+      fields: {},
+      buttons: { addMember: 'SHOWN', newSubscription: 'SHOWN', checkIn: 'SHOWN', payment: 'SHOWN' },
+      columns: { revenueGlance: 'SHOWN', cardNumbers: 'SHOWN', alertsPanel: 'SHOWN', brightColours: 'SHOWN' },
+      canManage: true,
+    });
     const asReception = (await as(tok.receptionist).get('/screen-layouts').expect(200)).body;
     expect(asReception[0].canManage).toBe(false);
     expect(asReception[3].canManage).toBe(false);

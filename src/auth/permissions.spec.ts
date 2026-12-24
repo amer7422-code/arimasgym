@@ -34,7 +34,7 @@ import { OutboxDeadLettersController } from '../events/outbox.controller';
 import { MemberAppController } from '../member-app/member-app.controller';
 import { LeadsController, MembersController } from '../members/members.controller';
 import { BranchesController, StaffController } from '../org/org.controller';
-import { AuditLogsController, ReportsController } from '../reports/reports.controller';
+import { AuditLogsController, DashboardCardsController, ReportsController } from '../reports/reports.controller';
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
 import { EnrollmentsController, SubscriptionSettingsController } from '../enrollment/enrollment.controller';
 import { MemberCareController, MemberFollowUpsController } from '../member-care/member-care.controller';
@@ -51,7 +51,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, EntrySettingsController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController,
+  AttendanceController, EntrySettingsController, ReportsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
@@ -274,6 +274,9 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ReportsController.expiring': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.debtors': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.trialBalance': { kind: 'permission', permissions: ['report.view'] },
+  // DASH-LOOK-01: the card numbers are filtered per permission inside the service.
+  'ReportsController.revenueGlance': { kind: 'permission', permissions: ['report.view'] },
+  'DashboardCardsController.get': { kind: 'staff' },
   'AuditLogsController.list': { kind: 'permission', permissions: ['audit.read'] },
   'ImportsController.importMembers': { kind: 'permission', permissions: ['import.run'] },
   'OutboxDeadLettersController.list': { kind: 'permission', permissions: ['branch.manage'] },

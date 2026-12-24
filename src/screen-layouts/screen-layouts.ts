@@ -125,6 +125,25 @@ export const SCREENS = {
       currency: { default: 'SHOWN' },
     },
   },
+  // DASH-LOOK-01: the dashboard. Every part still needs its own permission (the revenue card needs report.view, each
+  // button and number needs its screen's permission); this layout only hides a part for the whole club.
+  dashboard: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      addMember: { default: 'SHOWN' },
+      newSubscription: { default: 'SHOWN' },
+      checkIn: { default: 'SHOWN' },
+      payment: { default: 'SHOWN' },
+    },
+    columns: {
+      revenueGlance: { default: 'SHOWN' },
+      cardNumbers: { default: 'SHOWN' },
+      alertsPanel: { default: 'SHOWN' },
+      // DASH-LOOK-02: white glass and vivid colours on the dashboard, in the liquid glass colour style.
+      brightColours: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

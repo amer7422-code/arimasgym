@@ -2362,6 +2362,8 @@ test('domain navigation groups collapse and reveal only permitted workspace link
   await expect(clubGroup).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('button', { name: 'الأعضاء', exact: true })).toHaveCount(0);
 
+  // The pointer leaves the sidebar first, as a person's would: while it is over it, the open rail covers the first card.
+  await page.getByRole('main').hover();
   await page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ }).click();
   await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
   await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
@@ -2521,14 +2523,15 @@ test('sidebar colour and side can be changed and the current page uses the ARIMA
   const currentPage = sidebar.getByRole('button', { name: 'نظرة عامة' });
   const background = (locator) => locator.evaluate((element) => globalThis.getComputedStyle(element).backgroundColor);
 
-  // Default: dark sidebar on the reading-start side (right in Arabic); current page white with navy text.
-  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'dark');
+  // Default in the liquid glass style (APPLE-01): a glass panel that floats 8px off the reading-start edge (right in Arabic);
+  // the current page is a blue tint with blue words.
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'glass');
   await expect(sidebar).toHaveAttribute('data-sidebar-side', 'start');
   await expect(currentPage).toHaveAttribute('aria-current', 'page');
-  await expect.poll(() => background(currentPage)).toBe('rgb(255, 255, 255)');
-  await expect.poll(() => currentPage.evaluate((element) => globalThis.getComputedStyle(element).color)).toBe('rgb(15, 23, 42)');
+  await expect.poll(() => background(currentPage)).toBe('rgba(30, 110, 244, 0.14)');
+  await expect.poll(() => currentPage.evaluate((element) => globalThis.getComputedStyle(element).color)).toBe('rgb(18, 74, 168)');
   const layoutWidth = await page.evaluate(() => globalThis.document.documentElement.clientWidth);
-  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().right))).toBe(layoutWidth);
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().right))).toBe(layoutWidth - 8);
 
   await openAppearanceSettings(page);
   // The colour options now live in Settings, which becomes the current page.
@@ -2537,16 +2540,22 @@ test('sidebar colour and side can be changed and the current page uses the ARIMA
   const colours = page.getByRole('group', { name: 'لون القائمة الجانبية' });
   const sides = page.getByRole('group', { name: 'موضع القائمة الجانبية' });
 
+  // Dark: the current page is white with navy words.
+  await colours.getByRole('button', { name: 'داكن', exact: true }).click();
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'dark');
+  await expect.poll(() => background(settingsPage)).toBe('rgb(255, 255, 255)');
+  await expect.poll(() => settingsPage.evaluate((element) => globalThis.getComputedStyle(element).color)).toBe('rgb(15, 23, 42)');
+
   await colours.getByRole('button', { name: 'كحلي ARIMAS' }).click();
   await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'navy');
   await expect.poll(() => background(sidebar)).toBe('rgb(15, 23, 42)');
 
-  // Clear glass: see-through white with a blur behind it; the current page keeps the brand navy.
+  // Clear glass: see-through white with a blur behind it; the current page is a blue tint.
   await colours.getByRole('button', { name: 'زجاجي شفاف' }).click();
   await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'glass');
   await expect.poll(() => background(sidebar)).toBe('rgba(255, 255, 255, 0.52)');
   await expect.poll(() => sidebar.evaluate((element) => globalThis.getComputedStyle(element).backdropFilter)).toContain('blur');
-  await expect.poll(() => background(settingsPage)).toBe('rgba(15, 23, 42, 0.88)');
+  await expect.poll(() => background(settingsPage)).toBe('rgba(30, 110, 244, 0.14)');
 
   // Light sidebar: the current page flips to navy with white text, still the brand pair.
   await colours.getByRole('button', { name: 'فاتح' }).click();
@@ -2558,7 +2567,7 @@ test('sidebar colour and side can be changed and the current page uses the ARIMA
   // Move the sidebar to the other side; the page content moves its margin with it.
   await sides.getByRole('button', { name: 'على اليسار' }).click();
   await expect(sidebar).toHaveAttribute('data-sidebar-side', 'end');
-  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().left))).toBe(0);
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().left))).toBe(8);
 
   // The choices are kept for this user on this device.
   const stored = await page.evaluate(() => [
@@ -3272,9 +3281,14 @@ test('calm functional colours give every section its own colour within its group
   await expect(groupDots).toHaveCount(0);
 
   // On the dark sidebar every section icon has its own colour.
-  const darkColours = [];
-  for (const name of sectionNames) darkColours.push(await iconColour(name));
-  expect(new Set(darkColours).size).toBe(sectionNames.length);
+  // Leaving the glass style also turns the sidebar dark, so the colours are read until that change has settled.
+  const coloursOnSidebar = async () => {
+    const colours = [];
+    for (const name of sectionNames) colours.push(await iconColour(name));
+    return new Set(colours).size;
+  };
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'dark');
+  await expect.poll(coloursOnSidebar).toBe(sectionNames.length);
 
   // On the light sidebar the colours are the palette values themselves; every section keeps its own colour.
   // Choosing a colour style closes the appearance menu, so open it again.
@@ -3328,8 +3342,8 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
   await expect.poll(() => style(page.locator('header').first(), 'backdropFilter')).toContain('blur');
   await expect.poll(() => style(page.locator('[data-accent-mode="liquid"]'), 'backgroundImage')).toContain('radial-gradient');
 
-  // The current page keeps the ARIMAS navy and white row.
-  await expect.poll(() => style(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true }), 'backgroundColor')).toBe('rgb(255, 255, 255)');
+  // The current page is a blue tint on the glass sidebar.
+  await expect.poll(() => style(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true }), 'backgroundColor')).toBe('rgba(30, 110, 244, 0.14)');
 
   // The choice is kept for this user on this device.
   expect(branding.accentMode).toBe('liquid');

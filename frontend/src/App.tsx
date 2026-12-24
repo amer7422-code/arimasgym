@@ -69,6 +69,7 @@ import { PageSkeleton } from './shared/liveSync/Skeleton';
 import { startConnectionWatch } from './shared/liveSync/syncStore';
 import { generateClubPalette, paletteCssVariables, type ClubIdentity } from './shared/clubIdentity';
 import {
+  effectiveSidebarTheme,
   persistSidebarSide,
   persistSidebarTheme,
   readSidebarSide,
@@ -255,8 +256,8 @@ function LoginScreen() {
   }
 
   return (
-    <main className="grid min-h-screen bg-slate-50 lg:grid-cols-[1fr_1fr]" dir="rtl">
-      <section className="hidden flex-col justify-between bg-slate-950 p-12 text-white lg:flex">
+    <main className="grid min-h-screen bg-slate-50 lg:grid-cols-[1fr_1fr]" data-accent-mode={DEFAULT_ACCENT_MODE} dir="rtl">
+      <section className="apple-hero hidden flex-col justify-between bg-slate-950 p-12 text-white lg:flex">
         <Brand />
         <div className="max-w-xl">
           <p className="mb-4 text-sm font-semibold text-slate-300">ARIMAS GYM · ADMINISTRATION</p>
@@ -321,7 +322,7 @@ function BranchSelectionScreen() {
   const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
 
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10" dir="rtl">
+    <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10" data-accent-mode={DEFAULT_ACCENT_MODE} dir="rtl">
       <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
         <Brand />
         <div className="mb-7 mt-9">
@@ -370,7 +371,7 @@ function PasswordChangeScreen() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10" dir="rtl">
+    <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10" data-accent-mode={DEFAULT_ACCENT_MODE} dir="rtl">
       <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
         <Brand />
         <div className="mb-7 mt-9">
@@ -420,7 +421,8 @@ function DashboardShell() {
   const clubStyleVariables = effectiveAccentMode === 'club' && clubIdentity
     ? paletteCssVariables(generateClubPalette(clubIdentity.primary, clubIdentity.secondary)) as CSSProperties
     : undefined;
-  const [sidebarTheme, setSidebarTheme] = useState<SidebarTheme>(() => readSidebarTheme(auth.user?.id, localStorage));
+  const [chosenSidebarTheme, setSidebarTheme] = useState<SidebarTheme | null>(() => readSidebarTheme(auth.user?.id, localStorage));
+  const sidebarTheme = effectiveSidebarTheme(chosenSidebarTheme, effectiveAccentMode);
   const [sidebarSide, setSidebarSide] = useState<SidebarSide>(() => readSidebarSide(auth.user?.id, localStorage));
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const sidebarPinKey = `arimas.sidebar-pinned.v1.${auth.user?.id ?? 'unknown'}`;

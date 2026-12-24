@@ -120,7 +120,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
       ar: ['الاستقبال والمبيعات', 'شاشات الاستقبال ونقطة البيع والفواتير'], en: ['Reception and sales', 'Reception, point of sale and invoice screens'],
       items: [
         { id: 'receptionLayout', view: 'receptionLayout', icon: 'checkins', allowed: access.receptionLayout, ar: ['تخصيص شاشة الاستقبال', 'إظهار وإخفاء سطور النتيجة وعمود السبب'], en: ['Customise reception', 'Show or hide result lines and the reason column'] },
-        { id: 'memberEntry', view: 'memberEntry', icon: 'wallet', allowed: access.memberEntry ?? false, ar: ['قاعدة دخول المدينين', 'منع العضو المدين أو السماح له مع تنبيه، ومن أي مبلغ'], en: ['Entry rule for members who owe money', 'Block or allow with a warning, and from what amount'] },
+        { id: 'memberEntry', view: 'memberEntry', icon: 'cash', allowed: access.memberEntry ?? false, ar: ['قاعدة دخول المدينين', 'منع العضو المدين أو السماح له مع تنبيه، ومن أي مبلغ'], en: ['Entry rule for members who owe money', 'Block or allow with a warning, and from what amount'] },
         { id: 'posLayout', view: 'posLayout', icon: 'pos', allowed: access.salesLayout, ar: ['تخصيص نقطة البيع', 'إظهار وإخفاء أزرار السلة وقسمي العميل والخصم'], en: ['Customise point of sale', 'Show or hide cart buttons and the customer and discount sections'] },
         { id: 'invoicesLayout', view: 'invoicesLayout', icon: 'invoices', allowed: access.salesLayout, ar: ['تخصيص شاشة الفواتير', 'إظهار وإخفاء أعمدة الجدول وزر الطباعة'], en: ['Customise invoices', 'Show or hide table columns and the print button'] },
       ],

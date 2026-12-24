@@ -175,7 +175,7 @@ export default function MemberEntrySettingsPanel({
         <AppIcon
           className="settings-card-icon grid h-10 w-10 place-items-center rounded-xl"
           iconClassName="h-5 w-5"
-          name="wallet"
+          name="cash"
           variant="badge"
         />
         <div>

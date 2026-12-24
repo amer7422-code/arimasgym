@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
@@ -105,10 +106,10 @@ export default function InstalmentSettingsPanel({ isArabic }: { isArabic: boolea
             <SettingToggleRow checked={settings.instalmentsEnabled} description={t.enabledHint} isArabic={isArabic} label={t.enabled} onChange={(on) => patch({ instalmentsEnabled: on })} />
             <div className="grid gap-3 border-b border-slate-100 py-3 text-sm font-bold text-slate-700 sm:grid-cols-2">
               <label className="grid gap-1">{t.maxCount}
-                <input className="form-control" inputMode="numeric" max={24} min={2} name="instalmentMaxCount" onChange={(e) => patch({ instalmentMaxCount: clamp(e.target.value, 2, 24) })} type="number" value={settings.instalmentMaxCount} />
+                <Stepper><input className="form-control" inputMode="numeric" max={24} min={2} name="instalmentMaxCount" onChange={(e) => patch({ instalmentMaxCount: clamp(e.target.value, 2, 24) })} type="number" value={settings.instalmentMaxCount} /></Stepper>
               </label>
               <label className="grid gap-1">{t.interval}
-                <input className="form-control" inputMode="numeric" max={365} min={1} name="instalmentIntervalDays" onChange={(e) => patch({ instalmentIntervalDays: clamp(e.target.value, 1, 365) })} type="number" value={settings.instalmentIntervalDays} />
+                <Stepper><input className="form-control" inputMode="numeric" max={365} min={1} name="instalmentIntervalDays" onChange={(e) => patch({ instalmentIntervalDays: clamp(e.target.value, 1, 365) })} type="number" value={settings.instalmentIntervalDays} /></Stepper>
               </label>
               <span className="text-xs font-normal text-slate-500 sm:col-span-2">{t.countHint(settings.instalmentMaxCount, settings.instalmentIntervalDays)}</span>
             </div>
@@ -137,7 +138,7 @@ export default function InstalmentSettingsPanel({ isArabic }: { isArabic: boolea
             <SettingToggleRow checked={settings.instalmentBell} description={t.bellHint} isArabic={isArabic} label={t.bell} onChange={(on) => patch({ instalmentBell: on })} />
             <div className="grid gap-1 border-b border-slate-100 py-3 text-sm font-bold text-slate-700">
               <label className="grid max-w-xs gap-1">{t.remindDays}
-                <input className="form-control" inputMode="numeric" max={60} min={0} name="instalmentRemindDays" onChange={(e) => patch({ instalmentRemindDays: clamp(e.target.value, 0, 60) })} type="number" value={settings.instalmentRemindDays} />
+                <Stepper><input className="form-control" inputMode="numeric" max={60} min={0} name="instalmentRemindDays" onChange={(e) => patch({ instalmentRemindDays: clamp(e.target.value, 0, 60) })} type="number" value={settings.instalmentRemindDays} /></Stepper>
               </label>
               <span className="text-xs font-normal text-slate-500">{t.remindHint}</span>
             </div>
@@ -148,7 +149,7 @@ export default function InstalmentSettingsPanel({ isArabic }: { isArabic: boolea
             <legend className="px-1 text-sm font-black text-slate-900">{t.lateTitle}</legend>
             <div className="grid gap-1 border-b border-slate-100 py-3 text-sm font-bold text-slate-700">
               <label className="grid max-w-xs gap-1">{t.graceDays}
-                <input className="form-control" inputMode="numeric" max={60} min={0} name="instalmentGraceDays" onChange={(e) => patch({ instalmentGraceDays: clamp(e.target.value, 0, 60) })} type="number" value={settings.instalmentGraceDays} />
+                <Stepper><input className="form-control" inputMode="numeric" max={60} min={0} name="instalmentGraceDays" onChange={(e) => patch({ instalmentGraceDays: clamp(e.target.value, 0, 60) })} type="number" value={settings.instalmentGraceDays} /></Stepper>
               </label>
               <span className="text-xs font-normal text-slate-500">{t.graceHint}</span>
             </div>
@@ -184,7 +185,7 @@ function LateStep(props: {
     <div className="border-b border-slate-100 pb-3">
       <SettingToggleRow checked={props.checked} description={props.description} isArabic={props.isArabic} label={props.label} onChange={props.onChecked} />
       <label className="grid max-w-xs gap-1 text-sm font-bold text-slate-700">{props.daysLabel}
-        <input className="form-control" disabled={!props.checked} inputMode="numeric" max={props.max} min={1} name={props.name} onChange={(e) => props.onDays(clamp(e.target.value, 1, props.max))} type="number" value={props.days} />
+        <Stepper><input className="form-control" disabled={!props.checked} inputMode="numeric" max={props.max} min={1} name={props.name} onChange={(e) => props.onDays(clamp(e.target.value, 1, props.max))} type="number" value={props.days} /></Stepper>
       </label>
     </div>
   );

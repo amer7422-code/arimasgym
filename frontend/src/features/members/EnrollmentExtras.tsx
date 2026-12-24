@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { CalendarClock, HeartPulse } from '../../shared/ui/solidGlyphs';
 import { healthAnswered, type FollowUpChannel, type FollowUpStep, type HealthStep, type SubscriptionStep, type TimeOfDay } from './enrollmentForm';
@@ -101,7 +102,7 @@ export function FollowUpSection({ t, followUp, staff, allowed, onChange }: {
         </div>
         {allowed && (
           <label className="flex items-center gap-2 text-sm font-semibold">
-            <input checked={followUp.enabled} onChange={(e) => onChange({ enabled: e.target.checked })} type="checkbox" />{t.planFollowUp}
+            <input checked={followUp.enabled} onChange={(e) => onChange({ enabled: e.target.checked })} role="switch" type="checkbox" />{t.planFollowUp}
           </label>
         )}
       </div>
@@ -175,7 +176,7 @@ export function HealthSection({ t, health, mode, allowed, open, onToggle, onChan
               {TIMES.map((time) => <option key={time} value={time}>{t.time[time]}</option>)}
             </select>
           </label>
-          <label className={field}><span className={label}>{t.days}</span><input className="form-control tabular-nums" inputMode="numeric" max={7} min={1} onChange={(e) => onChange({ daysPerWeek: e.target.value })} type="number" value={health.daysPerWeek} /></label>
+          <label className={field}><span className={label}>{t.days}</span><Stepper><input className="form-control tabular-nums" inputMode="numeric" max={7} min={1} onChange={(e) => onChange({ daysPerWeek: e.target.value })} type="number" value={health.daysPerWeek} /></Stepper></label>
           <label className={field}><span className={label}>{t.height}</span><input className="form-control tabular-nums" inputMode="numeric" max={260} min={50} onChange={(e) => onChange({ heightCm: e.target.value })} type="number" value={health.heightCm} /></label>
           <label className={field}><span className={label}>{t.weight}</span><input className="form-control tabular-nums" inputMode="decimal" onChange={(e) => onChange({ weightKg: e.target.value })} placeholder="72.5" value={health.weightKg} /></label>
           {text('injuries', t.injuries)}

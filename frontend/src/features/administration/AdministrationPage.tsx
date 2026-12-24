@@ -350,7 +350,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
         <div><h2 className="font-extrabold">{isArabic ? 'السماح بتخصيص الداشبورد' : 'Dashboard customization access'}</h2><p className="mt-1 text-sm text-slate-500">{isArabic ? 'عند التعطيل يختفي زر التخصيص وأدوات التحريك من حسابات الدور. يمكن منح استثناء لموظف بعينه.' : 'When disabled, dashboard edit controls are hidden. Individual staff overrides take precedence over role defaults.'}</p></div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {dashboardAccess.roles.map((item) => <label className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={item.role}>
-            <input checked={item.enabled} disabled={busy} onChange={(event) => void saveDashboardAccess('ROLE', item.role, event.target.checked)} type="checkbox" />
+            <input checked={item.enabled} disabled={busy} onChange={(event) => void saveDashboardAccess('ROLE', item.role, event.target.checked)} role="switch" type="checkbox" />
             <span>{item.role}</span>
             <span className="ms-auto text-xs text-slate-500">{item.enabled ? (isArabic ? 'مسموح' : 'Allowed') : (isArabic ? 'غير مسموح' : 'Not allowed')}</span>
           </label>)}

@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Plus, X } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
@@ -191,7 +192,7 @@ export default function TransferSettingsPanel({ isArabic }: { isArabic: boolean 
               onChange={(on) => patch({ transferMinRemainingDays: on ? DEFAULT_MIN_DAYS : 0 })}
             >
               <label className="grid max-w-xs gap-1 text-sm font-bold text-slate-700">{t.minDaysValue}
-                <input className="form-control" inputMode="numeric" max={365} min={1} name="transferMinRemainingDays" onChange={(e) => patch({ transferMinRemainingDays: clamp(e.target.value, 1, 365) })} type="number" value={settings.transferMinRemainingDays} />
+                <Stepper><input className="form-control" inputMode="numeric" max={365} min={1} name="transferMinRemainingDays" onChange={(e) => patch({ transferMinRemainingDays: clamp(e.target.value, 1, 365) })} type="number" value={settings.transferMinRemainingDays} /></Stepper>
               </label>
             </SettingToggleRow>
             <SettingToggleRow checked={settings.transferBlockDebt} description={t.debtHint} isArabic={isArabic} label={t.debt} onChange={(on) => patch({ transferBlockDebt: on })} />

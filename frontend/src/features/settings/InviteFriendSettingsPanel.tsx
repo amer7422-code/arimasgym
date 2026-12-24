@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { LoaderCircle } from 'lucide-react';
@@ -83,16 +84,17 @@ export default function InviteFriendSettingsPanel({ isArabic }: { isArabic: bool
               className="mt-1 h-5 w-5"
               name="inviteFriendEnabled"
               onChange={(e) => { setSaved(false); setSettings({ ...settings, inviteFriendEnabled: e.target.checked }); }}
+              role="switch"
               type="checkbox"
             />
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-bold text-slate-700">{t.validDays}
-              <input className="form-control" inputMode="numeric" max={90} min={1} name="inviteValidDays" onChange={(e) => { setSaved(false); setValidDays(e.target.value); }} type="number" value={validDays} />
+              <Stepper><input className="form-control" inputMode="numeric" max={90} min={1} name="inviteValidDays" onChange={(e) => { setSaved(false); setValidDays(e.target.value); }} type="number" value={validDays} /></Stepper>
               <span className="text-xs font-normal text-slate-500">{t.validHint}</span>
             </label>
             <label className="grid gap-1 text-sm font-bold text-slate-700">{t.rewardDays}
-              <input className="form-control" inputMode="numeric" max={90} min={0} name="referralRewardDays" onChange={(e) => { setSaved(false); setRewardDays(e.target.value); }} type="number" value={rewardDays} />
+              <Stepper><input className="form-control" inputMode="numeric" max={90} min={0} name="referralRewardDays" onChange={(e) => { setSaved(false); setRewardDays(e.target.value); }} type="number" value={rewardDays} /></Stepper>
               <span className="text-xs font-normal text-slate-500">{t.rewardHint}</span>
             </label>
           </div>

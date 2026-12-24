@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Plus, X } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
@@ -142,7 +143,7 @@ export default function CancelSettingsPanel({ isArabic }: { isArabic: boolean })
             <legend className="px-1 text-sm font-black text-slate-900">{t.rulesTitle}</legend>
             <SettingToggleRow checked={settings.cancelWindowEnabled} description={t.windowHint} isArabic={isArabic} label={t.window} onChange={(on) => patch({ cancelWindowEnabled: on })}>
               <label className="grid max-w-xs gap-1 text-sm font-bold text-slate-700">{t.windowDays}
-                <input className="form-control" inputMode="numeric" max={3650} min={0} name="cancelWindowDays" onChange={(e) => patch({ cancelWindowDays: clamp(e.target.value, 0, 3650) })} type="number" value={settings.cancelWindowDays} />
+                <Stepper><input className="form-control" inputMode="numeric" max={3650} min={0} name="cancelWindowDays" onChange={(e) => patch({ cancelWindowDays: clamp(e.target.value, 0, 3650) })} type="number" value={settings.cancelWindowDays} /></Stepper>
               </label>
             </SettingToggleRow>
             <SettingToggleRow checked={settings.cancelBlockAfterVisit} description={t.visitHint} isArabic={isArabic} label={t.visit} onChange={(on) => patch({ cancelBlockAfterVisit: on })} />

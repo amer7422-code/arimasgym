@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useMemo, useState, type FormEvent } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { ImagePlus, Save, Trash2 } from '../../shared/ui/solidGlyphs';
@@ -140,7 +141,7 @@ export default function ServiceForm({ isArabic, layout, categories, service, onS
           </label>
           {kind === 'FREEZE_DAYS' && (
             <label className={label}>{pick('أيام التجميد التي تضيفها', 'Freeze days it adds')}
-              <input className="form-control" max={365} min={1} onChange={(e) => setFreezeDays(e.target.value)} required type="number" value={freezeDays} />
+              <Stepper><input className="form-control" max={365} min={1} onChange={(e) => setFreezeDays(e.target.value)} required type="number" value={freezeDays} /></Stepper>
             </label>
           )}
           {shown('eligibleGender') && (
@@ -165,21 +166,21 @@ export default function ServiceForm({ isArabic, layout, categories, service, onS
             <legend className="px-1 text-sm font-extrabold">{pick('مدة الخدمة', 'Duration')}</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className={label}>{pick('الفاصل بين بدايات المواعيد (دقيقة)', 'Minutes between appointment starts')}
-                <input className="form-control" max={720} min={5} onChange={(e) => setInterval(e.target.value)} required type="number" value={interval} />
+                <Stepper><input className="form-control" max={720} min={5} onChange={(e) => setInterval(e.target.value)} required type="number" value={interval} /></Stepper>
               </label>
               {shown('sessionMinutes') && (
                 <label className={label}>{pick('مدة جلسة العميل (دقيقة)', 'Session length (minutes)')}
-                  <input className="form-control" max={720} min={5} onChange={(e) => setSessionMinutes(e.target.value)} placeholder={pick('مثل الفاصل', 'Same as the interval')} type="number" value={sessionMinutes} />
+                  <Stepper><input className="form-control" max={720} min={5} onChange={(e) => setSessionMinutes(e.target.value)} placeholder={pick('مثل الفاصل', 'Same as the interval')} type="number" value={sessionMinutes} /></Stepper>
                 </label>
               )}
               {shown('bufferMinutes') && (
                 <label className={label}>{pick('وقت التجهيز بعد الجلسة (دقيقة)', 'Minutes kept free after a session')}
-                  <input className="form-control" max={240} min={0} onChange={(e) => setBufferMinutes(e.target.value)} type="number" value={bufferMinutes} />
+                  <Stepper><input className="form-control" max={240} min={0} onChange={(e) => setBufferMinutes(e.target.value)} type="number" value={bufferMinutes} /></Stepper>
                 </label>
               )}
               {shown('capacity') && (
                 <label className={label}>{pick('عدد الأشخاص في الموعد', 'People per appointment')}
-                  <input className="form-control" max={100} min={1} onChange={(e) => setCapacity(e.target.value)} type="number" value={capacity} />
+                  <Stepper><input className="form-control" max={100} min={1} onChange={(e) => setCapacity(e.target.value)} type="number" value={capacity} /></Stepper>
                 </label>
               )}
             </div>
@@ -206,10 +207,10 @@ export default function ServiceForm({ isArabic, layout, categories, service, onS
         )}
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="flex items-center gap-2 text-sm"><input checked={isActive} onChange={(e) => setIsActive(e.target.checked)} type="checkbox" />{pick('نشطة ومتاحة', 'Active and available')}</label>
-          {kind === 'SESSION' && <label className="flex items-center gap-2 text-sm"><input checked={bookable} onChange={(e) => setBookable(e.target.checked)} type="checkbox" />{pick('تُحجز بموعد', 'Taken by appointment')}</label>}
-          {layout.buttons.quickActionsSwitch === 'SHOWN' && <label className="flex items-center gap-2 text-sm"><input checked={quick} onChange={(e) => setQuick(e.target.checked)} type="checkbox" />{pick('إظهارها في الإجراءات السريعة', 'Show in quick actions')}</label>}
-          {layout.buttons.memberAppSwitch === 'SHOWN' && <label className="flex items-center gap-2 text-sm"><input checked={inApp} onChange={(e) => setInApp(e.target.checked)} type="checkbox" />{pick('إظهارها في تطبيق العضو', 'Show in the member app')}</label>}
+          <label className="flex items-center gap-2 text-sm"><input checked={isActive} onChange={(e) => setIsActive(e.target.checked)} role="switch" type="checkbox" />{pick('نشطة ومتاحة', 'Active and available')}</label>
+          {kind === 'SESSION' && <label className="flex items-center gap-2 text-sm"><input checked={bookable} onChange={(e) => setBookable(e.target.checked)} role="switch" type="checkbox" />{pick('تُحجز بموعد', 'Taken by appointment')}</label>}
+          {layout.buttons.quickActionsSwitch === 'SHOWN' && <label className="flex items-center gap-2 text-sm"><input checked={quick} onChange={(e) => setQuick(e.target.checked)} role="switch" type="checkbox" />{pick('إظهارها في الإجراءات السريعة', 'Show in quick actions')}</label>}
+          {layout.buttons.memberAppSwitch === 'SHOWN' && <label className="flex items-center gap-2 text-sm"><input checked={inApp} onChange={(e) => setInApp(e.target.checked)} role="switch" type="checkbox" />{pick('إظهارها في تطبيق العضو', 'Show in the member app')}</label>}
         </div>
 
         <div className="flex flex-wrap gap-2">

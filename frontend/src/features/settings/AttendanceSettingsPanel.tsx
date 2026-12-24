@@ -1,3 +1,4 @@
+import { Stepper } from "../../shared/ui/Stepper";
 import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { AppIcon } from "../../shared/ui/AppIcon";
@@ -212,16 +213,18 @@ export default function AttendanceSettingsPanel({ isArabic, onOpen }: Props) {
                   "Clocking in later than this after the shift starts counts as late.",
                 )}
               </span>
-              <input
-                className="form-control w-full tabular-nums"
-                inputMode="numeric"
-                max={MAX_MINUTES}
-                min={0}
-                name="lateGraceMinutes"
-                onChange={(e) => change("lateGraceMinutes", e.target.value)}
-                type="number"
-                value={draft.lateGraceMinutes}
-              />
+              <Stepper>
+                <input
+                  className="form-control w-full tabular-nums"
+                  inputMode="numeric"
+                  max={MAX_MINUTES}
+                  min={0}
+                  name="lateGraceMinutes"
+                  onChange={(e) => change("lateGraceMinutes", e.target.value)}
+                  type="number"
+                  value={draft.lateGraceMinutes}
+                />
+              </Stepper>
             </label>
             <label className="block text-sm">
               <span className="block font-bold">
@@ -236,18 +239,20 @@ export default function AttendanceSettingsPanel({ isArabic, onOpen }: Props) {
                   "Clocking out more than this before the shift ends counts as leaving early.",
                 )}
               </span>
-              <input
-                className="form-control w-full tabular-nums"
-                inputMode="numeric"
-                max={MAX_MINUTES}
-                min={0}
-                name="earlyLeaveGraceMinutes"
-                onChange={(e) =>
-                  change("earlyLeaveGraceMinutes", e.target.value)
-                }
-                type="number"
-                value={draft.earlyLeaveGraceMinutes}
-              />
+              <Stepper>
+                <input
+                  className="form-control w-full tabular-nums"
+                  inputMode="numeric"
+                  max={MAX_MINUTES}
+                  min={0}
+                  name="earlyLeaveGraceMinutes"
+                  onChange={(e) =>
+                    change("earlyLeaveGraceMinutes", e.target.value)
+                  }
+                  type="number"
+                  value={draft.earlyLeaveGraceMinutes}
+                />
+              </Stepper>
             </label>
           </div>
           <label className="block max-w-xs text-sm">

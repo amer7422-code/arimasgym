@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useCallback, useEffect, useState } from 'react';
 import { BarSeries, ChartKey, PartsBar, type ChartBar } from '../../shared/ui/Charts';
 import { LoadingState } from '../../shared/ui/Primitives';
@@ -119,7 +120,7 @@ export default function StaffReportsPage({ isArabic }: Props) {
       {settings && available.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">{pick('لا تقرير متاح لك هنا.', 'No report is open to you here.')}</p>}
       {available.length > 0 && <div className="flex flex-wrap items-end gap-2">
         <div aria-label={pick('التقرير', 'Report')} className="view-switch flex flex-wrap rounded-lg border border-slate-200 p-1" role="group">{available.map((r) => <button aria-pressed={report === r.id} className={`rounded-md px-3 py-1 text-sm font-bold ${report === r.id ? 'bg-slate-900 text-white' : 'text-slate-600'}`} key={r.id} onClick={() => setReport(r.id)} type="button">{r.label}</button>)}</div>
-        <label className="space-y-1 text-sm"><span>{pick('السنة', 'Year')}</span><input className="form-control w-24" max={2100} min={2000} onChange={(e) => setYear(Number(e.target.value))} type="number" value={year} /></label>
+        <label className="space-y-1 text-sm"><span>{pick('السنة', 'Year')}</span><Stepper><input className="form-control w-24" max={2100} min={2000} onChange={(e) => setYear(Number(e.target.value))} type="number" value={year} /></Stepper></label>
         {monthly && <label className="space-y-1 text-sm"><span>{pick('الشهر', 'Month')}</span><select className="form-control" onChange={(e) => setMonth(Number(e.target.value))} value={month}>{Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{monthName(m, isArabic)}</option>)}</select></label>}
         <button className="secondary-button" disabled={loading} onClick={download} type="button"><Download className="h-4 w-4" />{pick('تنزيل', 'Download')}</button>
       </div>}

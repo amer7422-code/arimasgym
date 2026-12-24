@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { DateTile } from '../../shared/ui/Shapes';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
@@ -77,8 +78,8 @@ export default function ExpiringSubscriptionsPage({ isArabic }: { isArabic: bool
       </header>
       <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="space-y-1"><span className="block text-xs font-bold">{t.within}</span><input className="form-control w-28" max={90} min={0} onChange={(e) => { setWithinDays(clampDays(e.target.value)); setPageNo(1); }} type="number" value={withinDays ?? page?.withinDays ?? ''} /></label>
-          <label className="space-y-1"><span className="block text-xs font-bold">{t.expired}</span><input className="form-control w-28" max={90} min={0} onChange={(e) => { setExpiredDays(clampDays(e.target.value)); setPageNo(1); }} type="number" value={expiredDays} /></label>
+          <label className="space-y-1"><span className="block text-xs font-bold">{t.within}</span><Stepper><input className="form-control w-28" max={90} min={0} onChange={(e) => { setWithinDays(clampDays(e.target.value)); setPageNo(1); }} type="number" value={withinDays ?? page?.withinDays ?? ''} /></Stepper></label>
+          <label className="space-y-1"><span className="block text-xs font-bold">{t.expired}</span><Stepper><input className="form-control w-28" max={90} min={0} onChange={(e) => { setExpiredDays(clampDays(e.target.value)); setPageNo(1); }} type="number" value={expiredDays} /></Stepper></label>
           <label className="flex items-center gap-2 pb-2 text-sm font-semibold"><input checked={includeRenewed} onChange={(e) => { setIncludeRenewed(e.target.checked); setPageNo(1); }} type="checkbox" />{t.renewed}</label>
         </div>
         {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}

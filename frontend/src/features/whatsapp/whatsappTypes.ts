@@ -248,7 +248,9 @@ export type AutomationTrigger =
   | 'SUBSCRIPTION_TRANSFERRED_OUT'
   | 'SUBSCRIPTION_TRANSFERRED_IN'
   // SUB-CHANGE-01: a subscription changed to another package.
-  | 'SUBSCRIPTION_CHANGED';
+  | 'SUBSCRIPTION_CHANGED'
+  // SUB-CANCEL-01: a subscription cancelled.
+  | 'SUBSCRIPTION_CANCELLED';
 
 export type WhatsappAutomation = {
   trigger: AutomationTrigger;

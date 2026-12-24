@@ -46,6 +46,8 @@ export const PERMISSIONS = [
   // written reason. Owner only by default.
   'subscription.change',
   'subscription.change.override',
+  // SUB-CANCEL-01: cancel past the time-window and after-visit rules of the subscription settings, with a reason.
+  'subscription.cancel.override',
   'subscription.expiring.manage',
   'payment.collect',
   'payment.refund',
@@ -231,6 +233,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'subscription.transfer.approve': 'BRANCH',
   'subscription.change': 'BRANCH',
   'subscription.change.override': 'BRANCH',
+  'subscription.cancel.override': 'BRANCH',
   'subscription.expiring.manage': 'BRANCH',
   'payment.collect': 'BRANCH',
   'payment.refund': 'BRANCH',

@@ -221,6 +221,39 @@ export interface TransferRequestResponse {
 export interface SubscriptionCancelResponse extends SubscriptionResponse {
   balance: string;
   balanceCurrency: string;
+  // SUB-CANCEL-01: what the cancel credited back and charged, the rules passed with the override permission, and,
+  // while the settings offer it, the payments the credit can be refunded to now (each within what is left of it).
+  credit: string;
+  fee: string;
+  overriddenRules: CancelRuleBreak['rule'][];
+  refund: CancelRefundSuggestion | null;
+}
+
+// SUB-CANCEL-01: a cancellation rule the cancel breaks; subscription.cancel.override passes it with a written reason.
+export interface CancelRuleBreak {
+  rule: 'window' | 'visit';
+  message: string;
+}
+
+export interface CancelRefundSuggestion {
+  // What can go back now: the member's credit after the cancel, at most what was paid on this subscription.
+  amount: string;
+  currency: string;
+  payments: { paymentId: string; method: string; amount: string }[];
+}
+
+// SUB-CANCEL-01: what cancelling this subscription would do, for the cancel form.
+export interface CancelQuoteResponse {
+  creditMode: 'FULL' | 'UNUSED' | 'NONE';
+  credit: string;
+  fee: string;
+  currency: string;
+  remainingDays: number;
+  reasonMode: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
+  reasons: string[];
+  refundNow: boolean;
+  breaks: CancelRuleBreak[];
+  canOverride: boolean;
 }
 
 

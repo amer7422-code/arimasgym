@@ -82,6 +82,8 @@ const ENTRIES = {
   transferSettings: { icon: Handshake, tone: '#1a8c83' },
   // SUB-CHANGE-01: Subscription settings → Upgrade and change between packages.
   changeSettings: { icon: TrendingUp, tone: '#1a8c83' },
+  // SUB-CANCEL-01: Subscription settings → Refunds and cancellations.
+  cancelSettings: { icon: ReceiptText, tone: '#bf5257' },
 
   // UI-ICONS-03: the eight reference concepts from the owner's image, for KPI cards, alerts, menus and badges.
   // Colours are checked so the drawing keeps at least 3:1 contrast with the middle of its tile (WCAG 1.4.11).

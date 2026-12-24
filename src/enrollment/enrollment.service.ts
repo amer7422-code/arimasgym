@@ -52,6 +52,8 @@ const DEFAULT_FREEZE_REASONS = ['سفر', 'مرض', 'إصابة', 'عمل', 'د�
 const DEFAULT_TRANSFER_REASONS = ['سفر', 'انتقال السكن', 'هدية', 'ظروف صحية', 'ظروف العمل', 'أخرى'];
 // SUB-CHANGE-01: the ready-made package-change reasons the migration starts with.
 const DEFAULT_CHANGE_REASONS = ['رغبة العضو', 'تغيير الهدف التدريبي', 'عرض خاص', 'ظروف مادية', 'أخرى'];
+// SUB-CANCEL-01: the ready-made cancellation reasons the migration starts with.
+const DEFAULT_CANCEL_REASONS = ['انتقال أو سفر', 'ظروف صحية', 'ظروف مادية', 'عدم الرضا عن الخدمة', 'خطأ في التسجيل', 'أخرى'];
 
 function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
   return {
@@ -126,6 +128,15 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     changeCommission: s.changeCommission as SubscriptionSettingsResponse['changeCommission'],
     changeHistoryEnabled: s.changeHistoryEnabled,
     changeHistoryThreshold: s.changeHistoryThreshold,
+    cancelCreditMode: s.cancelCreditMode as SubscriptionSettingsResponse['cancelCreditMode'],
+    cancelFeeType: s.cancelFeeType as SubscriptionSettingsResponse['cancelFeeType'],
+    cancelFeeValue: fmt(s.cancelFeeValue),
+    cancelWindowEnabled: s.cancelWindowEnabled,
+    cancelWindowDays: s.cancelWindowDays,
+    cancelBlockAfterVisit: s.cancelBlockAfterVisit,
+    cancelRefundNow: s.cancelRefundNow,
+    cancelReasonMode: s.cancelReasonMode as SubscriptionSettingsResponse['cancelReasonMode'],
+    cancelReasons: s.cancelReasons,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -220,7 +231,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     const row = await db.subscriptionSettings.findUnique({ where: { id: 1 } });
     if (row) return row;
     // The migration inserts the row; recreate it with the same defaults if it was ever removed.
-    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1, sources: DEFAULT_SOURCES, freezeReasons: DEFAULT_FREEZE_REASONS, transferReasons: DEFAULT_TRANSFER_REASONS, changeReasons: DEFAULT_CHANGE_REASONS }, update: {} });
+    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1, sources: DEFAULT_SOURCES, freezeReasons: DEFAULT_FREEZE_REASONS, transferReasons: DEFAULT_TRANSFER_REASONS, changeReasons: DEFAULT_CHANGE_REASONS, cancelReasons: DEFAULT_CANCEL_REASONS }, update: {} });
   }
 
   async getSettings(staff: StaffContext): Promise<SubscriptionSettingsResponse> {
@@ -236,6 +247,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     const transferReasons = dto.transferReasons === undefined ? undefined : [...new Set(dto.transferReasons.map((s) => s.trim()).filter(Boolean))];
     const changeReasons = dto.changeReasons === undefined ? undefined : [...new Set(dto.changeReasons.map((s) => s.trim()).filter(Boolean))];
     const changeStageTypeIds = dto.changeStageTypeIds === undefined ? undefined : [...new Set(dto.changeStageTypeIds)];
+    const cancelReasons = dto.cancelReasons === undefined ? undefined : [...new Set(dto.cancelReasons.map((s) => s.trim()).filter(Boolean))];
     // MEM-ADD-005: a saved layout also sets the five "required" switches it covers.
     let layout: ReturnType<typeof writeLayout> | undefined;
     if (dto.addMemberLayout !== undefined) {
@@ -260,6 +272,10 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
       const feeType = dto.transferFeeType ?? before.transferFeeType;
       const feeValue = dto.transferFeeValue === undefined ? before.transferFeeValue : new Prisma.Decimal(dto.transferFeeValue);
       if (feeType === 'PERCENT' && feeValue.greaterThan(100)) throw new BadRequestException('A percent transfer fee is at most 100');
+      // SUB-CANCEL-01: the same for the cancellation fee.
+      const cancelFeeType = dto.cancelFeeType ?? before.cancelFeeType;
+      const cancelFeeValue = dto.cancelFeeValue === undefined ? before.cancelFeeValue : new Prisma.Decimal(dto.cancelFeeValue);
+      if (cancelFeeType === 'PERCENT' && cancelFeeValue.greaterThan(100)) throw new BadRequestException('A percent cancellation fee is at most 100');
       const after = await tx.subscriptionSettings.update({
         where: { id: 1 },
         data: {
@@ -335,6 +351,15 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           changeCommission: dto.changeCommission,
           changeHistoryEnabled: dto.changeHistoryEnabled,
           changeHistoryThreshold: dto.changeHistoryThreshold,
+          cancelCreditMode: dto.cancelCreditMode,
+          cancelFeeType: dto.cancelFeeType,
+          cancelFeeValue: dto.cancelFeeValue === undefined ? undefined : cancelFeeValue,
+          cancelWindowEnabled: dto.cancelWindowEnabled,
+          cancelWindowDays: dto.cancelWindowDays,
+          cancelBlockAfterVisit: dto.cancelBlockAfterVisit,
+          cancelRefundNow: dto.cancelRefundNow,
+          cancelReasonMode: dto.cancelReasonMode,
+          cancelReasons,
           updatedById: staff.userId,
         },
       });

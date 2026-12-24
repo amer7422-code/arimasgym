@@ -9,6 +9,7 @@ import SubscriptionActions from './SubscriptionActions';
 import TransferSubscriptionForm, { type TransferRules } from './TransferSubscriptionForm';
 import TransferRequestBox, { type PendingTransfer } from './TransferRequestBox';
 import ChangePackageForm, { type ChangeRules } from './ChangePackageForm';
+import CancelSubscriptionForm from './CancelSubscriptionForm';
 
 type SubscriptionSummary = {
   id: string;
@@ -73,6 +74,8 @@ type Props = {
   canApproveTransfer?: boolean;
   // SUB-CHANGE-01: subscription.change.
   canChange?: boolean;
+  // SUB-CANCEL-01: payment.refund, for returning a cancelled subscription's credit to the payments right away.
+  canRefund?: boolean;
   currentUserId?: string | null;
   isArabic: boolean;
   onChanged: () => Promise<void>;
@@ -155,7 +158,6 @@ export default function SubscriptionsPanel(props: Props) {
     return () => { active = false; };
   }, [props.canChange]);
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
-  const [cancelReason, setCancelReason] = useState('');
 
   const words = {
     sell: isArabic ? 'بيع اشتراك / تجديد' : 'Sell subscription / renew',
@@ -358,25 +360,13 @@ export default function SubscriptionsPanel(props: Props) {
     }
   }
 
-  async function cancelSubscription(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!cancelTarget || cancelReason.trim().length < 2 || cancelReason.trim().length > 500 || actionNeedsRefresh) return;
+  // SUB-CANCEL-01: CancelSubscriptionForm cancels (and refunds, when offered); this refreshes the profile after it.
+  async function afterCancel(message: string) {
+    setCancelTarget(null);
+    setActionNeedsRefresh(true);
+    setNotice(message);
     setBusy(true);
     setError(null);
-    try {
-      await apiRequest(`/subscriptions/${cancelTarget}/cancel`, {
-        method: 'POST',
-        body: { reason: cancelReason.trim() },
-      });
-    } catch (actionError) {
-      setError(messageOf(actionError, isArabic ? 'تعذر إلغاء الاشتراك.' : 'Could not cancel subscription.'));
-      setBusy(false);
-      return;
-    }
-    setCancelTarget(null);
-    setCancelReason('');
-    setActionNeedsRefresh(true);
-    setNotice(words.actionDone);
     try {
       await onChanged();
       setActionNeedsRefresh(false);
@@ -495,7 +485,7 @@ export default function SubscriptionsPanel(props: Props) {
                   />
                 )}
                 {canCancel && subscription.state !== 'CANCELLED' && (
-                  <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy || actionNeedsRefresh} onClick={() => { setCancelTarget(subscription.id); setCancelReason(''); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>
+                  <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy || actionNeedsRefresh} onClick={() => { setCancelTarget(subscription.id); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>
                 )}
               </div>
               {subscription.pendingTransfer && (
@@ -554,10 +544,14 @@ export default function SubscriptionsPanel(props: Props) {
                 </form>
               )}
               {cancelTarget === subscription.id && (
-                <form className="mt-3 space-y-2 rounded-xl bg-rose-50 p-3" onSubmit={cancelSubscription}>
-                  <label className="block space-y-1"><span className="text-xs font-bold">{words.cancelReason}</span><textarea className="form-control min-h-20" maxLength={500} minLength={2} onChange={(event) => setCancelReason(event.target.value)} required value={cancelReason} /></label>
-                  <div className="flex gap-2"><button className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-bold text-white" disabled={busy || actionNeedsRefresh || cancelReason.trim().length < 2} type="submit">{words.confirmCancel}</button><button className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold" onClick={() => setCancelTarget(null)} type="button">{words.dismiss}</button></div>
-                </form>
+                <CancelSubscriptionForm
+                  canRefund={props.canRefund ?? false}
+                  disabled={busy || actionNeedsRefresh}
+                  isArabic={isArabic}
+                  onCancelled={afterCancel}
+                  onDismiss={() => setCancelTarget(null)}
+                  subscriptionId={subscription.id}
+                />
               )}
             </article>
           ))}

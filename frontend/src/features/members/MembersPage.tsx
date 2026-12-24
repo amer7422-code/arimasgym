@@ -677,6 +677,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                 canApproveTransferFirst={auth.hasPermission('subscription.transfer.approve_first')}
                 canApproveTransfer={auth.hasPermission('subscription.transfer.approve')}
                 canChange={auth.hasPermission('subscription.change')}
+                canRefund={auth.hasPermission('payment.refund')}
                 currentUserId={auth.user?.id ?? null}
                 canReadFinancials={canReadFinancials}
                 isArabic={isArabic}

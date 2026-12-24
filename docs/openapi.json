@@ -4331,7 +4331,7 @@
             }
           },
           "409": {
-            "description": "State conflict or idempotency request still in progress",
+            "description": "Already cancelled, or a time-window or after-visit rule breaks without subscription.cancel.override and an override reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -4386,7 +4386,8 @@
             }
           }
         },
-        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch"
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch",
+        "description": "Credits back what the settings say (the whole price by default) as a credit note or a ledger entry, charges any cancellation fee to the member, and, while the settings offer it, names the payments the credit can be refunded to."
       }
     },
     "/members": {
@@ -20196,7 +20197,8 @@
                 "MEMBER_BIRTHDAY",
                 "SUBSCRIPTION_TRANSFERRED_OUT",
                 "SUBSCRIPTION_TRANSFERRED_IN",
-                "SUBSCRIPTION_CHANGED"
+                "SUBSCRIPTION_CHANGED",
+                "SUBSCRIPTION_CANCELLED"
               ]
             }
           }
@@ -38351,6 +38353,88 @@
         },
         "description": "Closes the current subscription (CANCELLED; its invoice and payments stay) and sells the new package with the unused part as credit. A change fee and a downgrade credit to the member's balance are posted to the ledger. Refused while changes are off in the settings."
       }
+    },
+    "/subscriptions/{id}/cancel-quote": {
+      "get": {
+        "operationId": "get_subscriptions_id_cancel_quote",
+        "summary": "SUB-CANCEL-01: what cancelling a subscription would credit back and charge, and the rules it breaks",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.cancel"
+        ],
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelQuoteResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscription not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The subscription is already cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -39115,14 +39199,17 @@
       "CancelDto": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "reason"
-        ],
         "properties": {
           "reason": {
             "type": "string",
-            "minLength": 2,
-            "maxLength": 500
+            "maxLength": 500,
+            "description": "Required (2 or more characters) while the settings require a cancel reason"
+          },
+          "overrideReason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "With subscription.cancel.override, cancel past the time-window and after-visit rules"
           }
         }
       },
@@ -42050,7 +42137,11 @@
             "type": "object",
             "required": [
               "balance",
-              "balanceCurrency"
+              "balanceCurrency",
+              "credit",
+              "fee",
+              "overriddenRules",
+              "refund"
             ],
             "properties": {
               "balance": {
@@ -42060,6 +42151,37 @@
               "balanceCurrency": {
                 "type": "string",
                 "pattern": "^[A-Z]{3}$"
+              },
+              "credit": {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                "description": "SUB-CANCEL-01: what was credited back"
+              },
+              "fee": {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                "description": "The cancellation fee charged"
+              },
+              "overriddenRules": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "window",
+                    "visit"
+                  ]
+                }
+              },
+              "refund": {
+                "description": "While the settings offer it and the member has credit: the payments it can be refunded to now",
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CancelRefundSuggestion"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           }
@@ -48998,7 +49120,8 @@
               "MEMBER_BIRTHDAY",
               "SUBSCRIPTION_TRANSFERRED_OUT",
               "SUBSCRIPTION_TRANSFERRED_IN",
-              "SUBSCRIPTION_CHANGED"
+              "SUBSCRIPTION_CHANGED",
+              "SUBSCRIPTION_CANCELLED"
             ]
           },
           "kind": {
@@ -49310,7 +49433,16 @@
           "changeReasons",
           "changeCommission",
           "changeHistoryEnabled",
-          "changeHistoryThreshold"
+          "changeHistoryThreshold",
+          "cancelCreditMode",
+          "cancelFeeType",
+          "cancelFeeValue",
+          "cancelWindowEnabled",
+          "cancelWindowDays",
+          "cancelBlockAfterVisit",
+          "cancelRefundNow",
+          "cancelReasonMode",
+          "cancelReasons"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -49690,6 +49822,63 @@
             "minimum": 0,
             "maximum": 100,
             "description": "Changes after which the profile shows an indicator; 0 for none"
+          },
+          "cancelCreditMode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "UNUSED",
+              "NONE"
+            ],
+            "description": "SUB-CANCEL-01: what a cancel credits back: the whole price (default), the unused days or sessions, or nothing"
+          },
+          "cancelFeeType": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "PERCENT"
+            ],
+            "description": "The cancellation fee is a fixed amount or a percent of the subscription price"
+          },
+          "cancelFeeValue": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The fee amount, or the percent (at most 100); 0 for none. Charged to the member's account"
+          },
+          "cancelWindowEnabled": {
+            "type": "boolean",
+            "description": "Cancelling is allowed only within the days below after payment"
+          },
+          "cancelWindowDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "Days after payment a cancel is allowed"
+          },
+          "cancelBlockAfterVisit": {
+            "type": "boolean",
+            "description": "No cancel once the member has entered on the subscription"
+          },
+          "cancelRefundNow": {
+            "type": "boolean",
+            "description": "The cancel answer names the payments the credit can be refunded to right away"
+          },
+          "cancelReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "cancelReasons": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
           }
         }
       },
@@ -50095,6 +50284,63 @@
             "minimum": 0,
             "maximum": 100,
             "description": "Changes after which the profile shows an indicator; 0 for none"
+          },
+          "cancelCreditMode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "UNUSED",
+              "NONE"
+            ],
+            "description": "SUB-CANCEL-01: what a cancel credits back: the whole price (default), the unused days or sessions, or nothing"
+          },
+          "cancelFeeType": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "PERCENT"
+            ],
+            "description": "The cancellation fee is a fixed amount or a percent of the subscription price"
+          },
+          "cancelFeeValue": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The fee amount, or the percent (at most 100); 0 for none. Charged to the member's account"
+          },
+          "cancelWindowEnabled": {
+            "type": "boolean",
+            "description": "Cancelling is allowed only within the days below after payment"
+          },
+          "cancelWindowDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650,
+            "description": "Days after payment a cancel is allowed"
+          },
+          "cancelBlockAfterVisit": {
+            "type": "boolean",
+            "description": "No cancel once the member has entered on the subscription"
+          },
+          "cancelRefundNow": {
+            "type": "boolean",
+            "description": "The cancel answer names the payments the credit can be refunded to right away"
+          },
+          "cancelReasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "cancelReasons": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
           }
         }
       },
@@ -57180,6 +57426,151 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "CancelRuleBreak": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "message"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "window",
+              "visit"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "CancelRefundSuggestion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amount",
+          "currency",
+          "payments"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The credit that can go back now: at most what the member paid and the member's credit"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "paymentId",
+                "method",
+                "amount"
+              ],
+              "properties": {
+                "paymentId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "CASH",
+                    "CARD",
+                    "BANK_TRANSFER",
+                    "MOBILE_WALLET"
+                  ]
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                }
+              }
+            },
+            "description": "Refund each with POST /payments/{id}/refund (payment.refund)"
+          }
+        }
+      },
+      "CancelQuoteResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "creditMode",
+          "credit",
+          "fee",
+          "currency",
+          "remainingDays",
+          "reasonMode",
+          "reasons",
+          "refundNow",
+          "breaks",
+          "canOverride"
+        ],
+        "properties": {
+          "creditMode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "UNUSED",
+              "NONE"
+            ]
+          },
+          "credit": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "What the cancel would credit back"
+          },
+          "fee": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The cancellation fee it would charge"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "remainingDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reasonMode": {
+            "type": "string",
+            "enum": [
+              "HIDDEN",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "refundNow": {
+            "type": "boolean"
+          },
+          "breaks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelRuleBreak"
+            },
+            "description": "Rules the cancel breaks; subscription.cancel.override passes them with overrideReason"
+          },
+          "canOverride": {
+            "type": "boolean"
           }
         }
       }

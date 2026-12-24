@@ -431,4 +431,57 @@ describe('subscription actions (e2e)', () => {
       changeLockEdit: false, changeHistoryEnabled: false, changeHistoryThreshold: 0, changeWindowEnabled: false, changeStartMode: 'TODAY_FULL',
     }).expect(200);
   });
+  it('cancels by the refunds-and-cancellations settings: credit, fee, rules passed with a reason, and a refund offer', async () => {
+    // The release defaults keep cancelling as it was: the whole price back, no fee, a reason required, no refund offer.
+    const first = await newMember('عضو الإلغاء الأول');
+    const sub = await sell(first);
+    const quote = await as(tok.owner).get(`/subscriptions/${sub.id}/cancel-quote`).expect(200);
+    expect(quote.body).toMatchObject({ creditMode: 'FULL', credit: '15000.00', fee: '0.00', reasonMode: 'REQUIRED', refundNow: false, breaks: [], canOverride: true });
+    expect(quote.body.reasons).toContain('أخرى');
+    await as(tok.rec).get(`/subscriptions/${sub.id}/cancel-quote`).expect(403);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/cancel`, {}).expect(400);
+    const plain = await as(tok.owner).post(`/subscriptions/${sub.id}/cancel`, { reason: 'خطأ في التسجيل' }).expect(200);
+    expect(plain.body).toMatchObject({ state: 'CANCELLED', credit: '15000.00', fee: '0.00', overriddenRules: [], refund: null, balance: '0.00' });
+    await as(tok.owner).get(`/subscriptions/${sub.id}/cancel-quote`).expect(409);
+
+    // The owner's rules: the unused part only, a 10% fee, a 14-day window, no cancel after a visit, a refund offer.
+    await as(tok.owner).put('/subscription-settings', { cancelFeeType: 'PERCENT', cancelFeeValue: '150.00' }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { cancelCreditMode: 'PART' }).expect(400);
+    const saved = await as(tok.owner).put('/subscription-settings', {
+      cancelCreditMode: 'UNUSED', cancelFeeType: 'PERCENT', cancelFeeValue: '10.00', cancelWindowEnabled: true, cancelWindowDays: 14,
+      cancelBlockAfterVisit: true, cancelRefundNow: true, cancelReasonMode: 'OPTIONAL',
+    }).expect(200);
+    expect(saved.body).toMatchObject({ cancelCreditMode: 'UNUSED', cancelFeeType: 'PERCENT', cancelFeeValue: '10.00', cancelWindowDays: 14, cancelRefundNow: true });
+
+    // Started 15 days ago: 15 of 30 days are left. Paid in full by card, visited once, and paid 20 days ago.
+    const second = await newMember('عضو الإلغاء الثاني');
+    const half = await sell(second, addDays(today, -15));
+    const paid = await as(tok.owner).post('/payments', { memberId: second, branchId: ids.b1, amount: '15000.00', method: 'CARD', subscriptionId: half.id }, idem()).expect(201);
+    await entered(second, half.id);
+    await prisma.subscription.update({ where: { id: half.id }, data: { createdAt: new Date(Date.now() - 20 * 86_400_000) } });
+
+    const assessed = await as(tok.owner).get(`/subscriptions/${half.id}/cancel-quote`).expect(200);
+    expect(assessed.body).toMatchObject({ creditMode: 'UNUSED', credit: '7500.00', fee: '1500.00', remainingDays: 15, reasonMode: 'OPTIONAL', refundNow: true, canOverride: true });
+    expect(assessed.body.breaks.map((b: { rule: string }) => b.rule)).toEqual(['window', 'visit']);
+
+    // The manager may cancel but not pass the rules; the owner passes them only with a written reason.
+    await as(tok.manager).post(`/subscriptions/${half.id}/cancel`, { overrideReason: 'موافقة' }).expect(409);
+    await as(tok.owner).post(`/subscriptions/${half.id}/cancel`, {}).expect(409);
+    const cancelled = await as(tok.owner).post(`/subscriptions/${half.id}/cancel`, { overrideReason: 'موافقة المالك' }).expect(200);
+    expect(cancelled.body).toMatchObject({
+      state: 'CANCELLED', credit: '7500.00', fee: '1500.00', overriddenRules: ['window', 'visit'], balance: '-6000.00',
+      refund: { amount: '6000.00', currency: 'SDG', payments: [{ paymentId: paid.body.id, method: 'CARD', amount: '6000.00' }] },
+    });
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'SUBSCRIPTION_CANCELLED', entityId: half.id } });
+    expect(audit.data).toMatchObject({ creditMode: 'UNUSED', credit: '7500.00', fee: '1500.00', overrideReason: 'موافقة المالك', overridden: ['window', 'visit'] });
+
+    // The refund goes through the payment's own refund, which keeps the cash and the ledger traceable.
+    const refund = await as(tok.owner).post(`/payments/${paid.body.id}/refund`, { amount: '6000.00', reason: 'إلغاء الاشتراك' }, idem()).expect(201);
+    expect(refund.body).toMatchObject({ kind: 'REFUND', amount: '6000.00', memberBalance: '0.00' });
+
+    await as(tok.owner).put('/subscription-settings', {
+      cancelCreditMode: 'FULL', cancelFeeType: 'FIXED', cancelFeeValue: '0.00', cancelWindowEnabled: false, cancelBlockAfterVisit: false,
+      cancelRefundNow: false, cancelReasonMode: 'REQUIRED',
+    }).expect(200);
+  });
 });

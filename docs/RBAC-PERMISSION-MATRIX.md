@@ -75,6 +75,7 @@
 | `subscription.transfer.approve` (SUB-TRANSFER-02: final approval or rejection of a transfer request, which makes the transfer; holders transfer directly) | ✓ | — | — | — | — | — |
 | `subscription.change` (SUB-CHANGE-01: upgrade or downgrade a subscription to another package, when the subscription settings allow it) | ✓ | — | — | — | — | — |
 | `subscription.change.override` (SUB-CHANGE-01: change past the time-window, change-count and package-stage rules, with a written reason) | ✓ | — | — | — | — | — |
+| `subscription.cancel.override` (SUB-CANCEL-01: cancel past the time-window and after-visit rules, with a written reason) | ✓ | — | — | — | — | — |
 | `subscription.expiring.manage` (MEM-ADD-003: expiring and expired subscriptions list) | ✓ | ✓ | ✓ | — | — | — |
 | `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `payment.refund` | ✓ | ✓ | — | ✓ | — | — |

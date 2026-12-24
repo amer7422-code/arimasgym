@@ -33,6 +33,7 @@ describe('decideAccess', () => {
     ['unknown member', base({ member: null }), 'MEMBER_NOT_FOUND'],
     ['blocked member', base({ member: { status: 'BLOCKED' } }), 'MEMBER_INACTIVE'],
     ['debt (F-37)', base({ balanceOwed: true }), 'OUTSTANDING_BALANCE'],
+    ['late instalment (SUB-INST-02)', base({ instalmentLate: true }), 'INSTALMENT_OVERDUE'],
     ['no subscription', base({ subscriptions: [] }), 'NO_VALID_SUBSCRIPTION'],
     ['expired', base({ today: '2027-01-01' }), 'NO_VALID_SUBSCRIPTION'],
     ['not started', base({ today: '2026-11-30' }), 'NO_VALID_SUBSCRIPTION'],

@@ -14,10 +14,12 @@ vi.mock('../../api/client', () => ({
 
 import InstalmentSettingsPanel, { pickInstalmentSettings, type InstalmentSettings } from './InstalmentSettingsPanel';
 
-// SUB-INST-01: the release defaults, which keep selling as it was.
+// SUB-INST-01/02: the release defaults, which keep selling and the door as they were.
 const defaults: InstalmentSettings = {
   instalmentsEnabled: false, instalmentMaxCount: 3, instalmentIntervalDays: 30, instalmentMinFirstType: 'FIXED',
   instalmentMinFirstValue: '0.00', instalmentEarlyPay: true, instalmentBell: false, instalmentRemindDays: 3, instalmentOverdueBanner: false,
+  instalmentGraceDays: 3, instalmentFollowUp: false, instalmentFollowUpDays: 1, instalmentBookingBlock: false,
+  instalmentBookingBlockDays: 7, instalmentEntryStop: false, instalmentEntryStopDays: 14,
 };
 
 let stored: InstalmentSettings & { freezeDefaultMaxDays: number };
@@ -63,7 +65,7 @@ describe('Subscription settings → Instalments and debt', () => {
     const view = await render();
     expect(view.textContent).toContain('الأقساط والمديونية');
     const switches = () => Array.from(view.querySelectorAll('input[role="switch"]')) as HTMLInputElement[];
-    expect(switches().map((s) => s.checked)).toEqual([false, true, false, false]);
+    expect(switches().map((s) => s.checked)).toEqual([false, true, false, false, false, false, false]);
     expect(field(view, 'instalmentMaxCount').value).toBe('3');
     expect(field(view, 'instalmentIntervalDays').value).toBe('30');
 
@@ -86,6 +88,23 @@ describe('Subscription settings → Instalments and debt', () => {
     expect(button(view, 'حفظ').disabled).toBe(true);
     await act(async () => { setValue(field(view, 'instalmentMaxCount'), '99'); });
     expect(field(view, 'instalmentMaxCount').value).toBe('24');
-    expect(Object.keys(pickInstalmentSettings({ ...defaults, freezeDefaultMaxDays: 30 } as InstalmentSettings))).toHaveLength(9);
+    expect(Object.keys(pickInstalmentSettings({ ...defaults, freezeDefaultMaxDays: 30 } as InstalmentSettings))).toHaveLength(16);
+  });
+
+  it('keeps each late step off with its days locked until it is turned on, then saves the days', async () => {
+    const view = await render();
+    expect(view.textContent).toContain('خطوات التأخر في السداد');
+    expect(field(view, 'instalmentGraceDays').value).toBe('3');
+    expect(field(view, 'instalmentEntryStopDays').disabled).toBe(true);
+    const switches = () => Array.from(view.querySelectorAll('input[role="switch"]')) as HTMLInputElement[];
+    await act(async () => { switches()[6]?.click(); });
+    expect(field(view, 'instalmentEntryStopDays').disabled).toBe(false);
+    await act(async () => { setValue(field(view, 'instalmentEntryStopDays'), '500'); });
+    expect(field(view, 'instalmentEntryStopDays').value).toBe('365');
+    await act(async () => { setValue(field(view, 'instalmentEntryStopDays'), '21'); });
+    await act(async () => { setValue(field(view, 'instalmentGraceDays'), '5'); });
+    await act(async () => { button(view, 'حفظ').click(); });
+    const put = mocks.apiRequest.mock.calls.find(([path, init]) => path === '/subscription-settings' && init?.method === 'PUT');
+    expect(put?.[1].body).toEqual({ ...defaults, instalmentGraceDays: 5, instalmentEntryStop: true, instalmentEntryStopDays: 21 });
   });
 });

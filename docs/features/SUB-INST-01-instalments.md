@@ -1,6 +1,7 @@
 # SUB-INST-01: Instalments and debt (subscription settings section 7, phase 1)
 
-Owner approved phase 1 on 2026-12-24 ("ابدأ المرحلة الأولى"). Phase 2, the steps for late payments, comes later.
+Owner approved phase 1 on 2026-12-24 ("ابدأ المرحلة الأولى") and phase 2, the steps for a late instalment, the same
+day ("ابدأ البناء"; SUB-INST-02).
 
 ## What it does
 
@@ -44,8 +45,24 @@ Turned on:
 - `GET /subscriptions/{id}/instalments`, `PUT /subscriptions/{id}/instalments` (reschedule).
 - `GET /subscriptions/instalments-summary?branchId=`: the dashboard bar.
 
-## Not built (phase 2)
+## Phase 2: a late instalment (SUB-INST-02)
 
-Grace period, overdue reminder days, a follow-up task, a warning at reception, blocking bookings, guest invites and
-entry by days overdue, a partial-payment floor, a cheaper package offer, a manager's final review and closing the
-steps on settlement.
+- **The door:** an instalment sale's invoice carries the full price, so the member's balance counts the instalments
+  not yet due too. The door now takes what is unpaid of those off the balance (in the branch currency) before the
+  debtor entry rule (SET-DEBT-06) judges it. This always applies; it has no switch.
+- **Grace days** (`instalmentGraceDays`, 3): an instalment counts as late only after these. Each step below counts its
+  late days after them.
+- **Follow-up** (`instalmentFollowUp`, off; `instalmentFollowUpDays`, 1): an hourly sweep opens one CALL follow-up on
+  the member's file at their home branch per late instalment (`member_follow_ups.instalment_id`, unique), in the
+  name of the staff member who sold the instalments. A reschedule replaces the unpaid instalments and clears the link.
+- **Booking block** (`instalmentBookingBlock`, off; `instalmentBookingBlockDays`, 7): new bookings for the member, at
+  reception and in the member app, are refused with `INSTALMENT_LATE`. `subscription.instalment.override` (owner
+  only by default) may still book at reception.
+- **Entry stop** (`instalmentEntryStop`, off; `instalmentEntryStopDays`, 14): the door denies with
+  `INSTALMENT_OVERDUE`, checked after the outstanding-balance rule.
+
+## Not built
+
+A late fee (a money decision left to the owner), a warning at reception, guest invites by days overdue, a
+partial-payment floor, a cheaper package offer, a manager's final review, and carrying a schedule over on a package
+change or a transfer.

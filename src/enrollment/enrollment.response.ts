@@ -119,6 +119,14 @@ export interface SubscriptionSettingsResponse {
   instalmentBell: boolean;
   instalmentRemindDays: number;
   instalmentOverdueBanner: boolean;
+  // SUB-INST-02: the steps for a late instalment.
+  instalmentGraceDays: number;
+  instalmentFollowUp: boolean;
+  instalmentFollowUpDays: number;
+  instalmentBookingBlock: boolean;
+  instalmentBookingBlockDays: number;
+  instalmentEntryStop: boolean;
+  instalmentEntryStopDays: number;
   updatedAt: string;
 }
 

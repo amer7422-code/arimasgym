@@ -4,13 +4,14 @@ import { assertBranch, hasPermission, holdsAtOrganizationLevel, type StaffContex
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../common/dates';
-import { fmt } from '../common/money';
+import { fmt, ZERO } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
 import { LedgerService } from '../finance/ledger.service';
 import { OutboxService } from '../events/outbox.service';
 import { BranchScheduleService } from '../org/branch-schedule.service';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
+import { memberInstalmentStanding, readInstalmentSettings } from '../subscriptions/instalment-rules';
 import { decideAccess } from './decide';
 import { debtRule, loadEntrySettings } from './entry-settings';
 import { shouldConsumeTrainerSessionOnCheckIn } from './trainer-session-policy';
@@ -46,6 +47,7 @@ const REASON_TEXT: Record<AccessReason, string> = {
   INVITE_EXPIRED: 'انتهت صلاحية الدعوة',
   INVITE_USED: 'الدعوة استُخدمت من قبل',
   INVITE_CLOSED: 'صاحب الدعوة أصبح عضواً، يدخل برقم عضويته',
+  INSTALMENT_OVERDUE: 'قسط متأخر عن موعده، يدخل العضو بعد سداده',
 };
 
 @Injectable()
@@ -156,7 +158,7 @@ export class AttendanceService {
 
       const clock = localClock(branch.timezone, now);
       const today = clock.date;
-      const [recent, balance, subscriptions, entry] = await Promise.all([
+      const [recent, balance, subscriptions, entry, instalmentSettings] = await Promise.all([
         tx.accessDecision.findFirst({
           where: { memberId: member.id, branchId: branch.id, result: 'ALLOWED', decidedAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) } },
           select: { id: true },
@@ -166,10 +168,16 @@ export class AttendanceService {
           where: { memberId: member.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) } },
         }),
         loadEntrySettings(tx, branch.id),
+        readInstalmentSettings(tx),
       ]);
+      // SUB-INST-02: an instalment sale's invoice carries the full price, but the instalments not yet due are not
+      // debt yet, so the door takes them off the balance. With the entry stop on, an instalment late by its days
+      // keeps the member out until it is paid.
+      const standing = await memberInstalmentStanding(tx, member.id, today, instalmentSettings.graceDays);
+      const owedNow = balance.minus(standing.notYetDue.get(branch.currency) ?? ZERO);
       // SET-DEBT-06: the branch decides whether a balance above its allowance blocks the door, only warns, or is
       // ignored. A branch that never saved the page keeps F-37: any amount above zero blocks.
-      const debt = debtRule(balance, entry);
+      const debt = debtRule(owedNow, entry);
       const decision = decideAccess({
         branchId: branch.id,
         today,
@@ -177,6 +185,7 @@ export class AttendanceService {
         minute: clock.minute,
         member,
         balanceOwed: debt === 'BLOCK',
+        instalmentLate: instalmentSettings.entryStop && standing.mostDaysLate >= instalmentSettings.entryStopDays,
         allowedRecently: recent !== null,
         subscriptions,
       });

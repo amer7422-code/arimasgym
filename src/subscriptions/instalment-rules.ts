@@ -32,12 +32,22 @@ export interface InstalmentSettings {
   remindDays: number;
   // The warning bar above the dashboard search while instalments are overdue.
   overdueBanner: boolean;
+  // SUB-INST-02: days after its due day before an instalment counts as late, then the steps for a late instalment:
+  // each runs once the instalment is late by its days (counted after the grace days).
+  graceDays: number;
+  followUp: boolean;
+  followUpDays: number;
+  bookingBlock: boolean;
+  bookingBlockDays: number;
+  entryStop: boolean;
+  entryStopDays: number;
 }
 
 export const INSTALMENT_SETTINGS_SELECT = {
   instalmentsEnabled: true, instalmentMaxCount: true, instalmentIntervalDays: true, instalmentMinFirstType: true,
   instalmentMinFirstValue: true, instalmentEarlyPay: true, instalmentBell: true, instalmentRemindDays: true,
-  instalmentOverdueBanner: true,
+  instalmentOverdueBanner: true, instalmentGraceDays: true, instalmentFollowUp: true, instalmentFollowUpDays: true,
+  instalmentBookingBlock: true, instalmentBookingBlockDays: true, instalmentEntryStop: true, instalmentEntryStopDays: true,
 } as const;
 
 type SettingsRow = Prisma.SubscriptionSettingsGetPayload<{ select: typeof INSTALMENT_SETTINGS_SELECT }>;
@@ -53,6 +63,13 @@ export function instalmentSettingsOf(s: SettingsRow | null): InstalmentSettings 
     bell: s?.instalmentBell ?? false,
     remindDays: s?.instalmentRemindDays ?? 3,
     overdueBanner: s?.instalmentOverdueBanner ?? false,
+    graceDays: s?.instalmentGraceDays ?? 3,
+    followUp: s?.instalmentFollowUp ?? false,
+    followUpDays: s?.instalmentFollowUpDays ?? 1,
+    bookingBlock: s?.instalmentBookingBlock ?? false,
+    bookingBlockDays: s?.instalmentBookingBlockDays ?? 7,
+    entryStop: s?.instalmentEntryStop ?? false,
+    entryStopDays: s?.instalmentEntryStopDays ?? 14,
   };
 }
 
@@ -273,4 +290,54 @@ export async function openInstalments(
     }
   }
   return { rows, truncated: subs.length === limit };
+}
+
+// SUB-INST-02: how late an instalment is: the days past its due day, less the grace days; 0 while it is not late.
+export function daysLate(dueDate: string, today: string, graceDays: number): number {
+  return Math.max(0, daysBetween(dueDate, today) - graceDays);
+}
+
+export interface InstalmentStanding {
+  // What is still unpaid of the instalments not yet due, per currency. The invoice carries the full price, so the
+  // member's balance counts these too; the door and bookings take them off.
+  notYetDue: Map<string, Prisma.Decimal>;
+  // How many days the most overdue of the member's unpaid instalments is late (after the grace days); 0 when none is.
+  mostDaysLate: number;
+}
+
+export function standingOf(sales: readonly { currency: string; states: readonly InstalmentStatus[] }[], today: string, graceDays: number): InstalmentStanding {
+  const notYetDue = new Map<string, Prisma.Decimal>();
+  let mostDaysLate = 0;
+  for (const sale of sales) {
+    for (const row of sale.states) {
+      if (row.state === 'PAID') continue;
+      if (row.dueDate > today) notYetDue.set(sale.currency, (notYetDue.get(sale.currency) ?? ZERO).plus(row.remaining));
+      else mostDaysLate = Math.max(mostDaysLate, daysLate(row.dueDate, today, graceDays));
+    }
+  }
+  return { notYetDue, mostDaysLate };
+}
+
+// The member's instalment sales on subscriptions not cancelled, judged on the given day.
+export async function memberInstalmentStanding(db: Db, memberId: string, today: string, graceDays: number): Promise<InstalmentStanding> {
+  const subs = await db.subscription.findMany({
+    where: { memberId, status: { not: 'CANCELLED' }, instalments: { some: {} } },
+    select: { id: true, currency: true, instalments: { select: { seq: true, dueDate: true, amount: true }, orderBy: { seq: 'asc' } } },
+  });
+  if (subs.length === 0) return { notYetDue: new Map(), mostDaysLate: 0 };
+  const paid = await paidBySubscription(db, subs.map((s) => s.id));
+  return standingOf(subs.map((sub) => ({
+    currency: sub.currency,
+    states: instalmentStates(sub.instalments.map((r) => ({ seq: r.seq, dueDate: fromDbDate(r.dueDate), amount: r.amount })), paid.get(sub.id) ?? ZERO, today),
+  })), today, graceDays);
+}
+
+// Why a new booking for this member waits, or null: with the booking block on, an instalment late by the block's
+// days pauses new bookings until it is paid. Staff with subscription.instalment.override may still book.
+export async function bookingBlockProblem(db: Db, memberId: string, today: string): Promise<string | null> {
+  const settings = await readInstalmentSettings(db);
+  if (!settings.bookingBlock) return null;
+  const standing = await memberInstalmentStanding(db, memberId, today, settings.graceDays);
+  if (standing.mostDaysLate < settings.bookingBlockDays) return null;
+  return `INSTALMENT_LATE: an instalment is ${standing.mostDaysLate} days late, so new bookings wait until it is paid`;
 }

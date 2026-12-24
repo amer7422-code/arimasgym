@@ -11,6 +11,7 @@ import { InvoicesService } from '../finance/invoices.service';
 import { LeadsService } from '../members/leads.service';
 import type { OpeningInterval } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
+import { bookingBlockProblem } from '../subscriptions/instalment-rules';
 import { clock, localParts, localTimeUtc, overlaps, weekdayOf } from './booking-time';
 import type {
   AvailabilityQueryDto, BookingPaymentDto, BookingsQueryDto, BookingsReportQueryDto, ConfirmBookingDto,
@@ -425,6 +426,10 @@ export class BookingsService {
 
       await this.lockBranch(tx, dto.branchId);
       const branch = await this.branchOf(tx, dto.branchId);
+      // SUB-INST-02: with the booking block on, a member whose instalment is late by its days waits to book until it
+      // is paid, unless the staff member may override it.
+      const blocked = dto.memberId ? await bookingBlockProblem(tx, dto.memberId, todayIn(branch.timezone)) : null;
+      if (blocked && !hasPermission(actor, 'subscription.instalment.override', dto.branchId)) throw new ConflictException(blocked);
       const service = await this.loadService(tx, dto.serviceId, dto.branchId);
 
       // The slot must be one the service offers that day, still free.
@@ -762,6 +767,8 @@ export class BookingsService {
 
       await this.lockBranch(tx, branch.id);
       await this.lockMember(tx, member.id);
+      const blocked = await bookingBlockProblem(tx, member.id, todayIn(branch.timezone));
+      if (blocked) throw new ConflictException(blocked);
       const service = await this.appService(tx, dto.serviceId, branch.id);
       if (service.eligibleGender && member.gender && member.gender !== service.eligibleGender) throw new ConflictException('GENDER: this service is not offered to you');
       const open = await tx.serviceBooking.count({ where: { memberId: member.id, source: 'MEMBER_APP', status: { in: OPEN }, startsAt: { gt: new Date() } } });

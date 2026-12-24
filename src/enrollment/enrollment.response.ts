@@ -108,6 +108,14 @@ export interface SubscriptionSettingsResponse {
   // SUB-CANCEL-02: cancellations need approval, with an optional first approval before the final one.
   cancelApprovalRequired: boolean;
   cancelApprovalFirstStep: boolean;
+  // SUB-START-01: the start-and-first-attendance section.
+  startFutureMaxDays: number | null;
+  startPastMaxDays: number;
+  firstVisitStart: boolean;
+  firstVisitWaitDays: number;
+  firstVisitLapse: 'KEEP_ORIGINAL' | 'START_LAST_DAY';
+  noShowFollowUp: boolean;
+  noShowDays: number;
   // SUB-RENEW-01: the renewals-and-returning-customers section.
   renewAutoTag: boolean;
   renewDashboardCard: boolean;

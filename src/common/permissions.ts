@@ -51,6 +51,7 @@ export const PERMISSIONS = [
   // SUB-CANCEL-02: approve cancellations when the subscription settings require approval (first step, final step).
   'subscription.cancel.approve_first',
   'subscription.cancel.approve',
+  'subscription.start.override',
   // SUB-INST-01: sell a package on instalments, and change the dates and amounts of the unpaid instalments.
   'subscription.instalment.sell',
   'subscription.instalment.reschedule',
@@ -243,6 +244,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'subscription.cancel.override': 'BRANCH',
   'subscription.cancel.approve_first': 'BRANCH',
   'subscription.cancel.approve': 'BRANCH',
+  'subscription.start.override': 'BRANCH',
   'subscription.instalment.sell': 'BRANCH',
   'subscription.instalment.reschedule': 'BRANCH',
   'subscription.instalment.override': 'BRANCH',

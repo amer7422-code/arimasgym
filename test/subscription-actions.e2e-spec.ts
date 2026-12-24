@@ -3,6 +3,7 @@ import request from 'supertest';
 import { addDays, todayIn } from '../src/common/dates';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { InstalmentFollowUpsService } from '../src/subscriptions/instalment-follow-ups.service';
+import { SubscriptionStartService } from '../src/subscriptions/subscription-start.service';
 import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
 // MEM-ADD-003: edit, seller change, suspend and resume, backdated freeze and the expiring list.
@@ -758,5 +759,100 @@ describe('subscription actions (e2e)', () => {
 
     await prisma.memberEntrySettings.delete({ where: { branchId: ids.b1 } });
     await as(tok.owner).put('/subscription-settings', { instalmentsEnabled: false, instalmentFollowUp: false, instalmentEntryStop: false, instalmentEntryStopDays: 14 }).expect(200);
+  });
+
+  // SUB-START-01: Subscription settings → 8. Start and first attendance.
+  it('limits the start day, waits for the first attendance from the planned start, and follows up a no-show', async () => {
+    const day = (value: Date | null) => value?.toISOString().slice(0, 10) ?? null;
+    const dbDay = (value: string) => new Date(`${value}T00:00:00Z`);
+    const sellAs = (token: string, memberId: string, extra: object = {}) =>
+      as(token).post('/subscriptions', { memberId, planId: ids.plan, branchId: ids.b1, ...extra }, idem());
+    const quoteFor = async (memberId: string) =>
+      (await as(tok.rec).get(`/subscriptions/sale-quote?branchId=${ids.b1}&memberId=${memberId}&planId=${ids.plan}`).expect(200)).body;
+
+    // Off by default: no limit ahead, 31 days back, no package starting on the first attendance, 7 waiting days.
+    expect((await as(tok.owner).get('/subscription-settings').expect(200)).body).toMatchObject({
+      startFutureMaxDays: null, startPastMaxDays: 31, firstVisitStart: false, firstVisitWaitDays: 7, firstVisitLapse: 'KEEP_ORIGINAL',
+      noShowFollowUp: false, noShowDays: 3,
+    });
+    const first = await newMember('عضو يبدأ من أول حضور');
+    expect((await quoteFor(first)).start).toMatchObject({ firstVisit: false, firstVisitDefault: false, waitDays: 7, lapse: 'KEEP_ORIGINAL' });
+    // A start in the past cannot wait for the first attendance.
+    await sellAs(tok.owner, first, { startOnFirstVisit: true, startDate: addDays(today, -1) }).expect(400);
+
+    // The limits hold for the desk; the owner holds subscription.start.override and sells past them.
+    await as(tok.owner).put('/subscription-settings', { startFutureMaxDays: 7, startPastMaxDays: 2, firstVisitStart: true, firstVisitWaitDays: 10 }).expect(200);
+    const limited = await newMember('عضو حدود البداية');
+    await sellAs(tok.rec, limited, { startDate: addDays(today, 8) }).expect(400);
+    await sellAs(tok.rec, limited, { startDate: addDays(today, -3) }).expect(400);
+    // A planned start ahead waits from that day until the last allowed day; the end allows for the whole wait.
+    const planned = (await sellAs(tok.owner, limited, { startDate: addDays(today, 8) }).expect(201)).body;
+    expect(planned).toMatchObject({
+      awaitingFirstVisit: true, plannedStartDate: addDays(today, 8), firstVisitBy: addDays(today, 18), firstVisitLapse: 'KEEP_ORIGINAL',
+      startDate: addDays(today, 8), endDate: addDays(today, 47),
+    });
+
+    // A package can turn the policy off for itself, and the seller can still choose at sale.
+    await as(tok.owner).patch(`/plans/${ids.plan}`, { firstVisitPolicy: 'OFF' }).expect(200);
+    expect((await quoteFor(first)).start).toMatchObject({ firstVisit: true, firstVisitDefault: false });
+    const optOut = await newMember('عضو يبدأ فوراً');
+    expect((await sellAs(tok.rec, optOut, {}).expect(201)).body).toMatchObject({ awaitingFirstVisit: false, plannedStartDate: null, startDate: today });
+    await as(tok.owner).patch(`/plans/${ids.plan}`, { firstVisitPolicy: 'INHERIT' }).expect(200);
+
+    // The package follows the settings now; the sale waits and cannot be frozen.
+    const quote = await quoteFor(first);
+    expect(quote.start).toMatchObject({ firstVisit: true, firstVisitDefault: true, waitDays: 10, lapse: 'KEEP_ORIGINAL', futureMaxDays: 7, pastMaxDays: 2, overrideAllowed: false, today });
+    const waiting = (await sellAs(tok.rec, first).expect(201)).body;
+    expect(waiting).toMatchObject({ awaitingFirstVisit: true, plannedStartDate: today, firstVisitBy: addDays(today, 10), startDate: today, endDate: addDays(today, 39) });
+    await as(tok.owner).post(`/subscriptions/${waiting.id}/freeze`, {}).expect(409);
+    const profile = (await as(tok.rec).get(`/members/${first}`).expect(200)).body;
+    expect(profile.subscriptions.find((s: { id: string }) => s.id === waiting.id)).toMatchObject({ awaitingFirstVisit: true, plannedStartDate: today, firstVisitBy: addDays(today, 10) });
+
+    // The first entry starts it today and its 30 days run from there.
+    await as(tok.owner).post('/payments', { memberId: first, branchId: ids.b1, amount: '15000.00', method: 'CARD', subscriptionId: waiting.id }, idem()).expect(201);
+    expect((await as(tok.rec).post('/check-ins', { branchId: ids.b1, memberId: first }).expect(201)).body).toMatchObject({ result: 'ALLOWED', reason: 'OK' });
+    const started = await prisma.subscription.findUniqueOrThrow({ where: { id: waiting.id } });
+    expect({ awaiting: started.awaitingFirstVisit, by: started.firstVisitBy, start: day(started.startDate), end: day(started.endDate) })
+      .toEqual({ awaiting: false, by: null, start: today, end: addDays(today, 29) });
+    expect(started.firstVisitAt).not.toBeNull();
+    expect(await prisma.auditLog.count({ where: { action: 'SUBSCRIPTION_FIRST_VISIT_STARTED', entityId: waiting.id } })).toBe(1);
+
+    // A member who never comes keeps the original dates; the last allowed day itself still counts.
+    const absent = await newMember('عضو لم يحضر');
+    const never = (await sellAs(tok.owner, absent).expect(201)).body;
+    const sweep = app.get(SubscriptionStartService);
+    await prisma.subscription.update({ where: { id: never.id }, data: { plannedStartDate: dbDay(addDays(today, -6)), firstVisitBy: dbDay(today) } });
+    expect((await sweep.sweep()).started).toBe(0);
+    await prisma.subscription.update({ where: { id: never.id }, data: { firstVisitBy: dbDay(addDays(today, -1)) } });
+    expect((await sweep.sweep()).started).toBe(1);
+    const kept = await prisma.subscription.findUniqueOrThrow({ where: { id: never.id } });
+    expect({ awaiting: kept.awaitingFirstVisit, start: day(kept.startDate), end: day(kept.endDate) })
+      .toEqual({ awaiting: false, start: addDays(today, -6), end: addDays(today, 23) });
+    expect(await prisma.auditLog.count({ where: { action: 'SUBSCRIPTION_AUTO_STARTED', entityId: never.id } })).toBe(1);
+
+    // A sale made under "start on the last allowed day" keeps that policy after the settings change back.
+    await as(tok.owner).put('/subscription-settings', { firstVisitLapse: 'START_LAST_DAY' }).expect(200);
+    const late = await newMember('عضو بدأ من آخر يوم');
+    const lastDay = (await sellAs(tok.owner, late).expect(201)).body;
+    expect(lastDay.firstVisitLapse).toBe('START_LAST_DAY');
+    await as(tok.owner).put('/subscription-settings', { firstVisitLapse: 'KEEP_ORIGINAL' }).expect(200);
+    await prisma.subscription.update({ where: { id: lastDay.id }, data: { plannedStartDate: dbDay(addDays(today, -8)), firstVisitBy: dbDay(addDays(today, -4)) } });
+    expect((await sweep.sweep()).started).toBe(1);
+    const moved = await prisma.subscription.findUniqueOrThrow({ where: { id: lastDay.id } });
+    expect({ start: day(moved.startDate), end: day(moved.endDate) }).toEqual({ start: addDays(today, -4), end: addDays(today, 25) });
+
+    // The no-show step opens one call follow-up for the seller, only while it is on, and only once.
+    await sweep.sweep();
+    expect(await prisma.memberFollowUp.count({ where: { memberId: absent } })).toBe(0);
+    await as(tok.owner).put('/subscription-settings', { noShowFollowUp: true, noShowDays: 3 }).expect(200);
+    await sweep.sweep();
+    expect(await sweep.sweep()).toMatchObject({ followUps: 0 });
+    const followUps = await prisma.memberFollowUp.findMany({ where: { memberId: absent } });
+    expect(followUps).toEqual([expect.objectContaining({ channel: 'CALL', status: 'OPEN', branchId: ids.b1, assignedToId: ids.owner, createdById: ids.owner })]);
+    expect(followUps[0]!.note).toContain('منذ 6 يوماً');
+    expect(await prisma.memberFollowUp.count({ where: { memberId: late } })).toBe(1);
+    expect(await prisma.memberFollowUp.count({ where: { memberId: first } })).toBe(0);
+
+    await as(tok.owner).put('/subscription-settings', { startFutureMaxDays: null, startPastMaxDays: 31, firstVisitStart: false, firstVisitWaitDays: 7, noShowFollowUp: false }).expect(200);
   });
 });

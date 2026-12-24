@@ -52,6 +52,8 @@ export class CreatePlanDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) guestPasses?: number;
   // SUB-RENEW-01: the price for a returning customer, below the package price; omitted or null = none.
   @IsOptional() @Matches(MONEY_PATTERN, { message: 'returningPrice must be a decimal string like "12000.00"' }) returningPrice?: string | null;
+  // SUB-START-01: INHERIT follows the settings' first-attendance default, ON always starts on it, OFF never does.
+  @IsOptional() @IsIn(['INHERIT', 'ON', 'OFF']) firstVisitPolicy?: 'INHERIT' | 'ON' | 'OFF';
   // SUB-INST-01: this package's own minimum first payment for an instalment sale; both null = the settings' minimum.
   @IsOptional() @IsIn(['FIXED', 'PERCENT']) instalmentMinFirstType?: 'FIXED' | 'PERCENT' | null;
   @IsOptional() @Matches(MONEY_PATTERN, { message: 'instalmentMinFirstValue must be a decimal string like "0.00"' }) instalmentMinFirstValue?: string | null;
@@ -81,6 +83,8 @@ export class UpdatePlanDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) guestPasses?: number;
   // SUB-RENEW-01: the price for a returning customer (new sales only); null removes it.
   @IsOptional() @Matches(MONEY_PATTERN, { message: 'returningPrice must be a decimal string like "12000.00"' }) returningPrice?: string | null;
+  // SUB-START-01: the package's first-attendance policy (new sales only).
+  @IsOptional() @IsIn(['INHERIT', 'ON', 'OFF']) firstVisitPolicy?: 'INHERIT' | 'ON' | 'OFF';
   // SUB-INST-01: this package's own minimum first payment for an instalment sale; both null = the settings' minimum.
   @IsOptional() @IsIn(['FIXED', 'PERCENT']) instalmentMinFirstType?: 'FIXED' | 'PERCENT' | null;
   @IsOptional() @Matches(MONEY_PATTERN, { message: 'instalmentMinFirstValue must be a decimal string like "0.00"' }) instalmentMinFirstValue?: string | null;
@@ -129,6 +133,8 @@ export class SellSubscriptionDto {
   // SUB-INST-01: sell on instalments while the settings allow it, with subscription.instalment.sell: the dated
   // parts, the first due today and at least the minimum first payment, adding up to the price.
   @IsOptional() @IsArray() @ArrayMinSize(2) @ArrayMaxSize(24) @ValidateNested({ each: true }) @Type(() => InstalmentRowDto) instalments?: InstalmentRowDto[];
+  // SUB-START-01: start on the member's first attendance (a start today or later); omitted = the package's policy.
+  @IsOptional() @IsBoolean() startOnFirstVisit?: boolean;
 }
 
 export class FreezeDto {

@@ -40512,6 +40512,15 @@
               }
             ],
             "description": "The package's own minimum first payment, set with its type; null with a null type"
+          },
+          "firstVisitPolicy": {
+            "type": "string",
+            "enum": [
+              "INHERIT",
+              "ON",
+              "OFF"
+            ],
+            "description": "SUB-START-01: INHERIT follows the settings' first-attendance default (personal training types do not), ON always starts on it, OFF never does"
           }
         }
       },
@@ -40607,6 +40616,15 @@
               }
             ],
             "description": "The package's own minimum first payment, set with its type; null with a null type"
+          },
+          "firstVisitPolicy": {
+            "type": "string",
+            "enum": [
+              "INHERIT",
+              "ON",
+              "OFF"
+            ],
+            "description": "SUB-START-01: INHERIT follows the settings' first-attendance default (personal training types do not), ON always starts on it, OFF never does"
           }
         }
       },
@@ -40681,6 +40699,10 @@
               "$ref": "#/components/schemas/InstalmentRowDto"
             },
             "description": "SUB-INST-01: sell on instalments while the settings allow it, with subscription.instalment.sell: the dated parts, the first due today and at least the minimum first payment, adding up to the price"
+          },
+          "startOnFirstVisit": {
+            "type": "boolean",
+            "description": "SUB-START-01: start on the member's first attendance (a start today or later); omitted = the package's policy"
           }
         }
       },
@@ -42054,7 +42076,10 @@
           "changedBy",
           "changedAway",
           "editLocked",
-          "pendingCancel"
+          "pendingCancel",
+          "awaitingFirstVisit",
+          "plannedStartDate",
+          "firstVisitBy"
         ],
         "properties": {
           "id": {
@@ -42259,7 +42284,24 @@
               }
             ],
             "description": "SUB-CANCEL-02: the cancel request waiting for approval, if any"
-          }
+          },
+          "awaitingFirstVisit": {
+            "type": "boolean",
+            "description": "SUB-START-01: the subscription waits for the member's first attendance"
+          },
+          "plannedStartDate": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-START-01: the planned start while the subscription waits for the first attendance"
+          },
+          "firstVisitBy": null
         }
       },
       "MemberStatementLine": {
@@ -43313,7 +43355,8 @@
           "changeDowngradeDays",
           "returningPrice",
           "instalmentMinFirstType",
-          "instalmentMinFirstValue"
+          "instalmentMinFirstValue",
+          "firstVisitPolicy"
         ],
         "properties": {
           "id": {
@@ -43538,6 +43581,15 @@
               }
             ],
             "description": "The package's own minimum first payment, set with its type; null with a null type"
+          },
+          "firstVisitPolicy": {
+            "type": "string",
+            "enum": [
+              "INHERIT",
+              "ON",
+              "OFF"
+            ],
+            "description": "SUB-START-01: INHERIT follows the settings' first-attendance default (personal training types do not), ON always starts on it, OFF never does"
           }
         }
       },
@@ -43563,7 +43615,12 @@
           "trainerId",
           "source",
           "preferredTime",
-          "trainerNote"
+          "trainerNote",
+          "awaitingFirstVisit",
+          "plannedStartDate",
+          "firstVisitBy",
+          "firstVisitLapse",
+          "firstVisitAt"
         ],
         "properties": {
           "id": {
@@ -43686,7 +43743,40 @@
           "isReturning": {
             "type": "boolean",
             "description": "SUB-RENEW-01: the subscription was sold to a returning customer"
-          }
+          },
+          "awaitingFirstVisit": {
+            "type": "boolean",
+            "description": "SUB-START-01: the subscription waits for the member's first attendance; its dates span the wait"
+          },
+          "plannedStartDate": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-START-01: the planned start while the subscription waits for the first attendance"
+          },
+          "firstVisitBy": null,
+          "firstVisitLapse": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "KEEP_ORIGINAL",
+                  "START_LAST_DAY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-START-01: the no-show policy this subscription was sold with"
+          },
+          "firstVisitAt": null
         }
       },
       "SubscriptionSaleResponse": {
@@ -51062,7 +51152,14 @@
           "instalmentEntryStop",
           "instalmentEntryStopDays",
           "cancelApprovalRequired",
-          "cancelApprovalFirstStep"
+          "cancelApprovalFirstStep",
+          "startFutureMaxDays",
+          "startPastMaxDays",
+          "firstVisitStart",
+          "firstVisitWaitDays",
+          "firstVisitLapse",
+          "noShowFollowUp",
+          "noShowDays"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -51604,6 +51701,53 @@
           "cancelApprovalFirstStep": {
             "type": "boolean",
             "description": "A first approval (subscription.cancel.approve_first) comes before the final one"
+          },
+          "startFutureMaxDays": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-START-01: most days ahead for a chosen start; null = no limit"
+          },
+          "startPastMaxDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31,
+            "description": "SUB-START-01: most days back for a start"
+          },
+          "firstVisitStart": {
+            "type": "boolean",
+            "description": "SUB-START-01: a sale may start on the first attendance"
+          },
+          "firstVisitWaitDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "SUB-START-01: the most days to wait for the first attendance after the planned start; the last day still counts"
+          },
+          "firstVisitLapse": {
+            "type": "string",
+            "enum": [
+              "KEEP_ORIGINAL",
+              "START_LAST_DAY"
+            ],
+            "description": "SUB-START-01: when the member does not come, keep the planned dates or start on the last allowed day"
+          },
+          "noShowFollowUp": {
+            "type": "boolean",
+            "description": "SUB-START-01: the no-show call follow-up is on"
+          },
+          "noShowDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "description": "SUB-START-01: days after the start before the no-show follow-up"
           }
         }
       },
@@ -52171,6 +52315,53 @@
           "cancelApprovalFirstStep": {
             "type": "boolean",
             "description": "A first approval (subscription.cancel.approve_first) comes before the final one"
+          },
+          "startFutureMaxDays": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 365
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-START-01: a chosen start may be at most this many days ahead; null = no limit"
+          },
+          "startPastMaxDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 31,
+            "description": "SUB-START-01: a start may be at most this many days back"
+          },
+          "firstVisitStart": {
+            "type": "boolean",
+            "description": "SUB-START-01: a sale may start on the member's first attendance"
+          },
+          "firstVisitWaitDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "SUB-START-01: the most days to wait for the first attendance after the planned start; the last day still counts"
+          },
+          "firstVisitLapse": {
+            "type": "string",
+            "enum": [
+              "KEEP_ORIGINAL",
+              "START_LAST_DAY"
+            ],
+            "description": "SUB-START-01: when the member does not come, keep the planned dates or start on the last allowed day"
+          },
+          "noShowFollowUp": {
+            "type": "boolean",
+            "description": "SUB-START-01: a call follow-up for the seller when the member has not come noShowDays after the start"
+          },
+          "noShowDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 60,
+            "description": "SUB-START-01: days after the start before the no-show follow-up"
           }
         }
       },
@@ -52371,6 +52562,10 @@
             "minimum": 2,
             "maximum": 24,
             "description": "SUB-INST-01: with a partial payment, the number of instalments, first payment included; the rest is split equally every instalmentIntervalDays"
+          },
+          "startOnFirstVisit": {
+            "type": "boolean",
+            "description": "SUB-START-01: start on the member's first attendance (a start today or later); omitted = the package's policy"
           }
         }
       },
@@ -59445,7 +59640,8 @@
           "listPrice",
           "returningPrice",
           "currency",
-          "instalments"
+          "instalments",
+          "start"
         ],
         "properties": {
           "renewal": {
@@ -59518,6 +59714,9 @@
               }
             ],
             "description": "SUB-INST-01: selling on instalments; null while instalments are off"
+          },
+          "start": {
+            "$ref": "#/components/schemas/SaleStartOffer"
           }
         }
       },
@@ -60659,6 +60858,65 @@
           "truncated": {
             "type": "boolean",
             "description": "Each type shows its 200 newest requests; true when a type had more"
+          }
+        }
+      },
+      "SaleStartOffer": {
+        "type": "object",
+        "description": "SUB-START-01: how a sale may start",
+        "required": [
+          "firstVisit",
+          "firstVisitDefault",
+          "waitDays",
+          "lapse",
+          "futureMaxDays",
+          "pastMaxDays",
+          "overrideAllowed",
+          "today"
+        ],
+        "properties": {
+          "firstVisit": {
+            "type": "boolean",
+            "description": "The settings start sales on the first attendance by default"
+          },
+          "firstVisitDefault": {
+            "type": "boolean",
+            "description": "This package starts on the first attendance unless the seller says otherwise"
+          },
+          "waitDays": {
+            "type": "integer",
+            "description": "The most days to wait for the first attendance after the planned start"
+          },
+          "lapse": {
+            "type": "string",
+            "enum": [
+              "KEEP_ORIGINAL",
+              "START_LAST_DAY"
+            ],
+            "description": "What happens when the member does not come in time"
+          },
+          "futureMaxDays": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Most days ahead for a chosen start; null = no limit"
+          },
+          "pastMaxDays": {
+            "type": "integer",
+            "description": "Most days back for a start"
+          },
+          "overrideAllowed": {
+            "type": "boolean",
+            "description": "The caller holds subscription.start.override and may pass the limits"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
           }
         }
       }

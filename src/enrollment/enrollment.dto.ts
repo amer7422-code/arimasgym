@@ -76,6 +76,8 @@ export class EnrollmentSubscriptionDto {
   // SUB-INST-01: with a partial payment, the number of instalments, first payment included. The rest is split
   // equally, every interval of the subscription settings, while instalments are turned on there.
   @IsOptional() @Type(() => Number) @IsInt() @Min(2) @Max(24) instalmentCount?: number;
+  // SUB-START-01: start on the member's first attendance (a start today or later); omitted = the package's policy.
+  @IsOptional() @IsBoolean() startOnFirstVisit?: boolean;
   // MEM-ADD-002: extra preferences for the trainer.
   @IsOptional() @IsIn(TIMES_OF_DAY) preferredTime?: TimeOfDay;
   @IsOptional() @IsString() @MaxLength(500) trainerNote?: string;
@@ -226,6 +228,14 @@ export class UpdateSubscriptionSettingsDto {
   // SUB-CANCEL-02: cancellations need approval; an optional first approval comes before the final one.
   @IsOptional() @IsBoolean() cancelApprovalRequired?: boolean;
   @IsOptional() @IsBoolean() cancelApprovalFirstStep?: boolean;
+  // SUB-START-01: the start-and-first-attendance section. null future days = no limit.
+  @IsOptional() @ValidateIf((_, v) => v !== null) @Type(() => Number) @IsInt() @Min(0) @Max(365) startFutureMaxDays?: number | null;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(31) startPastMaxDays?: number;
+  @IsOptional() @IsBoolean() firstVisitStart?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(90) firstVisitWaitDays?: number;
+  @IsOptional() @IsIn(['KEEP_ORIGINAL', 'START_LAST_DAY']) firstVisitLapse?: 'KEEP_ORIGINAL' | 'START_LAST_DAY';
+  @IsOptional() @IsBoolean() noShowFollowUp?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(60) noShowDays?: number;
   // SUB-RENEW-01: the renewals-and-returning-customers section. 0 returning days turns the returning price off.
   @IsOptional() @IsBoolean() renewAutoTag?: boolean;
   @IsOptional() @IsBoolean() renewDashboardCard?: boolean;

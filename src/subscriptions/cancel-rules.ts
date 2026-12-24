@@ -71,7 +71,10 @@ export function cancelCredit(input: {
 // Everything a cancel would do to this subscription, with nothing written.
 export async function assessCancel(
   db: Db,
-  sub: { id: string; price: Prisma.Decimal; startDate: Date; endDate: Date; createdAt: Date; remainingSessions: number | null; plan: { sessions: number | null } },
+  sub: {
+    id: string; price: Prisma.Decimal; startDate: Date; endDate: Date; createdAt: Date; remainingSessions: number | null; plan: { sessions: number | null };
+    awaitingFirstVisit?: boolean; runDays?: number | null;
+  },
   tz: string,
   rules: CancelRules,
 ) {
@@ -79,8 +82,10 @@ export async function assessCancel(
   const start = fromDbDate(sub.startDate);
   const end = fromDbDate(sub.endDate);
   const from = start > today ? start : today;
-  const totalDays = Math.max(1, daysBetween(start, end) + 1);
-  const remainingDays = Math.max(0, daysBetween(from, end) + 1);
+  // SUB-START-01: a subscription waiting for the first attendance has not started, so every day it would run is left.
+  const waiting = sub.awaitingFirstVisit && sub.runDays ? sub.runDays : null;
+  const totalDays = waiting ?? Math.max(1, daysBetween(start, end) + 1);
+  const remainingDays = waiting ?? Math.max(0, daysBetween(from, end) + 1);
   const credit = cancelCredit({
     mode: rules.creditMode, price: sub.price, totalDays, remainingDays,
     totalSessions: sub.plan.sessions, remainingSessions: sub.remainingSessions,

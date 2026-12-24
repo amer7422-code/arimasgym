@@ -35,6 +35,8 @@ export interface PlanResponse {
   guestPasses: number;
   // SUB-RENEW-01: the price for a returning customer, in the package's currency; null = none.
   returningPrice: string | null;
+  // SUB-START-01: INHERIT follows the settings' first-attendance default, ON always starts on it, OFF never does.
+  firstVisitPolicy: 'INHERIT' | 'ON' | 'OFF';
   // SUB-INST-01: the package's own minimum first payment for an instalment sale; null = the settings' minimum.
   instalmentMinFirstType: 'FIXED' | 'PERCENT' | null;
   instalmentMinFirstValue: string | null;
@@ -80,6 +82,14 @@ export interface SubscriptionResponse {
   // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
   isRenewal: boolean;
   isReturning: boolean;
+  // SUB-START-01: the subscription waits for the member's first attendance from its planned start until
+  // firstVisitBy, the last day it still counts; after that it starts by firstVisitLapse. firstVisitAt is when the
+  // first attendance started it.
+  awaitingFirstVisit: boolean;
+  plannedStartDate: string | null;
+  firstVisitBy: string | null;
+  firstVisitLapse: 'KEEP_ORIGINAL' | 'START_LAST_DAY' | null;
+  firstVisitAt: string | null;
 }
 
 // SUB-RENEW-01: what selling this package to this member would be.
@@ -98,6 +108,25 @@ export interface SaleQuoteResponse {
   currency: string | null;
   // SUB-INST-01: selling on instalments, while the settings turn it on; null when they are off.
   instalments: SaleInstalmentOffer | null;
+  // SUB-START-01: the start limits and the first-attendance start.
+  start: SaleStartOffer;
+}
+
+// SUB-START-01: how a sale may start.
+export interface SaleStartOffer {
+  // The settings start sales on the first attendance by default.
+  firstVisit: boolean;
+  // This package starts on the first attendance unless the seller says otherwise (its policy, or the settings).
+  firstVisitDefault: boolean;
+  // The most days to wait for the first attendance after the planned start, and what happens after them.
+  waitDays: number;
+  lapse: 'KEEP_ORIGINAL' | 'START_LAST_DAY';
+  // How far ahead and back a chosen start may be; null ahead = no limit.
+  futureMaxDays: number | null;
+  pastMaxDays: number;
+  // The caller holds subscription.start.override and may pass the limits.
+  overrideAllowed: boolean;
+  today: string;
 }
 
 export interface SaleInstalmentOffer {

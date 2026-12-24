@@ -12,6 +12,8 @@ import { BranchScheduleService } from '../org/branch-schedule.service';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { memberInstalmentStanding, readInstalmentSettings } from '../subscriptions/instalment-rules';
+import { startedDates } from '../subscriptions/start-rules';
+import { AuditService } from '../audit/audit.service';
 import { decideAccess } from './decide';
 import { debtRule, loadEntrySettings } from './entry-settings';
 import { shouldConsumeTrainerSessionOnCheckIn } from './trainer-session-policy';
@@ -59,6 +61,7 @@ export class AttendanceService {
     private readonly ledger: LedgerService,
     private readonly schedule: BranchScheduleService,
     private readonly outbox: OutboxService,
+    private readonly audit: AuditService,
     @Inject(APP_ENV) env: AppEnv,
   ) {
     this.qrKey = deriveQrKey(env.jwtAccessSecret);
@@ -218,6 +221,26 @@ export class AttendanceService {
           if (shouldConsumeTrainerSessionOnCheckIn(mode, alreadyUsedToday)) {
             const consumed = await tx.subscription.updateMany({ where: { id: subscriptionId, remainingTrainerSessions: { gt: 0 } }, data: { remainingTrainerSessions: { decrement: 1 } } });
             if (consumed.count === 1) await tx.trainerSessionConsumption.create({ data: { subscriptionId, branchId: branch.id, accessDecisionId: d.id, idempotencyKey: `check-in:${d.id}`, sourceType: 'CHECK_IN' } });
+          }
+        }
+      }
+      // SUB-START-01: the first allowed entry on a subscription that waits for it starts it: it runs from today.
+      if (result === 'ALLOWED' && reason === 'OK' && subscriptionId) {
+        const waiting = subscriptions.find((item) => item.id === subscriptionId && item.awaitingFirstVisit && item.runDays);
+        if (waiting?.runDays) {
+          const dates = startedDates(today, waiting.runDays);
+          const started = await tx.subscription.updateMany({
+            where: { id: waiting.id, awaitingFirstVisit: true },
+            data: { awaitingFirstVisit: false, firstVisitBy: null, firstVisitAt: now, startDate: toDbDate(dates.startDate), endDate: toDbDate(dates.endDate) },
+          });
+          if (started.count === 1) {
+            await this.audit.record({
+              action: 'SUBSCRIPTION_FIRST_VISIT_STARTED',
+              entity: 'subscription',
+              entityId: waiting.id,
+              branchId: branch.id,
+              data: { memberId: member.id, startDate: dates.startDate, endDate: dates.endDate },
+            }, tx);
           }
         }
       }

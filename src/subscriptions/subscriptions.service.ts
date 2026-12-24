@@ -17,6 +17,7 @@ import { grantReferralReward } from '../members/referrals';
 import { copyServiceBalances } from '../services/balances';
 import { assessCancel, readCancelSettings } from './cancel-rules';
 import { daysSinceLastEnd, isRenewalSale, isReturningMember, pastSubscriptions, readRenewSettings, returningPriceFor } from './renew-rules';
+import { readStartSettings, startDateProblem, startsOnFirstVisitByDefault, WAITING_FOR_FIRST_VISIT, waitingWindow } from './start-rules';
 import {
   dueNowRemaining, instalmentStates, minFirstPayment, openInstalments, paidOnSubscription, readInstalmentSettings, rescheduleProblem,
   scheduleProblem, storedInstalments, type ScheduleRow,
@@ -82,6 +83,7 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     guardianRequired: p.guardianRequired,
     guestPasses: p.guestPasses,
     returningPrice: p.returningPrice === null ? null : fmt(p.returningPrice),
+    firstVisitPolicy: p.firstVisitPolicy as PlanResponse['firstVisitPolicy'],
     instalmentMinFirstType: p.instalmentMinFirstType as PlanResponse['instalmentMinFirstType'],
     instalmentMinFirstValue: p.instalmentMinFirstValue === null ? null : fmt(p.instalmentMinFirstValue),
     isActive: p.isActive,
@@ -203,6 +205,7 @@ export class SubscriptionsService {
             guardianRequired: dto.guardianRequired ?? false,
             guestPasses: dto.guestPasses ?? 0,
             returningPrice: dto.returningPrice ? toMoney(dto.returningPrice) : null,
+            firstVisitPolicy: dto.firstVisitPolicy ?? 'INHERIT',
             instalmentMinFirstType: dto.instalmentMinFirstType ?? null,
             instalmentMinFirstValue: dto.instalmentMinFirstValue ? toMoney(dto.instalmentMinFirstValue) : null,
             allowedBranches: { create: allowed.map((branchId) => ({ branchId })) },
@@ -251,6 +254,7 @@ export class SubscriptionsService {
           guardianRequired: dto.guardianRequired,
           guestPasses: dto.guestPasses,
           returningPrice: dto.returningPrice === undefined ? undefined : dto.returningPrice === null ? null : toMoney(dto.returningPrice),
+          firstVisitPolicy: dto.firstVisitPolicy,
           instalmentMinFirstType: dto.instalmentMinFirstType,
           instalmentMinFirstValue: dto.instalmentMinFirstValue === undefined ? undefined : dto.instalmentMinFirstValue === null ? null : toMoney(dto.instalmentMinFirstValue),
           trainerSessions: dto.trainerSessions,
@@ -273,7 +277,7 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses', 'returningPrice', 'instalmentMinFirstType', 'instalmentMinFirstValue'] as const)
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses', 'returningPrice', 'firstVisitPolicy', 'instalmentMinFirstType', 'instalmentMinFirstValue'] as const)
         .filter((field) => JSON.stringify(beforeView[field]) !== JSON.stringify(afterView[field]));
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
@@ -623,7 +627,17 @@ export class SubscriptionsService {
         if (latest) startDate = addDays(fromDbDate(latest.endDate), 1);
       }
       if (startDate < addDays(today, -31)) throw new BadRequestException('startDate is too far in the past');
-      const endDate = change?.endDate ?? addDays(startDate, plan.durationDays - 1);
+      // SUB-START-01: the start limits of the settings (a package change keeps the dates it carries), and a start on
+      // the member's first attendance. Staff with subscription.start.override sell past the limits.
+      const startRules = await readStartSettings(tx);
+      const startProblem = change ? null : startDateProblem(startRules, startDate, today, dto.startDate !== undefined);
+      if (startProblem && !hasPermission(staff, 'subscription.start.override', dto.branchId)) throw new BadRequestException(startProblem);
+      if (dto.startOnFirstVisit && (change || startDate < today)) throw new BadRequestException('Only a subscription that starts today or later can wait for the first attendance');
+      // The chosen start stays the planned start until the first attendance; the seller's choice wins over the
+      // package's policy, which follows the settings' default unless the package says otherwise.
+      const waitForFirstVisit = !change && startDate >= today && (dto.startOnFirstVisit ?? startsOnFirstVisitByDefault(startRules, plan));
+      const waiting = waitForFirstVisit ? waitingWindow(startDate, plan.durationDays, startRules.waitDays) : null;
+      const endDate = waiting?.endDate ?? change?.endDate ?? addDays(startDate, plan.durationDays - 1);
       if (endDate < startDate) throw new BadRequestException('The subscription ends before it starts');
       const overlap = await tx.subscription.findFirst({
         where: {
@@ -713,6 +727,11 @@ export class SubscriptionsService {
           changeCount: change?.changeCount ?? 0,
           isRenewal,
           isReturning,
+          awaitingFirstVisit: waiting !== null,
+          plannedStartDate: waiting ? toDbDate(startDate) : null,
+          firstVisitBy: waiting ? toDbDate(waiting.firstVisitBy) : null,
+          runDays: waiting ? plan.durationDays : null,
+          firstVisitLapse: waiting ? startRules.lapse : null,
         },
       });
       // SRV-01: the services the package includes become this subscription's own balances.
@@ -976,6 +995,7 @@ export class SubscriptionsService {
       const today = todayIn(tz);
       const state = subscriptionState(current, today);
       if (state !== 'ACTIVE') throw new ConflictException(`Only an active subscription can be frozen (it is ${state})`);
+      if (current.awaitingFirstVisit) throw new ConflictException(WAITING_FOR_FIRST_VISIT);
       if (current.frozenDaysUsed >= current.maxFreezeDays) throw new ConflictException('No freeze days left on this subscription');
       // MEM-ADD-003: a freeze can start on an earlier day the member did not come.
       const startDate = dto.startDate ?? today;
@@ -1523,6 +1543,7 @@ export class SubscriptionsService {
     const returning = isReturningMember(settings, past, today);
     const returningPrice = returning && list ? returningPriceFor(plan, list) : null;
     const instalmentSettings = await readInstalmentSettings(this.prisma);
+    const startRules = await readStartSettings(this.prisma);
     const basePrice = returningPrice ?? list?.price ?? null;
     return {
       renewal: isRenewalSale(settings, plan, past),
@@ -1541,6 +1562,16 @@ export class SubscriptionsService {
           today,
         }
         : null,
+      start: {
+        firstVisit: startRules.firstVisit,
+        firstVisitDefault: startsOnFirstVisitByDefault(startRules, plan),
+        waitDays: startRules.waitDays,
+        lapse: startRules.lapse,
+        futureMaxDays: startRules.futureMaxDays,
+        pastMaxDays: startRules.pastMaxDays,
+        overrideAllowed: hasPermission(staff, 'subscription.start.override', query.branchId),
+        today,
+      },
     };
   }
 
@@ -1681,6 +1712,11 @@ export class SubscriptionsService {
       maxFreezeDays: sub.maxFreezeDays,
       isRenewal: sub.isRenewal,
       isReturning: sub.isReturning,
+      awaitingFirstVisit: sub.awaitingFirstVisit,
+      plannedStartDate: sub.plannedStartDate ? fromDbDate(sub.plannedStartDate) : null,
+      firstVisitBy: sub.firstVisitBy ? fromDbDate(sub.firstVisitBy) : null,
+      firstVisitLapse: sub.firstVisitLapse === 'START_LAST_DAY' || sub.firstVisitLapse === 'KEEP_ORIGINAL' ? sub.firstVisitLapse : null,
+      firstVisitAt: sub.firstVisitAt?.toISOString() ?? null,
     };
   }
 }

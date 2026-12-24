@@ -49,6 +49,11 @@ export interface MemberSubscriptionSummary {
   // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
   isRenewal: boolean;
   isReturning: boolean;
+  // SUB-START-01: the subscription waits for the member's first attendance from its planned start until
+  // firstVisitBy, the last day it still counts.
+  awaitingFirstVisit: boolean;
+  plannedStartDate: string | null;
+  firstVisitBy: string | null;
   // SUB-INST-01: the instalments of a sale on instalments; 0 for any other sale.
   instalmentCount: number;
   // SUB-TRANSFER-02: the transfer request waiting for approval, if there is one.

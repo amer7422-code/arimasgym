@@ -48,13 +48,27 @@ type SubscriptionSummary = {
   // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
   isRenewal?: boolean;
   isReturning?: boolean;
+  // SUB-START-01: the subscription waits for the first attendance from its planned start until firstVisitBy, the
+  // last day it still counts; after that it starts by firstVisitLapse.
+  awaitingFirstVisit?: boolean;
+  plannedStartDate?: string | null;
+  firstVisitBy?: string | null;
+  firstVisitLapse?: 'KEEP_ORIGINAL' | 'START_LAST_DAY' | null;
   // SUB-INST-01: the instalments of a sale on instalments; 0 for any other sale.
   instalmentCount?: number;
 };
 
 // SUB-RENEW-01: what selling the chosen package to this member would be. SUB-INST-01: and whether it may be sold on
 // instalments (null while instalments are off in the subscription settings).
-type SaleQuote = { renewal: boolean; returning: boolean; daysSinceLastEnd: number | null; listPrice?: string | null; returningPrice: string | null; currency: string | null; instalments?: InstalmentOffer | null };
+type SaleQuote = { renewal: boolean; returning: boolean; daysSinceLastEnd: number | null; listPrice?: string | null; returningPrice: string | null; currency: string | null; instalments?: InstalmentOffer | null; start?: StartOffer | null };
+// SUB-START-01: how far ahead and back a sale may start, and the start on the first attendance.
+type StartOffer = { firstVisit: boolean; firstVisitDefault: boolean; waitDays: number; lapse: 'KEEP_ORIGINAL' | 'START_LAST_DAY'; futureMaxDays: number | null; pastMaxDays: number; overrideAllowed: boolean; today: string };
+
+function shiftDay(day: string, days: number): string {
+  const at = new Date(`${day}T00:00:00Z`);
+  at.setUTCDate(at.getUTCDate() + days);
+  return at.toISOString().slice(0, 10);
+}
 
 type Plan = {
   id: string;
@@ -112,7 +126,7 @@ type FreezeRules = {
   blockLastDays: number;
 };
 
-type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string; instalments?: InstalmentRow[] };
+type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string; instalments?: InstalmentRow[]; startOnFirstVisit?: boolean };
 
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -173,6 +187,8 @@ export default function SubscriptionsPanel(props: Props) {
   const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
   const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');
   const [saleQuote, setSaleQuote] = useState<SaleQuote | null>(null);
+  // SUB-START-01: the seller's choice to start on the first attendance; null = the package's default.
+  const [firstVisitChoice, setFirstVisitChoice] = useState<boolean | null>(() => pendingSale?.body?.startOnFirstVisit ?? null);
   // SUB-INST-01: the parts of a sale on instalments, and whether they pass the same rules as the server.
   const [instalmentRows, setInstalmentRows] = useState<InstalmentRow[] | null>(null);
   const [instalmentsValid, setInstalmentsValid] = useState(true);
@@ -276,6 +292,7 @@ export default function SubscriptionsPanel(props: Props) {
   // a price typed in, the server sells a returning customer at that price.
   useEffect(() => {
     setSaleQuote(null);
+    setFirstVisitChoice(null);
     // SUB-INST-01: another package starts without instalments.
     setInstalmentRows(null);
     setInstalmentsValid(true);
@@ -288,12 +305,20 @@ export default function SubscriptionsPanel(props: Props) {
     return () => { active = false; };
   }, [canSell, branchId, memberId, planId]);
 
+  const startOffer = saleQuote?.start ?? null;
+  // Any sale that starts today or later may wait for the first attendance; the chosen day stays its planned start.
+  const offersFirstVisit = startOffer !== null && (!startDate || startDate >= startOffer.today);
+  const startsOnFirstVisit = offersFirstVisit && (firstVisitChoice ?? startOffer?.firstVisitDefault ?? false);
+  const startMin = startOffer && !startOffer.overrideAllowed ? shiftDay(startOffer.today, -startOffer.pastMaxDays) : undefined;
+  const startMax = startOffer && !startOffer.overrideAllowed && startOffer.futureMaxDays !== null ? shiftDay(startOffer.today, startOffer.futureMaxDays) : undefined;
+
   function currentSaleBody(): SaleBody | null {
     if (!branchId || !planId) return null;
     return {
       memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}),
       ...(props.canOverrideRules && overrideReason.trim() ? { overrideReason: overrideReason.trim() } : {}),
       ...(instalmentRows ? { instalments: instalmentRows } : {}),
+      ...(offersFirstVisit && firstVisitChoice !== null ? { startOnFirstVisit: firstVisitChoice } : {}),
     };
   }
   const pendingDiffers = pendingSale !== null && !isSameRequest(pendingSale, currentSaleBody());
@@ -484,8 +509,19 @@ export default function SubscriptionsPanel(props: Props) {
               </label>
               <label className="block space-y-1.5">
                 <span className="text-sm font-semibold">{words.startDate}</span>
-                <input className="form-control" disabled={busy || saleNeedsRefresh} onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
+                <input className="form-control" disabled={busy || saleNeedsRefresh} max={startMax} min={startMin} onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
               </label>
+              {offersFirstVisit && startOffer && (
+                <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">
+                  <input checked={startsOnFirstVisit} className="mt-1" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} name="startOnFirstVisit" onChange={(event) => setFirstVisitChoice(event.target.checked)} type="checkbox" />
+                  <span>
+                    {isArabic ? 'يبدأ من أول حضور' : 'Starts on first attendance'}
+                    <span className="block text-xs font-normal text-slate-500">{isArabic
+                      ? `يبقى تاريخ البداية مخططاً حتى أول حضور، وتتحرك النهاية بنفس التأخير. ينتظر حتى ${formatNumber(startOffer.waitDays, locale)} أيام، ${startOffer.lapse === 'START_LAST_DAY' ? 'ثم يبدأ من آخر يوم مسموح' : 'ثم يحتفظ بتاريخيه الأصليين'} إن لم يحضر.`
+                      : `The start stays planned until the first attendance, and the end moves by the same delay. It waits up to ${formatNumber(startOffer.waitDays, locale)} days, then ${startOffer.lapse === 'START_LAST_DAY' ? 'starts on the last allowed day' : 'keeps its original dates'} if the member does not come.`}</span>
+                  </span>
+                </label>
+              )}
               {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={saleQuote?.returningPrice ?? plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
               {saleQuote?.returning && saleQuote.returningPrice && saleQuote.currency && (
                 <p className="rounded-xl bg-emerald-50 p-2 text-xs leading-6 text-emerald-800" data-testid="sale-returning" role="status">
@@ -532,6 +568,12 @@ export default function SubscriptionsPanel(props: Props) {
               </div>
               {subscription.transferredTo && <p className="mt-2 text-xs text-slate-600">{isArabic ? 'حُوِّل إلى' : 'Transferred to'} <a className="font-bold underline" href={`#/members/${subscription.transferredTo.id}`}>{subscription.transferredTo.fullName} ({subscription.transferredTo.memberNo})</a></p>}
               {subscription.transferredFrom && <p className="mt-2 text-xs text-slate-600">{isArabic ? 'وصل بالتحويل من' : 'Transferred from'} <a className="font-bold underline" href={`#/members/${subscription.transferredFrom.id}`}>{subscription.transferredFrom.fullName} ({subscription.transferredFrom.memberNo})</a></p>}
+              {subscription.awaitingFirstVisit && subscription.firstVisitBy && (
+                <p className="mt-2 text-xs" data-testid="awaiting-first-visit">
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-800">{isArabic ? 'ينتظر أول حضور' : 'Waiting for first attendance'}</span>
+                  <span className="ms-2 text-slate-600">{isArabic ? 'آخر يوم مسموح' : 'Last allowed day'} {formatDate(subscription.firstVisitBy, locale, { dateStyle: 'medium' })}</span>
+                </p>
+              )}
               {(subscription.isRenewal || subscription.isReturning) && (
                 <p className="mt-2 flex flex-wrap gap-1 text-xs">
                   {subscription.isRenewal && <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700">{isArabic ? 'تجديد' : 'Renewal'}</span>}

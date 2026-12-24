@@ -41,6 +41,9 @@ function actionText(action: string, isArabic: boolean): string {
     SUBSCRIPTION_CANCEL_FIRST_APPROVED: ['الموافقة الأولى على إلغاء اشتراكه', 'First approval of their subscription cancel'],
     SUBSCRIPTION_CANCEL_REJECTED: ['رُفض طلب إلغاء اشتراكه', 'Their subscription cancel request was rejected'],
     SUBSCRIPTION_CANCEL_REQUEST_WITHDRAWN: ['سُحب طلب إلغاء اشتراكه', 'Their subscription cancel request was withdrawn'],
+    // SUB-START-01
+    SUBSCRIPTION_FIRST_VISIT_STARTED: ['بدأ اشتراكه بأول حضور', 'Their subscription started on the first attendance'],
+    SUBSCRIPTION_AUTO_STARTED: ['بدأ اشتراكه وحده لأنه لم يحضر', 'Their subscription started by itself because they did not come'],
     SUBSCRIPTION_TRANSFER_REJECTED: ['رُفض طلب تحويل اشتراكه', 'Their subscription transfer request was rejected'],
     SUBSCRIPTION_TRANSFER_REQUEST_CANCELLED: ['سُحب طلب تحويل اشتراكه', 'Their subscription transfer request was withdrawn'],
     SUBSCRIPTION_UPGRADED: ['رُقّي اشتراكه إلى باقة أخرى', 'Their subscription was upgraded to another package'],

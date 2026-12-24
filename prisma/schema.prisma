@@ -1378,6 +1378,9 @@ model Plan {
   // SUB-RENEW-01: the price for a returning customer, in the package's currency; null = none. Staff sell at it
   // without discount.apply; a lower price still needs discount.apply.
   returningPrice        Decimal?               @map("returning_price") @db.Decimal(12, 2)
+  // SUB-START-01: INHERIT follows the subscription settings' first-attendance default, ON starts every sale of this
+  // package on the first attendance, OFF never does. The seller may still change it at sale.
+  firstVisitPolicy      String                 @default("INHERIT") @map("first_visit_policy") @db.VarChar(8)
   // SUB-CHANGE-01: this package's own days for an upgrade or a downgrade after payment; null = the settings' days.
   changeUpgradeDays     Int?                   @map("change_upgrade_days") @db.SmallInt
   changeDowngradeDays   Int?                   @map("change_downgrade_days") @db.SmallInt
@@ -1513,6 +1516,18 @@ model Subscription {
   // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
   isRenewal       Boolean                       @default(false) @map("is_renewal")
   isReturning     Boolean                       @default(false) @map("is_returning")
+  // SUB-START-01: a subscription that starts on the member's first attendance. While it waits, its dates span from
+  // the planned start to firstVisitBy (the last day the first attendance counts) plus runDays, so the door lets the
+  // member in. The first allowed entry sets the real dates from that day; after firstVisitBy the hourly sweep sets
+  // them by firstVisitLapse, the policy the sale kept. noShowFollowUpAt is when the no-show check settled it: it
+  // opened the one follow-up, or found the member had come.
+  awaitingFirstVisit Boolean                    @default(false) @map("awaiting_first_visit")
+  plannedStartDate DateTime?                    @map("planned_start_date") @db.Date
+  firstVisitBy    DateTime?                     @map("first_visit_by") @db.Date
+  runDays         Int?                          @map("run_days") @db.SmallInt
+  firstVisitLapse String?                       @map("first_visit_lapse") @db.VarChar(16)
+  firstVisitAt    DateTime?                     @map("first_visit_at") @db.Timestamptz(6)
+  noShowFollowUpAt DateTime?                    @map("no_show_follow_up_at") @db.Timestamptz(6)
   // SUB-INST-01: the instalment schedule of a sale on instalments; empty for any other sale.
   instalments     SubscriptionInstalment[]
   changedOut      SubscriptionChange?           @relation("SubscriptionChangeFrom")
@@ -1522,6 +1537,7 @@ model Subscription {
   @@index([memberId, status, endDate])
   @@index([soldAtBranchId])
   @@index([planId])
+  @@index([awaitingFirstVisit, firstVisitBy])
   @@map("subscriptions")
 }
 
@@ -2940,6 +2956,20 @@ model SubscriptionSettings {
   // (by subscription.cancel.approve_first) before it. Staff holding the final approval cancel directly.
   cancelApprovalRequired       Boolean  @default(false) @map("cancel_approval_required")
   cancelApprovalFirstStep      Boolean  @default(false) @map("cancel_approval_first_step")
+  // SUB-START-01: 8. Start and first attendance. The limits keep today's behaviour until the owner changes them.
+  // A sale may start at most this many days ahead; null = no limit.
+  startFutureMaxDays           Int?     @map("start_future_max_days") @db.SmallInt
+  // A sale may start at most this many days back (0-31).
+  startPastMaxDays             Int      @default(31) @map("start_past_max_days") @db.SmallInt
+  // Sales start on the member's first attendance by default (packages that follow the settings), waiting at most
+  // firstVisitWaitDays after the planned start. KEEP_ORIGINAL keeps the planned dates when the member does not come;
+  // START_LAST_DAY starts on the last allowed day.
+  firstVisitStart              Boolean  @default(false) @map("first_visit_start")
+  firstVisitWaitDays           Int      @default(7) @map("first_visit_wait_days") @db.SmallInt
+  firstVisitLapse              String   @default("KEEP_ORIGINAL") @map("first_visit_lapse") @db.VarChar(16)
+  // A call follow-up for the seller when the member has not come noShowDays after the start.
+  noShowFollowUp               Boolean  @default(false) @map("no_show_follow_up")
+  noShowDays                   Int      @default(3) @map("no_show_days") @db.SmallInt
   // SUB-RENEW-01: 6. Renewals and returning customers. Every rule is off until the owner turns it on. The renewal list
   // days are expiringWindowDays above.
   // A sale to a member who had a subscription of the same package type is marked as a renewal.

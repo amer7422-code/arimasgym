@@ -111,7 +111,7 @@ export function Monogram({
 }: {
   name: string;
   id?: string;
-  size?: "sm" | "lg";
+  size?: "sm" | "md" | "lg";
 }) {
   return (
     <span

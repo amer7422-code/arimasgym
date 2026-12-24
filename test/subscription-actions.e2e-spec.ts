@@ -581,7 +581,7 @@ describe('subscription actions (e2e)', () => {
     expect(settings.body).toMatchObject({ renewAutoTag: false, renewDashboardCard: false, returningDays: 0 });
     const quoteUrl = `/subscriptions/sale-quote?branchId=${ids.b1}&memberId=${member}&planId=${plan.id}`;
     const off = await as(tok.rec).get(quoteUrl).expect(200);
-    expect(off.body).toEqual({ renewal: false, returning: false, daysSinceLastEnd: 11, returningDays: 0, listPrice: '15000.00', returningPrice: null, currency: 'SDG', instalments: null });
+    expect(off.body).toEqual({ renewal: false, returning: false, daysSinceLastEnd: 11, returningDays: 0, listPrice: '15000.00', returningPrice: null, currency: 'SDG', instalments: null, start: expect.objectContaining({ firstVisit: false }) });
     await as(tok.recB2).get(quoteUrl).expect(403);
 
     await as(tok.manager).put('/subscription-settings', { renewAutoTag: true }).expect(403);

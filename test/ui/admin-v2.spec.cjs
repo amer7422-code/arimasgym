@@ -3281,9 +3281,14 @@ test('calm functional colours give every section its own colour within its group
   await expect(groupDots).toHaveCount(0);
 
   // On the dark sidebar every section icon has its own colour.
-  const darkColours = [];
-  for (const name of sectionNames) darkColours.push(await iconColour(name));
-  expect(new Set(darkColours).size).toBe(sectionNames.length);
+  // Leaving the glass style also turns the sidebar dark, so the colours are read until that change has settled.
+  const coloursOnSidebar = async () => {
+    const colours = [];
+    for (const name of sectionNames) colours.push(await iconColour(name));
+    return new Set(colours).size;
+  };
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'dark');
+  await expect.poll(coloursOnSidebar).toBe(sectionNames.length);
 
   // On the light sidebar the colours are the palette values themselves; every section keeps its own colour.
   // Choosing a colour style closes the appearance menu, so open it again.

@@ -1,5 +1,6 @@
 import { statusTone, StatusBadge } from '../../shared/ui/StatusBadge';
 import { PageIcon } from '../../shared/ui/PageIcon';
+import { SettingToggleRow } from '../../shared/ui/SettingToggleRow';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeftRight, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
@@ -201,6 +202,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
   const [form, setForm] = useState<MemberForm>(emptyForm);
   const [transferOpen, setTransferOpen] = useState(false);
   const [targetBranchId, setTargetBranchId] = useState('');
+  const [moveSubscriptions, setMoveSubscriptions] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const text = {
@@ -269,6 +271,9 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
     noStatement: isArabic ? 'لا توجد حركات في كشف الحساب.' : 'No account statement entries.',
     chooseBranch: isArabic ? 'الفرع المستهدف' : 'Target branch',
     confirmTransfer: isArabic ? 'تأكيد النقل' : 'Confirm transfer',
+    moveSubscriptions: isArabic ? 'نقل اشتراك الفرع الأساسي معه' : 'Move the home-branch subscription too',
+    moveSubscriptionsOn: isArabic ? 'يدخل العضو الفرع الجديد باشتراكه الحالي، ولا يتغير السعر أو التاريخ أو الرصيد.' : 'The member enters the new branch with the current subscription. Price, dates and balances stay the same.',
+    moveSubscriptionsOff: isArabic ? 'يبقى الاشتراك صالحاً في الفرع القديم فقط، ولن يدخل به العضو الفرع الجديد.' : 'The subscription stays valid at the old branch only, so it does not open the new branch.',
     required: isArabic ? 'الاسم والهاتف مطلوبان.' : 'Name and phone are required.',
   };
 
@@ -494,7 +499,8 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
     try {
       await apiRequest<MemberDetail>(`/members/${detail.id}/transfer`, {
         method: 'POST',
-        body: { homeBranchId: targetBranchId },
+        // BR-LINK-01: home-branch subscriptions follow the member unless the switch is off.
+        body: { homeBranchId: targetBranchId, ...(moveSubscriptions ? {} : { moveSubscriptions: false }) },
       });
       setTransferOpen(false);
       await loadMembers(1, query);
@@ -668,8 +674,8 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.created}</p><p className="mt-1 text-sm">{formatDate(detail.createdAt, locale)}</p></div>
                 {!detail.contactsHidden && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>}
               </div>
-              {canWrite && (show('buttons', 'edit') || show('buttons', 'branchTransfer')) && <div className="flex flex-wrap gap-2">{show('buttons', 'edit') && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>}{auth.branches.length > 1 && show('buttons', 'branchTransfer') && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
-              {transferOpen && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label><div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}
+              {canWrite && (show('buttons', 'edit') || show('buttons', 'branchTransfer')) && <div className="flex flex-wrap gap-2">{show('buttons', 'edit') && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>}{auth.branches.length > 1 && show('buttons', 'branchTransfer') && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setMoveSubscriptions(true); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
+              {transferOpen && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label>{detail.subscriptions.some((item) => item.access === 'HOME_BRANCH' && !['EXPIRED', 'CANCELLED'].includes(item.state)) && <SettingToggleRow checked={moveSubscriptions} description={moveSubscriptions ? text.moveSubscriptionsOn : text.moveSubscriptionsOff} isArabic={isArabic} label={text.moveSubscriptions} onChange={setMoveSubscriptions} />}<div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}
               <SubscriptionsPanel
                 key={`subscriptions-${detail.id}`}
                 memberId={detail.id}

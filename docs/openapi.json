@@ -42556,6 +42556,11 @@
           "homeBranchId": {
             "type": "string",
             "format": "uuid"
+          },
+          "moveSubscriptions": {
+            "type": "boolean",
+            "default": true,
+            "description": "BR-LINK-01: false leaves home-branch subscriptions at the old branch; otherwise current and coming ones move with the member"
           }
         }
       },

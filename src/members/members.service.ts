@@ -409,20 +409,34 @@ export class MembersService {
   }
 
   // Moving the home branch keeps the same member, number, history and balance.
-  async transfer(staff: StaffContext, id: string, homeBranchId: string): Promise<MemberDetailResponse> {
+  // BR-LINK-01: a "home branch only" subscription was sold for the member's home branch, so a current or coming one
+  // follows the member; without this the new branch's door refuses them. Selected-branch and all-branch subscriptions
+  // keep their own branches, and price, dates and balances do not change.
+  async transfer(staff: StaffContext, id: string, homeBranchId: string, moveSubscriptions = true): Promise<MemberDetailResponse> {
     await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "members" WHERE "id" = CAST(${id} AS uuid) FOR UPDATE`);
       const member = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true } });
       if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
       assertBranch(staff, homeBranchId);
-      const target = await tx.branch.findUnique({ where: { id: homeBranchId }, select: { isActive: true } });
+      const target = await tx.branch.findUnique({ where: { id: homeBranchId }, select: { isActive: true, timezone: true } });
       if (!target?.isActive) throw new BadRequestException('Unknown or inactive branch');
       await tx.member.update({ where: { id }, data: { homeBranchId } });
+      const following = moveSubscriptions
+        ? await tx.subscription.findMany({
+            where: { memberId: id, access: 'HOME_BRANCH', status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(todayIn(target.timezone)) }, NOT: { allowedBranchIds: { has: homeBranchId } } },
+            select: { id: true },
+          })
+        : [];
+      const movedSubscriptionIds = following.map((s) => s.id);
+      if (movedSubscriptionIds.length > 0) {
+        await tx.subscription.updateMany({ where: { id: { in: movedSubscriptionIds } }, data: { allowedBranchIds: { set: [homeBranchId] } } });
+      }
       await this.audit.record({
         action: 'MEMBER_TRANSFERRED',
         entity: 'member',
         entityId: id,
         branchId: homeBranchId,
-        data: { from: member.homeBranchId, to: homeBranchId },
+        data: { from: member.homeBranchId, to: homeBranchId, movedSubscriptionIds },
       }, tx);
       await this.outbox.append(tx, {
         eventType: 'member.transferred', aggregateType: 'member', aggregateId: id,

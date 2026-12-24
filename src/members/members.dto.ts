@@ -53,6 +53,8 @@ export class UpdateMemberDto {
 
 export class TransferMemberDto {
   @IsUUID() homeBranchId!: string;
+  // BR-LINK-01: false leaves home-branch subscriptions at the old branch; they move with the member otherwise.
+  @IsOptional() @IsBoolean() moveSubscriptions?: boolean;
 }
 
 export class SearchMembersDto extends PaginationDto {

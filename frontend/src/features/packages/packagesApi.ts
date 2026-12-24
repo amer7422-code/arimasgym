@@ -36,6 +36,8 @@ export type Package = {
   instalmentMinFirstValue?: string | null;
   // MEM-ADD-004: a guardian's name and phone are needed to sell this package.
   guardianRequired?: boolean;
+  // SUB-START-01: INHERIT follows Subscription settings > Start and first attendance, ON or OFF overrides it.
+  firstVisitPolicy?: FirstVisitPolicy;
   // REF-001: friends a member of this package may invite during one subscription.
   guestPasses?: number;
   // SRV-01: free services the package includes, copied into each new subscription.
@@ -71,13 +73,16 @@ export type PackageInput = {
   showInApp?: boolean;
   maxDiscountPercent?: string;
   guardianRequired?: boolean;
+  firstVisitPolicy?: FirstVisitPolicy;
   guestPasses?: number;
   returningPrice?: string;
   instalmentMinFirstType?: 'FIXED' | 'PERCENT';
   instalmentMinFirstValue?: string;
 };
 
-export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null; returningPrice?: string | null; instalmentMinFirstType?: 'FIXED' | 'PERCENT' | null; instalmentMinFirstValue?: string | null; guardianRequired?: boolean; guestPasses?: number; trainerSessions?: number | null; trainerSessionDeductionMode?: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY'; attendanceDays?: number[]; attendanceDaysEnabled?: boolean; attendanceDaysEnforced?: boolean; attendanceTimesEnabled?: boolean; attendanceTimesEnforced?: boolean; accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[] };
+export type FirstVisitPolicy = 'INHERIT' | 'ON' | 'OFF';
+
+export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null; returningPrice?: string | null; instalmentMinFirstType?: 'FIXED' | 'PERCENT' | null; instalmentMinFirstValue?: string | null; guardianRequired?: boolean; firstVisitPolicy?: FirstVisitPolicy; guestPasses?: number; trainerSessions?: number | null; trainerSessionDeductionMode?: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY'; attendanceDays?: number[]; attendanceDaysEnabled?: boolean; attendanceDaysEnforced?: boolean; attendanceTimesEnabled?: boolean; attendanceTimesEnforced?: boolean; accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[] };
 export type PackageType = { id: string; name: string; sortOrder: number; isActive: boolean; createdAt: string; updatedAt: string };
 
 const q = encodeURIComponent;

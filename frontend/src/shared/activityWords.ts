@@ -56,6 +56,14 @@ export const ACTIVITY_WORDS: Record<string, Words> = {
   ],
   SUBSCRIPTION_CANCELLED: ["إلغاء اشتراك", "Subscription cancelled"],
   SUBSCRIPTION_CANCEL_REQUESTED: ["طلب إلغاء اشتراك", "Cancel requested"],
+  SUBSCRIPTION_FIRST_VISIT_STARTED: [
+    "بدء اشتراك بأول حضور",
+    "Subscription started on the first attendance",
+  ],
+  SUBSCRIPTION_AUTO_STARTED: [
+    "بدء اشتراك لم يحضر صاحبه",
+    "Subscription started without attendance",
+  ],
   SUBSCRIPTION_CANCEL_FIRST_APPROVED: [
     "موافقة أولى على إلغاء اشتراك",
     "Cancel approved, first step",

@@ -9,6 +9,7 @@ import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { staffAtBranch } from './sale-rules';
+import { WAITING_FOR_FIRST_VISIT } from './start-rules';
 import { subscriptionState } from './state';
 import { changeCredit } from './credit';
 import { listPriceAt, SubscriptionsService } from './subscriptions.service';
@@ -201,6 +202,7 @@ export class SubscriptionChangeService {
     const today = todayIn(tz);
     const state = subscriptionState(current, today);
     if (state !== 'ACTIVE' && state !== 'UPCOMING') throw new ConflictException(`Only an active or upcoming subscription can change package (it is ${state})`);
+    if (current.awaitingFirstVisit) throw new ConflictException(WAITING_FOR_FIRST_VISIT);
     if (current.transferRequests.length > 0) throw new ConflictException('A transfer request for this subscription is waiting for approval');
     if (current.serviceBalances.some((b) => b.reserved > 0)) throw new ConflictException('Cancel the upcoming service bookings of this subscription first');
     if (options.checkReason && rules.reasonMode === 'REQUIRED' && (!reason || reason.length < 2)) throw new BadRequestException('A reason for the change is required');

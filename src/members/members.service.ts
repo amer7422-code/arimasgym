@@ -328,6 +328,9 @@ export class MembersService {
         editLocked: Boolean(changeSettings?.changeLockEdit) && s.changeCount > 0,
         isRenewal: s.isRenewal,
         isReturning: s.isReturning,
+        awaitingFirstVisit: s.awaitingFirstVisit,
+        plannedStartDate: s.plannedStartDate ? fromDbDate(s.plannedStartDate) : null,
+        firstVisitBy: s.firstVisitBy ? fromDbDate(s.firstVisitBy) : null,
         instalmentCount: s._count.instalments,
         pendingTransfer: s.transferRequests[0]
           ? {

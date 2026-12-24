@@ -7,7 +7,7 @@ import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SECONDARY_BUTTON } from '../store/ProductEditor';
 import PlanServicesEditor from '../services/PlanServicesEditor';
-import { DURATION_CHIPS, packagesApi, type Package, type PackageAccess, type PackageType } from './packagesApi';
+import { DURATION_CHIPS, packagesApi, type FirstVisitPolicy, type Package, type PackageAccess, type PackageType } from './packagesApi';
 
 export type PackageFormMode = { kind: 'create'; from?: Package } | { kind: 'edit'; pkg: Package };
 
@@ -63,6 +63,11 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     noTypesAvailable: isArabic ? 'لا توجد أنواع نشطة. أضف نوعاً من إدارة أنواع الباقات.' : 'No active types. Add one from Package types management.',
     showInApp: isArabic ? 'إظهار الباقة في تطبيق الأعضاء (عرض فقط)' : 'Show package in member app (display only)',
     guardianRequired: isArabic ? 'تتطلب بيانات ولي الأمر' : 'Needs a guardian',
+    firstVisitPolicy: isArabic ? 'بدء الاشتراك بأول حضور' : 'Start on the first attendance',
+    firstVisitPolicyHint: isArabic ? 'تتبع السياسة: كما في إعدادات الاشتراكات > البداية وأول حضور (باقات التدريب الشخصي لا تتبعها). ويمكن للبائع تغيير الاختيار عند البيع.' : 'Follow the policy: as in Subscription settings > Start and first attendance (personal training packages do not follow it). The seller can change it at sale.',
+    firstVisitInherit: isArabic ? 'تتبع السياسة' : 'Follow the policy',
+    firstVisitOn: isArabic ? 'مفعّلة' : 'On',
+    firstVisitOff: isArabic ? 'معطّلة' : 'Off',
     guardianRequiredHint: isArabic ? 'تظهر بيانات ولي الأمر عند اختيار الباقة ويلزم إدخال اسمه وهاتفه، مثل باقات الأطفال.' : "The guardian details open when this package is chosen, and a name and phone are needed, as for children's packages.",
     ownership: isArabic ? 'ملكية الباقة' : 'Ownership',
     orgWide: isArabic ? 'باقة عامة للمؤسسة' : 'Organization-wide package',
@@ -173,6 +178,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [typeId, setTypeId] = useState(editing?.typeId ?? from?.typeId ?? '');
   const [showInApp, setShowInApp] = useState(editing?.showInApp ?? from?.showInApp ?? false);
   const [guardianRequired, setGuardianRequired] = useState(editing?.guardianRequired ?? from?.guardianRequired ?? false);
+  const [firstVisitPolicy, setFirstVisitPolicy] = useState<FirstVisitPolicy>(editing?.firstVisitPolicy ?? from?.firstVisitPolicy ?? 'INHERIT');
   const [ownerBranchId, setOwnerBranchId] = useState(auth.isOwner ? (from?.branchId ?? '') : (branchId ?? ''));
   const [access, setAccess] = useState<PackageAccess>(auth.isOwner ? (from?.access ?? 'HOME_BRANCH') : 'HOME_BRANCH');
   const [allowed, setAllowed] = useState<string[]>(from?.access === 'SELECTED_BRANCHES' ? from.allowedBranchIds : []);
@@ -208,7 +214,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
         const capChanged = discountCap.trim() !== (editing.maxDiscountPercent ?? '');
         const returningChanged = returningPrice.trim() !== (editing.returningPrice ?? '');
         const minFirstChanged = minFirstType !== (editing.instalmentMinFirstType ?? '') || (minFirstType !== '' && minFirstValue.trim() !== (editing.instalmentMinFirstValue ?? ''));
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, guestPasses: Number(guestPasses || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}), ...(returningChanged ? { returningPrice: returningPrice.trim() || null } : {}), ...(minFirstChanged ? (minFirstType ? { instalmentMinFirstType: minFirstType, instalmentMinFirstValue: minFirstValue.trim() || '0' } : { instalmentMinFirstType: null, instalmentMinFirstValue: null }) : {}) });
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, firstVisitPolicy, guestPasses: Number(guestPasses || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}), ...(returningChanged ? { returningPrice: returningPrice.trim() || null } : {}), ...(minFirstChanged ? (minFirstType ? { instalmentMinFirstType: minFirstType, instalmentMinFirstValue: minFirstValue.trim() || '0' } : { instalmentMinFirstType: null, instalmentMinFirstValue: null }) : {}) });
         onSaved(t.updated);
       } else {
         await packagesApi.create({
@@ -230,6 +236,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           ...(typeId ? { typeId } : {}),
           showInApp,
           guardianRequired,
+          firstVisitPolicy,
           guestPasses: Number(guestPasses || 0),
           ...(discountCap.trim() ? { maxDiscountPercent: discountCap.trim() } : {}),
           ...(returningPrice.trim() ? { returningPrice: returningPrice.trim() } : {}),
@@ -323,6 +330,14 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">
             <input checked={guardianRequired} className="mt-1" onChange={(event) => setGuardianRequired(event.target.checked)} role="switch" type="checkbox" />
             <span>{t.guardianRequired}<span className="block text-xs font-normal text-slate-500">{t.guardianRequiredHint}</span></span>
+          </label>
+          <label className="grid gap-1 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">{t.firstVisitPolicy}
+            <select className="form-control" name="firstVisitPolicy" onChange={(event) => setFirstVisitPolicy(event.target.value === 'ON' ? 'ON' : event.target.value === 'OFF' ? 'OFF' : 'INHERIT')} value={firstVisitPolicy}>
+              <option value="INHERIT">{t.firstVisitInherit}</option>
+              <option value="ON">{t.firstVisitOn}</option>
+              <option value="OFF">{t.firstVisitOff}</option>
+            </select>
+            <span className="text-xs font-normal text-slate-500">{t.firstVisitPolicyHint}</span>
           </label>
           {editing ? (
             <dl className="grid gap-2 text-sm">

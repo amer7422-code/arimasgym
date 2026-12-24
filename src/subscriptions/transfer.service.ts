@@ -8,6 +8,7 @@ import { addDays, daysBetween, fromDbDate, todayIn, toDbDate } from '../common/d
 import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { WAITING_FOR_FIRST_VISIT } from './start-rules';
 import { subscriptionState } from './state';
 import type {
   SubscriptionTransferResponse, TransferRequestResponse, TransferRequestStatus, TransferRulesResponse,
@@ -384,6 +385,7 @@ export class SubscriptionTransferService {
     const today = todayIn(tz);
     const state = subscriptionState(current, today);
     if (state !== 'ACTIVE' && state !== 'UPCOMING') throw new ConflictException(`Only an active or upcoming subscription can be transferred (it is ${state})`);
+    if (current.awaitingFirstVisit) throw new ConflictException(WAITING_FOR_FIRST_VISIT);
     if (rules.reasonMode === 'REQUIRED' && (!reason || reason.length < 2)) throw new BadRequestException('A transfer reason is required');
     if (current.serviceBalances.some((b) => b.reserved > 0)) throw new ConflictException('Cancel the upcoming service bookings of this subscription first');
 

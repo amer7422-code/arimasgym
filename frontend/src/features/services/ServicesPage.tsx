@@ -73,7 +73,7 @@ export default function ServicesPage({ isArabic, layout }: Props) {
 
   return (
     <div className="grid gap-5">
-      <PageHeader
+      <PageHeader icon="services"
         actions={canManage && tab === 'services' ? <button className="primary-button" onClick={() => setEditing('new')} type="button"><Plus className="h-4 w-4" />{pick('خدمة جديدة', 'New service')}</button> : undefined}
         description={pick('الخدمات التي تبيعها أو تضمّنها في الباقات، مثل الحجامة والمساج والتجميد.', 'Services you sell or include in packages, such as cupping, massage and freeze days.')}
         eyebrow={pick('الخدمات والحجوزات', 'Services and bookings')}

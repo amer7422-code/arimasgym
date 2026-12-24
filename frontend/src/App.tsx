@@ -1,4 +1,8 @@
 import { Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useNotificationSnapshot } from './shared/notificationStore';
+import { alertCountText, countSectionAlerts } from './shared/sectionAlerts';
+import { choosePhoneTabs, useAlertCountsShown, useIsPhone, usePhoneTabPages, usePhoneTabsShown, type PhonePage } from './shared/phonePreference';
+import PhoneTabBar from './shared/PhoneTabBar';
 import { ChevronDown, Pin, PinOff, LoaderCircle, Menu } from 'lucide-react';
 import { ForwardArrow } from './shared/ui/DirectionIcons';
 import { Building2, ShieldCheck, Activity, Globe2, LockKeyhole } from './shared/ui/solidGlyphs';
@@ -678,6 +682,18 @@ function DashboardShell() {
     .map((group) => ({ ...group, items: group.items.filter((item) => item.allowed) }))
     .filter((group) => group.items.length > 0);
 
+  // APPLE-08: the phone's bar of main pages and the red counts, from the same list and permissions as the menu.
+  const phonePages: PhonePage[] = [
+    { id: 'home', label: isArabic ? 'نظرة عامة' : 'Overview', icon: 'home' },
+    ...visibleNavigationGroups.flatMap((group) => group.items),
+  ];
+  const isPhone = useIsPhone();
+  const phoneTabsShown = usePhoneTabsShown(auth.user?.id) && isPhone;
+  const phoneTabs = choosePhoneTabs(usePhoneTabPages(auth.user?.id), phonePages);
+  const alertCountsShown = useAlertCountsShown(auth.user?.id);
+  const notifications = useNotificationSnapshot();
+  const alertCounts = alertCountsShown ? countSectionAlerts(notifications?.items ?? []) : {};
+
   // APPLE-03: the window's title says which page is open, then whose app it is, so two open tabs can be told apart.
   const openPageLabel = navigationGroups.flatMap((group) => group.items).find((item) => item.id === activeSection)?.label;
   const clubName = clubIdentity?.name;
@@ -941,7 +957,7 @@ function DashboardShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} data-secondary-icons={secondaryIcons} data-status-symbols={statusSymbols ? 'on' : 'off'} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} data-secondary-icons={secondaryIcons} data-phone-tabs={phoneTabsShown ? 'on' : undefined} data-status-symbols={statusSymbols ? 'on' : 'off'} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
       <PermissionNoticeHost isArabic={isArabic} />
       <ConfirmHost isArabic={isArabic} />
       <ToastHost isArabic={isArabic} />
@@ -1028,6 +1044,7 @@ function DashboardShell() {
                       >
                         <AppIcon className="nav-icon-tile" iconClassName="nav-section-icon h-[18px] w-[18px]" name={item.icon} variant="badge" />
                         <span className="sidebar-label min-w-0 truncate">{item.label}</span>
+                        {(alertCounts[item.id] ?? 0) > 0 && <span aria-hidden="true" className="alert-count">{alertCountText(alertCounts[item.id] ?? 0)}</span>}
                       </button>
                     );
                   })}
@@ -1188,6 +1205,7 @@ function DashboardShell() {
                 sidebarSide,
                 onSidebarThemeChange: changeSidebarTheme,
                 onSidebarSideChange: changeSidebarSide,
+                phonePages,
                 clubIdentity,
                 canEditIdentity: canManageBranding,
                 brandingStatus,
@@ -1202,6 +1220,16 @@ function DashboardShell() {
             <DashboardPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onNavigate={navigate} />
           )}
         </main>
+        {phoneTabsShown && (
+          <PhoneTabBar
+            activeId={activeSection}
+            counts={alertCounts}
+            isArabic={isArabic}
+            onMore={() => setMobileNavigationOpen(true)}
+            onOpen={(id) => navigate(id as DashboardSection)}
+            tabs={phoneTabs}
+          />
+        )}
       </div>
     </div>
   );

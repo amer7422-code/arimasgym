@@ -1,4 +1,5 @@
 import { Stepper } from '../../shared/ui/Stepper';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { useCallback, useEffect, useState } from 'react';
 import { BarSeries, ChartKey, PartsBar, type ChartBar } from '../../shared/ui/Charts';
 import { LoadingState } from '../../shared/ui/Primitives';
@@ -114,7 +115,7 @@ export default function StaffReportsPage({ isArabic }: Props) {
   return (
     <div className="space-y-4" dir={isArabic ? 'rtl' : 'ltr'}>
       <header className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <h1 className="text-xl font-black">{pick('تقارير الموظفين', 'Staff reports')}</h1>
+        <h1 className="text-xl font-black"><PageIcon name="staffReports" />{pick('تقارير الموظفين', 'Staff reports')}</h1>
         <p className="text-sm text-slate-500">{pick('للفرع المختار. كل تقرير يُنزّل ملفاً.', 'For the branch in view. Each report downloads as a file.')}</p>
       </header>
       {settings && available.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">{pick('لا تقرير متاح لك هنا.', 'No report is open to you here.')}</p>}

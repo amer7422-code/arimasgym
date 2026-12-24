@@ -122,7 +122,7 @@ export default function AuditPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon="audit"
         eyebrow="SECURITY"
         title={t.title}
         description={(branch?.name ?? '') + ' · ' + t.description}

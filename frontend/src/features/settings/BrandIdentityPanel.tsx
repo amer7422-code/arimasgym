@@ -1,6 +1,8 @@
 import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
+import type { PhonePage } from '../../shared/phonePreference';
+import PhoneNavigationSetting from '../../shared/PhoneNavigationSetting';
 import { PanelsTopLeft, RotateCcw } from 'lucide-react';
-import { ImagePlus, Lock, Moon, Sparkles, Palette, Type, Wand2 } from '../../shared/ui/solidGlyphs';
+import { ImagePlus, Lock, Moon, Smartphone, Sparkles, Palette, Type, Wand2 } from '../../shared/ui/solidGlyphs';
 import AccentModeSelector from '../../shared/AccentModeSelector';
 import AppearanceSelector from '../../shared/AppearanceSelector';
 import SidebarAppearanceSelector from '../../shared/SidebarAppearanceSelector';
@@ -22,6 +24,8 @@ type Props = {
   sidebarSide: SidebarSide;
   onSidebarThemeChange: (theme: SidebarTheme) => void;
   onSidebarSideChange: (side: SidebarSide) => void;
+  /** APPLE-08: the pages this person may put on the phone's bar. */
+  phonePages?: PhonePage[];
   clubIdentity: ClubIdentity | null;
   /** Holders of branding.manage change the club name, logo, colours and colour style; everyone else sees them read-only. */
   canEditIdentity: boolean;
@@ -301,6 +305,11 @@ export default function BrandIdentityPanel(props: Props) {
 
       <Card icon={<PanelsTopLeft className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'القائمة الجانبية' : 'Sidebar'} hint={isArabic ? 'لون القائمة وموضعها.' : 'Its colour and side.'}>
         <SidebarAppearanceSelector isArabic={isArabic} onSideChange={props.onSidebarSideChange} onThemeChange={props.onSidebarThemeChange} side={props.sidebarSide} theme={props.sidebarTheme} />
+      </Card>
+
+      {/* APPLE-08: the bar of main pages on a phone, and the red counts on page icons. */}
+      <Card icon={<Smartphone className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'الهاتف وأعداد التنبيهات' : 'Phone and alert counts'} hint={isArabic ? 'تخصك أنت على هذا الجهاز.' : 'Yours, on this device.'}>
+        <PhoneNavigationSetting isArabic={isArabic} pages={props.phonePages ?? []} userId={auth.user?.id} />
       </Card>
 
       {/* UI-FX-01: Magic UI motion effects, each with its own switch, for this person on this device. */}

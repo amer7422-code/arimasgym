@@ -275,7 +275,7 @@ export default function WhatsappSettingsPage({ isArabic, canManageAccounts = fal
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
+      <PageHeader icon="whatsappSettings" eyebrow={t.eyebrow} title={t.title} description={t.description} />
 
       <section className="rounded-3xl bg-gradient-to-l from-emerald-600 to-teal-700 p-5 text-white shadow-sm sm:p-6" data-testid="whatsapp-hub">
         <div className="flex flex-wrap items-center gap-4">

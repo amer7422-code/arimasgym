@@ -138,3 +138,11 @@ The next agent begins from the latest PR state and handoff/review, then verifies
 ## 11. Incident history informing these controls
 
 The agreement addresses prior incidents: a test file was replaced wholesale and restored; a direct main push triggered deployment; overlapping dispatcher implementations appeared in #132/#133/#134 alongside #153; and a long stacked PR chain made isolated merges unsafe. These examples explain the controls; they do not authorize automatically closing or merging any historical PR.
+
+## 12. Every new screen follows Apple's latest design
+
+Standing owner rule (24 Dec 2026): "اجعل كل الشاشات المستقبلية تضاف اليها اشكال و رموز و ارشادات و ايقونات ابل تلقائيا".
+
+- Before building or changing a screen, read `docs/features/APPLE-DESIGN-FOR-NEW-SCREENS.md` and use the shared parts it lists. Plain HTML inside the app is already styled; do not style a control by hand.
+- `frontend/src/shared/ui/appleScreens.test.ts` fails on a screen that misses them. Use the part its message names. Add to its lists of exceptions only with a written reason, and name the exception in the PR.
+- This rule covers looks. It approves no push, merge, migration or new behavior.

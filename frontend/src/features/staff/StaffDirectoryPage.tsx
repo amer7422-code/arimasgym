@@ -1,4 +1,5 @@
 import { EmptyState } from '../../shared/ui/Primitives';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -269,7 +270,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
       <header className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div>
           <p className="text-xs font-bold text-slate-400">{pick('الفريق والصلاحيات', 'Team and access')}</p>
-          <h1 className="mt-1 text-2xl font-black">{pick('الموظفون', 'Staff')}</h1>
+          <h1 className="mt-1 text-2xl font-black"><PageIcon name="staffUsers" />{pick('الموظفون', 'Staff')}</h1>
           <p className="mt-1 text-sm text-slate-500">{pick('أدر حسابات الموظفين وأدوارهم وفروعهم وحالتهم وفرقهم من مكان واحد.', 'Manage staff accounts, roles, branches, status and teams in one place.')}</p>
         </div>
         <div className="flex flex-wrap gap-2">

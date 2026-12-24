@@ -1,4 +1,5 @@
 import { Monogram } from '../../shared/ui/Shapes';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { PhoneCall } from '../../shared/ui/solidGlyphs';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { useCallback, useEffect, useState } from 'react';
@@ -50,7 +51,7 @@ export default function FollowUpsPage({ isArabic }: { isArabic: boolean }) {
     <div className="space-y-6" dir={isArabic ? 'rtl' : 'ltr'}>
       <header>
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{t.eyebrow}</p>
-        <h1 className="mt-2 text-2xl font-black text-slate-950">{t.title}</h1>
+        <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="followUps" />{t.title}</h1>
         <p className="mt-2 text-sm leading-7 text-slate-500">{t.description}</p>
       </header>
       <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -1,4 +1,5 @@
 import { Stepper } from '../../shared/ui/Stepper';
+import { PageIcon } from '../../shared/ui/PageIcon';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { ArrowRight, LoaderCircle, SlidersHorizontal } from 'lucide-react';
@@ -297,7 +298,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-semibold text-slate-500"><AppIcon iconClassName="h-4 w-4" name="plans" variant="duotone" />{isArabic ? 'الباقات' : 'Packages'}</p>
-          <h1 className="mt-1 text-2xl font-black text-slate-950 focus:outline-none" ref={heading} tabIndex={-1}>{title}</h1>
+          <h1 className="mt-1 text-2xl font-black text-slate-950 focus:outline-none" ref={heading} tabIndex={-1}><PageIcon name="packageCreate" />{title}</h1>
           {editing && <p className="mt-1 text-sm text-slate-500">{editing.name}</p>}
         </div>
         <button className={SECONDARY_BUTTON} onClick={onCancel} type="button"><ArrowRight aria-hidden="true" className="h-4 w-4 ltr:rotate-180" />{t.back}</button>

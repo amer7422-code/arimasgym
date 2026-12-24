@@ -308,6 +308,7 @@ model Branch {
   attendanceEvents                   EmployeeAttendanceEvent[]
   attendanceCorrections              EmployeeAttendanceCorrection[]
   attendanceSettings                 AttendanceSettings?
+  memberEntrySettings                MemberEntrySettings?
   leaveRequests                      LeaveRequest[]
   payrollPeriods                     PayrollPeriod[]
   services                           Service[]
@@ -677,6 +678,28 @@ model AttendanceSettings {
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
   @@map("attendance_settings")
+}
+
+// SET-DEBT-06: what the door does with a member who owes money, per branch. BLOCK is the old F-37 rule and the
+// default; WARN lets the member in and shows reception the amount; IGNORE lets the member in with no warning.
+enum DebtEntryMode {
+  BLOCK
+  WARN
+  IGNORE
+}
+
+// SET-DEBT-06: one row per branch; a missing row means BLOCK with no allowance (the behaviour before this table).
+// The rule applies only when the member owes more than debtAllowance, in the branch's own currency.
+model MemberEntrySettings {
+  branchId      String        @id @map("branch_id") @db.Uuid
+  debtMode      DebtEntryMode @default(BLOCK) @map("debt_mode")
+  debtAllowance Decimal       @default(0) @map("debt_allowance") @db.Decimal(14, 2)
+  updatedById   String?       @map("updated_by_id") @db.Uuid
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@map("member_entry_settings")
 }
 
 enum LeaveRequestStatus {

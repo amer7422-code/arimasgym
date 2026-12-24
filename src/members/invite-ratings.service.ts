@@ -32,7 +32,7 @@ export class InviteRatingsService {
     private readonly audit: AuditService,
   ) {}
 
-  private async find(db: Prisma.TransactionClient | PrismaService, token: string) {
+  private async find(db: Pick<Prisma.TransactionClient, 'lead'>, token: string) {
     if (!RATING_TOKEN_PATTERN.test(token)) throw new NotFoundException('This rating link is not valid');
     const lead = await db.lead.findUnique({
       where: { ratingToken: token },

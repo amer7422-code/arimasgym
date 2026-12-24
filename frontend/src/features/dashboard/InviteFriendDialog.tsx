@@ -257,7 +257,6 @@ function text(ar: boolean) {
     sendRequest: p('إرسال طلب للمدير', 'Send the request to a manager'),
     requestSent: p('أُرسل طلب التجاوز', 'Override request sent'),
     requestSentNote: p('تُحفظ الدعوة حين يوافق عليها من يملك صلاحية التجاوز في مركز الموافقات.', 'The invitation is saved when someone with the override permission approves it in the approvals center.'),
-    done: p('تم', 'Done'),
     overrideNeeded: (why: string) => p(`تجاوزت الدعوة حداً في سياسة الدعوات (${why}). اكتب سبب التجاوز ثم احفظ.`, `This invitation passes a limit of the invitation policy (${why}). Write the reason, then save.`),
     noteNoPass: (reward: number) => p(
       `يُسجَّل الصديق عميلاً محتملاً بلا تذكرة دخول.${reward > 0 ? ` وعند أول اشتراك مدفوع له تُضاف ${reward} أيام لاشتراك العضو.` : ''}`,

@@ -1,3 +1,4 @@
+import { Stepper } from "../../shared/ui/Stepper";
 import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { ApiError, apiRequest } from "../../api/client";
@@ -240,16 +241,18 @@ export default function NotificationSettingsPanel({
                   "From 1 to 30 days after they end.",
                 )}
               </span>
-              <input
-                className="form-control w-full tabular-nums"
-                inputMode="numeric"
-                max={ENDED_RANGE.max}
-                min={ENDED_RANGE.min}
-                name="endedLookbackDays"
-                onChange={(e) => setNumber("endedLookbackDays", e.target.value)}
-                type="number"
-                value={draft.endedLookbackDays}
-              />
+              <Stepper>
+                <input
+                  className="form-control w-full tabular-nums"
+                  inputMode="numeric"
+                  max={ENDED_RANGE.max}
+                  min={ENDED_RANGE.min}
+                  name="endedLookbackDays"
+                  onChange={(e) => setNumber("endedLookbackDays", e.target.value)}
+                  type="number"
+                  value={draft.endedLookbackDays}
+                />
+              </Stepper>
             </label>
             <label className="block text-sm">
               <span className="block font-bold">
@@ -261,18 +264,20 @@ export default function NotificationSettingsPanel({
               <span className="mb-1 block text-xs text-slate-500">
                 {pick("من ساعة إلى 168 ساعة.", "From 1 to 168 hours.")}
               </span>
-              <input
-                className="form-control w-full tabular-nums"
-                inputMode="numeric"
-                max={WHATSAPP_RANGE.max}
-                min={WHATSAPP_RANGE.min}
-                name="whatsappFailedHours"
-                onChange={(e) =>
-                  setNumber("whatsappFailedHours", e.target.value)
-                }
-                type="number"
-                value={draft.whatsappFailedHours}
-              />
+              <Stepper>
+                <input
+                  className="form-control w-full tabular-nums"
+                  inputMode="numeric"
+                  max={WHATSAPP_RANGE.max}
+                  min={WHATSAPP_RANGE.min}
+                  name="whatsappFailedHours"
+                  onChange={(e) =>
+                    setNumber("whatsappFailedHours", e.target.value)
+                  }
+                  type="number"
+                  value={draft.whatsappFailedHours}
+                />
+              </Stepper>
             </label>
           </div>
 

@@ -1,7 +1,7 @@
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Menu, Minus, Plus, X } from 'lucide-react';
-import { CheckCircle2, ReceiptText, UserRound, CirclePause, Search, Trash2, Building2, Package } from '../../shared/ui/solidGlyphs';
+import { ShoppingCart, CheckCircle2, ReceiptText, UserRound, CirclePause, Search, Trash2, Building2, Package } from '../../shared/ui/solidGlyphs';
 import { PaymentMethodMark } from '../../shared/ui/Shapes';
 import { ClearSearchButton } from '../../shared/ui/SearchField';
 import { AppIcon } from '../../shared/ui/AppIcon';
@@ -950,7 +950,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               )}
             </div>
 
-            {cart.length === 0 ? <p className="text-sm text-slate-500">{t.cartEmpty}</p> : (
+            {cart.length === 0 ? <EmptyState icon={<ShoppingCart className="h-6 w-6" />}>{t.cartEmpty}</EmptyState> : (
               <ul className="divide-y divide-slate-100">
                 {totals.lines.map((line) => (
                   <li className="grid gap-2 py-3" key={line.product.id}>

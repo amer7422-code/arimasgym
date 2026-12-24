@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useMemo, useState } from 'react';
 import { LoaderCircle, Plus, X } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
@@ -223,7 +224,7 @@ export default function ChangeSettingsPanel({ isArabic }: { isArabic: boolean })
           <div className="rounded-2xl border border-slate-200 px-4">
             <SettingToggleRow checked={settings.changeMaxCount > 0} description={t.maxHint} isArabic={isArabic} label={t.max} onChange={(on) => patch({ changeMaxCount: on ? 1 : 0 })}>
               <label className="grid max-w-xs gap-1 text-sm font-bold text-slate-700">{t.maxValue}
-                <input className="form-control" inputMode="numeric" max={100} min={1} name="changeMaxCount" onChange={(e) => patch({ changeMaxCount: clamp(e.target.value, 1, 100) })} type="number" value={settings.changeMaxCount} />
+                <Stepper><input className="form-control" inputMode="numeric" max={100} min={1} name="changeMaxCount" onChange={(e) => patch({ changeMaxCount: clamp(e.target.value, 1, 100) })} type="number" value={settings.changeMaxCount} /></Stepper>
               </label>
             </SettingToggleRow>
             <SettingToggleRow checked={settings.changeLockEdit} description={t.lockHint} isArabic={isArabic} label={t.lock} onChange={(on) => patch({ changeLockEdit: on })} />
@@ -259,10 +260,10 @@ export default function ChangeSettingsPanel({ isArabic }: { isArabic: boolean })
             <SettingToggleRow checked={settings.changeWindowEnabled} description={t.windowHint} isArabic={isArabic} label={t.window} onChange={(on) => patch({ changeWindowEnabled: on })}>
               <div className="grid max-w-md gap-3 sm:grid-cols-2">
                 <label className="grid gap-1 text-sm font-bold text-slate-700">{t.upgradeDays}
-                  <input className="form-control" inputMode="numeric" max={3650} min={0} name="changeUpgradeDays" onChange={(e) => patch({ changeUpgradeDays: clamp(e.target.value, 0, 3650) })} type="number" value={settings.changeUpgradeDays} />
+                  <Stepper><input className="form-control" inputMode="numeric" max={3650} min={0} name="changeUpgradeDays" onChange={(e) => patch({ changeUpgradeDays: clamp(e.target.value, 0, 3650) })} type="number" value={settings.changeUpgradeDays} /></Stepper>
                 </label>
                 <label className="grid gap-1 text-sm font-bold text-slate-700">{t.downgradeDays}
-                  <input className="form-control" inputMode="numeric" max={3650} min={0} name="changeDowngradeDays" onChange={(e) => patch({ changeDowngradeDays: clamp(e.target.value, 0, 3650) })} type="number" value={settings.changeDowngradeDays} />
+                  <Stepper><input className="form-control" inputMode="numeric" max={3650} min={0} name="changeDowngradeDays" onChange={(e) => patch({ changeDowngradeDays: clamp(e.target.value, 0, 3650) })} type="number" value={settings.changeDowngradeDays} /></Stepper>
                 </label>
               </div>
               <p className="mt-2 text-xs text-slate-500">{t.windowNote}</p>
@@ -295,10 +296,10 @@ export default function ChangeSettingsPanel({ isArabic }: { isArabic: boolean })
                   </select>
                 </label>
                 <label className="grid gap-1 text-sm font-bold text-slate-700">{t.upgradeDaysShort}
-                  <input className="form-control" disabled={!custom} inputMode="numeric" max={3650} min={0} name="ownUpgradeDays" onChange={(e) => setOwnUp(clamp(e.target.value, 0, 3650))} type="number" value={ownUp} />
+                  <Stepper><input className="form-control" disabled={!custom} inputMode="numeric" max={3650} min={0} name="ownUpgradeDays" onChange={(e) => setOwnUp(clamp(e.target.value, 0, 3650))} type="number" value={ownUp} /></Stepper>
                 </label>
                 <label className="grid gap-1 text-sm font-bold text-slate-700">{t.downgradeDaysShort}
-                  <input className="form-control" disabled={!custom} inputMode="numeric" max={3650} min={0} name="ownDowngradeDays" onChange={(e) => setOwnDown(clamp(e.target.value, 0, 3650))} type="number" value={ownDown} />
+                  <Stepper><input className="form-control" disabled={!custom} inputMode="numeric" max={3650} min={0} name="ownDowngradeDays" onChange={(e) => setOwnDown(clamp(e.target.value, 0, 3650))} type="number" value={ownDown} /></Stepper>
                 </label>
                 <button className="primary-button sm:col-span-3" disabled={selected.length === 0 || applying} onClick={() => void applyDays()} type="button">
                   {applying ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}{t.apply}
@@ -351,7 +352,7 @@ export default function ChangeSettingsPanel({ isArabic }: { isArabic: boolean })
             <SettingToggleRow checked={settings.changeHistoryEnabled} description={t.historyHint} isArabic={isArabic} label={t.history} onChange={(on) => patch({ changeHistoryEnabled: on })} />
             <SettingToggleRow checked={settings.changeHistoryThreshold > 0} description={t.indicatorHint} isArabic={isArabic} label={t.indicator} onChange={(on) => patch({ changeHistoryThreshold: on ? 3 : 0 })}>
               <label className="grid max-w-xs gap-1 text-sm font-bold text-slate-700">{t.indicatorValue}
-                <input className="form-control" inputMode="numeric" max={100} min={1} name="changeHistoryThreshold" onChange={(e) => patch({ changeHistoryThreshold: clamp(e.target.value, 1, 100) })} type="number" value={settings.changeHistoryThreshold} />
+                <Stepper><input className="form-control" inputMode="numeric" max={100} min={1} name="changeHistoryThreshold" onChange={(e) => patch({ changeHistoryThreshold: clamp(e.target.value, 1, 100) })} type="number" value={settings.changeHistoryThreshold} /></Stepper>
               </label>
             </SettingToggleRow>
           </fieldset>

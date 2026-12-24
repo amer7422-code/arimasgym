@@ -1,7 +1,10 @@
+import { Stepper } from '../../shared/ui/Stepper';
+import { DateTile } from '../../shared/ui/Shapes';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { Phone } from '../../shared/ui/solidGlyphs';
+import { Hourglass, Phone } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatDate } from '../../shared/formatters';
@@ -75,8 +78,8 @@ export default function ExpiringSubscriptionsPage({ isArabic }: { isArabic: bool
       </header>
       <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="space-y-1"><span className="block text-xs font-bold">{t.within}</span><input className="form-control w-28" max={90} min={0} onChange={(e) => { setWithinDays(clampDays(e.target.value)); setPageNo(1); }} type="number" value={withinDays ?? page?.withinDays ?? ''} /></label>
-          <label className="space-y-1"><span className="block text-xs font-bold">{t.expired}</span><input className="form-control w-28" max={90} min={0} onChange={(e) => { setExpiredDays(clampDays(e.target.value)); setPageNo(1); }} type="number" value={expiredDays} /></label>
+          <label className="space-y-1"><span className="block text-xs font-bold">{t.within}</span><Stepper><input className="form-control w-28" max={90} min={0} onChange={(e) => { setWithinDays(clampDays(e.target.value)); setPageNo(1); }} type="number" value={withinDays ?? page?.withinDays ?? ''} /></Stepper></label>
+          <label className="space-y-1"><span className="block text-xs font-bold">{t.expired}</span><Stepper><input className="form-control w-28" max={90} min={0} onChange={(e) => { setExpiredDays(clampDays(e.target.value)); setPageNo(1); }} type="number" value={expiredDays} /></Stepper></label>
           <label className="flex items-center gap-2 pb-2 text-sm font-semibold"><input checked={includeRenewed} onChange={(e) => { setIncludeRenewed(e.target.checked); setPageNo(1); }} type="checkbox" />{t.renewed}</label>
         </div>
         {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
@@ -84,17 +87,17 @@ export default function ExpiringSubscriptionsPage({ isArabic }: { isArabic: bool
           <>
             <p className="text-xs text-slate-500">{t.total(page.total)}</p>
             {page.truncated && <p className="text-xs text-amber-700">{t.truncated}</p>}
-            {page.items.length === 0 ? <p className="text-sm text-slate-500">{t.empty}</p> : (
+            {page.items.length === 0 ? <EmptyState icon={<Hourglass className="h-6 w-6" />}>{t.empty}</EmptyState> : (
               <ul className="divide-y divide-slate-100">
                 {page.items.map((row) => (
                   <li className="flex flex-wrap items-center justify-between gap-3 py-3" key={row.subscriptionId}>
-                    <div>
+                    <div className="flex items-center gap-3"><DateTile date={row.endDate} locale={locale} tone={row.daysLeft < 0 ? 'danger' : row.daysLeft <= 2 ? 'warning' : 'neutral'} /><div>
                       <a className="text-sm font-black text-teal-800 hover:underline" href={`#/members/${encodeURIComponent(row.member.id)}`}>#{row.member.memberNo} · {row.member.fullName}</a>
                       <p className="text-xs text-slate-500">{row.plan.name} · {formatDate(row.endDate, locale, { dateStyle: 'medium' })}</p>
-                    </div>
+                    </div></div>
                     <div className="flex items-center gap-2">
-                      {row.renewed && <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700">{t.renewedBadge}</span>}
-                      <StatusBadge tone={row.daysLeft < 0 ? 'danger' : row.daysLeft <= 2 ? 'warning' : 'neutral'}>{t.daysLeft(row.daysLeft)}</StatusBadge>
+                      {row.renewed && <StatusBadge tone="success">{t.renewedBadge}</StatusBadge>}
+                      <StatusBadge status={row.daysLeft < 0 ? 'EXPIRED' : 'UPCOMING'} tone={row.daysLeft < 0 ? 'danger' : row.daysLeft <= 2 ? 'warning' : 'neutral'}>{t.daysLeft(row.daysLeft)}</StatusBadge>
                       {row.member.phone && <a aria-label={row.member.phone} className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50" dir="ltr" href={`tel:${row.member.phone}`}><Phone className="h-4 w-4" /></a>}
                     </div>
                   </li>

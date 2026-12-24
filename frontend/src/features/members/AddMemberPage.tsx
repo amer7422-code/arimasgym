@@ -1,3 +1,4 @@
+import { LevelBar } from '../../shared/ui/Shapes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import { ChevronDown, LoaderCircle, Plus, X } from 'lucide-react';
@@ -526,7 +527,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                 <div className={cardHead}>
                   <h2 className="font-extrabold" id="choose-plan"><Box className="me-2 inline h-5 w-5 text-teal-700" />{t.choosePlan}</h2>
                   <label className="flex items-center gap-2 text-sm font-semibold">
-                    <input checked={sub.enabled} disabled={!caps.canSell || subscriptionRequired} onChange={(e) => setSub({ enabled: e.target.checked })} type="checkbox" />
+                    <input checked={sub.enabled} disabled={!caps.canSell || subscriptionRequired} onChange={(e) => setSub({ enabled: e.target.checked })} role="switch" type="checkbox" />
                     {t.addSubscription}
                   </label>
                 </div>
@@ -587,6 +588,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                         <div>
                           <p className="font-bold text-sky-900">{t.trainerSuggestion}</p>
                           <p className="text-sm text-sky-800">{suggestedTrainer.name} ({suggestedTrainer.activeMembers}/{suggestedTrainer.capacity}) · {t.activeMembers(suggestedTrainer.activeMembers)}</p>
+                          <LevelBar kind="used" max={suggestedTrainer.capacity} value={suggestedTrainer.activeMembers} />
                         </div>
                         <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" disabled={sub.trainerId === options.suggestedTrainerId} onClick={() => setSub({ trainerId: options.suggestedTrainerId ?? '' })} type="button"><UserCheck className="h-4 w-4" />{t.useSuggested}</button>
                       </div>

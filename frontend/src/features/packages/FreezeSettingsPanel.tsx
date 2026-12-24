@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Plus, X } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
@@ -109,11 +110,11 @@ export default function FreezeSettingsPanel({ isArabic }: { isArabic: boolean })
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-bold text-slate-700">{t.defaultMax}
-              <input className="form-control" inputMode="numeric" max={365} min={0} name="freezeDefaultMaxDays" onChange={(e) => patch({ freezeDefaultMaxDays: clamp(e.target.value, 0, 365) })} type="number" value={settings.freezeDefaultMaxDays} />
+              <Stepper><input className="form-control" inputMode="numeric" max={365} min={0} name="freezeDefaultMaxDays" onChange={(e) => patch({ freezeDefaultMaxDays: clamp(e.target.value, 0, 365) })} type="number" value={settings.freezeDefaultMaxDays} /></Stepper>
               <span className="text-xs font-normal text-slate-500">{t.defaultMaxHint}</span>
             </label>
             <label className="grid gap-1 text-sm font-bold text-slate-700">{t.backdate}
-              <input className="form-control" inputMode="numeric" max={60} min={0} name="freezeBackdateMaxDays" onChange={(e) => patch({ freezeBackdateMaxDays: clamp(e.target.value, 0, 60) })} type="number" value={settings.freezeBackdateMaxDays} />
+              <Stepper><input className="form-control" inputMode="numeric" max={60} min={0} name="freezeBackdateMaxDays" onChange={(e) => patch({ freezeBackdateMaxDays: clamp(e.target.value, 0, 60) })} type="number" value={settings.freezeBackdateMaxDays} /></Stepper>
               <span className="text-xs font-normal text-slate-500">{t.backdateHint}</span>
             </label>
           </div>
@@ -127,7 +128,7 @@ export default function FreezeSettingsPanel({ isArabic }: { isArabic: boolean })
               onChange={(on) => patch({ freezeMinDaysEnabled: on })}
             >
               <label className="grid max-w-xs gap-1 text-sm font-bold text-slate-700">{t.minDaysValue}
-                <input className="form-control" inputMode="numeric" max={90} min={1} name="freezeMinDays" onChange={(e) => patch({ freezeMinDays: clamp(e.target.value, 1, 90) })} type="number" value={settings.freezeMinDays} />
+                <Stepper><input className="form-control" inputMode="numeric" max={90} min={1} name="freezeMinDays" onChange={(e) => patch({ freezeMinDays: clamp(e.target.value, 1, 90) })} type="number" value={settings.freezeMinDays} /></Stepper>
               </label>
             </SettingToggleRow>
 
@@ -139,7 +140,7 @@ export default function FreezeSettingsPanel({ isArabic }: { isArabic: boolean })
               onChange={(on) => patch({ freezeMaxCount: on ? DEFAULT_COUNT : 0 })}
             >
               <label className="grid max-w-xs gap-1 text-sm font-bold text-slate-700">{t.maxCountValue}
-                <input className="form-control" inputMode="numeric" max={20} min={1} name="freezeMaxCount" onChange={(e) => patch({ freezeMaxCount: clamp(e.target.value, 1, 20) })} type="number" value={settings.freezeMaxCount} />
+                <Stepper><input className="form-control" inputMode="numeric" max={20} min={1} name="freezeMaxCount" onChange={(e) => patch({ freezeMaxCount: clamp(e.target.value, 1, 20) })} type="number" value={settings.freezeMaxCount} /></Stepper>
               </label>
             </SettingToggleRow>
 
@@ -151,7 +152,7 @@ export default function FreezeSettingsPanel({ isArabic }: { isArabic: boolean })
               onChange={(on) => patch({ freezeBlockLastDays: on ? DEFAULT_LAST_DAYS : 0 })}
             >
               <label className="grid max-w-xs gap-1 text-sm font-bold text-slate-700">{t.lastDaysValue}
-                <input className="form-control" inputMode="numeric" max={60} min={1} name="freezeBlockLastDays" onChange={(e) => patch({ freezeBlockLastDays: clamp(e.target.value, 1, 60) })} type="number" value={settings.freezeBlockLastDays} />
+                <Stepper><input className="form-control" inputMode="numeric" max={60} min={1} name="freezeBlockLastDays" onChange={(e) => patch({ freezeBlockLastDays: clamp(e.target.value, 1, 60) })} type="number" value={settings.freezeBlockLastDays} /></Stepper>
               </label>
             </SettingToggleRow>
 

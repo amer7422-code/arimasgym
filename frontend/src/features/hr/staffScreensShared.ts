@@ -104,16 +104,6 @@ export const CONTRACT_VERSION_LABELS: Record<string, Words> = {
 };
 
 // Audit actions in plain words; anything else shows as it is.
-export const CHANGE_LOG_LABELS: Record<string, Words> = {
-  HR_EMPLOYEE_CREATED: { ar: 'أُنشئ ملف الموظف', en: 'Employee file created' },
-  HR_EMPLOYEE_UPDATED: { ar: 'عُدّل ملف الموظف', en: 'Employee file changed' },
-  HR_EMPLOYMENT_TRANSFERRED: { ar: 'نُقل إلى فرع آخر', en: 'Moved to another branch' },
-  HR_EMPLOYMENT_PLACEMENT_CREATED: { ar: 'أُضيف مكان عمل', en: 'Workplace added' },
-  HR_EMPLOYMENT_PLACEMENT_CLOSED: { ar: 'انتهى مكان عمل', en: 'Workplace ended' },
-  HR_EMPLOYMENT_PERIOD_CREATED: { ar: 'بدأت فترة توظيف', en: 'Employment started' },
-  HR_EMPLOYMENT_PERIOD_CLOSED: { ar: 'انتهت فترة التوظيف', en: 'Employment ended' },
-};
-
 export function words(label: Words | undefined, isArabic: boolean, fallback: string): string {
   if (!label) return fallback;
   return isArabic ? label.ar : label.en;

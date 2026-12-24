@@ -1,6 +1,6 @@
 # APPLE-02: the smaller points of Apple's guidance
 
-**Status:** verification pending (built on a local branch; no check has run yet).
+**Status:** live since 2026-12-24 (#323); CI passed. Not yet looked at in a real browser.
 
 The owner asked on 2026-12-24: "راجع مزيد من اشادات ابل و طبقها في سائر النظام لكل التفاصيل". This builds on
 [APPLE-01](APPLE-01-system-design-layer.md). No database change, no new permission, no new package, and no button or field removed.

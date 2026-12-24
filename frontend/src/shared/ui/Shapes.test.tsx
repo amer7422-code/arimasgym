@@ -10,15 +10,19 @@ import {
 import { StatusBadge } from "./Controls";
 import { EmptyState } from "./Primitives";
 import {
+  ContactChannelMark,
+  DateTile,
+  LevelBar,
   Monogram,
   PaymentMethodMark,
   ProgressRing,
   daysLeft,
+  levelTone,
   monogramHue,
   monogramLetters,
   ringShare,
 } from "./Shapes";
-import { statusSymbol } from "./statusSymbols";
+import { contactChannelSymbol, statusSymbol } from "./statusSymbols";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -153,5 +157,57 @@ describe("the switch in Settings", () => {
     );
     expect(readStatusSymbols("u1", window.localStorage)).toBe(false);
     expect(readStatusSymbols("u2", window.localStorage)).toBe(true);
+  });
+});
+describe("level bar", () => {
+  const bar = () => host.querySelector<HTMLElement>(".level-bar");
+
+  it("warns when an allowance runs out, and when a limit fills up", () => {
+    expect(levelTone(10, 20, "left")).toBe("success");
+    expect(levelTone(4, 20, "left")).toBe("warning");
+    expect(levelTone(0, 20, "left")).toBe("danger");
+    expect(levelTone(4, 20, "used")).toBe("info");
+    expect(levelTone(16, 20, "used")).toBe("warning");
+    expect(levelTone(21, 20, "used")).toBe("danger");
+  });
+
+  it("stays inside its track, is silent for a screen reader, and is absent when there is no whole to compare with", () => {
+    show(<LevelBar kind="used" max={20} value={30} />);
+    expect(bar()?.getAttribute("aria-hidden")).toBe("true");
+    expect(
+      bar()?.querySelector("span")?.style.getPropertyValue("--share"),
+    ).toBe("100%");
+    show(<LevelBar kind="left" max={0} value={0} />);
+    expect(bar()).toBeNull();
+  });
+});
+
+describe("date tile", () => {
+  const tile = () => host.querySelector<HTMLElement>(".date-tile");
+
+  it("shows the calendar's day whatever the time zone of the device, and adds no words", () => {
+    show(<DateTile date="2026-12-24" locale="en-GB" />);
+    expect(tile()?.dataset.day).toBe("24");
+    expect(tile()?.dataset.month).toBe("Dec");
+    show(<DateTile date="2026-12-24T00:00:00.000Z" locale="ar-EG" />);
+    expect(tile()?.dataset.day).toBe("24");
+    expect(tile()?.dataset.month).toBe("ديسمبر");
+    expect(host.textContent).toBe("");
+  });
+
+  it("draws nothing for a date it cannot read", () => {
+    show(<DateTile date="" locale="ar-EG" />);
+    expect(tile()).toBeNull();
+  });
+});
+
+describe("way of contact", () => {
+  it("puts a drawing beside the word and keeps the word", () => {
+    show(<ContactChannelMark channel="WHATSAPP" name="واتساب" />);
+    expect(host.textContent).toBe("واتساب");
+    expect(host.querySelector("svg")).not.toBeNull();
+    expect(contactChannelSymbol("CALL")).not.toBe(
+      contactChannelSymbol("VISIT"),
+    );
   });
 });

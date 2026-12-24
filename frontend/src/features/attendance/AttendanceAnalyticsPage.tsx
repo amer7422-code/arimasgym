@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { LoaderCircle, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { AlertCircle, BarChart3 } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
-import { formatNumber } from '../../shared/formatters';
-import { EmptyState, PageHeader, Panel } from '../../shared/ui/Primitives';
+import { fillTrend, visitsText } from './trendPeriods';
+import { formatDate, formatNumber } from '../../shared/formatters';
+import { BarSeries, ChangeMark, ChartKey, PartsBar, shareText, type ChartBar } from '../../shared/ui/Charts';
+import { EmptyState, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
+import { LevelBar } from '../../shared/ui/Shapes';
 
 type GenderBucket = { gender: 'MALE' | 'FEMALE' | 'UNSPECIFIED'; members: number | null; visits: number | null; suppressed: boolean };
 type Trend = { date: string; periodEnd: string; successfulVisits: number | null; uniqueMembers: number | null; deniedAttempts: number | null; guestVisits: number | null; guestDeniedAttempts: number | null; privacySuppressed?: boolean };
@@ -121,6 +124,9 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
     byGender: isArabic ? 'توزيع الحضور حسب الجنس' : 'Attendance by gender',
     members: isArabic ? 'الأعضاء' : 'Members',
     trend: isArabic ? 'اتجاهات الحضور' : 'Attendance trends',
+    trendNumbers: isArabic ? 'الأرقام' : 'The numbers',
+    busiest: isArabic ? 'الأعلى' : 'Highest',
+    averageOf: isArabic ? 'المتوسط' : 'Average',
     branchComparison: isArabic ? 'مقارنة الفروع' : 'Branch comparison',
     comparePeriod: isArabic ? 'مقارنة فترة سابقة' : 'Compare with another period',
     compareFrom: isArabic ? 'بداية الفترة المقارنة' : 'Comparison from',
@@ -191,7 +197,32 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
 
   const number = (value: number) => formatNumber(value, locale);
   const genderLabel = (value: GenderBucket['gender']) => value === 'MALE' ? labels.male : value === 'FEMALE' ? labels.female : labels.unspecified;
-  const maxVisits = Math.max(1, ...(report?.trends.map((day) => day.successfulVisits ?? 0) ?? []));
+  // APPLE-06: the chart says its main point in words. A number hidden for privacy stays hidden in the chart too, and the
+  // average and the parts of the whole are left out when any number is hidden.
+  const hiddenDays = new Set(report?.trends.filter((day) => day.privacySuppressed).map((day) => day.date));
+  const branchToday = new Date().toLocaleDateString('en-CA', { timeZone: branchTimezone });
+  const trendBars: ChartBar[] = (report ? fillTrend(report.trends, report.groupBy, report.period.from, report.period.to, branchToday) : []).map((day) => ({
+    key: day.date,
+    label: day.periodEnd === day.date
+      ? formatDate(day.date, locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+      : `${formatDate(day.date, locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })} — ${formatDate(day.periodEnd, locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })}`,
+    short: formatDate(day.date, locale, { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+    value: hiddenDays.has(day.date) ? null : day.successfulVisits,
+  }));
+  const trendValues = trendBars.flatMap((bar) => bar.value ?? []);
+  const highestVisits = Math.max(0, ...trendValues);
+  const hasTrendChart = trendBars.length > 1 && highestVisits > 0;
+  const busiest = trendBars.find((bar) => bar.value === highestVisits);
+  const trendSummary = [
+    `${labels.busiest}: ${busiest?.label ?? ''} (${number(highestVisits)})`,
+    ...(trendValues.length === trendBars.length && trendValues.length > 0
+      ? [`${labels.averageOf}: ${formatNumber(trendValues.reduce((sum, value) => sum + value, 0) / trendValues.length, locale, { maximumFractionDigits: 1 })}`]
+      : []),
+  ].join(' · ');
+  const genderMembers = report && report.genderDistribution.every((bucket) => !bucket.suppressed) && report.genderDistribution.filter((bucket) => (bucket.members ?? 0) > 0).length > 1
+    ? report.genderDistribution.map((bucket) => bucket.members ?? 0)
+    : null;
+  const mostVisits = Math.max(1, ...(comparison?.branches.map((row) => row.privacySuppressed ? 0 : row.totals.successfulVisits ?? 0) ?? []));
   const noData = report && report.totals.successfulVisits === 0 && report.totals.deniedAttempts === 0 && report.totals.guestVisits === 0;
 
   const exportReport = async (format: 'CSV' | 'EXCEL' | 'PDF') => {
@@ -259,15 +290,15 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
           {canExport && <>
-            <button type="button" onClick={() => void exportReport('CSV')} className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">{labels.exportCsv}</button>
-            <button type="button" onClick={() => void exportReport('EXCEL')} className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">{labels.exportExcel}</button>
-            <button type="button" onClick={() => void exportReport('PDF')} className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">{labels.exportPdf}</button>
+            <button type="button" onClick={() => void exportReport('CSV')} className="secondary-button">{labels.exportCsv}</button>
+            <button type="button" onClick={() => void exportReport('EXCEL')} className="secondary-button">{labels.exportExcel}</button>
+            <button type="button" onClick={() => void exportReport('PDF')} className="secondary-button">{labels.exportPdf}</button>
           </>}
-          <button type="button" onClick={() => setRefreshKey((value) => value + 1)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"><RefreshCw className="h-4 w-4" />{labels.retry}</button>
+          <button type="button" onClick={() => setRefreshKey((value) => value + 1)} className="secondary-button"><RefreshCw className="h-4 w-4" />{labels.retry}</button>
         </div>
       </Panel>
       {error && <div role="alert" className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700"><AlertCircle className="h-4 w-4" />{error}</div>}
-      {loading ? <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{labels.loading}</div> : report ? (
+      {loading ? <LoadingState label={labels.loading} rows={5} /> : report ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
             {[
@@ -282,36 +313,40 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
           {noData && <EmptyState icon={<BarChart3 className="h-6 w-6" />} title={labels.empty} />}
           <Panel>
             <div className="mb-3"><h2 className="font-semibold text-slate-900">{labels.byGender}</h2><p className="mt-1 text-xs text-slate-500">{labels.currentGender}</p></div>
+            {genderMembers && <div className="mb-4"><PartsBar values={genderMembers} /></div>}
             <div className="space-y-3">
-              {report.genderDistribution.map((bucket) => (
+              {report.genderDistribution.map((bucket, index) => (
                 <div key={bucket.gender} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 last:border-0">
-                  <span className="text-sm font-medium text-slate-700">{genderLabel(bucket.gender)}</span>
-                  {bucket.suppressed ? <span className="text-xs text-slate-500">{labels.suppressed}</span> : <span className="text-sm tabular-nums text-slate-700">{number(bucket.members ?? 0)} {labels.members} · {number(bucket.visits ?? 0)} {labels.visits}</span>}
+                  <span className="flex items-center gap-2 text-sm font-medium text-slate-700">{genderMembers && <ChartKey index={index} />}{genderLabel(bucket.gender)}</span>
+                  {bucket.suppressed ? <span className="text-xs text-slate-500">{labels.suppressed}</span> : <span className="text-sm tabular-nums text-slate-700">{genderMembers && <>{shareText(bucket.members ?? 0, genderMembers, locale)} · </>}{labels.members} {number(bucket.members ?? 0)} · {labels.visits} {number(bucket.visits ?? 0)}</span>}
                 </div>
               ))}
             </div>
           </Panel>
           <Panel>
             <h2 className="mb-3 font-semibold text-slate-900">{labels.trend}</h2>
-            <div className="space-y-3">
-              {report.trends.map((day) => <div key={day.date} className="grid grid-cols-[90px_1fr_70px] items-center gap-3 text-sm">
-                <span className="tabular-nums text-slate-600">{day.date}{day.periodEnd !== day.date && <span> — {day.periodEnd}</span>}</span>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-slate-700" style={{ width: `${Math.min(100, (day.successfulVisits ?? 0) / maxVisits * 100)}%` }} /></div>
-                <span className="text-right tabular-nums text-slate-700">{day.privacySuppressed ? labels.suppressed : number(day.successfulVisits ?? 0)}</span>
-              </div>)}
-            </div>
+            <BarSeries bars={trendBars} hiddenText={labels.suppressed} isArabic={isArabic} locale={locale} name={labels.trend} summary={trendSummary} valueText={(value) => visitsText(value, isArabic, locale)} />
+            <details className={hasTrendChart ? 'mt-4' : undefined} key={hasTrendChart ? 'folded' : 'open'} open={!hasTrendChart}>
+              <summary className={hasTrendChart ? 'cursor-pointer py-2 text-sm font-semibold text-slate-600' : 'hidden'}>{labels.trendNumbers}</summary>
+              <div className="divide-y divide-slate-100">
+                {report.trends.map((day) => <div key={day.date} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span className="tabular-nums text-slate-600">{day.date}{day.periodEnd !== day.date && <span> — {day.periodEnd}</span>}</span>
+                  <span className="tabular-nums text-slate-700">{day.privacySuppressed ? labels.suppressed : number(day.successfulVisits ?? 0)}</span>
+                </div>)}
+              </div>
+            </details>
           </Panel>
           {periodComparison && <Panel>
             <h2 className="mb-2 font-semibold text-slate-900">{labels.periodComparison}</h2>
             <p className="mb-3 text-xs text-slate-500">{labels.currentPeriod}: {periodComparison.currentPeriod.from} — {periodComparison.currentPeriod.to} · {labels.previousPeriod}: {periodComparison.comparisonPeriod.from} — {periodComparison.comparisonPeriod.to}</p>
-            <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-2">{labels.metric}</th><th className="p-2">{labels.currentPeriod}</th><th className="p-2">{labels.previousPeriod}</th><th className="p-2">{labels.difference}</th><th className="p-2">{labels.percentChange}</th></tr></thead><tbody>{Object.entries(periodComparison.changes).map(([key, change]) => {
+            <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b text-start text-slate-500"><th className="p-2">{labels.metric}</th><th className="p-2">{labels.currentPeriod}</th><th className="p-2">{labels.previousPeriod}</th><th className="p-2">{labels.difference}</th><th className="p-2">{labels.percentChange}</th></tr></thead><tbody>{Object.entries(periodComparison.changes).map(([key, change]) => {
               const metric = key === 'successfulVisits' ? labels.visits : key === 'uniqueMembers' ? labels.unique : key === 'averageVisitsPerMember' ? labels.average : key === 'deniedAttempts' ? labels.deniedAttempts : key === 'guestVisits' ? labels.guestVisits : labels.guestDenied;
-              return <tr key={key} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{metric}</td><td className="p-2 tabular-nums">{change.suppressed ? labels.suppressed : number(change.current ?? 0)}</td><td className="p-2 tabular-nums">{change.suppressed ? labels.suppressed : number(change.previous ?? 0)}</td><td className="p-2 tabular-nums">{change.suppressed ? '—' : `${(change.difference ?? 0) > 0 ? '+' : ''}${number(change.difference ?? 0)}`}</td><td className="p-2 tabular-nums">{change.suppressed || change.percentChange === null ? '—' : `${change.percentChange > 0 ? '+' : ''}${number(change.percentChange)}%`}</td></tr>;
+              return <tr key={key} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{metric}</td><td className="p-2 tabular-nums">{change.suppressed ? labels.suppressed : number(change.current ?? 0)}</td><td className="p-2 tabular-nums">{change.suppressed ? labels.suppressed : number(change.previous ?? 0)}</td><td className="p-2 tabular-nums"><bdi dir="ltr">{change.suppressed ? '—' : `${(change.difference ?? 0) > 0 ? '+' : ''}${number(change.difference ?? 0)}`}</bdi></td><td className="p-2 tabular-nums">{change.suppressed || change.percentChange === null ? '—' : <ChangeMark change={change.percentChange} goodWhenUp={!key.toLowerCase().includes('denied')} isArabic={isArabic} text={`${number(Math.abs(change.percentChange))}%`} />}</td></tr>;
             })}</tbody></table></div>
           </Panel>}
           {comparison && <Panel>
             <h2 className="mb-3 font-semibold text-slate-900">{labels.branchComparison}</h2>
-            <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-2">{labels.branch}</th><th className="p-2">{labels.visits}</th><th className="p-2">{labels.unique}</th><th className="p-2">{labels.deniedAttempts}</th></tr></thead><tbody>{comparison.branches.map((row) => <tr key={row.branch.id} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{row.branch.name}</td><td className="p-2 tabular-nums">{row.privacySuppressed ? labels.suppressed : number(row.totals.successfulVisits ?? 0)}</td><td className="p-2 tabular-nums">{row.privacySuppressed ? labels.suppressed : number(row.totals.uniqueMembers ?? 0)}</td><td className="p-2 tabular-nums">{row.privacySuppressed ? labels.suppressed : number(row.totals.deniedAttempts ?? 0)}</td></tr>)}</tbody></table></div>
+            <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b text-start text-slate-500"><th className="p-2">{labels.branch}</th><th className="p-2">{labels.visits}</th><th className="p-2">{labels.unique}</th><th className="p-2">{labels.deniedAttempts}</th></tr></thead><tbody>{comparison.branches.map((row) => <tr key={row.branch.id} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{row.branch.name}</td><td className="p-2 tabular-nums">{row.privacySuppressed ? labels.suppressed : <>{number(row.totals.successfulVisits ?? 0)}{comparison.branches.length > 1 && <LevelBar kind="compare" max={mostVisits} value={row.totals.successfulVisits ?? 0} />}</>}</td><td className="p-2 tabular-nums">{row.privacySuppressed ? labels.suppressed : number(row.totals.uniqueMembers ?? 0)}</td><td className="p-2 tabular-nums">{row.privacySuppressed ? labels.suppressed : number(row.totals.deniedAttempts ?? 0)}</td></tr>)}</tbody></table></div>
           </Panel>}
         </>
       ) : null}

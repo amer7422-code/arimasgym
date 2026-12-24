@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus, X } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
@@ -208,7 +209,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
                 ] as const).map(([key, label]) => (
                   <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 px-4 py-3" key={key}>
                     <span className="text-sm font-bold text-slate-800">{label}</span>
-                    <input checked={settings[key]} className="h-5 w-5" onChange={(event) => patch({ [key]: event.target.checked } as Partial<Settings>)} type="checkbox" />
+                    <input checked={settings[key]} className="h-5 w-5" onChange={(event) => patch({ [key]: event.target.checked } as Partial<Settings>)} role="switch" type="checkbox" />
                   </label>
                 ))}
               </div>
@@ -224,12 +225,12 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
                 </label>
                 <label className="block space-y-1.5">
                   <span className="text-sm font-bold">{t.followUpDays}</span>
-                  <input className="form-control" max={365} min={0} onChange={(event) => patch({ defaultFollowUpDays: event.target.value === '' ? null : Math.max(0, Math.min(365, Number(event.target.value) || 0)) })} placeholder="—" type="number" value={settings.defaultFollowUpDays ?? ''} />
+                  <Stepper><input className="form-control" max={365} min={0} onChange={(event) => patch({ defaultFollowUpDays: event.target.value === '' ? null : Math.max(0, Math.min(365, Number(event.target.value) || 0)) })} placeholder="—" type="number" value={settings.defaultFollowUpDays ?? ''} /></Stepper>
                   <span className="text-xs text-slate-500">{t.followUpDaysHint}</span>
                 </label>
                 <label className="block space-y-1.5">
                   <span className="text-sm font-bold">{t.trainerCapacity}</span>
-                  <input className="form-control" max={1000} min={1} onChange={(event) => patch({ trainerCapacity: Math.max(1, Math.min(1000, Number(event.target.value) || 1)) })} type="number" value={settings.trainerCapacity} />
+                  <Stepper><input className="form-control" max={1000} min={1} onChange={(event) => patch({ trainerCapacity: Math.max(1, Math.min(1000, Number(event.target.value) || 1)) })} type="number" value={settings.trainerCapacity} /></Stepper>
                   <span className="text-xs text-slate-500">{t.trainerCapacityHint}</span>
                 </label>
                 <label className="block space-y-1.5">
@@ -240,7 +241,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
 
               <label className="block max-w-xs space-y-1.5">
                 <span className="text-sm font-bold">{t.ptMinAge}</span>
-                <input className="form-control" max={99} min={0} onChange={(event) => patch({ ptMinAge: Math.max(0, Math.min(99, Number(event.target.value) || 0)) })} type="number" value={settings.ptMinAge} />
+                <Stepper><input className="form-control" max={99} min={0} onChange={(event) => patch({ ptMinAge: Math.max(0, Math.min(99, Number(event.target.value) || 0)) })} type="number" value={settings.ptMinAge} /></Stepper>
               </label>
 
               <fieldset className="space-y-2">

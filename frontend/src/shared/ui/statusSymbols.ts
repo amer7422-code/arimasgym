@@ -14,12 +14,15 @@ import {
   Handshake,
   Hourglass,
   Info,
+  MapPin,
+  MessageCircle,
   Moon,
   PauseCircle,
   PhoneCall,
   Smartphone,
   Snowflake,
   Sparkles,
+  Ticket,
   TimerOff,
   UserX,
   Wallet,
@@ -46,6 +49,10 @@ const STATUS_SYMBOLS: Record<string, LucideIcon> = {
   PARTIAL: Hourglass,
   DUE: Clock3,
   OVERDUE: AlertCircle,
+  OPEN: CalendarClock,
+  DONE: CheckCircle2,
+  INACTIVE: PauseCircle,
+  BLOCKED: Ban,
   PENDING: Hourglass,
   APPROVED: CheckCircle2,
   REJECTED: XCircle,
@@ -58,6 +65,7 @@ const STATUS_SYMBOLS: Record<string, LucideIcon> = {
   ON_LEAVE: Moon,
   NEW: Sparkles,
   CONTACTED: PhoneCall,
+  TRIAL: Ticket,
   CONVERTED: Handshake,
   LOST: CircleSlash,
 };
@@ -97,4 +105,16 @@ export function paymentMethod(
   return known
     ? { name: isArabic ? known.ar : known.en, symbol: known.symbol }
     : { name: method, symbol: Wallet };
+}
+
+const CONTACT_CHANNELS: Record<string, LucideIcon> = {
+  CALL: PhoneCall,
+  WHATSAPP: MessageCircle,
+  VISIT: MapPin,
+  OTHER: CalendarClock,
+};
+
+/** How a person is to be reached: by phone, on WhatsApp or by a visit. */
+export function contactChannelSymbol(channel: string): LucideIcon {
+  return CONTACT_CHANNELS[channel] ?? CalendarClock;
 }

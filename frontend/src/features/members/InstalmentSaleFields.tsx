@@ -48,7 +48,7 @@ export default function InstalmentSaleFields({ isArabic, locale, offer, price, c
   return (
     <fieldset className="space-y-2 rounded-xl border border-slate-200 bg-white p-3" data-testid="sale-instalments">
       <label className="flex items-center gap-2 text-sm font-bold">
-        <input checked={on} disabled={disabled || priceCents === null} onChange={(event) => setOn(event.target.checked)} type="checkbox" />
+        <input checked={on} disabled={disabled || priceCents === null} onChange={(event) => setOn(event.target.checked)} role="switch" type="checkbox" />
         {t.onInstalments}
       </label>
       {on && priceCents !== null && (

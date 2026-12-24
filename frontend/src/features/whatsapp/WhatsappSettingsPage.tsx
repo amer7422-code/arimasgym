@@ -1,3 +1,5 @@
+import { HourSelect } from '../../shared/ui/HourSelect';
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { LoaderCircle, Plus, SlidersHorizontal } from 'lucide-react';
 import { CircleAlert, CircleCheck, Smartphone, CalendarClock, KeyRound, Zap, Ban, Library, PlugZap, Send, Save, Unlink } from '../../shared/ui/solidGlyphs';
@@ -337,16 +339,16 @@ export default function WhatsappSettingsPage({ isArabic, canManageAccounts = fal
           <Card help={t.timingHelp} icon={<CalendarClock aria-hidden="true" className="h-5 w-5" />} testId="whatsapp-automation-timing" title={t.timing}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t.expiryDays}>
-                <input className="form-control" dir="ltr" max={30} min={1} name="expiryReminderDays" onChange={(e) => setForm({ ...form, expiryReminderDays: e.target.value })} required type="number" value={form.expiryReminderDays} />
+                <Stepper><input className="form-control" dir="ltr" max={30} min={1} name="expiryReminderDays" onChange={(e) => setForm({ ...form, expiryReminderDays: e.target.value })} required type="number" value={form.expiryReminderDays} /></Stepper>
               </Field>
               <Field label={t.winBackDays}>
-                <input className="form-control" dir="ltr" max={90} min={1} name="winBackDays" onChange={(e) => setForm({ ...form, winBackDays: e.target.value })} required type="number" value={form.winBackDays} />
+                <Stepper><input className="form-control" dir="ltr" max={90} min={1} name="winBackDays" onChange={(e) => setForm({ ...form, winBackDays: e.target.value })} required type="number" value={form.winBackDays} /></Stepper>
               </Field>
               <Field label={t.inactiveDays}>
-                <input className="form-control" dir="ltr" max={90} min={3} name="inactiveDays" onChange={(e) => setForm({ ...form, inactiveDays: e.target.value })} required type="number" value={form.inactiveDays} />
+                <Stepper><input className="form-control" dir="ltr" max={90} min={3} name="inactiveDays" onChange={(e) => setForm({ ...form, inactiveDays: e.target.value })} required type="number" value={form.inactiveDays} /></Stepper>
               </Field>
               <Field label={t.automationHour}>
-                <input className="form-control" dir="ltr" max={23} min={0} name="automationHour" onChange={(e) => setForm({ ...form, automationHour: e.target.value })} required type="number" value={form.automationHour} />
+                <HourSelect className="form-control" locale={locale} name="automationHour" onChange={(e) => setForm({ ...form, automationHour: e.target.value })} required value={form.automationHour} />
               </Field>
             </div>
           </Card>
@@ -357,16 +359,16 @@ export default function WhatsappSettingsPage({ isArabic, canManageAccounts = fal
                 <input className="form-control" dir="ltr" name="timezone" onChange={(e) => setForm({ ...form, timezone: e.target.value })} required value={form.timezone} />
               </Field>
               <Field label={t.quietStart}>
-                <input className="form-control" dir="ltr" max={23} min={0} name="quietStartHour" onChange={(e) => setForm({ ...form, quietStartHour: e.target.value })} required type="number" value={form.quietStartHour} />
+                <HourSelect className="form-control" locale={locale} name="quietStartHour" onChange={(e) => setForm({ ...form, quietStartHour: e.target.value })} required value={form.quietStartHour} />
               </Field>
               <Field label={t.quietEnd}>
-                <input className="form-control" dir="ltr" max={23} min={0} name="quietEndHour" onChange={(e) => setForm({ ...form, quietEndHour: e.target.value })} required type="number" value={form.quietEndHour} />
+                <HourSelect className="form-control" locale={locale} name="quietEndHour" onChange={(e) => setForm({ ...form, quietEndHour: e.target.value })} required value={form.quietEndHour} />
               </Field>
               <Field label={t.minGap}>
-                <input className="form-control" dir="ltr" max={600} min={5} name="minGapSeconds" onChange={(e) => setForm({ ...form, minGapSeconds: e.target.value })} required type="number" value={form.minGapSeconds} />
+                <Stepper><input className="form-control" dir="ltr" max={600} min={5} name="minGapSeconds" onChange={(e) => setForm({ ...form, minGapSeconds: e.target.value })} required type="number" value={form.minGapSeconds} /></Stepper>
               </Field>
               <Field label={t.maxGap}>
-                <input className="form-control" dir="ltr" max={600} min={5} name="maxGapSeconds" onChange={(e) => setForm({ ...form, maxGapSeconds: e.target.value })} required type="number" value={form.maxGapSeconds} />
+                <Stepper><input className="form-control" dir="ltr" max={600} min={5} name="maxGapSeconds" onChange={(e) => setForm({ ...form, maxGapSeconds: e.target.value })} required type="number" value={form.maxGapSeconds} /></Stepper>
               </Field>
             </div>
           </Card>

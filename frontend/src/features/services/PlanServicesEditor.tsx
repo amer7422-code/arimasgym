@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Plus } from 'lucide-react';
 import { Gift, Save, Trash2 } from '../../shared/ui/solidGlyphs';
@@ -88,7 +89,7 @@ export default function PlanServicesEditor({ isArabic, planId, planBranchId }: {
                 </select>
               </label>
               <label className="grid gap-1 text-sm font-bold text-slate-700">{pick('العدد', 'Count')}
-                <input className="form-control" max={999} min={1} onChange={(e) => change(index, { quantity: e.target.value })} required type="number" value={row.quantity} />
+                <Stepper><input className="form-control" max={999} min={1} onChange={(e) => change(index, { quantity: e.target.value })} required type="number" value={row.quantity} /></Stepper>
               </label>
               <button aria-label={pick('إزالة', 'Remove')} className="secondary-button" onClick={() => { setRows((current) => current?.filter((_, i) => i !== index) ?? current); setSaved(false); }} type="button"><Trash2 className="h-4 w-4" /></button>
             </div>

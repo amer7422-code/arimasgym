@@ -1,8 +1,10 @@
+import { Stepper } from '../../shared/ui/Stepper';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
-import { Banknote, ShieldCheck, Wallet, Calculator, CircleSlash } from '../../shared/ui/solidGlyphs';
+import { ReceiptText, Banknote, ShieldCheck, Wallet, Calculator, CircleSlash } from '../../shared/ui/solidGlyphs';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmployeeFileLink } from './EmployeeFileLink';
@@ -151,7 +153,7 @@ export default function PayrollPage({ isArabic }: Props) {
           </select>
         </label>
         <label className="space-y-1 text-sm"><span className="block font-semibold">{pick('السنة', 'Year')}</span>
-          <input className="form-control w-28" max={2100} min={2000} onChange={(e) => setYear(Number(e.target.value) || year)} type="number" value={year} />
+          <Stepper><input className="form-control w-28" max={2100} min={2000} onChange={(e) => setYear(Number(e.target.value) || year)} type="number" value={year} /></Stepper>
         </label>
         <button className="primary-button" disabled={busy || !branchId} onClick={() => void calculate(year, month)} type="button"><Calculator className="h-4 w-4" />{pick('حساب رواتب الشهر', 'Calculate the month')}</button>
         <p className="text-xs text-slate-500">{pick('إعادة الحساب قبل المراجعة تحتفظ بالبنود اليدوية والخصومات الملغاة.', 'Calculating again before review keeps manual lines and removed deductions.')}</p>
@@ -163,7 +165,7 @@ export default function PayrollPage({ isArabic }: Props) {
       )} names={new Map([...(period?.excluded ?? []), ...(period?.slips ?? [])].map((x): [string, string] => [x.employeeProfileId, x.fullName]))} userId={auth.user?.id ?? null} />}
 
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{pick('جارٍ التحميل…', 'Loading…')}</p>}
-      {!loading && months.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{pick('لم تُحسب رواتب أي شهر في هذا الفرع بعد.', 'No payroll month has been calculated at this branch yet.')}</p>}
+      {!loading && months.length === 0 && <EmptyState icon={<Banknote className="h-6 w-6" />}>{pick('لم تُحسب رواتب أي شهر في هذا الفرع بعد.', 'No payroll month has been calculated at this branch yet.')}</EmptyState>}
 
       {months.length > 0 && <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="min-w-[44rem] w-full text-sm">
@@ -228,7 +230,7 @@ export default function PayrollPage({ isArabic }: Props) {
           pick('صُرفت القسائم.', 'The payslips were paid.'),
         )} settings={settings} title={pick('صرف كل القسائم غير المصروفة (عدا قسيمتك)', 'Pay every unpaid payslip (except your own)')} />}
 
-        {period.slips.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{pick('لا توجد قسائم في هذا الشهر.', 'This month has no payslips.')}</p>}
+        {period.slips.length === 0 && <EmptyState icon={<ReceiptText className="h-6 w-6" />}>{pick('لا توجد قسائم في هذا الشهر.', 'This month has no payslips.')}</EmptyState>}
         {period.slips.length > 0 && <div className="overflow-x-auto rounded-2xl border border-slate-200">
           <table className="min-w-[60rem] w-full text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500"><tr>{[pick('الموظف', 'Employee'), pick('الراتب الشهري', 'Monthly salary'), pick('أيام العقد', 'Contract days'), pick('الأساسي', 'Base'), pick('الإضافات', 'Additions'), pick('الخصومات', 'Deductions'), pick('الصافي', 'Net'), pick('الصرف', 'Payment'), ''].map((h, i) => <th className="p-3 text-start" key={i}>{h}</th>)}</tr></thead>
@@ -239,7 +241,7 @@ export default function PayrollPage({ isArabic }: Props) {
                 return (
                   <Fragment key={slip.id}>
                     <tr className="border-t border-slate-100">
-                      <td className="p-3 font-semibold"><EmployeeFileLink employeeProfileId={slip.employeeProfileId} name={slip.fullName} />{self && <span className="block text-xs text-slate-500">{pick('قسيمتك', 'Your payslip')}</span>}</td>
+                      <td className="p-3 font-semibold"><EmployeeFileLink employeeProfileId={slip.employeeProfileId} name={slip.fullName} note={self && pick('قسيمتك', 'Your payslip')} /></td>
                       <td className="p-3" dir="ltr">{moneyText(slip.monthlySalary, period.currency)}</td>
                       <td className="p-3">{slip.contractDays} / {period.monthDays}</td>
                       <td className="p-3" dir="ltr">{moneyText(slip.basePay, period.currency)}</td>

@@ -76,7 +76,7 @@ export default function PayrollSettingsPanel({ isArabic }: { isArabic: boolean }
         </fieldset>
         {toggles.map((t) => (
           <label className="flex items-start gap-3 text-sm" key={t.key}>
-            <input checked={draft[t.key]} className="mt-1" onChange={(e) => change(t.key, e.target.checked)} type="checkbox" />
+            <input checked={draft[t.key]} className="mt-1" onChange={(e) => change(t.key, e.target.checked)} role="switch" type="checkbox" />
             <span><span className="block font-bold">{isArabic ? t.ar[0] : t.en[0]}</span><span className="block text-xs text-slate-500">{isArabic ? t.ar[1] : t.en[1]}</span></span>
           </label>
         ))}

@@ -1,3 +1,4 @@
+import { Stepper } from '../../shared/ui/Stepper';
 import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
@@ -84,7 +85,7 @@ export default function RenewSettingsPanel({ isArabic }: { isArabic: boolean }) 
             <SettingToggleRow checked={settings.renewAutoTag} description={t.autoTagHint} isArabic={isArabic} label={t.autoTag} onChange={(on) => patch({ renewAutoTag: on })} />
             <div className="grid gap-1 border-b border-slate-100 py-3 text-sm font-bold text-slate-700">
               <label className="grid max-w-xs gap-1">{t.windowDays}
-                <input className="form-control" inputMode="numeric" max={90} min={1} name="expiringWindowDays" onChange={(e) => patch({ expiringWindowDays: clamp(e.target.value, 1, 90) })} type="number" value={settings.expiringWindowDays} />
+                <Stepper><input className="form-control" inputMode="numeric" max={90} min={1} name="expiringWindowDays" onChange={(e) => patch({ expiringWindowDays: clamp(e.target.value, 1, 90) })} type="number" value={settings.expiringWindowDays} /></Stepper>
               </label>
               <span className="text-xs font-normal text-slate-500">{t.windowHint}</span>
             </div>
@@ -94,7 +95,7 @@ export default function RenewSettingsPanel({ isArabic }: { isArabic: boolean }) 
           <fieldset className="space-y-2 rounded-2xl border border-slate-200 p-4">
             <legend className="px-1 text-sm font-black text-slate-900">{t.returningTitle}</legend>
             <label className="grid max-w-xs gap-1 text-sm font-bold text-slate-700">{t.returningDays}
-              <input className="form-control" inputMode="numeric" max={3650} min={0} name="returningDays" onChange={(e) => patch({ returningDays: clamp(e.target.value, 0, 3650) })} type="number" value={settings.returningDays} />
+              <Stepper><input className="form-control" inputMode="numeric" max={3650} min={0} name="returningDays" onChange={(e) => patch({ returningDays: clamp(e.target.value, 0, 3650) })} type="number" value={settings.returningDays} /></Stepper>
             </label>
             <p className="text-xs leading-6 text-slate-500">{settings.returningDays > 0 ? t.returningOn(settings.returningDays) : t.returningOff}</p>
             <p className="text-xs leading-6 text-slate-500">{t.returningPrice} <a className="font-bold text-slate-900 underline" href="#/plans">{t.openPlans}</a></p>

@@ -68,7 +68,7 @@ const ENTRIES = {
   services: { icon: ConciergeBell, tone: 'var(--acc-services)' },
   serviceBookings: { icon: CalendarCheck, tone: 'var(--acc-serviceBookings)' },
   // APPROVALS-01: the approvals center.
-  approvals: { icon: BadgeCheck, tone: '#20914f' },
+  approvals: { icon: BadgeCheck, tone: 'var(--acc-approvals)' },
 
   // Settings groups and the settings that have no page of their own.
   settings: { icon: SlidersHorizontal, tone: '#6b7c93' },

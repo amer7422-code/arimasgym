@@ -1,6 +1,6 @@
 # APPLE-04: more symbols and shapes
 
-**Status:** verification pending (built on a local branch; no check has run yet).
+**Status:** live since 2026-12-24 (#324); CI passed. Not yet looked at in a real browser.
 
 The owner asked on 2026-12-24: "ضف مزيد من الرموز او الاشكال او الإرشادات ابل". This builds on
 [APPLE-03](APPLE-03-dark-mode-and-remaining-guidance.md). No database change, no new permission, no new package.

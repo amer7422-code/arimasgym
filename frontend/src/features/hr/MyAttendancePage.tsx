@@ -1,8 +1,10 @@
+import { DateTile, LevelBar } from '../../shared/ui/Shapes';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { LoaderCircle, RefreshCw, RotateCcw } from 'lucide-react';
-import { CalendarPlus, QrCode, Pencil } from '../../shared/ui/solidGlyphs';
+import { Clock3, CalendarPlus, QrCode, Pencil } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatTime } from '../../shared/formatters';
 import { AttendanceCorrectionForm } from './AttendanceCorrections';
@@ -136,6 +138,7 @@ export default function MyAttendancePage({ isArabic }: Props) {
               <div className="rounded-xl border p-3" key={t.id} style={{ borderColor: t.color }}>
                 <p className="text-xs text-slate-500">{t.name}{t.paid ? '' : pick(' · بدون أجر', ' · unpaid')}</p>
                 <p className="mt-1 text-lg font-black">{b && b.remaining !== null ? pick(`متبقي ${b.remaining} من ${b.allowance}`, `${b.remaining} of ${b.allowance} left`) : pick(`${b?.used ?? 0} يوم`, `${b?.used ?? 0} days`)}</p>
+                {b && b.allowance !== null && b.remaining !== null && <LevelBar kind="left" max={b.allowance} value={b.remaining} />}
                 {b && b.pending > 0 && <p className="text-xs text-amber-700">{pick(`${b.pending} يوم بانتظار القرار`, `${b.pending} days waiting`)}</p>}
               </div>
             );
@@ -147,8 +150,8 @@ export default function MyAttendancePage({ isArabic }: Props) {
             const label = LEAVE_STATUS_LABELS[r.status];
             return (
               <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={r.id}>
-                <span><span className="font-semibold">{r.typeName}</span> <span dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</span> · {pick(`${r.days} يوم`, `${r.days} days`)}
-                  {r.decisionNote && <span className="block text-xs text-slate-500">{r.decisionNote}</span>}</span>
+                <span className="person-name"><DateTile date={r.startsOn} locale={locale} /><span><span className="font-semibold">{r.typeName}</span> <span dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</span> · {pick(`${r.days} يوم`, `${r.days} days`)}
+                  {r.decisionNote && <span className="block text-xs text-slate-500">{r.decisionNote}</span>}</span></span>
                 <span className="flex items-center gap-2">
                   <StatusBadge status={r.status} tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>
                   {r.status === 'PENDING' && <button aria-label={pick('سحب الطلب', 'Withdraw the request')} className="secondary-button" onClick={() => void withdraw(r)} type="button"><RotateCcw className="h-4 w-4" /></button>}
@@ -163,7 +166,7 @@ export default function MyAttendancePage({ isArabic }: Props) {
 
       {mine && <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <h2 className="border-b border-slate-100 p-4 font-extrabold">{pick('آخر أسبوعين', 'The last two weeks')}</h2>
-        {mine.rows.length === 0 && <p className="p-6 text-center text-sm text-slate-500">{pick('لا ورديات ولا بصمات في هذه الفترة.', 'No shifts or punches in this period.')}</p>}
+        {mine.rows.length === 0 && <EmptyState icon={<Clock3 className="h-6 w-6" />}>{pick('لا ورديات ولا بصمات في هذه الفترة.', 'No shifts or punches in this period.')}</EmptyState>}
         {mine.rows.length > 0 && <table className="min-w-[44rem] w-full text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500"><tr>{[pick('التاريخ', 'Date'), pick('الوردية', 'Shift'), pick('الحضور', 'In'), pick('الانصراف', 'Out'), pick('الحالة', 'Status'), pick('ساعات العمل', 'Worked'), ''].map((h, i) => <th className="p-3 text-start" key={i}>{h}</th>)}</tr></thead>
           <tbody>

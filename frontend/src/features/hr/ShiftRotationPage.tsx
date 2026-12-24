@@ -1,3 +1,6 @@
+import { Stepper } from '../../shared/ui/Stepper';
+import { CalendarRange, Lock } from '../../shared/ui/solidGlyphs';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useEffect, useState } from 'react';
 import { LoaderCircle, Minus, Plus, Repeat } from 'lucide-react';
@@ -96,8 +99,8 @@ export default function ShiftRotationPage({ isArabic, onOpenPlanner }: Props) {
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
       {notice && <p className="flex flex-wrap items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}<button className="font-bold underline" onClick={onOpenPlanner} type="button">{pick('افتح مخطط الأسبوع', 'Open the weekly planner')}</button></p>}
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{pick('جارٍ التحميل…', 'Loading…')}</p>}
-      {!loading && !canManage && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{pick('إنشاء التناوب يحتاج صلاحية «إدارة الورديات».', 'Planning a rotation needs the "manage shifts" permission.')}</p>}
-      {!loading && canManage && templates.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{pick('لا توجد ورديات مفعّلة بعد. أنشئ قوالب الورديات أولاً.', 'No active shifts yet. Create shift templates first.')}</p>}
+      {!loading && !canManage && <EmptyState icon={<Lock className="h-6 w-6" />}>{pick('إنشاء التناوب يحتاج صلاحية «إدارة الورديات».', 'Planning a rotation needs the "manage shifts" permission.')}</EmptyState>}
+      {!loading && canManage && templates.length === 0 && <EmptyState icon={<CalendarRange className="h-6 w-6" />}>{pick('لا توجد ورديات مفعّلة بعد. أنشئ قوالب الورديات أولاً.', 'No active shifts yet. Create shift templates first.')}</EmptyState>}
 
       {!loading && canManage && templates.length > 0 && <>
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -140,7 +143,7 @@ export default function ShiftRotationPage({ isArabic, onOpenPlanner }: Props) {
           </fieldset>
           <div className="space-y-3">
             <label className="block space-y-1 text-sm"><span>{pick('يبدأ في', 'Starts on')}</span><input className="form-control" onChange={(e) => setStartDate(e.target.value)} required type="date" value={startDate} /></label>
-            <label className="block space-y-1 text-sm"><span>{pick('عدد الأسابيع', 'Number of weeks')}</span><input className="form-control" max={12} min={1} onChange={(e) => setWeeks(Math.max(1, Math.min(12, Number(e.target.value) || 1)))} type="number" value={weeks} /></label>
+            <label className="block space-y-1 text-sm"><span>{pick('عدد الأسابيع', 'Number of weeks')}</span><Stepper><input className="form-control" max={12} min={1} onChange={(e) => setWeeks(Math.max(1, Math.min(12, Number(e.target.value) || 1)))} type="number" value={weeks} /></Stepper></label>
             <button className="primary-button w-full" disabled={busy || chosen.size === 0 || !hasShift || !startDate} onClick={() => void generate()} type="button">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Repeat className="h-4 w-4" />}{pick('خطّط التناوب', 'Plan the rotation')}</button>
           </div>
         </section>

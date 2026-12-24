@@ -237,8 +237,8 @@ export default function ProductEditor({ isArabic, branchId, currency, units, cat
                 </label>
                 <button aria-label={t.removeUnit} className="icon-button" onClick={() => setInput((current) => ({ ...current, unitOptions: current.unitOptions.filter((_row, i) => i !== index) }))} type="button"><Trash2 aria-hidden="true" className="h-5 w-5" /></button>
                 <div className="flex flex-wrap gap-4 text-sm text-slate-700 sm:col-span-3">
-                  <label className="inline-flex items-center gap-2"><input checked={row.forSale} onChange={(event) => patchUnit(index, { forSale: event.target.checked })} type="checkbox" />{t.forSale}</label>
-                  <label className="inline-flex items-center gap-2"><input checked={row.forPurchase} onChange={(event) => patchUnit(index, { forPurchase: event.target.checked })} type="checkbox" />{t.forPurchase}</label>
+                  <label className="inline-flex items-center gap-2"><input checked={row.forSale} onChange={(event) => patchUnit(index, { forSale: event.target.checked })} role="switch" type="checkbox" />{t.forSale}</label>
+                  <label className="inline-flex items-center gap-2"><input checked={row.forPurchase} onChange={(event) => patchUnit(index, { forPurchase: event.target.checked })} role="switch" type="checkbox" />{t.forPurchase}</label>
                 </div>
               </div>
             ))}
@@ -252,8 +252,8 @@ export default function ProductEditor({ isArabic, branchId, currency, units, cat
 
         <fieldset className={SECTION} disabled={busy}>
           <legend className="px-1 text-sm font-extrabold text-slate-900">{t.visibility}</legend>
-          <label className="inline-flex items-center gap-2 text-sm text-slate-700"><input checked={input.showInPos} onChange={(event) => patch({ showInPos: event.target.checked })} type="checkbox" />{t.showInPos}</label>
-          <label className="inline-flex items-center gap-2 text-sm text-slate-700"><input checked={input.showInStore} onChange={(event) => patch({ showInStore: event.target.checked })} type="checkbox" />{t.showInStore}</label>
+          <label className="inline-flex items-center gap-2 text-sm text-slate-700"><input checked={input.showInPos} onChange={(event) => patch({ showInPos: event.target.checked })} role="switch" type="checkbox" />{t.showInPos}</label>
+          <label className="inline-flex items-center gap-2 text-sm text-slate-700"><input checked={input.showInStore} onChange={(event) => patch({ showInStore: event.target.checked })} role="switch" type="checkbox" />{t.showInStore}</label>
         </fieldset>
 
         <button className="primary-button" disabled={busy} type="submit">

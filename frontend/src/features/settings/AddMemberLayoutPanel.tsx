@@ -113,6 +113,7 @@ export default function AddMemberLayoutPanel({ isArabic }: { isArabic: boolean }
                   className="mt-1 h-5 w-5"
                   name={`button-${key}`}
                   onChange={(e) => setButton(key, e.target.checked ? 'SHOWN' : 'HIDDEN')}
+                  role="switch"
                   type="checkbox"
                 />
               </label>
@@ -132,6 +133,7 @@ export default function AddMemberLayoutPanel({ isArabic }: { isArabic: boolean }
                   className="mt-1 h-5 w-5"
                   name={`rule-${key}`}
                   onChange={(e) => change({ ...layout, rules: { ...layout.rules, [key]: e.target.checked } })}
+                  role="switch"
                   type="checkbox"
                 />
               </label>

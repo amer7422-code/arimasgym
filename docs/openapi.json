@@ -43330,7 +43330,8 @@
               "INVITE_NOT_FOUND",
               "INVITE_EXPIRED",
               "INVITE_USED",
-              "INVITE_CLOSED"
+              "INVITE_CLOSED",
+              "INSTALMENT_OVERDUE"
             ]
           },
           "reasonText": {
@@ -43464,7 +43465,8 @@
               "INVITE_NOT_FOUND",
               "INVITE_EXPIRED",
               "INVITE_USED",
-              "INVITE_CLOSED"
+              "INVITE_CLOSED",
+              "INSTALMENT_OVERDUE"
             ]
           },
           "reasonText": {
@@ -50207,7 +50209,14 @@
           "instalmentEarlyPay",
           "instalmentBell",
           "instalmentRemindDays",
-          "instalmentOverdueBanner"
+          "instalmentOverdueBanner",
+          "instalmentGraceDays",
+          "instalmentFollowUp",
+          "instalmentFollowUpDays",
+          "instalmentBookingBlock",
+          "instalmentBookingBlockDays",
+          "instalmentEntryStop",
+          "instalmentEntryStopDays"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -50705,6 +50714,42 @@
           "instalmentOverdueBanner": {
             "type": "boolean",
             "description": "A warning bar above the dashboard search while the branch has overdue instalments"
+          },
+          "instalmentGraceDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "SUB-INST-02: days after its due day before an instalment counts as late; the steps count late days after these"
+          },
+          "instalmentFollowUp": {
+            "type": "boolean",
+            "description": "Open one call follow-up on the member's file for each instalment late by instalmentFollowUpDays"
+          },
+          "instalmentFollowUpDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "Late days (after the grace days) that open the follow-up"
+          },
+          "instalmentBookingBlock": {
+            "type": "boolean",
+            "description": "Refuse new bookings (reception and member app) for a member with an instalment late by instalmentBookingBlockDays; subscription.instalment.override may still book"
+          },
+          "instalmentBookingBlockDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 180,
+            "description": "Late days (after the grace days) that pause new bookings"
+          },
+          "instalmentEntryStop": {
+            "type": "boolean",
+            "description": "Deny entry (reason INSTALMENT_OVERDUE) to a member with an instalment late by instalmentEntryStopDays"
+          },
+          "instalmentEntryStopDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Late days (after the grace days) that stop entry"
           }
         }
       },
@@ -51228,6 +51273,42 @@
           "instalmentOverdueBanner": {
             "type": "boolean",
             "description": "A warning bar above the dashboard search while the branch has overdue instalments"
+          },
+          "instalmentGraceDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "SUB-INST-02: days after its due day before an instalment counts as late; the steps count late days after these"
+          },
+          "instalmentFollowUp": {
+            "type": "boolean",
+            "description": "Open one call follow-up on the member's file for each instalment late by instalmentFollowUpDays"
+          },
+          "instalmentFollowUpDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "Late days (after the grace days) that open the follow-up"
+          },
+          "instalmentBookingBlock": {
+            "type": "boolean",
+            "description": "Refuse new bookings (reception and member app) for a member with an instalment late by instalmentBookingBlockDays; subscription.instalment.override may still book"
+          },
+          "instalmentBookingBlockDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 180,
+            "description": "Late days (after the grace days) that pause new bookings"
+          },
+          "instalmentEntryStop": {
+            "type": "boolean",
+            "description": "Deny entry (reason INSTALMENT_OVERDUE) to a member with an instalment late by instalmentEntryStopDays"
+          },
+          "instalmentEntryStopDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Late days (after the grace days) that stop entry"
           }
         }
       },

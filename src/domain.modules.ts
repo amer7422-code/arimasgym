@@ -32,6 +32,7 @@ import { AuditLogsController, ReportsController } from './reports/reports.contro
 import { ReportsService } from './reports/reports.service';
 import { PlanTypesController, PlansController, SubscriptionsController } from './subscriptions/subscriptions.controller';
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
+import { InstalmentFollowUpsService } from './subscriptions/instalment-follow-ups.service';
 import { SubscriptionTransferService } from './subscriptions/transfer.service';
 import { SubscriptionChangeService } from './subscriptions/change.service';
 import { EnrollmentsController, SubscriptionSettingsController } from './enrollment/enrollment.controller';
@@ -74,7 +75,7 @@ export class MembersModule {}
 @Module({
   imports: [FinanceModule],
   controllers: [PlansController, PlanTypesController, SubscriptionsController],
-  providers: [SubscriptionsService, SubscriptionTransferService, SubscriptionChangeService],
+  providers: [SubscriptionsService, SubscriptionTransferService, SubscriptionChangeService, InstalmentFollowUpsService],
   exports: [SubscriptionsService],
 })
 export class SubscriptionsModule {}

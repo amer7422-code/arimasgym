@@ -7,8 +7,8 @@ import { ApiError, apiRequest } from '../../api/client';
 
 // SUB-INST-01: Subscription settings → 7. Instalments and debt, phase 1 (owner approved on 2026-12-24). Everything
 // starts off, so selling is as it was: a partial payment leaves the rest as debt with no schedule. Turned on, staff
-// with "البيع بالتقسيط" sell a package with a first payment now and the rest in dated instalments. The steps for late
-// payments come in a later phase. The section uses "إعدادات الاشتراكات" (subscription.settings.manage); only these
+// with "البيع بالتقسيط" sell a package with a first payment now and the rest in dated instalments. SUB-INST-02 adds the
+// steps for a late instalment (grace days, follow-up, booking block, entry stop), each off. The section uses "إعدادات الاشتراكات" (subscription.settings.manage); only these
 // fields are sent, so the other sections keep what they have.
 
 export type InstalmentSettings = {
@@ -21,11 +21,20 @@ export type InstalmentSettings = {
   instalmentBell: boolean;
   instalmentRemindDays: number;
   instalmentOverdueBanner: boolean;
+  instalmentGraceDays: number;
+  instalmentFollowUp: boolean;
+  instalmentFollowUpDays: number;
+  instalmentBookingBlock: boolean;
+  instalmentBookingBlockDays: number;
+  instalmentEntryStop: boolean;
+  instalmentEntryStopDays: number;
 };
 
 const KEYS: (keyof InstalmentSettings)[] = [
   'instalmentsEnabled', 'instalmentMaxCount', 'instalmentIntervalDays', 'instalmentMinFirstType', 'instalmentMinFirstValue',
-  'instalmentEarlyPay', 'instalmentBell', 'instalmentRemindDays', 'instalmentOverdueBanner',
+  'instalmentEarlyPay', 'instalmentBell', 'instalmentRemindDays', 'instalmentOverdueBanner', 'instalmentGraceDays',
+  'instalmentFollowUp', 'instalmentFollowUpDays', 'instalmentBookingBlock', 'instalmentBookingBlockDays',
+  'instalmentEntryStop', 'instalmentEntryStopDays',
 ];
 
 export function pickInstalmentSettings(s: InstalmentSettings): InstalmentSettings {
@@ -135,10 +144,23 @@ export default function InstalmentSettingsPanel({ isArabic }: { isArabic: boolea
             <SettingToggleRow checked={settings.instalmentOverdueBanner} description={t.bannerHint} isArabic={isArabic} label={t.banner} onChange={(on) => patch({ instalmentOverdueBanner: on })} />
           </fieldset>
 
+          <fieldset className="rounded-2xl border border-slate-200 px-4 pt-3">
+            <legend className="px-1 text-sm font-black text-slate-900">{t.lateTitle}</legend>
+            <div className="grid gap-1 border-b border-slate-100 py-3 text-sm font-bold text-slate-700">
+              <label className="grid max-w-xs gap-1">{t.graceDays}
+                <input className="form-control" inputMode="numeric" max={60} min={0} name="instalmentGraceDays" onChange={(e) => patch({ instalmentGraceDays: clamp(e.target.value, 0, 60) })} type="number" value={settings.instalmentGraceDays} />
+              </label>
+              <span className="text-xs font-normal text-slate-500">{t.graceHint}</span>
+            </div>
+            <LateStep checked={settings.instalmentFollowUp} days={settings.instalmentFollowUpDays} description={t.followUpHint} isArabic={isArabic} label={t.followUp} max={90} name="instalmentFollowUpDays" onChecked={(on) => patch({ instalmentFollowUp: on })} onDays={(days) => patch({ instalmentFollowUpDays: days })} daysLabel={t.lateDays} />
+            <LateStep checked={settings.instalmentBookingBlock} days={settings.instalmentBookingBlockDays} description={t.bookingHint} isArabic={isArabic} label={t.booking} max={180} name="instalmentBookingBlockDays" onChecked={(on) => patch({ instalmentBookingBlock: on })} onDays={(days) => patch({ instalmentBookingBlockDays: days })} daysLabel={t.lateDays} />
+            <LateStep checked={settings.instalmentEntryStop} days={settings.instalmentEntryStopDays} description={t.entryHint} isArabic={isArabic} label={t.entry} max={365} name="instalmentEntryStopDays" onChecked={(on) => patch({ instalmentEntryStop: on })} onDays={(days) => patch({ instalmentEntryStopDays: days })} daysLabel={t.lateDays} />
+          </fieldset>
+
           <ul className="space-y-1 rounded-2xl bg-slate-50 p-3 text-xs leading-6 text-slate-600">
             <li>{t.noteRoles}</li>
             <li>{t.noteWhatsapp} <a className="font-bold text-slate-900 underline" href="#/marketing/whatsapp/automations">{t.openWhatsapp}</a></li>
-            <li>{t.noteEntry}</li>
+            <li>{t.noteEntry} <a className="font-bold text-slate-900 underline" href="#/settings">{t.openSettings}</a></li>
             <li>{t.noteLater}</li>
           </ul>
 
@@ -150,6 +172,21 @@ export default function InstalmentSettingsPanel({ isArabic }: { isArabic: boolea
         </>
       )}
     </section>
+  );
+}
+
+// One step for a late instalment: its switch, and the late days (after the grace days) that start it.
+function LateStep(props: {
+  checked: boolean; days: number; description: string; isArabic: boolean; label: string; daysLabel: string; max: number; name: string;
+  onChecked: (on: boolean) => void; onDays: (days: number) => void;
+}) {
+  return (
+    <div className="border-b border-slate-100 pb-3">
+      <SettingToggleRow checked={props.checked} description={props.description} isArabic={props.isArabic} label={props.label} onChange={props.onChecked} />
+      <label className="grid max-w-xs gap-1 text-sm font-bold text-slate-700">{props.daysLabel}
+        <input className="form-control" disabled={!props.checked} inputMode="numeric" max={props.max} min={1} name={props.name} onChange={(e) => props.onDays(clamp(e.target.value, 1, props.max))} type="number" value={props.days} />
+      </label>
+    </div>
   );
 }
 
@@ -186,8 +223,19 @@ function text(ar: boolean) {
     noteRoles: p('البيع بالتقسيط وإعادة جدولة الأقساط صلاحيتان في الأدوار، للمالك وحده حتى تمنحهما لغيره.', 'Selling on instalments and rescheduling instalments are two permissions in Roles, the owner\'s alone until granted to others.'),
     noteWhatsapp: p('رسالتا واتساب «تذكير بقسط قادم» و«قسط متأخر» في أتمتة واتساب، متوقفتان حتى تختار لهما قالباً.', 'The WhatsApp messages "Upcoming instalment reminder" and "Overdue instalment" are in the WhatsApp automations, off until you pick a template.'),
     openWhatsapp: p('أتمتة واتساب', 'WhatsApp automations'),
-    noteEntry: p('دخول العضو المدين يتبع قاعدة دخول المدينين في الإعدادات > الاستقبال والمبيعات، كما هي.', 'A member who owes money is let in by the debtor entry rule in Settings > Reception and sales, as it is.'),
-    noteLater: p('خطوات التأخر في السداد (فترة السماح، المتابعة، منع الحجز والدخول، المراجعة النهائية) تأتي في المرحلة الثانية.', 'The steps for late payments (grace period, follow-up, blocking bookings and entry, final review) come in phase two.'),
+    lateTitle: p('خطوات التأخر في السداد', 'Steps for a late instalment'),
+    graceDays: p('فترة السماح بعد موعد القسط (أيام)', 'Grace days after the due day'),
+    graceHint: p('لا يُعد القسط متأخراً قبل انتهائها، وتُحسب أيام كل خطوة بعدها. من 0 إلى 60 يوماً.', 'An instalment is not late before these end; each step counts its days after them. 0 to 60 days.'),
+    lateDays: p('تبدأ بعد أيام تأخر', 'Starts after late days'),
+    followUp: p('متابعة تلقائية للقسط المتأخر', 'Automatic follow-up for a late instalment'),
+    followUpHint: p('تُفتح مهمة اتصال واحدة لكل قسط متأخر في متابعات العضو بفرعه، باسم من باع الاشتراك.', 'Opens one call task per late instalment in the member\'s follow-ups at their branch, in the name of whoever sold the subscription.'),
+    booking: p('منع الحجز الجديد', 'Pause new bookings'),
+    bookingHint: p('لا يُحجز للعضو من الاستقبال أو من تطبيقه حتى يُسدد القسط المتأخر. صلاحية «تجاوز منع الحجز للأقساط المتأخرة» تسمح بالحجز.', 'No new bookings for the member from reception or their app until the late instalment is paid. The "Book despite a late instalment" permission still allows it.'),
+    entry: p('إيقاف الدخول', 'Stop entry'),
+    entryHint: p('يُمنع العضو من الدخول بسبب «قسط متأخر» في سجل الدخول، حتى يُسدد القسط.', 'The member is refused at the door with the reason "late instalment" in the entry log until the instalment is paid.'),
+    noteEntry: p('الباب لا يحسب الأقساط التي لم يحن موعدها ديناً، ويحسب ما حان منها حسب قاعدة دخول المدينين في الإعدادات > الاستقبال والمبيعات.', 'The door does not count instalments not yet due as debt; what is due follows the debtor entry rule in Settings > Reception and sales.'),
+    openSettings: p('الإعدادات', 'Settings'),
+    noteLater: p('غرامة التأخر غير مضافة، لأنها قرار مالي يحتاج موافقتك.', 'There is no late fee, since it is a money decision that needs your approval.'),
     loading: p('جارٍ التحميل...', 'Loading...'),
     loadFailed: p('تعذر تحميل إعدادات الأقساط.', 'Could not load the instalment settings.'),
     saveFailed: p('تعذر حفظ إعدادات الأقساط.', 'Could not save the instalment settings.'),

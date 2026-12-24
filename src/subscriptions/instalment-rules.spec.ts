@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import {
-  dueNowRemaining, evenSchedule, instalmentSettingsOf, instalmentStates, minFirstPayment, rescheduleProblem, scheduleProblem,
-  type InstalmentSettings, type StoredInstalment,
+  daysLate, dueNowRemaining, evenSchedule, instalmentSettingsOf, instalmentStates, minFirstPayment, rescheduleProblem, scheduleProblem,
+  standingOf, type InstalmentSettings, type StoredInstalment,
 } from './instalment-rules';
 
 const d = (value: string | number) => new Prisma.Decimal(value);
@@ -67,5 +67,38 @@ describe('SUB-INST-01 instalment rules', () => {
     expect(rescheduleProblem(states, plan(['4000', '7000'], ['2027-01-05', '2027-02-05']), today)).toContain('add up to 12000.00');
     expect(rescheduleProblem(states, plan(['12000'], ['2026-12-20']), today)).toContain('before today');
     expect(rescheduleProblem(instalmentStates(rows, d('15000'), today), plan(['1'], ['2027-01-05']), today)).toBe('Every instalment is paid');
+  });
+});
+
+describe('SUB-INST-02 late instalments', () => {
+  it('starts with every late step off, after three grace days', () => {
+    expect(instalmentSettingsOf(null)).toMatchObject({
+      graceDays: 3, followUp: false, followUpDays: 1, bookingBlock: false, bookingBlockDays: 7, entryStop: false, entryStopDays: 14,
+    });
+  });
+
+  it('counts late days after the grace days, never below zero', () => {
+    expect(daysLate('2026-12-24', today, 3)).toBe(0);
+    expect(daysLate('2026-12-21', today, 3)).toBe(0);
+    expect(daysLate('2026-12-20', today, 3)).toBe(1);
+    expect(daysLate('2026-12-10', today, 0)).toBe(14);
+    expect(daysLate('2027-01-10', today, 0)).toBe(0);
+  });
+
+  it('takes the instalments not yet due off per currency, and finds the most overdue one', () => {
+    const rows: StoredInstalment[] = [
+      { seq: 1, dueDate: '2026-12-01', amount: d('5000') },
+      { seq: 2, dueDate: '2026-12-14', amount: d('5000') },
+      { seq: 3, dueDate: '2027-01-14', amount: d('5000') },
+    ];
+    // 7000 paid: the first instalment is paid, the second is 3000 short and late, the third is not due yet.
+    const standing = standingOf([
+      { currency: 'SDG', states: instalmentStates(rows, d('7000'), today) },
+      { currency: 'USD', states: instalmentStates([{ seq: 1, dueDate: '2027-02-01', amount: d('50') }], d('0'), today) },
+    ], today, 3);
+    expect(standing.notYetDue.get('SDG')?.toFixed(2)).toBe('5000.00');
+    expect(standing.notYetDue.get('USD')?.toFixed(2)).toBe('50.00');
+    expect(standing.mostDaysLate).toBe(7);
+    expect(standingOf([{ currency: 'SDG', states: instalmentStates(rows, d('15000'), today) }], today, 3)).toEqual({ notYetDue: new Map(), mostDaysLate: 0 });
   });
 });

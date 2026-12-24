@@ -237,6 +237,14 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsBoolean() instalmentBell?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(60) instalmentRemindDays?: number;
   @IsOptional() @IsBoolean() instalmentOverdueBanner?: boolean;
+  // SUB-INST-02: the grace days, then each step for a late instalment with the late days that start it.
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(60) instalmentGraceDays?: number;
+  @IsOptional() @IsBoolean() instalmentFollowUp?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(90) instalmentFollowUpDays?: number;
+  @IsOptional() @IsBoolean() instalmentBookingBlock?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(180) instalmentBookingBlockDays?: number;
+  @IsOptional() @IsBoolean() instalmentEntryStop?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(365) instalmentEntryStopDays?: number;
 }
 
 // SUB-CHANGE-01: a package's own days for an upgrade or a downgrade after payment, for several packages at once.

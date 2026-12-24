@@ -248,4 +248,21 @@ describe('service bookings (e2e)', () => {
     expect(await prisma.auditLog.count({ where: { action: 'SERVICE_BOOKING_CREATED' } })).toBeGreaterThan(5);
     expect(await prisma.outboxEvent.count({ where: { eventType: 'services.booking.cancelled' } })).toBeGreaterThan(0);
   });
+
+  it('pauses new bookings for a member whose instalment is late past the booking block', async () => {
+    const lateDay = new Date(`${dayPlus(-12)}T00:00:00Z`);
+    const instalment = await prisma.subscriptionInstalment.create({ data: { subscriptionId: ids.sub, seq: 1, dueDate: lateDay, amount: '5000.00', createdById: ids.recUser } });
+    // Off by default: the late instalment changes nothing.
+    await book(tok.rec, { memberId: ids.member, start: '06:00' }).expect(201);
+    await as(tok.owner).put('/subscription-settings', { instalmentBookingBlock: true, instalmentBookingBlockDays: 7 }).expect(200);
+    expect((await book(tok.rec, { memberId: ids.member, start: '07:00' }).expect(409)).body.message).toContain('INSTALMENT_LATE');
+    // Other members book as usual, and the owner may override.
+    await book(tok.rec, { memberId: ids.member2, start: '07:00' }).expect(201);
+    await book(tok.owner, { memberId: ids.member, start: '08:00' }).expect(201);
+    // The instalment is 9 days late after the 3 grace days: a 20-day block lets the member book again.
+    await as(tok.owner).put('/subscription-settings', { instalmentBookingBlockDays: 20 }).expect(200);
+    await book(tok.rec, { memberId: ids.member, start: '09:00' }).expect(201);
+    await prisma.subscriptionInstalment.delete({ where: { id: instalment.id } });
+    await as(tok.owner).put('/subscription-settings', { instalmentBookingBlock: false, instalmentBookingBlockDays: 7 }).expect(200);
+  });
 });

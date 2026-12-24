@@ -150,6 +150,13 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     instalmentBell: s.instalmentBell,
     instalmentRemindDays: s.instalmentRemindDays,
     instalmentOverdueBanner: s.instalmentOverdueBanner,
+    instalmentGraceDays: s.instalmentGraceDays,
+    instalmentFollowUp: s.instalmentFollowUp,
+    instalmentFollowUpDays: s.instalmentFollowUpDays,
+    instalmentBookingBlock: s.instalmentBookingBlock,
+    instalmentBookingBlockDays: s.instalmentBookingBlockDays,
+    instalmentEntryStop: s.instalmentEntryStop,
+    instalmentEntryStopDays: s.instalmentEntryStopDays,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -388,6 +395,13 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           instalmentBell: dto.instalmentBell,
           instalmentRemindDays: dto.instalmentRemindDays,
           instalmentOverdueBanner: dto.instalmentOverdueBanner,
+          instalmentGraceDays: dto.instalmentGraceDays,
+          instalmentFollowUp: dto.instalmentFollowUp,
+          instalmentFollowUpDays: dto.instalmentFollowUpDays,
+          instalmentBookingBlock: dto.instalmentBookingBlock,
+          instalmentBookingBlockDays: dto.instalmentBookingBlockDays,
+          instalmentEntryStop: dto.instalmentEntryStop,
+          instalmentEntryStopDays: dto.instalmentEntryStopDays,
           updatedById: staff.userId,
         },
       });

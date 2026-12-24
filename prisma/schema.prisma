@@ -152,6 +152,7 @@ enum AccessReason {
   INVITE_EXPIRED
   INVITE_USED
   INVITE_CLOSED
+  INSTALMENT_OVERDUE
 }
 
 enum FreezeMinimumExtension {
@@ -2920,7 +2921,16 @@ model SubscriptionSettings {
   instalmentRemindDays         Int      @default(3) @map("instalment_remind_days") @db.SmallInt
   // A warning bar above the dashboard search while instalments are overdue.
   instalmentOverdueBanner      Boolean  @default(false) @map("instalment_overdue_banner")
-  updatedById             String?  @map("updated_by_id") @db.Uuid
+  // SUB-INST-02: days after its due day before an instalment counts as late, then the steps for a late instalment,
+  // each with its own switch and the late days that start it.
+  instalmentGraceDays          Int      @default(3) @map("instalment_grace_days") @db.SmallInt
+  instalmentFollowUp           Boolean  @default(false) @map("instalment_follow_up")
+  instalmentFollowUpDays       Int      @default(1) @map("instalment_follow_up_days") @db.SmallInt
+  instalmentBookingBlock       Boolean  @default(false) @map("instalment_booking_block")
+  instalmentBookingBlockDays   Int      @default(7) @map("instalment_booking_block_days") @db.SmallInt
+  instalmentEntryStop          Boolean  @default(false) @map("instalment_entry_stop")
+  instalmentEntryStopDays      Int      @default(14) @map("instalment_entry_stop_days") @db.SmallInt
+  updatedById            String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("subscription_settings")
@@ -2971,7 +2981,10 @@ model MemberFollowUp {
   createdById  String               @map("created_by_id") @db.Uuid
   createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+  // SUB-INST-02: the late instalment that opened this follow-up by itself; null for one staff opened.
+  instalmentId String?              @unique @map("instalment_id") @db.Uuid
 
+  instalment SubscriptionInstalment? @relation(fields: [instalmentId], references: [id], onDelete: SetNull)
   member     Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
   branch     Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
   assignedTo User?  @relation("FollowUpAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
@@ -3324,6 +3337,8 @@ model SubscriptionInstalment {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  // SUB-INST-02: the follow-up this instalment opened when it ran late.
+  followUp     MemberFollowUp?
 
   @@unique([subscriptionId, seq])
   @@index([dueDate])

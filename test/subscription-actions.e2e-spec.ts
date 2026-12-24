@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { addDays, todayIn } from '../src/common/dates';
 import type { PrismaService } from '../src/prisma/prisma.service';
+import { InstalmentFollowUpsService } from '../src/subscriptions/instalment-follow-ups.service';
 import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
 // MEM-ADD-003: edit, seller change, suspend and resume, backdated freeze and the expiring list.
@@ -632,5 +633,54 @@ describe('subscription actions (e2e)', () => {
     expect(parts.map((p) => p.dueDate.toISOString().slice(0, 10))).toEqual([today, addDays(today, 30), addDays(today, 60)]);
 
     await as(tok.owner).put('/subscription-settings', { instalmentsEnabled: false, instalmentOverdueBanner: false, instalmentBell: false, instalmentMinFirstType: 'FIXED', instalmentMinFirstValue: '0.00' }).expect(200);
+  });
+
+  it('lets a member on instalments in before they are due, then follows the late steps', async () => {
+    const rows = (...parts: [number, string][]) => parts.map(([days, amount]) => ({ dueDate: addDays(today, days), amount }));
+    await as(tok.owner).put('/subscription-settings', { instalmentsEnabled: true }).expect(200);
+    const sellPaidFirst = async (name: string) => {
+      const memberId = await newMember(name);
+      const sold = (await as(tok.owner).post('/subscriptions', {
+        memberId, planId: ids.plan, branchId: ids.b1, instalments: rows([0, '5000.00'], [30, '5000.00'], [60, '5000.00']),
+      }, idem()).expect(201)).body;
+      await as(tok.owner).post('/payments', { memberId, branchId: ids.b1, amount: '5000.00', method: 'CARD', subscriptionId: sold.id }, idem()).expect(201);
+      return { memberId, saleId: sold.id as string };
+    };
+    // A member let in is let in again for two minutes, so each member's last scan here is the one let in.
+    const door = async (memberId: string) => (await as(tok.rec).post('/check-ins', { branchId: ids.b1, memberId }).expect(201)).body;
+
+    // The branch keeps the old rule (any debt blocks), yet the 10000 not yet due is not debt at the door.
+    const onTime = await sellPaidFirst('عضو أقساط في موعدها');
+    expect(await door(onTime.memberId)).toMatchObject({ result: 'ALLOWED', reason: 'OK' });
+
+    // Another member's second instalment falls 20 days late: 17 days after the 3 grace days. The due 5000 is debt.
+    const { memberId: member, saleId } = await sellPaidFirst('عضو أقساط متأخرة');
+    await prisma.subscriptionInstalment.update({ where: { subscriptionId_seq: { subscriptionId: saleId, seq: 2 } }, data: { dueDate: new Date(`${addDays(today, -20)}T00:00:00Z`) } });
+    expect(await door(member)).toMatchObject({ result: 'DENIED', reason: 'OUTSTANDING_BALANCE' });
+
+    // A branch that ignores debt lets the member in, unless the entry stop's days have passed.
+    await prisma.memberEntrySettings.create({ data: { branchId: ids.b1, debtMode: 'IGNORE', debtAllowance: '0' } });
+    await as(tok.owner).put('/subscription-settings', { instalmentEntryStop: true, instalmentEntryStopDays: 0 }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { instalmentEntryStop: true, instalmentEntryStopDays: 14 }).expect(200);
+    expect(await door(member)).toMatchObject({ result: 'DENIED', reason: 'INSTALMENT_OVERDUE' });
+    await as(tok.owner).put('/subscription-settings', { instalmentEntryStopDays: 30 }).expect(200);
+    expect(await door(member)).toMatchObject({ result: 'ALLOWED' });
+
+    // The follow-up step opens one call follow-up per late instalment, and only while it is on.
+    const sweep = app.get(InstalmentFollowUpsService);
+    expect(await sweep.openDue()).toBe(0);
+    await as(tok.owner).put('/subscription-settings', { instalmentFollowUp: true, instalmentFollowUpDays: 1 }).expect(200);
+    expect(await sweep.openDue()).toBe(1);
+    expect(await sweep.openDue()).toBe(0);
+    const followUps = await prisma.memberFollowUp.findMany({ where: { memberId: member } });
+    expect(followUps).toEqual([expect.objectContaining({ channel: 'CALL', status: 'OPEN', branchId: ids.b1, createdById: ids.owner })]);
+    expect(followUps[0]!.instalmentId).not.toBeNull();
+    expect(followUps[0]!.note).toContain('متأخر 20 يوماً');
+
+    const settings = (await as(tok.owner).get('/subscription-settings').expect(200)).body;
+    expect(settings).toMatchObject({ instalmentGraceDays: 3, instalmentFollowUp: true, instalmentFollowUpDays: 1, instalmentBookingBlock: false, instalmentBookingBlockDays: 7, instalmentEntryStop: true, instalmentEntryStopDays: 30 });
+
+    await prisma.memberEntrySettings.delete({ where: { branchId: ids.b1 } });
+    await as(tok.owner).put('/subscription-settings', { instalmentsEnabled: false, instalmentFollowUp: false, instalmentEntryStop: false, instalmentEntryStopDays: 14 }).expect(200);
   });
 });

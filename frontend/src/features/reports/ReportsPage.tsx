@@ -6,6 +6,7 @@ import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import ReasonsReportPanel from './ReasonsReportPanel';
 
 type CurrencyBucket = { net: string; byMethod?: Record<string, string> };
 type SummaryBranch = {
@@ -65,6 +66,8 @@ export default function ReportsPage({ isArabic }: Props) {
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
   const branch = auth.branches.find((item) => item.id === branchId);
+  // SUB-REASONS-02: the reasons and fees report shows only with its own permission.
+  const canSeeReasons = auth.hasPermission('report.reasons.view');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [from, setFrom] = useState(initialDate);
   const [to, setTo] = useState(initialDate);
@@ -219,6 +222,7 @@ export default function ReportsPage({ isArabic }: Props) {
           {[[t.allowed,String(data.summary.total.checkInsAllowed)],[t.denied,String(data.summary.total.checkInsDenied)],[t.members,String(data.summary.total.newMembers)],[t.subscriptions,String(data.summary.total.newSubscriptions)]].map(([label,value]) => <div className="rounded-2xl border border-slate-200 bg-white p-5" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-black">{value}</p></div>)}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:col-span-2"><p className="text-xs text-slate-500">{t.revenue}</p>{currencyValues(data.summary.total.revenueByCurrency).map(([currency,value]) => <p className="mt-2 font-extrabold" dir="ltr" key={currency}>{value} {currency}</p>)}<p className="mt-3 text-xs text-slate-500">{t.collections}</p>{collectionValues(data.summary.total.collectionsByCurrency).map(([currency,value]) => <div key={currency}><p className="mt-1 font-bold" dir="ltr">{value.net} {currency}</p><CollectionsByMethod isArabic={isArabic} methods={value.byMethod} /></div>)}</div>
         </section>}
+        {canSeeReasons && <ReasonsReportPanel from={from} isArabic={isArabic} to={to} />}
         {!data.summary.total && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{isArabic ? 'تختلف عملات الفروع؛ لذلك لم يجمع النظام الإجماليات المالية في رقم واحد. تُعرض كل عملة منفصلة أدناه.' : 'Branch home currencies differ. Financial totals are not combined into one figure; each currency is shown separately below.'}</p>}
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-2"><BarChart3 className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.summary}</h2></div>

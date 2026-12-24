@@ -6,8 +6,9 @@ import { assertBranch, branchFilter, type StaffContext } from '../auth/staff-sco
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow, PaginationDto } from '../common/pagination';
 import { DashboardLookService } from './dashboard-look.service';
+import { ReasonsReportService } from './reasons-report.service';
 import { ReportsService } from './reports.service';
-import type { DashboardCardsResponse, DebtorReportRow, ExpiringSubscriptionReportRow, MonthlyReportResponse, ReportSummaryResponse, RevenueGlanceResponse, TrialBalanceReportRow } from './reports.response';
+import type { DashboardCardsResponse, DebtorReportRow, ReasonsReportResponse, ExpiringSubscriptionReportRow, MonthlyReportResponse, ReportSummaryResponse, RevenueGlanceResponse, TrialBalanceReportRow } from './reports.response';
 import type { AuditLogPageResponse } from './audit.response';
 
 class SummaryQuery {
@@ -78,6 +79,18 @@ export class ReportsController {
   @Get('revenue-glance')
   revenueGlance(@CurrentStaff() staff: StaffContext, @Query() q: OneBranchQuery): Promise<RevenueGlanceResponse> {
     return this.look.revenueGlance(staff, q.branchId);
+  }
+}
+
+// SUB-REASONS-02: why money and subscriptions changed in a period, and the fees charged for it.
+@Controller('reports/reasons')
+@RequirePermission('report.reasons.view', { scope: 'branch' })
+export class ReasonsReportController {
+  constructor(private readonly reasons: ReasonsReportService) {}
+
+  @Get()
+  report(@CurrentStaff() staff: StaffContext, @Query() q: SummaryQuery): Promise<ReasonsReportResponse> {
+    return this.reasons.report(staff, q.from, q.to, q.branchId);
   }
 }
 

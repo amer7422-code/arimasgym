@@ -41023,6 +41023,147 @@
           }
         }
       }
+    },
+    "/reports/reasons": {
+      "get": {
+        "operationId": "get_reports_reasons",
+        "summary": "Reasons and fees report for a date range (SUB-REASONS-02)",
+        "tags": [
+          "Reports"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "report.reasons.view"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "Required date YYYY-MM-DD",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Required date YYYY-MM-DD",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": false,
+            "description": "Branch UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reasons and fees per branch and added up; amounts stay apart per currency",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonsReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Report branchId is checked against staff branch scope; omitted branch means all branches visible to caller",
+        "description": "Why discounts, refunds, cancellations, freezes, transfers, package changes, cancelled shop sales, seller changes and instalment reschedules happened in the period, counted by reason, with the transfer, change and cancel fees posted. Only branches where the caller holds report.reasons.view are returned. The period is at most 366 days."
+      }
     }
   },
   "components": {
@@ -63185,6 +63326,153 @@
               "type": "string"
             },
             "description": "The currencies the active branches sell in"
+          }
+        }
+      },
+      "ReasonReportRow": {
+        "type": "object",
+        "required": [
+          "kind",
+          "reason",
+          "count",
+          "currency",
+          "amount"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DISCOUNT",
+              "REFUND",
+              "CANCEL",
+              "FREEZE",
+              "TRANSFER",
+              "CHANGE",
+              "POS_CANCEL",
+              "SELLER_CHANGE",
+              "RESCHEDULE"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The reason as staff wrote or picked it; null when none was kept"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null for steps that move no money"
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Decimal string; null for steps that move no money"
+          }
+        }
+      },
+      "FeeReportRow": {
+        "type": "object",
+        "required": [
+          "kind",
+          "currency",
+          "count",
+          "amount"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TRANSFER",
+              "CHANGE",
+              "CANCEL"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "amount": {
+            "type": "string"
+          }
+        }
+      },
+      "ReasonsReportBranch": {
+        "type": "object",
+        "required": [
+          "branch",
+          "reasons",
+          "fees"
+        ],
+        "properties": {
+          "branch": {
+            "$ref": "#/components/schemas/ReportSummaryBranchInfo"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReasonReportRow"
+            }
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeeReportRow"
+            }
+          }
+        }
+      },
+      "ReasonsReportResponse": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "branches",
+          "total"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReasonsReportBranch"
+            }
+          },
+          "total": {
+            "type": "object",
+            "required": [
+              "reasons",
+              "fees"
+            ],
+            "properties": {
+              "reasons": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ReasonReportRow"
+                }
+              },
+              "fees": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FeeReportRow"
+                }
+              }
+            }
           }
         }
       }

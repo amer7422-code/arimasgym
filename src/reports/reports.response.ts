@@ -147,3 +147,34 @@ export interface MonthlyReportResponse {
   /** Present only when both modes are granted across every returned branch. */
   salesViewOptions?: Array<'own' | 'all'>;
 }
+
+// SUB-REASONS-02: the reasons and fees report.
+export type ReasonKind = 'DISCOUNT' | 'REFUND' | 'CANCEL' | 'FREEZE' | 'TRANSFER' | 'CHANGE' | 'POS_CANCEL' | 'SELLER_CHANGE' | 'RESCHEDULE';
+export type FeeKind = 'TRANSFER' | 'CHANGE' | 'CANCEL';
+export interface ReasonReportRow {
+  kind: ReasonKind;
+  /** The reason as staff wrote or picked it; null when none was kept. */
+  reason: string | null;
+  count: number;
+  /** Null for steps that move no money (freeze, transfer, package change, seller change, reschedule). */
+  currency: string | null;
+  amount: string | null;
+}
+export interface FeeReportRow {
+  kind: FeeKind;
+  currency: string;
+  count: number;
+  amount: string;
+}
+export interface ReasonsReportBranch {
+  branch: { id: string; code: string; name: string; currency: string };
+  reasons: ReasonReportRow[];
+  fees: FeeReportRow[];
+}
+export interface ReasonsReportResponse {
+  from: string;
+  to: string;
+  branches: ReasonsReportBranch[];
+  /** Every branch above added up; amounts stay apart per currency. */
+  total: { reasons: ReasonReportRow[]; fees: FeeReportRow[] };
+}

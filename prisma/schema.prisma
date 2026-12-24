@@ -1545,6 +1545,8 @@ model Subscription {
   firstVisitLapse String?                       @map("first_visit_lapse") @db.VarChar(16)
   // SUB-REASONS-01: the reason given for a discount at sale, when the settings ask for one.
   discountReason  String?                       @map("discount_reason") @db.VarChar(500)
+  // SUB-REASONS-02: the staff discount of the sale (0 when none); null for sales made before it was kept.
+  discountAmount  Decimal?                      @map("discount_amount") @db.Decimal(12, 2)
   firstVisitAt    DateTime?                     @map("first_visit_at") @db.Timestamptz(6)
   noShowFollowUpAt DateTime?                    @map("no_show_follow_up_at") @db.Timestamptz(6)
   // SUB-POINTS-01: points the sale took off the price, and what they were worth. A cancel gives them back.

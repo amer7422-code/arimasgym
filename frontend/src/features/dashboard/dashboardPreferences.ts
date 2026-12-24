@@ -90,7 +90,9 @@ export function widgetOrderFrom(saved: unknown): WidgetId[] {
     return [...WIDGET_IDS];
   const added = WIDGET_IDS.filter((id) => !order.includes(id));
   // The revenue card and the buttons open the page, also above an order the user arranged before they existed.
-  const top = added.filter((id) => id === 'glance' || id === 'shortcuts');
+  const top: WidgetId[] = added.filter(
+    (id) => id === 'glance' || id === 'shortcuts',
+  );
   return [...top, ...order, ...added.filter((id) => !top.includes(id))];
 }
 

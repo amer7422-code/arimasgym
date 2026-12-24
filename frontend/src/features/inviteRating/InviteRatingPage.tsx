@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, apiRequest } from '../../api/client';
 import { Button, TextAreaField } from '../../shared/ui/Controls';
+import PageIcon from '../../shared/ui/PageIcon';
 import { EmptyState, LoadingState } from '../../shared/ui/Primitives';
 import { CheckCircle2, SolidStar } from '../../shared/ui/solidGlyphs';
 
@@ -75,7 +76,7 @@ export default function InviteRatingPage({ token, isArabic = true }: { token: st
       <form className="space-y-5" onSubmit={submit}>
         <header className="space-y-1 text-center">
           <p className="text-xs font-semibold text-text-secondary">{data.gymName} · {data.branchName}</p>
-          <h1 className="text-xl font-bold text-text-primary">{t.hello(data.guestFirstName)}</h1>
+          <h1 className="text-xl font-bold text-text-primary"><PageIcon name="ratings" />{t.hello(data.guestFirstName)}</h1>
           <p className="text-sm text-text-secondary">{t.ask}</p>
         </header>
         <div aria-label={t.stars} className="flex justify-center gap-1" dir="ltr" role="radiogroup">

@@ -118,6 +118,24 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       currency: { ar: 'عمود العملة', en: 'Currency column' },
     },
   },
+  dashboard: {
+    title: { ar: 'تخصيص لوحة التحكم', en: 'Customise the dashboard' },
+    description: { ar: 'يسري على كل موظفي النادي. كل جزء يحتاج صلاحيته أولاً، ويستطيع من له حق التخصيص إخفاء أي قسم لنفسه.', en: 'Applies to every staff member. Each part needs its own permission first, and people who may customise can hide any section for themselves.' },
+    fields: {},
+    buttons: {
+      addMember: { ar: 'زر إضافة عميل', en: 'Add a member button' },
+      newSubscription: { ar: 'زر اشتراك جديد', en: 'New subscription button' },
+      checkIn: { ar: 'زر تسجيل حضور', en: 'Record a check-in button' },
+      payment: { ar: 'زر تسجيل دفعة', en: 'Record a payment button' },
+    },
+    columnsTitle: { ar: 'أجزاء اللوحة', en: 'Dashboard parts' },
+    columns: {
+      revenueGlance: { ar: 'بطاقة لمحة الإيرادات', en: 'Revenue card' },
+      cardNumbers: { ar: 'الأرقام على البطاقات، وبطاقتا الاشتراكات المنتهية والمجمّدة', en: 'Numbers on the cards, and the ended and frozen subscription cards' },
+      alertsPanel: { ar: 'لوحة الإشعارات والتنبيهات', en: 'Notifications and alerts panel' },
+      brightColours: { ar: 'الألوان الزاهية (مع نمط الزجاج السائل)', en: 'Bright colours (with the liquid glass style)' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

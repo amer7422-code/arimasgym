@@ -5,6 +5,7 @@ import './styles.css';
 import './shared/liveSync/liveSync.css';
 import './shared/ui/appIcon.css';
 import './shared/ui/uiKit.css';
+import './shared/ui/appleDesign.css';
 
 const rootElement = document.getElementById('root');
 

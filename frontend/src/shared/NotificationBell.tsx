@@ -5,6 +5,7 @@ import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Walle
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
+import { publishNotifications } from './notificationStore';
 import { APP_ICONS } from './ui/AppIcon';
 import IconFrame from './ui/IconFrame';
 
@@ -446,6 +447,10 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
       unregister();
     };
   }, [load]);
+
+  // DASH-LOOK-01: the dashboard's notifications panel shows the same alerts, read once.
+  useEffect(() => { publishNotifications(data); }, [data]);
+  useEffect(() => () => publishNotifications(null), []);
 
   // The panel lives on the page body, not inside the top bar: the bar's blurred background makes it the box that
   // "fixed" children are placed in, which squeezed the full view into the bar and let the dropdown run off a phone.

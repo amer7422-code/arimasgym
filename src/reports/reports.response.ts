@@ -101,6 +101,38 @@ export interface MonthlySalesSeller {
   /** SUB-TRANSFER-01: transfer fees counted for this seller; only when the settings show them per seller. */
   transferFees?: string;
 }
+/** DASH-LOOK-01: money figures for one period in the branch currency. */
+export interface GlanceAmounts {
+  revenue: string;
+  expenses: string;
+  net: string;
+}
+/** DASH-LOOK-01: the dashboard's revenue card, read from posted ledger lines. */
+export interface RevenueGlanceResponse {
+  branchId: string;
+  currency: string;
+  today: GlanceAmounts & { date: string };
+  month: GlanceAmounts & { from: string; to: string };
+  /** The same days of last month. */
+  previous: GlanceAmounts & { from: string; to: string };
+  /** Percent change against the same days of last month; null when that amount was zero. */
+  change: { revenue: number | null; expenses: number | null; net: number | null };
+  /** One entry per day of this month up to today. */
+  daily: Array<{ date: string; revenue: string }>;
+  /** Currencies with entries this month that the card leaves out; amounts are never mixed. */
+  otherCurrencies: string[];
+}
+/** DASH-LOOK-01: numbers on the dashboard cards. A group is null without the permission of the screen it opens. */
+export interface DashboardCardsResponse {
+  branchId: string;
+  members: { active: number; inactive: number; newThisMonth: number; newLastMonth: number } | null;
+  subscriptions: { active: number; soldThisMonth: number; soldLastMonth: number; endingSoon: number; endingSoonDays: number } | null;
+  ended: { total: number; thisMonth: number } | null;
+  frozen: { total: number } | null;
+  plans: { active: number } | null;
+  leads: { open: number; followUpsDue: number } | null;
+  team: { staff: number; trainers: number } | null;
+}
 export interface MonthlyReportBranch {
   branch: { id: string; code: string; name: string; currency: string };
   byCurrency: Record<string, MonthlyCurrencySummary>;

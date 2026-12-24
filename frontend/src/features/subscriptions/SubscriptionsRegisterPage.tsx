@@ -5,6 +5,7 @@ import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 import CounterPanel from '../shared/CounterPanel';
+import { clearRegisterIntent, peekRegisterIntent } from './registerIntent';
 
 type SubscriptionState = 'UPCOMING' | 'ACTIVE' | 'FROZEN' | 'SUSPENDED' | 'EXPIRED' | 'CANCELLED';
 type PersistedStatus = 'ACTIVE' | 'FROZEN' | 'SUSPENDED' | 'CANCELLED';
@@ -83,6 +84,8 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
   const statsRequestVersion = useRef(0);
   const statsOptionsRef = useRef<{ period: string; dataScope: string; periodFrom?: string; periodTo?: string }>({ period: 'all', dataScope: 'currentBranch' });
   const locale = isArabic ? 'ar-EG' : 'en-GB';
+  // DASH-LOOK-01: a dashboard card may open this page already filtered, for the branch it was on.
+  const intent = useRef({ branchId, filters: peekRegisterIntent() });
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters);
   const [page, setPage] = useState(1);
@@ -195,12 +198,14 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
     activeBranch.current = branchId;
     requestVersion.current += 1;
     statsRequestVersion.current += 1;
-    setFilters(emptyFilters);
-    setAppliedFilters(emptyFilters);
+    clearRegisterIntent();
+    const start: Filters = intent.current.branchId === branchId ? { ...emptyFilters, ...intent.current.filters } : emptyFilters;
+    setFilters(start);
+    setAppliedFilters(start);
     setPage(1);
     setData(null);
     setStats(null);
-    void load(1, emptyFilters);
+    void load(1, start);
   }, [branchId, load]);
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {

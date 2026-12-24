@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { LoaderCircle, Plus, SlidersHorizontal, X } from 'lucide-react';
 import { CheckCircle2, UserRound, Clock3, ShieldAlert, Pencil, Search } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
@@ -20,9 +20,12 @@ type CheckInResponse = { result: 'ALLOWED' | 'DENIED'; reasonText: string; decid
 type CheckInHistoryRow = { id: string; decidedAt: string; result: 'ALLOWED' | 'DENIED'; reasonText: string; method: string; member: { fullName: string; memberNo: number } | null };
 type CheckInHistoryResponse = { items: CheckInHistoryRow[]; total: number };
 
-type Props = { isArabic: boolean; branchId: string | null; onCheckInRecorded?: () => void };
+/** DASH-LOOK-01: a dashboard button asks for the search box; count makes every press a new request. */
+export type DashboardSearchRequest = { intent: 'checkIn' | 'sell'; count: number };
 
-export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRecorded }: Props) {
+type Props = { isArabic: boolean; branchId: string | null; onCheckInRecorded?: () => void; request?: DashboardSearchRequest | null };
+
+export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRecorded, request = null }: Props) {
   const auth = useAuth();
   const canSearchMembers = auth.hasPermission('member.read');
   const canRecordCheckIn = auth.hasPermission('checkin.record');
@@ -54,6 +57,23 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
   const blurTimer = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLElement>(null);
+
+  const [intent, setIntent] = useState<DashboardSearchRequest['intent'] | null>(null);
+
+  // "New subscription" and "record a check-in" start here: the box takes the cursor and a line says what to do next.
+  // A layout effect, so a phone opens its keyboard as part of the same tap.
+  useLayoutEffect(() => {
+    if (!request) return undefined;
+    setIntent(request.intent);
+    setEnabled(true);
+    const focus = () => {
+      containerRef.current?.scrollIntoView?.({ block: 'center' });
+      inputRef.current?.focus({ preventScroll: true });
+    };
+    if (inputRef.current && !inputRef.current.disabled) { focus(); return undefined; }
+    const timer = window.setTimeout(focus, 0);
+    return () => window.clearTimeout(timer);
+  }, [request]);
 
   useEffect(() => () => {
     if (blurTimer.current !== null) window.clearTimeout(blurTimer.current);
@@ -253,7 +273,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
           disabled={!enabled || !branchId || scanSubmitting}
           onBlur={() => {
             if (blurTimer.current !== null) window.clearTimeout(blurTimer.current);
-            blurTimer.current = window.setTimeout(() => { setOpen(false); blurTimer.current = null; }, 120);
+            blurTimer.current = window.setTimeout(() => { setOpen(false); if (!inputRef.current?.value) setIntent(null); blurTimer.current = null; }, 120);
           }}
           onChange={(event) => { setQuery(event.target.value); setScanResult(null); setStaffScanResult(null); setCheckInError(null); setOpen(true); }}
           onKeyDown={(event) => {
@@ -288,6 +308,15 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
         </button>
       </div>
 
+      {intent && !scanResult && (
+        <p className="mt-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-semibold text-indigo-900" role="status">
+          {intent === 'sell'
+            ? (isArabic ? 'ابحث عن العميل واختر اسمه لبيع اشتراك جديد له.' : 'Find the member and choose their name to sell them a new subscription.')
+            : canSearchMembers
+              ? (isArabic ? 'امسح رمز العضو، أو ابحث عنه ثم اضغط «تسجيل الحضور» تحت اسمه.' : 'Scan the member code, or find the member and press “Check in” under the name.')
+              : (isArabic ? 'امسح رمز العضو لتسجيل حضوره.' : 'Scan the member code to record the check-in.')}
+        </p>
+      )}
       {scanResult && (
         <div className={`mt-2 rounded-xl border px-4 py-3 text-sm ${scanResult.result === 'ALLOWED' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`} role="status" aria-live="assertive">
           <strong>{scanResult.result === 'ALLOWED' ? labels.allowed : labels.denied}</strong>
@@ -337,7 +366,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
                   <li key={member.id} className="px-3 py-3">
                     <div className="flex items-center gap-3">
                       <MemberSearchPhoto memberId={member.id} />
-                      <button className="min-w-0 flex-1 text-start focus:outline-none" onMouseDown={(event) => event.preventDefault()} onClick={() => openMember(member.id)} type="button">
+                      <button className="min-w-0 flex-1 text-start focus:outline-none" onMouseDown={(event) => event.preventDefault()} onClick={() => openMember(member.id, intent === 'sell' && canSellSubscription ? 'sell' : undefined)} type="button">
                         <span className="block truncate text-sm font-bold text-slate-900">{member.fullName}</span>
                         <span className="mt-0.5 block truncate text-xs text-slate-500">{labels.memberNo} #{member.memberNo}{member.phone ? ` · ${member.phone}` : ''}</span>
                       </button>

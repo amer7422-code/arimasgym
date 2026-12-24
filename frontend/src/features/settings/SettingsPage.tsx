@@ -21,7 +21,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'invoicesLayout' | 'notificationCenter' | 'payroll' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'invoicesLayout' | 'notificationCenter' | 'payroll' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -79,6 +79,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         // LIVE-SYNC-01: each staff member's own choice on their device, so it is open to everyone.
         { id: 'liveSync', view: 'liveSync', icon: 'liveSync', allowed: true, ar: ['التحديث التلقائي والاتصال', 'تحديث الشاشات وحدها، وانقطاع الاتصال، وحركة الواجهة'], en: ['Auto refresh and connection', 'Screens refresh by themselves, offline behaviour and interface motion'] },
         { id: 'dashboard', view: 'dashboard', icon: 'dashboardSettings', allowed: access.dashboard, ar: ['تجربة لوحة التحكم', 'من يمكنه تخصيص لوحة التحكم'], en: ['Dashboard experience', 'Who may customise the dashboard'] },
+        { id: 'dashboardLayout', view: 'dashboardLayout', icon: 'home', allowed: access.salesLayout, ar: ['تخصيص لوحة التحكم', 'إظهار وإخفاء بطاقة الإيرادات والأزرار الملوّنة والأرقام ولوحة التنبيهات'], en: ['Customise the dashboard', 'Show or hide the revenue card, coloured buttons, numbers and alerts panel'] },
       ],
     },
     {
@@ -229,6 +230,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'registration' && access.registration && <RegistrationSettingsPanel isArabic={isArabic} />}
           {view === 'inviteFriend' && access.registration && <InviteFriendSettingsPanel isArabic={isArabic} />}
           {view === 'addMemberLayout' && access.registration && <AddMemberLayoutPanel isArabic={isArabic} />}
+          {view === 'dashboardLayout' && access.salesLayout && <ScreenLayoutPanel icon="home" isArabic={isArabic} screen="dashboard" />}
           {view === 'leadsLayout' && access.registration && <ScreenLayoutPanel icon="leads" isArabic={isArabic} screen="leads" />}
           {view === 'membersLayout' && access.registration && <ScreenLayoutPanel icon="members" isArabic={isArabic} screen="members" />}
           {view === 'staffLayout' && access.staffScreens && <ScreenLayoutPanel icon="staffUsers" isArabic={isArabic} screen="staff" />}

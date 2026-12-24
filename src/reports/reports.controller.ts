@@ -5,8 +5,9 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import { assertBranch, branchFilter, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow, PaginationDto } from '../common/pagination';
+import { DashboardLookService } from './dashboard-look.service';
 import { ReportsService } from './reports.service';
-import type { DebtorReportRow, ExpiringSubscriptionReportRow, MonthlyReportResponse, ReportSummaryResponse, TrialBalanceReportRow } from './reports.response';
+import type { DashboardCardsResponse, DebtorReportRow, ExpiringSubscriptionReportRow, MonthlyReportResponse, ReportSummaryResponse, RevenueGlanceResponse, TrialBalanceReportRow } from './reports.response';
 import type { AuditLogPageResponse } from './audit.response';
 
 class SummaryQuery {
@@ -30,6 +31,10 @@ class BranchQuery {
   @IsOptional() @IsUUID() branchId?: string;
 }
 
+class OneBranchQuery {
+  @IsUUID() branchId!: string;
+}
+
 class AuditQuery extends PaginationDto {
   @IsOptional() @IsString() @MaxLength(60) entity?: string;
   @IsOptional() @IsString() @MaxLength(100) entityId?: string;
@@ -39,7 +44,10 @@ class AuditQuery extends PaginationDto {
 @Controller('reports')
 @RequirePermission('report.view', { scope: 'branch' })
 export class ReportsController {
-  constructor(private readonly reports: ReportsService) {}
+  constructor(
+    private readonly reports: ReportsService,
+    private readonly look: DashboardLookService,
+  ) {}
 
   @Get('summary')
   summary(@CurrentStaff() staff: StaffContext, @Query() q: SummaryQuery): Promise<ReportSummaryResponse> {
@@ -64,6 +72,23 @@ export class ReportsController {
   @Get('trial-balance')
   trialBalance(@CurrentStaff() staff: StaffContext, @Query() q: BranchQuery): Promise<TrialBalanceReportRow[]> {
     return this.reports.trialBalance(staff, q.branchId);
+  }
+
+  // DASH-LOOK-01: today, this month and the daily bars of the dashboard's revenue card.
+  @Get('revenue-glance')
+  revenueGlance(@CurrentStaff() staff: StaffContext, @Query() q: OneBranchQuery): Promise<RevenueGlanceResponse> {
+    return this.look.revenueGlance(staff, q.branchId);
+  }
+}
+
+// DASH-LOOK-01: any signed-in staff member may ask; each group of numbers is filtered by its own permission in that branch.
+@Controller('dashboard-cards')
+export class DashboardCardsController {
+  constructor(private readonly look: DashboardLookService) {}
+
+  @Get()
+  get(@CurrentStaff() staff: StaffContext, @Query() q: OneBranchQuery): Promise<DashboardCardsResponse> {
+    return this.look.cards(staff, q.branchId);
   }
 }
 

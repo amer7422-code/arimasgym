@@ -18,6 +18,7 @@ import CancelSettingsPanel, { feeValue, pickCancelSettings, type CancelSettings 
 const defaults: CancelSettings = {
   cancelCreditMode: 'FULL', cancelFeeType: 'FIXED', cancelFeeValue: '0.00', cancelWindowEnabled: false, cancelWindowDays: 14,
   cancelBlockAfterVisit: false, cancelRefundNow: false, cancelReasonMode: 'REQUIRED', cancelReasons: ['ظروف صحية', 'أخرى'],
+  cancelApprovalRequired: false, cancelApprovalFirstStep: false,
 };
 
 let stored: CancelSettings & { freezeDefaultMaxDays: number };
@@ -82,8 +83,21 @@ describe('Subscription settings → Refunds and cancellations', () => {
     expect(view.textContent).toContain('تم الحفظ.');
   });
 
+  // SUB-CANCEL-02: turning approval off also turns the first approval off, and the panel links the approvals center.
+  it('turns cancel approval on with an optional first approval, and links the approvals center', async () => {
+    stored = { ...stored, cancelApprovalRequired: true, cancelApprovalFirstStep: true };
+    const view = await render();
+    expect(view.textContent).toContain('الإلغاء يحتاج موافقة');
+    expect(view.querySelector('a[href="#/system/approvals"]')?.textContent).toContain('مركز الموافقات');
+    const approval = Array.from(view.querySelectorAll('input[role="switch"]')).find((s) => s.closest('label, div')?.textContent?.includes('الإلغاء يحتاج موافقة')) as HTMLInputElement;
+    await act(async () => { approval.click(); });
+    await act(async () => { button(view, 'حفظ').click(); });
+    const put = mocks.apiRequest.mock.calls.find(([path, init]) => path === '/subscription-settings' && init?.method === 'PUT');
+    expect(put?.[1].body).toMatchObject({ cancelApprovalRequired: false, cancelApprovalFirstStep: false });
+  });
+
   it('keeps only the cancel fields, and sends fees as the server takes them', () => {
-    expect(Object.keys(pickCancelSettings({ ...defaults, freezeDefaultMaxDays: 30 } as CancelSettings))).toHaveLength(9);
+    expect(Object.keys(pickCancelSettings({ ...defaults, freezeDefaultMaxDays: 30 } as CancelSettings))).toHaveLength(11);
     expect(feeValue('12.345', 'FIXED')).toBe('12.35');
     expect(feeValue('-5', 'FIXED')).toBe('0.00');
     expect(feeValue('250', 'PERCENT')).toBe('100.00');

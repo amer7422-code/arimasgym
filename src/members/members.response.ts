@@ -53,6 +53,20 @@ export interface MemberSubscriptionSummary {
   instalmentCount: number;
   // SUB-TRANSFER-02: the transfer request waiting for approval, if there is one.
   pendingTransfer: PendingTransferRequest | null;
+  // SUB-CANCEL-02: the cancel request waiting for approval, if any.
+  pendingCancel: PendingCancelRequest | null;
+}
+
+export interface PendingCancelRequest {
+  id: string;
+  status: 'PENDING_FIRST' | 'PENDING_FINAL';
+  reason: string | null;
+  estimatedCredit: string;
+  estimatedFee: string;
+  currency: string;
+  requestedById: string;
+  requestedAt: string;
+  firstApprovedById: string | null;
 }
 
 // SUB-CHANGE-01: one package change in the member's history. Amounts need member.finance.read.

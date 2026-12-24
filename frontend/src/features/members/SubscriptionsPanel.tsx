@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import SubscriptionActions from './SubscriptionActions';
 import TransferSubscriptionForm, { type TransferRules } from './TransferSubscriptionForm';
 import TransferRequestBox, { type PendingTransfer } from './TransferRequestBox';
+import CancelRequestBox, { type PendingCancel } from './CancelRequestBox';
 import ChangePackageForm, { type ChangeRules } from './ChangePackageForm';
 import CancelSubscriptionForm from './CancelSubscriptionForm';
 import InstalmentSaleFields from './InstalmentSaleFields';
@@ -35,6 +36,8 @@ type SubscriptionSummary = {
   transferredFrom?: { id: string; memberNo: number; fullName: string } | null;
   // SUB-TRANSFER-02: a transfer request waiting for approval.
   pendingTransfer?: PendingTransfer | null;
+  // SUB-CANCEL-02: a cancel request waiting for approval.
+  pendingCancel?: PendingCancel | null;
   // SUB-CHANGE-01: how this subscription came from or left a package change, and whether editing is locked.
   changeCount?: number;
   changedBy?: 'UPGRADE' | 'DOWNGRADE' | null;
@@ -83,6 +86,9 @@ type Props = {
   canTransfer?: boolean;
   canOverrideTransfer?: boolean;
   canApproveTransferFirst?: boolean;
+  // SUB-CANCEL-02: first and final approval of cancel requests.
+  canApproveCancelFirst?: boolean;
+  canApproveCancel?: boolean;
   canApproveTransfer?: boolean;
   // SUB-CHANGE-01: subscription.change.
   canChange?: boolean;
@@ -546,7 +552,7 @@ export default function SubscriptionsPanel(props: Props) {
                     subscriptionId={subscription.id}
                   />
                 )}
-                {canCancel && subscription.state !== 'CANCELLED' && (
+                {canCancel && subscription.state !== 'CANCELLED' && !subscription.pendingCancel && (
                   <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy || actionNeedsRefresh} onClick={() => { setCancelTarget(subscription.id); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>
                 )}
               </div>
@@ -559,6 +565,17 @@ export default function SubscriptionsPanel(props: Props) {
                   isArabic={isArabic}
                   onDone={async (message) => { setNotice(message); await onChanged(); }}
                   request={subscription.pendingTransfer}
+                />
+              )}
+              {subscription.pendingCancel && (
+                <CancelRequestBox
+                  canApproveFinal={props.canApproveCancel ?? false}
+                  canApproveFirst={props.canApproveCancelFirst ?? false}
+                  currentUserId={props.currentUserId ?? null}
+                  disabled={busy || actionNeedsRefresh}
+                  isArabic={isArabic}
+                  onDone={async (message) => { setNotice(message); await onChanged(); }}
+                  request={subscription.pendingCancel}
                 />
               )}
               {(props.canEdit || props.canChangeSeller || props.canActivate) && (

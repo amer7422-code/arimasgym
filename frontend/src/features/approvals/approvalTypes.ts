@@ -1,0 +1,76 @@
+// APPROVALS-01: what the approvals center lists, as the server sends it (GET /approvals).
+
+export type ApprovalType = 'SUBSCRIPTION_TRANSFER' | 'SUBSCRIPTION_CANCEL' | 'LEAVE' | 'ATTENDANCE_CORRECTION' | 'CONTRACT' | 'PAYROLL';
+export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+export type ApprovalLink =
+  | { kind: 'member'; memberId: string }
+  | { kind: 'employee'; employeeProfileId: string }
+  | { kind: 'leaves' }
+  | { kind: 'attendance' }
+  | { kind: 'payroll' };
+
+export type ApprovalItem = {
+  id: string;
+  type: ApprovalType;
+  status: ApprovalStatus;
+  step: 'FIRST' | 'FINAL' | 'REVIEW' | 'APPROVE' | null;
+  subject: string;
+  detail: string | null;
+  reason: string | null;
+  requestedBy: { id: string; name: string | null } | null;
+  requestedAt: string;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  branchId: string | null;
+  branchName: string | null;
+  amounts: { credit: string; fee: string; currency: string } | null;
+  link: ApprovalLink;
+  actions: { approve: boolean; reject: boolean; withdraw: boolean };
+  rejectNeedsNote: boolean;
+};
+
+export type ApprovalsResponse = {
+  items: ApprovalItem[];
+  pending: Record<ApprovalType, number>;
+  pendingTotal: number;
+  types: ApprovalType[];
+  truncated: boolean;
+};
+
+export const APPROVAL_TYPE_ORDER: ApprovalType[] = ['SUBSCRIPTION_TRANSFER', 'SUBSCRIPTION_CANCEL', 'LEAVE', 'ATTENDANCE_CORRECTION', 'CONTRACT', 'PAYROLL'];
+
+// Anyone holding one of these may open the center; the server shows each request only to those who may decide it.
+export const APPROVAL_PERMISSIONS = [
+  'subscription.transfer', 'subscription.transfer.approve_first', 'subscription.transfer.approve',
+  'subscription.cancel', 'subscription.cancel.approve_first', 'subscription.cancel.approve',
+  'hr.leaves.approve', 'hr.attendance.correct', 'hr.contracts.approve', 'hr.payroll.review', 'hr.payroll.approve',
+] as const;
+
+// The route each type's buttons call. Contracts and payroll are decided on their own screens.
+export function actionPath(item: Pick<ApprovalItem, 'type' | 'id'>, action: 'approve' | 'reject' | 'withdraw'): string | null {
+  const id = encodeURIComponent(item.id);
+  switch (item.type) {
+    case 'SUBSCRIPTION_TRANSFER': return `/subscriptions/transfer-requests/${id}/${action === 'withdraw' ? 'cancel' : action}`;
+    case 'SUBSCRIPTION_CANCEL': return `/subscriptions/cancel-requests/${id}/${action}`;
+    case 'LEAVE': return action === 'withdraw' ? null : `/hr/leaves/${id}/${action}`;
+    case 'ATTENDANCE_CORRECTION': return action === 'withdraw' ? null : `/hr/attendance/corrections/${id}/${action}`;
+    default: return null;
+  }
+}
+
+// The screen that shows a request in full.
+export function linkRoute(link: ApprovalLink): string {
+  switch (link.kind) {
+    case 'member': return `#/members/${encodeURIComponent(link.memberId)}`;
+    case 'employee': return `#/hr/employees/${encodeURIComponent(link.employeeProfileId)}`;
+    case 'leaves': return '#/hr/leaves';
+    case 'attendance': return '#/hr/attendance';
+    case 'payroll': return '#/hr/payroll';
+  }
+}
+
+// Approving a transfer or a cancel needs an Idempotency-Key: a retry must not move or cancel twice.
+export function needsIdempotencyKey(item: Pick<ApprovalItem, 'type'>, action: 'approve' | 'reject' | 'withdraw'): boolean {
+  return action === 'approve' && (item.type === 'SUBSCRIPTION_TRANSFER' || item.type === 'SUBSCRIPTION_CANCEL');
+}

@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { actionPath, linkRoute, needsIdempotencyKey } from './approvalTypes';
+
+// APPROVALS-01: the center calls each feature's own routes and opens its own screens.
+describe('approvals center routes', () => {
+  it('sends each decision to the route of its own feature', () => {
+    expect(actionPath({ type: 'SUBSCRIPTION_TRANSFER', id: 't-1' }, 'withdraw')).toBe('/subscriptions/transfer-requests/t-1/cancel');
+    expect(actionPath({ type: 'SUBSCRIPTION_CANCEL', id: 'c-1' }, 'approve')).toBe('/subscriptions/cancel-requests/c-1/approve');
+    expect(actionPath({ type: 'LEAVE', id: 'l-1' }, 'reject')).toBe('/hr/leaves/l-1/reject');
+    expect(actionPath({ type: 'ATTENDANCE_CORRECTION', id: 'a-1' }, 'approve')).toBe('/hr/attendance/corrections/a-1/approve');
+    expect(actionPath({ type: 'LEAVE', id: 'l-1' }, 'withdraw')).toBeNull();
+    expect(actionPath({ type: 'CONTRACT', id: 'v-1' }, 'approve')).toBeNull();
+    expect(actionPath({ type: 'PAYROLL', id: 'p-1' }, 'approve')).toBeNull();
+  });
+
+  it('opens the screen that shows the request in full, and keys the approvals that move money', () => {
+    expect(linkRoute({ kind: 'member', memberId: 'm 1' })).toBe('#/members/m%201');
+    expect(linkRoute({ kind: 'employee', employeeProfileId: 'e-1' })).toBe('#/hr/employees/e-1');
+    expect(linkRoute({ kind: 'payroll' })).toBe('#/hr/payroll');
+    expect(needsIdempotencyKey({ type: 'SUBSCRIPTION_CANCEL' }, 'approve')).toBe(true);
+    expect(needsIdempotencyKey({ type: 'SUBSCRIPTION_CANCEL' }, 'reject')).toBe(false);
+    expect(needsIdempotencyKey({ type: 'LEAVE' }, 'approve')).toBe(false);
+  });
+});

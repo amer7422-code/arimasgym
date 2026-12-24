@@ -5,6 +5,7 @@ import { EntrySettingsController } from '../attendance/entry-settings.controller
 import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
 import { BrandingController } from '../branding/branding.controller';
 import { NotificationsController } from '../notifications/notifications.controller';
+import { ApprovalsController } from '../approvals/approvals.controller';
 import { CounterCustomizationController } from '../dashboard-customization/counter-customization.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
@@ -51,7 +52,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, EntrySettingsController, ReportsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController,
+  AttendanceController, EntrySettingsController, ReportsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
@@ -215,6 +216,13 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'SubscriptionsController.approveTransferRequest': { kind: 'staff' },
   'SubscriptionsController.rejectTransferRequest': { kind: 'staff' },
   'SubscriptionsController.cancelTransferRequest': { kind: 'staff' },
+  // SUB-CANCEL-02: the step decides the permission, so the service checks it in the request's branch.
+  'SubscriptionsController.requestCancel': { kind: 'permission', permissions: ['subscription.cancel'] },
+  'SubscriptionsController.approveCancelRequest': { kind: 'staff' },
+  'SubscriptionsController.rejectCancelRequest': { kind: 'staff' },
+  'SubscriptionsController.withdrawCancelRequest': { kind: 'staff' },
+  // APPROVALS-01: each request is filtered by the permission that decides it.
+  'ApprovalsController.list': { kind: 'staff' },
   'SubscriptionsController.changeRules': { kind: 'permission', permissions: ['subscription.change'] },
   'SubscriptionsController.changeQuote': { kind: 'permission', permissions: ['subscription.change'] },
   'SubscriptionsController.change': { kind: 'permission', permissions: ['subscription.change'] },

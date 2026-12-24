@@ -297,6 +297,32 @@ export interface TransferRequestResponse {
   transfer: SubscriptionTransferResponse | null;
 }
 
+// SUB-CANCEL-02: a cancellation asked for while the settings require approval.
+export type CancelRequestStatus = 'PENDING_FIRST' | 'PENDING_FINAL' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+export interface CancelRequestResponse {
+  id: string;
+  status: CancelRequestStatus;
+  subscriptionId: string;
+  planName: string;
+  member: TransferMemberRef;
+  reason: string | null;
+  overriddenRules: string[];
+  /** What the cancel would have credited and charged on the day it was asked; the approval uses that day's settings. */
+  estimatedCredit: string;
+  estimatedFee: string;
+  currency: string;
+  requestedById: string;
+  requestedAt: string;
+  firstApprovedById: string | null;
+  firstApprovedAt: string | null;
+  decidedById: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  /** What the final approval credited and charged, and the refund it offers while the settings offer one. */
+  result: { credit: string; fee: string; refund: CancelRefundSuggestion | null } | null;
+}
+
 export interface SubscriptionCancelResponse extends SubscriptionResponse {
   balance: string;
   balanceCurrency: string;
@@ -333,6 +359,8 @@ export interface CancelQuoteResponse {
   refundNow: boolean;
   breaks: CancelRuleBreak[];
   canOverride: boolean;
+  /** SUB-CANCEL-02: the settings require approval and this staff member lacks the final approval, so the form sends a request. */
+  needsApproval: boolean;
 }
 
 

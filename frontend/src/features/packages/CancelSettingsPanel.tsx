@@ -23,11 +23,14 @@ export type CancelSettings = {
   cancelRefundNow: boolean;
   cancelReasonMode: ReasonMode;
   cancelReasons: string[];
+  // SUB-CANCEL-02
+  cancelApprovalRequired: boolean;
+  cancelApprovalFirstStep: boolean;
 };
 
 const KEYS: (keyof CancelSettings)[] = [
   'cancelCreditMode', 'cancelFeeType', 'cancelFeeValue', 'cancelWindowEnabled', 'cancelWindowDays', 'cancelBlockAfterVisit',
-  'cancelRefundNow', 'cancelReasonMode', 'cancelReasons',
+  'cancelRefundNow', 'cancelReasonMode', 'cancelReasons', 'cancelApprovalRequired', 'cancelApprovalFirstStep',
 ];
 
 export function pickCancelSettings(s: CancelSettings): CancelSettings {
@@ -171,6 +174,20 @@ export default function CancelSettingsPanel({ isArabic }: { isArabic: boolean })
             </SettingToggleRow>
           </fieldset>
 
+          {/* SUB-CANCEL-02: cancellations that need approval; the requests also show in the approvals center. */}
+          <div className="rounded-2xl border border-slate-200 px-4">
+            <SettingToggleRow
+              checked={settings.cancelApprovalRequired}
+              description={t.approvalHint}
+              isArabic={isArabic}
+              label={t.approval}
+              onChange={(on) => patch(on ? { cancelApprovalRequired: true } : { cancelApprovalRequired: false, cancelApprovalFirstStep: false })}
+            >
+              <SettingToggleRow checked={settings.cancelApprovalFirstStep} description={t.firstStepHint} isArabic={isArabic} label={t.firstStep} onChange={(on) => patch({ cancelApprovalFirstStep: on })} />
+            </SettingToggleRow>
+            <p className="pb-3 text-xs text-slate-500">{t.approvalCenter} <a className="font-bold text-slate-900 underline" href="#/system/approvals">{t.openApprovals}</a></p>
+          </div>
+
           <ul className="space-y-1 rounded-2xl bg-slate-50 p-3 text-xs leading-6 text-slate-600">
             <li>{t.noteWhatsapp} <a className="font-bold text-slate-900 underline" href="#/marketing/whatsapp/automations">{t.openWhatsapp}</a></li>
             <li>{t.noteRoles} <a className="font-bold text-slate-900 underline" href="#/system/roles">{t.openRoles}</a></li>
@@ -211,6 +228,12 @@ function text(ar: boolean) {
     visit: p('منع الإلغاء بعد أول زيارة', 'No cancelling after the first visit'),
     visitHint: p('يُرفض الإلغاء إذا دخل العضو بهذا الاشتراك مرة واحدة على الأقل، إلا مع صلاحية التجاوز.', 'Cancelling is refused once the member has entered on this subscription, unless the staff member may pass the rules.'),
     refund: p('عرض استرداد المبلغ فوراً', 'Offer the refund right away'),
+    approval: p('الإلغاء يحتاج موافقة', 'Cancellations need approval'),
+    approvalHint: p('من لا يملك «الموافقة النهائية على الإلغاء» يرسل طلباً، ويبقى الاشتراك قائماً حتى الموافقة النهائية، ثم يُلغى بإعدادات يوم الموافقة. لا يوافق أحد على طلبه، ويظهر الطلب في الإشعارات لمن يوافق.', 'Staff without "Final cancel approval" send a request; the subscription stays until the final approval, which cancels it with that day\'s settings. Nobody approves their own request, and approvers see it in the notifications.'),
+    firstStep: p('موافقة أولى قبل النهائية', 'A first approval before the final one'),
+    firstStepHint: p('يوافق أولاً من يملك «الموافقة الأولى على الإلغاء» (مثل مدير الفرع)، ثم شخص آخر بالموافقة النهائية. امنح الموافقة الأولى لموظف من الأدوار قبل التشغيل.', 'Someone with "First cancel approval" (a branch manager, say) approves first, then someone else gives the final approval. Give the first approval to a staff role in Roles before turning this on.'),
+    approvalCenter: p('كل طلبات الموافقة في النظام في مكان واحد:', 'Every approval request in the system, in one place:'),
+    openApprovals: p('مركز الموافقات', 'Approvals center'),
     refundHint: p('بعد الإلغاء يظهر زر يرد المبلغ لطريقة الدفع الأصلية، بحد أقصى ما دفعه العضو. يحتاج الموظف صلاحية «استرداد المدفوعات». إن لم يُرد يبقى رصيداً للعضو.', 'After the cancel, a button returns the money to the original payment method, up to what the member paid. Staff need "Refund payments". Otherwise it stays as member credit.'),
     reason: p('سبب الإلغاء في نافذة الإلغاء', 'Cancel reason in the cancel form'),
     reasonHint: p('عند الإيقاف يختفي حقل السبب. اختر إلزامي ليُطلب السبب في كل إلغاء.', 'When off, the reason field is hidden. Choose required to ask for it on every cancel.'),

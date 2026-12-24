@@ -3,14 +3,15 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
 import {
-  CancelDto, ChangeQuoteQueryDto, ChangeSubscriptionDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RejectTransferRequestDto, RenewalsSummaryQueryDto, RescheduleInstalmentsDto, SaleQuoteQueryDto, SellSubscriptionDto, SetPlanBranchPriceDto,
+  CancelDto, RejectCancelRequestDto, ChangeQuoteQueryDto, ChangeSubscriptionDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RejectTransferRequestDto, RenewalsSummaryQueryDto, RescheduleInstalmentsDto, SaleQuoteQueryDto, SellSubscriptionDto, SetPlanBranchPriceDto,
   SubscriptionRegisterQueryDto, SuspendSubscriptionDto, TransferSubscriptionDto, UpdatePlanDto, UpdatePlanTypeDto, UpdateSellerDto,
 } from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
 import { SubscriptionTransferService } from './transfer.service';
+import { SubscriptionCancelRequestsService } from './cancel-requests.service';
 import { SubscriptionChangeService } from './change.service';
 import type {
-  CancelQuoteResponse, ChangeQuoteResponse, ChangeRulesResponse, ExpiringSubscriptionsResponse, FreezeRulesResponse, InstalmentScheduleResponse, InstalmentsSummaryResponse, PlanResponse, RenewalsSummaryResponse, SaleQuoteResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
+  CancelQuoteResponse, CancelRequestResponse, ChangeQuoteResponse, ChangeRulesResponse, ExpiringSubscriptionsResponse, FreezeRulesResponse, InstalmentScheduleResponse, InstalmentsSummaryResponse, PlanResponse, RenewalsSummaryResponse, SaleQuoteResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
   SubscriptionChangeResponse, SubscriptionSaleResponse, SubscriptionTransferResponse, TransferRequestResponse, TransferRulesResponse,
 } from './subscriptions.response';
 
@@ -110,6 +111,7 @@ export class SubscriptionsController {
   constructor(
     private readonly subs: SubscriptionsService,
     private readonly transfers: SubscriptionTransferService,
+    private readonly cancelRequests: SubscriptionCancelRequestsService,
     private readonly changes: SubscriptionChangeService,
   ) {}
 
@@ -282,6 +284,35 @@ export class SubscriptionsController {
   @RequirePermission('subscription.cancel', { scope: 'branch' })
   cancel(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDto): Promise<SubscriptionCancelResponse> {
     return this.subs.cancel(staff, id, dto);
+  }
+
+  // SUB-CANCEL-02: ask for a cancellation while the subscription settings require approval.
+  @Post(':id/cancel-requests')
+  @Idempotent()
+  @RequirePermission('subscription.cancel', { scope: 'branch' })
+  requestCancel(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDto): Promise<CancelRequestResponse> {
+    return this.cancelRequests.request(staff, id, dto);
+  }
+
+  // The step decides the permission (first or final approval), so the service checks it in the request's branch.
+  @Post('cancel-requests/:requestId/approve')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  approveCancelRequest(@CurrentStaff() staff: StaffContext, @Param('requestId', ParseUUIDPipe) requestId: string): Promise<CancelRequestResponse> {
+    return this.cancelRequests.approve(staff, requestId);
+  }
+
+  @Post('cancel-requests/:requestId/reject')
+  @HttpCode(HttpStatus.OK)
+  rejectCancelRequest(@CurrentStaff() staff: StaffContext, @Param('requestId', ParseUUIDPipe) requestId: string, @Body() dto: RejectCancelRequestDto): Promise<CancelRequestResponse> {
+    return this.cancelRequests.reject(staff, requestId, dto.note);
+  }
+
+  // The requester takes the request back, or a final approver closes it.
+  @Post('cancel-requests/:requestId/withdraw')
+  @HttpCode(HttpStatus.OK)
+  withdrawCancelRequest(@CurrentStaff() staff: StaffContext, @Param('requestId', ParseUUIDPipe) requestId: string): Promise<CancelRequestResponse> {
+    return this.cancelRequests.withdraw(staff, requestId);
   }
 
   // MEM-ADD-003: trainer, source, preferences, note, and the start date before first use.

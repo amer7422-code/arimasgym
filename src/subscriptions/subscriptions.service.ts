@@ -1109,6 +1109,7 @@ export class SubscriptionsService {
       refundNow: rules.refundNow,
       breaks: assessed.breaks,
       canOverride: hasPermission(staff, 'subscription.cancel.override', sub.member.homeBranchId),
+      needsApproval: rules.approvalRequired && !hasPermission(staff, 'subscription.cancel.approve', sub.member.homeBranchId),
     };
   }
 
@@ -1117,127 +1118,17 @@ export class SubscriptionsService {
   // traceable; while the settings offer it, the answer names the payments the credit can go back to now.
   async cancel(staff: StaffContext, id: string, dto: CancelDto): Promise<SubscriptionCancelResponse> {
     const { sub, tz } = await this.load(staff, id);
-    const reasonText = dto.reason?.trim() || undefined;
-    const overrideReason = dto.overrideReason?.trim() || undefined;
     const result = await this.prisma.$transaction(async (tx) => {
+      // SUB-CANCEL-02: while cancellations need approval, only holders of the final approval cancel directly, and
+      // not around a request that waits.
+      const gate = await readCancelSettings(tx);
+      if (gate.approvalRequired && !hasPermission(staff, 'subscription.cancel.approve', sub.member.homeBranchId)) {
+        throw new ConflictException('Cancellations need approval in the subscription settings; send a cancel request');
+      }
       await this.lockMember(tx, sub.memberId);
-      const current = await tx.subscription.findUnique({ where: { id }, include: { plan: { select: { sessions: true } }, member: { select: { memberNo: true } } } });
-      if (!current || current.status === 'CANCELLED') throw new ConflictException('Subscription is already cancelled');
-      const rules = await readCancelSettings(tx);
-      if (rules.reasonMode === 'REQUIRED' && (!reasonText || reasonText.length < 2)) throw new BadRequestException('A reason for the cancellation is required');
-      const reason = reasonText ?? 'إلغاء الاشتراك';
-      const assessed = await assessCancel(tx, current, tz, rules);
-      if (assessed.breaks.length > 0) {
-        if (!hasPermission(staff, 'subscription.cancel.override', sub.member.homeBranchId)) throw new ConflictException(assessed.breaks[0].message);
-        if (!overrideReason) throw new ConflictException(`${assessed.breaks[0].message}. Write an override reason to cancel anyway`);
-      }
-      const cancelledAt = new Date();
-      const changed = await tx.subscription.updateMany({
-        where: { id, status: { not: 'CANCELLED' } },
-        data: { status: 'CANCELLED', cancelledAt },
-      });
-      if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
-
-      // The credit: the whole invoice line (as before this section), the unused part, or nothing.
-      let credit = new Prisma.Decimal(0);
-      let invoiceId: string | null = null;
-      if (rules.creditMode === 'FULL') {
-        const creditNote = await this.invoices.creditSubscription(tx, { subscriptionId: id, reason, createdById: staff.userId });
-        if (creditNote) {
-          credit = toMoney(creditNote.amount);
-          invoiceId = creditNote.invoiceId;
-        } else {
-          const sale = await tx.journalEntry.findFirst({ where: { sourceType: 'SUBSCRIPTION_SALE', sourceId: id, reversedBy: { is: null } } });
-          if (sale) {
-            await this.ledger.reverse(tx, sale.id, 'SUBSCRIPTION_CANCEL', staff.userId, `cancel: ${reason}`);
-            credit = current.price;
-          }
-        }
-      } else if (assessed.credit.greaterThan(0)) {
-        const creditNote = await this.invoices.creditSubscription(tx, { subscriptionId: id, reason, createdById: staff.userId, amount: assessed.credit });
-        if (creditNote) {
-          credit = toMoney(creditNote.amount);
-          invoiceId = creditNote.invoiceId;
-        } else {
-          await this.ledger.post(tx, {
-            branchId: current.soldAtBranchId,
-            currency: current.currency,
-            sourceType: 'SUBSCRIPTION_CANCEL_CREDIT',
-            sourceId: id,
-            memo: `Cancellation credit for member ${current.member.memberNo}: ${reason}`,
-            createdById: staff.userId,
-            lines: [
-              { account: ACCOUNTS.MEMBERSHIP_REVENUE, debit: assessed.credit },
-              { account: ACCOUNTS.RECEIVABLES, memberId: current.memberId, credit: assessed.credit },
-            ],
-          });
-          credit = assessed.credit;
-        }
-      }
-      if (!invoiceId) {
-        const line = await tx.invoiceLine.findFirst({ where: { subscriptionId: id }, select: { invoiceId: true } });
-        invoiceId = line?.invoiceId ?? null;
-      }
-
-      // The cancellation fee is charged to the member's account.
-      const fee = assessed.fee;
-      if (fee.greaterThan(0)) {
-        await this.ledger.post(tx, {
-          branchId: current.soldAtBranchId,
-          currency: current.currency,
-          sourceType: 'SUBSCRIPTION_CANCEL_FEE',
-          sourceId: id,
-          memo: `Cancellation fee for member ${current.member.memberNo}`,
-          createdById: staff.userId,
-          lines: [
-            { account: ACCOUNTS.RECEIVABLES, memberId: current.memberId, debit: fee },
-            { account: ACCOUNTS.MEMBERSHIP_REVENUE, credit: fee },
-          ],
-        });
-      }
-
-      const overridden = assessed.breaks.map((b) => b.rule);
-      await this.audit.record({
-        action: 'SUBSCRIPTION_CANCELLED', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId,
-        data: {
-          reason, creditMode: rules.creditMode, credit: fmt(credit), fee: fmt(fee),
-          ...(overridden.length ? { overrideReason, overridden } : {}),
-        },
-      }, tx);
-      await this.outbox.append(tx, {
-        eventType: 'membership.subscription.cancelled', aggregateType: 'subscription', aggregateId: id,
-        branchId: current.soldAtBranchId,
-        payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, cancelledAt: cancelledAt.toISOString() },
-      });
-
-      // What can go back now: the member's credit, at most what is left of the payments on this subscription.
-      let refund: CancelRefundSuggestion | null = null;
-      const balance = await this.ledger.memberBalance(current.memberId, current.currency, tx);
-      if (rules.refundNow && invoiceId && balance.lessThan(0)) {
-        let left = Prisma.Decimal.min(balance.negated(), credit);
-        const allocations = await tx.paymentAllocation.findMany({ where: { invoiceId }, select: { paymentId: true }, distinct: ['paymentId'] });
-        const payments = await tx.payment.findMany({
-          where: { id: { in: allocations.map((a) => a.paymentId) }, kind: 'PAYMENT', memberId: current.memberId, posSaleId: null },
-          include: { refunds: { select: { amount: true } }, allocations: { where: { reversedAt: null }, select: { amount: true } } },
-          orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
-        });
-        const rows: CancelRefundSuggestion['payments'] = [];
-        for (const payment of payments) {
-          if (!left.greaterThan(0)) break;
-          // As the payment's own refund counts it: the amount, less refunds and what still settles invoices.
-          const refunded = payment.refunds.reduce((sum, r) => sum.plus(r.amount), new Prisma.Decimal(0));
-          const allocated = payment.allocations.reduce((sum, a) => sum.plus(a.amount), new Prisma.Decimal(0));
-          const open = payment.amount.minus(refunded).minus(allocated);
-          if (!open.greaterThan(0)) continue;
-          const amount = Prisma.Decimal.min(open, left);
-          rows.push({ paymentId: payment.id, method: payment.method, amount: fmt(amount) });
-          left = left.minus(amount);
-        }
-        const total = rows.reduce((sum, r) => sum.plus(toMoney(r.amount)), new Prisma.Decimal(0));
-        if (total.greaterThan(0)) refund = { amount: fmt(total), currency: current.currency, payments: rows };
-      }
-      const updated = await tx.subscription.findUniqueOrThrow({ where: { id } });
-      return { updated, credit, fee, overridden, refund, balance };
+      const waiting = await tx.subscriptionCancelRequest.findFirst({ where: { subscriptionId: id, status: { in: ['PENDING_FIRST', 'PENDING_FINAL'] } }, select: { id: true } });
+      if (waiting) throw new ConflictException('A cancel request for this subscription is waiting for approval');
+      return this.cancelWithin(tx, staff, id, { memberId: sub.memberId, homeBranchId: sub.member.homeBranchId, tz }, dto, { preApproved: [], requestId: null });
     });
     return {
       ...this.view(result.updated, todayIn(tz)),
@@ -1248,6 +1139,142 @@ export class SubscriptionsService {
       overriddenRules: result.overridden,
       refund: result.refund,
     };
+  }
+
+  // The cancellation itself, inside the caller's transaction. The approval flow (SUB-CANCEL-02) runs it on the final
+  // approval with the rules the requester already passed (preApproved) and the request it closes.
+  async cancelWithin(
+    tx: Prisma.TransactionClient,
+    staff: StaffContext,
+    id: string,
+    sub: { memberId: string; homeBranchId: string; tz: string },
+    dto: CancelDto,
+    via: { preApproved: readonly string[]; requestId: string | null },
+  ) {
+    const tz = sub.tz;
+    const reasonText = dto.reason?.trim() || undefined;
+    const overrideReason = dto.overrideReason?.trim() || undefined;
+    await this.lockMember(tx, sub.memberId);
+    const current = await tx.subscription.findUnique({ where: { id }, include: { plan: { select: { sessions: true } }, member: { select: { memberNo: true } } } });
+    if (!current || current.status === 'CANCELLED') throw new ConflictException('Subscription is already cancelled');
+    const rules = await readCancelSettings(tx);
+    if (rules.reasonMode === 'REQUIRED' && (!reasonText || reasonText.length < 2)) throw new BadRequestException('A reason for the cancellation is required');
+    const reason = reasonText ?? 'إلغاء الاشتراك';
+    const assessed = await assessCancel(tx, current, tz, rules);
+    // Rules the requester already passed with the override stay passed on the approval.
+    const breaks = assessed.breaks.filter((b) => !via.preApproved.includes(b.rule));
+    if (breaks.length > 0) {
+      if (!hasPermission(staff, 'subscription.cancel.override', sub.homeBranchId)) throw new ConflictException(breaks[0].message);
+      if (!overrideReason) throw new ConflictException(`${breaks[0].message}. Write an override reason to cancel anyway`);
+    }
+    const cancelledAt = new Date();
+    const changed = await tx.subscription.updateMany({
+      where: { id, status: { not: 'CANCELLED' } },
+      data: { status: 'CANCELLED', cancelledAt },
+    });
+    if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
+
+    // The credit: the whole invoice line (as before this section), the unused part, or nothing.
+    let credit = new Prisma.Decimal(0);
+    let invoiceId: string | null = null;
+    if (rules.creditMode === 'FULL') {
+      const creditNote = await this.invoices.creditSubscription(tx, { subscriptionId: id, reason, createdById: staff.userId });
+      if (creditNote) {
+        credit = toMoney(creditNote.amount);
+        invoiceId = creditNote.invoiceId;
+      } else {
+        const sale = await tx.journalEntry.findFirst({ where: { sourceType: 'SUBSCRIPTION_SALE', sourceId: id, reversedBy: { is: null } } });
+        if (sale) {
+          await this.ledger.reverse(tx, sale.id, 'SUBSCRIPTION_CANCEL', staff.userId, `cancel: ${reason}`);
+          credit = current.price;
+        }
+      }
+    } else if (assessed.credit.greaterThan(0)) {
+      const creditNote = await this.invoices.creditSubscription(tx, { subscriptionId: id, reason, createdById: staff.userId, amount: assessed.credit });
+      if (creditNote) {
+        credit = toMoney(creditNote.amount);
+        invoiceId = creditNote.invoiceId;
+      } else {
+        await this.ledger.post(tx, {
+          branchId: current.soldAtBranchId,
+          currency: current.currency,
+          sourceType: 'SUBSCRIPTION_CANCEL_CREDIT',
+          sourceId: id,
+          memo: `Cancellation credit for member ${current.member.memberNo}: ${reason}`,
+          createdById: staff.userId,
+          lines: [
+            { account: ACCOUNTS.MEMBERSHIP_REVENUE, debit: assessed.credit },
+            { account: ACCOUNTS.RECEIVABLES, memberId: current.memberId, credit: assessed.credit },
+          ],
+        });
+        credit = assessed.credit;
+      }
+    }
+    if (!invoiceId) {
+      const line = await tx.invoiceLine.findFirst({ where: { subscriptionId: id }, select: { invoiceId: true } });
+      invoiceId = line?.invoiceId ?? null;
+    }
+
+    // The cancellation fee is charged to the member's account.
+    const fee = assessed.fee;
+    if (fee.greaterThan(0)) {
+      await this.ledger.post(tx, {
+        branchId: current.soldAtBranchId,
+        currency: current.currency,
+        sourceType: 'SUBSCRIPTION_CANCEL_FEE',
+        sourceId: id,
+        memo: `Cancellation fee for member ${current.member.memberNo}`,
+        createdById: staff.userId,
+        lines: [
+          { account: ACCOUNTS.RECEIVABLES, memberId: current.memberId, debit: fee },
+          { account: ACCOUNTS.MEMBERSHIP_REVENUE, credit: fee },
+        ],
+      });
+    }
+
+    const overridden = assessed.breaks.map((b) => b.rule);
+    await this.audit.record({
+      action: 'SUBSCRIPTION_CANCELLED', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId,
+      data: {
+        reason, creditMode: rules.creditMode, credit: fmt(credit), fee: fmt(fee),
+        ...(overridden.length ? { overrideReason, overridden } : {}),
+        ...(via.requestId ? { requestId: via.requestId } : {}),
+      },
+    }, tx);
+    await this.outbox.append(tx, {
+      eventType: 'membership.subscription.cancelled', aggregateType: 'subscription', aggregateId: id,
+      branchId: current.soldAtBranchId,
+      payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, cancelledAt: cancelledAt.toISOString() },
+    });
+
+    // What can go back now: the member's credit, at most what is left of the payments on this subscription.
+    let refund: CancelRefundSuggestion | null = null;
+    const balance = await this.ledger.memberBalance(current.memberId, current.currency, tx);
+    if (rules.refundNow && invoiceId && balance.lessThan(0)) {
+      let left = Prisma.Decimal.min(balance.negated(), credit);
+      const allocations = await tx.paymentAllocation.findMany({ where: { invoiceId }, select: { paymentId: true }, distinct: ['paymentId'] });
+      const payments = await tx.payment.findMany({
+        where: { id: { in: allocations.map((a) => a.paymentId) }, kind: 'PAYMENT', memberId: current.memberId, posSaleId: null },
+        include: { refunds: { select: { amount: true } }, allocations: { where: { reversedAt: null }, select: { amount: true } } },
+        orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
+      });
+      const rows: CancelRefundSuggestion['payments'] = [];
+      for (const payment of payments) {
+        if (!left.greaterThan(0)) break;
+        // As the payment's own refund counts it: the amount, less refunds and what still settles invoices.
+        const refunded = payment.refunds.reduce((sum, r) => sum.plus(r.amount), new Prisma.Decimal(0));
+        const allocated = payment.allocations.reduce((sum, a) => sum.plus(a.amount), new Prisma.Decimal(0));
+        const open = payment.amount.minus(refunded).minus(allocated);
+        if (!open.greaterThan(0)) continue;
+        const amount = Prisma.Decimal.min(open, left);
+        rows.push({ paymentId: payment.id, method: payment.method, amount: fmt(amount) });
+        left = left.minus(amount);
+      }
+      const total = rows.reduce((sum, r) => sum.plus(toMoney(r.amount)), new Prisma.Decimal(0));
+      if (total.greaterThan(0)) refund = { amount: fmt(total), currency: current.currency, payments: rows };
+    }
+    const updated = await tx.subscription.findUniqueOrThrow({ where: { id } });
+    return { updated, credit, fee, overridden, refund, balance };
   }
 
   // ---------- MEM-ADD-003: subscription actions ----------

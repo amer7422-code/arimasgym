@@ -35,6 +35,7 @@ import { PlanTypesController, PlansController, SubscriptionsController } from '.
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
 import { InstalmentFollowUpsService } from './subscriptions/instalment-follow-ups.service';
 import { SubscriptionTransferService } from './subscriptions/transfer.service';
+import { SubscriptionCancelRequestsService } from './subscriptions/cancel-requests.service';
 import { SubscriptionChangeService } from './subscriptions/change.service';
 import { EnrollmentsController, SubscriptionSettingsController } from './enrollment/enrollment.controller';
 import { EnrollmentService } from './enrollment/enrollment.service';
@@ -76,7 +77,7 @@ export class MembersModule {}
 @Module({
   imports: [FinanceModule],
   controllers: [PlansController, PlanTypesController, SubscriptionsController],
-  providers: [SubscriptionsService, SubscriptionTransferService, SubscriptionChangeService, InstalmentFollowUpsService],
+  providers: [SubscriptionsService, SubscriptionTransferService, SubscriptionCancelRequestsService, SubscriptionChangeService, InstalmentFollowUpsService],
   exports: [SubscriptionsService],
 })
 export class SubscriptionsModule {}

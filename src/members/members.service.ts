@@ -233,6 +233,16 @@ export class MembersService {
               orderBy: { requestedAt: 'desc' },
               take: 1,
             },
+            // SUB-CANCEL-02: the cancel request waiting for approval, if any.
+            cancelRequests: {
+              where: { status: { in: ['PENDING_FIRST', 'PENDING_FINAL'] } },
+              select: {
+                id: true, status: true, reason: true, requestedById: true, requestedAt: true, firstApprovedById: true,
+                estimatedCredit: true, estimatedFee: true, currency: true,
+              },
+              orderBy: { requestedAt: 'desc' },
+              take: 1,
+            },
           },
           orderBy: { startDate: 'desc' },
         },
@@ -328,6 +338,19 @@ export class MembersService {
             requestedById: s.transferRequests[0].requestedById,
             requestedAt: s.transferRequests[0].requestedAt.toISOString(),
             firstApprovedById: s.transferRequests[0].firstApprovedById,
+          }
+          : null,
+        pendingCancel: s.cancelRequests[0]
+          ? {
+            id: s.cancelRequests[0].id,
+            status: s.cancelRequests[0].status === 'PENDING_FIRST' ? 'PENDING_FIRST' as const : 'PENDING_FINAL' as const,
+            reason: s.cancelRequests[0].reason,
+            estimatedCredit: fmt(s.cancelRequests[0].estimatedCredit),
+            estimatedFee: fmt(s.cancelRequests[0].estimatedFee),
+            currency: s.cancelRequests[0].currency,
+            requestedById: s.cancelRequests[0].requestedById,
+            requestedAt: s.cancelRequests[0].requestedAt.toISOString(),
+            firstApprovedById: s.cancelRequests[0].firstApprovedById,
           }
           : null,
       })),

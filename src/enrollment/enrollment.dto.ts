@@ -223,6 +223,9 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsBoolean() cancelRefundNow?: boolean;
   @IsOptional() @IsIn(['HIDDEN', 'OPTIONAL', 'REQUIRED']) cancelReasonMode?: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
   @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) cancelReasons?: string[];
+  // SUB-CANCEL-02: cancellations need approval; an optional first approval comes before the final one.
+  @IsOptional() @IsBoolean() cancelApprovalRequired?: boolean;
+  @IsOptional() @IsBoolean() cancelApprovalFirstStep?: boolean;
   // SUB-RENEW-01: the renewals-and-returning-customers section. 0 returning days turns the returning price off.
   @IsOptional() @IsBoolean() renewAutoTag?: boolean;
   @IsOptional() @IsBoolean() renewDashboardCard?: boolean;

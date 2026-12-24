@@ -320,6 +320,7 @@ model Branch {
   subscriptionTransfers              SubscriptionTransfer[]
   subscriptionChanges                SubscriptionChange[]
   subscriptionTransferRequests       SubscriptionTransferRequest[]
+  subscriptionCancelRequests         SubscriptionCancelRequest[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -1249,6 +1250,8 @@ model Member {
   subscriptionChanges SubscriptionChange[]
   transferRequestsOut SubscriptionTransferRequest[] @relation("MemberTransferRequestsOut")
   transferRequestsIn  SubscriptionTransferRequest[] @relation("MemberTransferRequestsIn")
+  // SUB-CANCEL-02: requests to cancel this member's subscriptions.
+  cancelRequests      SubscriptionCancelRequest[]
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -1502,6 +1505,8 @@ model Subscription {
   transferredIn   SubscriptionTransfer?         @relation("SubscriptionTransferTo")
   // SUB-TRANSFER-02: requests to transfer this subscription, waiting for approval or decided.
   transferRequests SubscriptionTransferRequest[]
+  // SUB-CANCEL-02: requests to cancel this subscription, waiting for approval or decided.
+  cancelRequests   SubscriptionCancelRequest[]
   // SUB-CHANGE-01: package changes this subscription went through (copied on each change), the change that closed
   // it, and the one that created it.
   changeCount     Int                           @default(0) @map("change_count") @db.SmallInt
@@ -1569,6 +1574,40 @@ model SubscriptionTransfer {
   @@index([toMemberId])
   @@index([branchId, createdAt])
   @@map("subscription_transfers")
+}
+
+// SUB-CANCEL-02: a cancellation asked for by staff without the final approval, while the settings require approval.
+// status as for transfer requests. The estimate is what the cancel would credit and charge on the day it was asked;
+// the final approval cancels with the settings of that day. One request waits per subscription at a time.
+model SubscriptionCancelRequest {
+  id                String    @id @default(uuid()) @db.Uuid
+  subscriptionId    String    @map("subscription_id") @db.Uuid
+  memberId          String    @map("member_id") @db.Uuid
+  // The member's home branch: approvals are checked there.
+  branchId          String    @map("branch_id") @db.Uuid
+  status            String    @default("PENDING_FINAL") @db.VarChar(16)
+  reason            String?   @db.VarChar(500)
+  overrideReason    String?   @map("override_reason") @db.VarChar(500)
+  // Rules the requester passed with subscription.cancel.override; only these pass again on approval.
+  overriddenRules   String[]  @default([]) @map("overridden_rules") @db.VarChar(40)
+  estimatedCredit   Decimal   @map("estimated_credit") @db.Decimal(12, 2)
+  estimatedFee      Decimal   @map("estimated_fee") @db.Decimal(12, 2)
+  currency          String    @db.Char(3)
+  requestedById     String    @map("requested_by_id") @db.Uuid
+  requestedAt       DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  firstApprovedById String?   @map("first_approved_by_id") @db.Uuid
+  firstApprovedAt   DateTime? @map("first_approved_at") @db.Timestamptz(6)
+  decidedById       String?   @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote      String?   @map("decision_note") @db.VarChar(500)
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  member       Member       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId, status])
+  @@index([status, branchId])
+  @@map("subscription_cancel_requests")
 }
 
 // SUB-TRANSFER-02: a transfer asked for by staff without the final approval, while the settings require approval.
@@ -2897,6 +2936,10 @@ model SubscriptionSettings {
   cancelRefundNow              Boolean  @default(false) @map("cancel_refund_now")
   cancelReasonMode             String   @default("REQUIRED") @map("cancel_reason_mode") @db.VarChar(10)
   cancelReasons                String[] @default([]) @map("cancel_reasons") @db.VarChar(60)
+  // SUB-CANCEL-02: cancellations need approval (by subscription.cancel.approve), with an optional first approval
+  // (by subscription.cancel.approve_first) before it. Staff holding the final approval cancel directly.
+  cancelApprovalRequired       Boolean  @default(false) @map("cancel_approval_required")
+  cancelApprovalFirstStep      Boolean  @default(false) @map("cancel_approval_first_step")
   // SUB-RENEW-01: 6. Renewals and returning customers. Every rule is off until the owner turns it on. The renewal list
   // days are expiringWindowDays above.
   // A sale to a member who had a subscription of the same package type is marked as a renewal.

@@ -486,6 +486,82 @@ describe('subscription actions (e2e)', () => {
     }).expect(200);
   });
 
+  // SUB-CANCEL-02 and APPROVALS-01: cancellations that need approval, and the approvals center that lists them.
+  it('turns a cancel into a request that a first and a final approver accept, and lists it in the approvals center', async () => {
+    const grant = (role: string, permission: string, granted: boolean) => http().put(`/roles/${role}/permissions`)
+      .set('Authorization', `Bearer ${tok.owner}`).set('Idempotency-Key', idem())
+      .send({ changes: [{ permission, granted }], reason: 'Cancel approval test' });
+    await grant('RECEPTIONIST', 'subscription.cancel', true).expect(200);
+    await grant('BRANCH_MANAGER', 'subscription.cancel.approve_first', true).expect(200);
+    const saved = await as(tok.owner).put('/subscription-settings', { cancelApprovalRequired: true, cancelApprovalFirstStep: true }).expect(200);
+    expect(saved.body).toMatchObject({ cancelApprovalRequired: true, cancelApprovalFirstStep: true });
+
+    const member = await newMember('عضو يطلب الإلغاء');
+    const sub = await sell(member);
+    const quote = await as(tok.rec).get(`/subscriptions/${sub.id}/cancel-quote`).expect(200);
+    expect(quote.body).toMatchObject({ credit: '15000.00', needsApproval: true });
+    expect((await as(tok.owner).get(`/subscriptions/${sub.id}/cancel-quote`).expect(200)).body.needsApproval).toBe(false);
+
+    // The desk cannot cancel directly; it sends a request, the subscription stays, and only one waits at a time.
+    await as(tok.rec).post(`/subscriptions/${sub.id}/cancel`, { reason: 'سفر' }).expect(409);
+    await as(tok.rec).post(`/subscriptions/${sub.id}/cancel-requests`, {}, idem()).expect(400);
+    const asked = await as(tok.rec).post(`/subscriptions/${sub.id}/cancel-requests`, { reason: 'سفر' }, idem()).expect(201);
+    expect(asked.body).toMatchObject({ status: 'PENDING_FIRST', subscriptionId: sub.id, estimatedCredit: '15000.00', estimatedFee: '0.00', result: null });
+    await as(tok.rec).post(`/subscriptions/${sub.id}/cancel-requests`, { reason: 'سفر' }, idem()).expect(409);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/cancel`, { reason: 'سفر' }).expect(409);
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('ACTIVE');
+    const profile = await as(tok.manager).get(`/members/${member}`).expect(200);
+    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === sub.id).pendingCancel).toMatchObject({ id: asked.body.id, status: 'PENDING_FIRST', estimatedCredit: '15000.00' });
+
+    // The approvals center shows the request to who may decide it, and to the requester, who may only withdraw it.
+    const center = (token: string, query = 'status=PENDING&type=SUBSCRIPTION_CANCEL') => as(token).get(`/approvals?${query}`).expect(200);
+    const forManager = (await center(tok.manager)).body;
+    expect(forManager.items.find((i: { id: string }) => i.id === asked.body.id)).toMatchObject({ type: 'SUBSCRIPTION_CANCEL', status: 'PENDING', step: 'FIRST', subject: 'عضو يطلب الإلغاء', actions: { approve: true, reject: true, withdraw: false } });
+    expect(forManager.pending.SUBSCRIPTION_CANCEL).toBeGreaterThanOrEqual(1);
+    const forDesk = (await center(tok.rec)).body;
+    expect(forDesk.items.find((i: { id: string }) => i.id === asked.body.id)).toMatchObject({ actions: { approve: false, reject: false, withdraw: true }, requestedBy: { id: ids.rec } });
+    expect((await center(tok.owner, `status=PENDING&q=${encodeURIComponent('يطلب الإلغاء')}`)).body.items.map((i: { id: string }) => i.id)).toContain(asked.body.id);
+    expect((await center(tok.owner, `status=PENDING&q=${asked.body.id.slice(0, 8)}`)).body.items.map((i: { id: string }) => i.id)).toContain(asked.body.id);
+    expect((await center(tok.trainer)).body.items).toEqual([]);
+    await as(tok.owner).get('/approvals?status=WAITING').expect(400);
+
+    const step = (token: string, act: string, body: object = {}) => as(token).post(`/subscriptions/cancel-requests/${asked.body.id}/${act}`, body, idem());
+    await step(tok.rec, 'approve').expect(403);
+    const first = await step(tok.manager, 'approve').expect(200);
+    expect(first.body).toMatchObject({ status: 'PENDING_FINAL', firstApprovedById: ids.manager });
+    await step(tok.manager, 'approve').expect(403);
+    const bell = await http().get('/notifications').set('Authorization', `Bearer ${tok.owner}`).expect(200);
+    expect(bell.body.items.some((i: { kind: string; memberId?: string }) => i.kind === 'subscriptions.cancel_pending' && i.memberId === member)).toBe(true);
+    const done = await step(tok.owner, 'approve').expect(200);
+    expect(done.body).toMatchObject({ status: 'APPROVED', decidedById: ids.owner, result: { credit: '15000.00', fee: '0.00', refund: null } });
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: sub.id } })).status).toBe('CANCELLED');
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'SUBSCRIPTION_CANCELLED', entityId: sub.id } });
+    expect(audit.data).toMatchObject({ reason: 'سفر', requestId: asked.body.id });
+    await step(tok.owner, 'approve').expect(409);
+    expect((await center(tok.owner, 'status=APPROVED&type=SUBSCRIPTION_CANCEL')).body.items.map((i: { id: string }) => i.id)).toContain(asked.body.id);
+
+    // A rejection needs a reason and never comes from the requester; a withdrawal leaves the subscription as it was.
+    const second = await newMember('عضو يُرفض إلغاؤه');
+    const kept = await sell(second);
+    const refused = await as(tok.rec).post(`/subscriptions/${kept.id}/cancel-requests`, { reason: 'ظروف' }, idem()).expect(201);
+    await as(tok.owner).post(`/subscriptions/cancel-requests/${refused.body.id}/reject`, {}).expect(400);
+    await as(tok.rec).post(`/subscriptions/cancel-requests/${refused.body.id}/reject`, { note: 'لا أريد' }).expect(403);
+    const rejected = await as(tok.owner).post(`/subscriptions/cancel-requests/${refused.body.id}/reject`, { note: 'يكمل اشتراكه' }).expect(200);
+    expect(rejected.body).toMatchObject({ status: 'REJECTED', decisionNote: 'يكمل اشتراكه' });
+    expect((await center(tok.owner, 'status=REJECTED')).body.items.map((i: { id: string }) => i.id)).toContain(refused.body.id);
+    const again = await as(tok.rec).post(`/subscriptions/${kept.id}/cancel-requests`, { reason: 'ظروف' }, idem()).expect(201);
+    expect((await as(tok.rec).post(`/subscriptions/cancel-requests/${again.body.id}/withdraw`, {}).expect(200)).body.status).toBe('CANCELLED');
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: kept.id } })).status).toBe('ACTIVE');
+    expect(await prisma.auditLog.count({ where: { action: 'SUBSCRIPTION_CANCEL_REJECTED', entity: 'member', entityId: second } })).toBe(1);
+
+    await as(tok.owner).put('/subscription-settings', { cancelApprovalRequired: false, cancelApprovalFirstStep: false }).expect(200);
+    await as(tok.owner).post(`/subscriptions/${kept.id}/cancel-requests`, { reason: 'ظروف' }, idem()).expect(409);
+    for (const role of ['RECEPTIONIST', 'BRANCH_MANAGER']) {
+      await http().post(`/roles/${role}/permissions/reset`).set('Authorization', `Bearer ${tok.owner}`).set('Idempotency-Key', idem())
+        .send({ reason: 'Back to the defaults' }).expect(200);
+    }
+  });
+
   // SUB-RENEW-01: renewals and returning customers follow the subscription settings and stay off until turned on.
   it('marks renewals and sells a returning customer at the package returning price, by the settings', async () => {
     // A package's returning price is below its price, or it is refused.

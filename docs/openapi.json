@@ -39270,6 +39270,594 @@
         },
         "x-idempotency": "required"
       }
+    },
+    "/subscriptions/{id}/cancel-requests": {
+      "post": {
+        "operationId": "post_subscriptions_id_cancel_requests",
+        "summary": "SUB-CANCEL-02: ask for a cancellation while the subscription settings require approval; the rules are checked now and the request keeps the day's estimate",
+        "description": "Checks every transfer rule now and records the request (PENDING_FIRST when the settings ask for a first approval, else PENDING_FINAL). Nothing moves until the final approval.",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.cancel"
+        ],
+        "x-idempotency": "required",
+        "x-branch-scope": "Both members must be in the caller's branch scope; subscription.transfer is checked in the giver's home branch",
+        "x-concurrency-control": "Both members' rows are locked, in id order; one request waits per subscription.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The request, waiting for the first or the final approval",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, a required reason is missing, the receiver is the giver, or a fee differs from a locked fee",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscription or receiving member not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Cancellations do not need approval, the subscription is already cancelled, a request already waits, or a cancel rule refuses the cancel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ]
+      }
+    },
+    "/subscriptions/cancel-requests/{requestId}/approve": {
+      "post": {
+        "operationId": "post_subscriptions_cancel_requests_requestId_approve",
+        "summary": "SUB-CANCEL-02: first approval (subscription.cancel.approve_first) or final approval (subscription.cancel.approve), checked in the member's branch; the final approval cancels with that day's settings",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request; result is set after the final approval",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The step's approval permission is missing, the caller sent the request, or the caller gave the first approval",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is no longer waiting, or a cancel rule refuses the cancel now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-idempotency": "required"
+      }
+    },
+    "/subscriptions/cancel-requests/{requestId}/reject": {
+      "post": {
+        "operationId": "post_subscriptions_cancel_requests_requestId_reject",
+        "summary": "SUB-CANCEL-02: reject a cancel request with a written reason; the subscription stays as it is",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rejected request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The reason is missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an approver of this step, or the caller sent the request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is no longer waiting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectCancelRequestDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscriptions/cancel-requests/{requestId}/withdraw": {
+      "post": {
+        "operationId": "post_subscriptions_cancel_requests_requestId_withdraw",
+        "summary": "SUB-CANCEL-02: the requester takes the request back, or a final approver closes it; the subscription stays as it is",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The withdrawn request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelRequestResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Neither the requester nor a final approver",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request is no longer waiting",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ]
+      }
+    },
+    "/approvals": {
+      "get": {
+        "operationId": "get_approvals",
+        "summary": "APPROVALS-01: the approvals center: every request that waits for an approval, shown only to the staff who may decide it (or who sent it)",
+        "tags": [
+          "Organization"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "CANCELLED"
+              ],
+              "default": "PENDING"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SUBSCRIPTION_TRANSFER",
+                "SUBSCRIPTION_CANCEL",
+                "LEAVE",
+                "ATTENDANCE_CORRECTION",
+                "CONTRACT",
+                "PAYROLL"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "A name, or the start of the request number",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The requests of the tab, newest first, and the pending counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Each request is shown for the branches where the caller holds the permission that decides it.",
+        "description": "Subscription transfer and cancel requests (first and final approval, and the caller's own requests), leave requests (hr.leaves.approve), attendance corrections (hr.attendance.correct), contract versions (hr.contracts.approve, organization-wide) and payroll periods (hr.payroll.review, hr.payroll.approve). It only reads: each request is decided through its own feature's routes, which check the permission and the rules again."
+      }
     }
   },
   "components": {
@@ -41465,7 +42053,8 @@
           "changeCount",
           "changedBy",
           "changedAway",
-          "editLocked"
+          "editLocked",
+          "pendingCancel"
         ],
         "properties": {
           "id": {
@@ -41659,6 +42248,17 @@
             "type": "integer",
             "minimum": 0,
             "description": "SUB-INST-01: the instalments of a sale on instalments; 0 for any other sale"
+          },
+          "pendingCancel": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PendingCancelRequest"
+              }
+            ],
+            "description": "SUB-CANCEL-02: the cancel request waiting for approval, if any"
           }
         }
       },
@@ -50460,7 +51060,9 @@
           "instalmentBookingBlock",
           "instalmentBookingBlockDays",
           "instalmentEntryStop",
-          "instalmentEntryStopDays"
+          "instalmentEntryStopDays",
+          "cancelApprovalRequired",
+          "cancelApprovalFirstStep"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -50994,6 +51596,14 @@
             "minimum": 1,
             "maximum": 365,
             "description": "Late days (after the grace days) that stop entry"
+          },
+          "cancelApprovalRequired": {
+            "type": "boolean",
+            "description": "SUB-CANCEL-02: staff without subscription.cancel.approve send a cancel request; the subscription stays until the final approval"
+          },
+          "cancelApprovalFirstStep": {
+            "type": "boolean",
+            "description": "A first approval (subscription.cancel.approve_first) comes before the final one"
           }
         }
       },
@@ -51553,6 +52163,14 @@
             "minimum": 1,
             "maximum": 365,
             "description": "Late days (after the grace days) that stop entry"
+          },
+          "cancelApprovalRequired": {
+            "type": "boolean",
+            "description": "SUB-CANCEL-02: staff without subscription.cancel.approve send a cancel request; the subscription stays until the final approval"
+          },
+          "cancelApprovalFirstStep": {
+            "type": "boolean",
+            "description": "A first approval (subscription.cancel.approve_first) comes before the final one"
           }
         }
       },
@@ -54327,7 +54945,9 @@
               "stock.low",
               "leaves.request_pending",
               "subscriptions.instalment_due",
-              "subscriptions.instalment_overdue"
+              "subscriptions.instalment_overdue",
+              "subscriptions.cancel_first_pending",
+              "subscriptions.cancel_pending"
             ]
           },
           "category": {
@@ -58750,7 +59370,8 @@
           "reasons",
           "refundNow",
           "breaks",
-          "canOverride"
+          "canOverride",
+          "needsApproval"
         ],
         "properties": {
           "creditMode": {
@@ -58806,6 +59427,10 @@
           },
           "canOverride": {
             "type": "boolean"
+          },
+          "needsApproval": {
+            "type": "boolean",
+            "description": "SUB-CANCEL-02: the settings require approval and the caller lacks subscription.cancel.approve, so the form sends a request"
           }
         }
       },
@@ -59505,6 +60130,535 @@
               }
             },
             "nullable": true
+          }
+        }
+      },
+      "CancelRequestResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "SUB-CANCEL-02: a cancellation asked for while the subscription settings require approval. The subscription stays until the final approval cancels it with that day's settings.",
+        "required": [
+          "id",
+          "status",
+          "subscriptionId",
+          "planName",
+          "member",
+          "reason",
+          "overriddenRules",
+          "estimatedCredit",
+          "estimatedFee",
+          "currency",
+          "requestedById",
+          "requestedAt",
+          "firstApprovedById",
+          "firstApprovedAt",
+          "decidedById",
+          "decidedAt",
+          "decisionNote",
+          "result"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_FIRST",
+              "PENDING_FINAL",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED"
+            ]
+          },
+          "subscriptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "member": {
+            "$ref": "#/components/schemas/MemberRef"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "overriddenRules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "estimatedCredit": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "What the cancel would have credited back on the day it was asked"
+          },
+          "estimatedFee": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$",
+            "description": "The cancellation fee on the day it was asked"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "requestedById": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "firstApprovedById": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "firstApprovedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decidedById": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "description": "What the final approval credited and charged, and the refund it offers while the settings offer one",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "credit",
+                  "fee",
+                  "refund"
+                ],
+                "properties": {
+                  "credit": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$"
+                  },
+                  "fee": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$"
+                  },
+                  "refund": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/components/schemas/CancelRefundSuggestion"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "RejectCancelRequestDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "description": "SUB-CANCEL-02: why a cancel request is rejected"
+      },
+      "PendingCancelRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "status",
+          "reason",
+          "estimatedCredit",
+          "estimatedFee",
+          "currency",
+          "requestedById",
+          "requestedAt",
+          "firstApprovedById"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_FIRST",
+              "PENDING_FINAL"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "estimatedCredit": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$"
+          },
+          "estimatedFee": {
+            "type": "string",
+            "pattern": "^-?\\d+\\.\\d{2}$"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "requestedById": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "firstApprovedById": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "ApprovalItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "status",
+          "step",
+          "subject",
+          "detail",
+          "reason",
+          "requestedBy",
+          "requestedAt",
+          "decidedAt",
+          "decisionNote",
+          "branchId",
+          "branchName",
+          "amounts",
+          "link",
+          "actions",
+          "rejectNeedsNote"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The request's own id; the decisions go to that type's own routes"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "SUBSCRIPTION_TRANSFER",
+              "SUBSCRIPTION_CANCEL",
+              "LEAVE",
+              "ATTENDANCE_CORRECTION",
+              "CONTRACT",
+              "PAYROLL"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED"
+            ]
+          },
+          "step": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "FIRST",
+              "FINAL",
+              "REVIEW",
+              "APPROVE",
+              null
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "description": "The member or employee the request is about, or the payroll month"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branchId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amounts": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "credit",
+                  "fee",
+                  "currency"
+                ],
+                "properties": {
+                  "credit": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$"
+                  },
+                  "fee": {
+                    "type": "string",
+                    "pattern": "^-?\\d+\\.\\d{2}$"
+                  },
+                  "currency": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          },
+          "link": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "member",
+                  "employee",
+                  "leaves",
+                  "attendance",
+                  "payroll"
+                ]
+              },
+              "memberId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "employeeProfileId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          "actions": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "approve",
+              "reject",
+              "withdraw"
+            ],
+            "properties": {
+              "approve": {
+                "type": "boolean"
+              },
+              "reject": {
+                "type": "boolean"
+              },
+              "withdraw": {
+                "type": "boolean"
+              }
+            }
+          },
+          "rejectNeedsNote": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ApprovalsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "pending",
+          "pendingTotal",
+          "types",
+          "truncated"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalItem"
+            }
+          },
+          "pending": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "SUBSCRIPTION_TRANSFER",
+              "SUBSCRIPTION_CANCEL",
+              "LEAVE",
+              "ATTENDANCE_CORRECTION",
+              "CONTRACT",
+              "PAYROLL"
+            ],
+            "properties": {
+              "SUBSCRIPTION_TRANSFER": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "SUBSCRIPTION_CANCEL": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "LEAVE": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ATTENDANCE_CORRECTION": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "CONTRACT": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "PAYROLL": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "description": "Requests waiting for this staff member's decision, per type, whatever the tab"
+          },
+          "pendingTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SUBSCRIPTION_TRANSFER",
+                "SUBSCRIPTION_CANCEL",
+                "LEAVE",
+                "ATTENDANCE_CORRECTION",
+                "CONTRACT",
+                "PAYROLL"
+              ]
+            },
+            "description": "The types this staff member can see"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Each type shows its 200 newest requests; true when a type had more"
           }
         }
       }

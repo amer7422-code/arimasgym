@@ -73,7 +73,7 @@ export function daysLeft(
 ): { left: number; total: number } | null {
   const start = dayNumber(startDate);
   const end = dayNumber(endDate);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start)
+  if (!startDate || !endDate || !Number.isFinite(start) || !Number.isFinite(end) || end < start)
     return null;
   const today =
     Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY;

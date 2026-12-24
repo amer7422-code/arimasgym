@@ -263,7 +263,7 @@ export class AttendanceService {
       }
       // SUB-POINTS-01: an allowed visit earns the visit points once a day, when the rewards section is on.
       if (result === 'ALLOWED' && reason === 'OK') {
-        await awardVisitPoints(tx, { memberId: member.id, branchId: branch.id, subscriptionId, today });
+        await awardVisitPoints(tx, { memberId: member.id, branchId: branch.id, subscriptionId: subscriptionId ?? null, today });
       }
       const sub = subscriptionId ? await tx.subscription.findUnique({ where: { id: subscriptionId } }) : null;
       const mayDiscloseMember = member.homeBranchId === branch.id || result === 'ALLOWED';

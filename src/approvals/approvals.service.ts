@@ -104,6 +104,7 @@ export class ApprovalsService {
       case 'ATTENDANCE_CORRECTION': return any(['hr.attendance.correct']);
       case 'CONTRACT': return holdsAtOrganizationLevel(staff, 'hr.contracts.approve');
       case 'PAYROLL': return any(['hr.payroll.review']) || holdsAtOrganizationLevel(staff, 'hr.payroll.approve');
+      case 'INVITE_OVERRIDE': return any(['lead.invite.override', 'lead.manage']);
     }
   }
 
@@ -114,7 +115,31 @@ export class ApprovalsService {
     ATTENDANCE_CORRECTION: (staff, status, window) => this.corrections(staff, status, window),
     CONTRACT: (staff, status, window) => this.contracts(staff, status, window),
     PAYROLL: (staff, status, window) => this.payroll(staff, status, window),
+    INVITE_OVERRIDE: (staff, status, window) => this.inviteOverrides(staff, status, window),
   };
+
+  // SUB-INVITES-02: invitations a limit stopped. Approvers see their branches' requests; staff see their own.
+  private async inviteOverrides(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const scope = this.twoStepScope(staff, ['lead.invite.override']) as Prisma.InviteOverrideRequestWhereInput;
+    const rows = await this.prisma.inviteOverrideRequest.findMany({
+      where: { ...scope, status, ...(window ? { requestedAt: window } : {}) },
+      include: { referredBy: { select: { fullName: true } } },
+      orderBy: { requestedAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => {
+      const pending = row.status === 'PENDING';
+      const decides = pending && row.requestedById !== staff.userId && hasPermission(staff, 'lead.invite.override', row.branchId);
+      return {
+        id: row.id, type: 'INVITE_OVERRIDE', status: row.status as ApprovalStatus, step: null,
+        subject: row.guestName, detail: `${row.referredBy.fullName} · ${row.message}`, reason: row.reason,
+        requestedBy: { id: row.requestedById, name: null }, requestedAt: row.requestedAt.toISOString(),
+        decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'leads' },
+        actions: { approve: decides, reject: decides, withdraw: pending && row.requestedById === staff.userId }, rejectNeedsNote: true,
+      };
+    });
+  }
 
   // Approvers see every request of their branches; staff who send requests see their own.
   // An approver in every branch needs no filter: an empty object inside OR does not match every row in Prisma.

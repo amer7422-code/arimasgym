@@ -234,6 +234,7 @@ function words(ar: boolean) {
     ATTENDANCE_CORRECTION: ['تصحيح حضور', 'Attendance correction'],
     CONTRACT: ['عقد موظف', 'Staff contract'],
     PAYROLL: ['مسير رواتب', 'Payroll'],
+    INVITE_OVERRIDE: ['تجاوز حد الدعوات', 'Invitation limit override'],
   };
   const statuses: Record<ApprovalStatus, [string, string]> = {
     PENDING: ['معلق', 'Pending'],

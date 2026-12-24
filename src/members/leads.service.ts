@@ -1,19 +1,41 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { loadScreenLayout } from '../screen-layouts/screen-layouts';
-import { Prisma } from '@prisma/client';
+import { Prisma, WhatsappConsentKind, WhatsappConsentSource, WhatsappConsentStatus, type Lead } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
-import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow } from '../common/pagination';
 import { todayIn } from '../common/dates';
 import { inviteCodePng } from '../whatsapp/member-code';
 import { inviteAllowance, loadReferralSettings, newInviteCode } from './referrals';
-import { checkInviteRules, loadInvitePolicy, normalizeNationalId, passExpiry } from './invite-policy';
-import type { ConvertLeadDto, CreateLeadDto, FollowUpDto, InviteAllowanceQueryDto, ListLeadsDto, UpdateLeadDto } from './members.dto';
+import { checkInviteRules, loadInvitePolicy, normalizeNationalId, passExpiry, type InviteRuleResult } from './invite-policy';
+import type { ConvertLeadDto, CreateLeadDto, FollowUpDto, InviteAllowanceQueryDto, InviteOverrideDecisionDto, InviteOverrideRequestDto, ListLeadsDto, UpdateLeadDto } from './members.dto';
 import { MembersService } from './members.service';
-import type { InviteAllowanceResponse, InviteCardResponse, LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
+import type { InviteAllowanceResponse, InviteCardResponse, InviteOverrideRequestResponse, LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
+
+// SUB-INVITES-02: how one invitation is written: as staff asked, as an override request, or as a request a manager
+// approved (with the rules it passes and the requester as the one who recorded it).
+interface WriteOptions {
+  request?: string;
+  approved?: { rules: string[]; reason: string; requestId: string; approvedById: string };
+  createdById?: string;
+}
+type WriteResult = { lead: Lead } | { request: InviteOverrideRequestResponse };
+
+type RequestRow = Prisma.InviteOverrideRequestGetPayload<{ include: { referredBy: { select: { fullName: true; memberNo: true } } } }>;
+
+function requestView(row: RequestRow): InviteOverrideRequestResponse {
+  return {
+    id: row.id, branchId: row.branchId, status: row.status as InviteOverrideRequestResponse['status'],
+    guestName: row.guestName, guestPhone: row.guestPhone,
+    referredBy: { id: row.referredByMemberId, fullName: row.referredBy.fullName, memberNo: row.referredBy.memberNo },
+    rules: row.rules, message: row.message, reason: row.reason,
+    requestedById: row.requestedById, requestedAt: row.requestedAt.toISOString(),
+    decidedById: row.decidedById, decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote, leadId: row.leadId,
+  };
+}
 
 @Injectable()
 export class LeadsService {
@@ -25,10 +47,74 @@ export class LeadsService {
   ) {}
 
   async create(staff: StaffContext, dto: CreateLeadDto): Promise<LeadResponse> {
+    const result = await this.prisma.$transaction((tx) => this.write(tx, staff, dto, {}));
+    if (!('lead' in result)) throw new ConflictException('The invitation was not saved');
+    return result.lead;
+  }
+
+  // SUB-INVITES-02: staff without lead.invite.override send the invitation a limit stopped for a manager's approval.
+  async requestOverride(staff: StaffContext, dto: InviteOverrideRequestDto): Promise<InviteOverrideRequestResponse> {
+    if (!dto.invite.referredByMemberId) throw new BadRequestException('Only an invitation of a friend can wait for an override');
+    const result = await this.prisma.$transaction((tx) => this.write(tx, staff, dto.invite, { request: dto.reason }));
+    if (!('request' in result)) throw new ConflictException('No limit stops this invitation: save it without a request');
+    return result.request;
+  }
+
+  // A holder of lead.invite.override at the request's branch approves it: the invitation is saved then, recorded by
+  // the requester. Nobody decides their own request.
+  async decideOverride(staff: StaffContext, id: string, approve: boolean, dto: InviteOverrideDecisionDto): Promise<InviteOverrideRequestResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "invite_override_requests" WHERE "id" = CAST(${id} AS uuid) FOR UPDATE`);
+      const row = await tx.inviteOverrideRequest.findUnique({ where: { id }, include: { referredBy: { select: { fullName: true, memberNo: true } } } });
+      if (!row || !canAccessBranch(staff, row.branchId)) throw new NotFoundException('The override request was not found');
+      if (!hasPermission(staff, 'lead.invite.override', row.branchId)) throw new ForbiddenException('Only a user with lead.invite.override decides override requests');
+      if (row.status !== 'PENDING') throw new ConflictException('This request was already decided');
+      if (row.requestedById === staff.userId) throw new ForbiddenException('Nobody decides their own override request');
+      const note = dto.note?.trim() || null;
+      let leadId: string | null = null;
+      if (approve) {
+        const result = await this.write(tx, staff, row.invite as unknown as CreateLeadDto, {
+          approved: { rules: row.rules, reason: row.reason, requestId: row.id, approvedById: staff.userId },
+          createdById: row.requestedById,
+        });
+        if (!('lead' in result)) throw new ConflictException('The invitation was not saved');
+        leadId = result.lead.id;
+      } else if (!note || note.length < 3) {
+        throw new BadRequestException('Write why the request is rejected');
+      }
+      const saved = await tx.inviteOverrideRequest.update({
+        where: { id }, data: { status: approve ? 'APPROVED' : 'REJECTED', decidedById: staff.userId, decidedAt: new Date(), decisionNote: note, leadId },
+        include: { referredBy: { select: { fullName: true, memberNo: true } } },
+      });
+      await this.audit.record({
+        action: approve ? 'INVITE_OVERRIDE_APPROVED' : 'INVITE_OVERRIDE_REJECTED', entity: 'invite_override_request', entityId: id, branchId: row.branchId,
+        data: { rules: row.rules, leadId, note },
+      }, tx);
+      return requestView(saved);
+    });
+  }
+
+  // The requester withdraws a request still waiting.
+  async withdrawOverride(staff: StaffContext, id: string): Promise<InviteOverrideRequestResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "invite_override_requests" WHERE "id" = CAST(${id} AS uuid) FOR UPDATE`);
+      const row = await tx.inviteOverrideRequest.findUnique({ where: { id }, select: { requestedById: true, status: true, branchId: true } });
+      if (!row || row.requestedById !== staff.userId) throw new NotFoundException('The override request was not found');
+      if (row.status !== 'PENDING') throw new ConflictException('This request was already decided');
+      const saved = await tx.inviteOverrideRequest.update({
+        where: { id }, data: { status: 'CANCELLED', decidedById: staff.userId, decidedAt: new Date() },
+        include: { referredBy: { select: { fullName: true, memberNo: true } } },
+      });
+      await this.audit.record({ action: 'INVITE_OVERRIDE_WITHDRAWN', entity: 'invite_override_request', entityId: id, branchId: row.branchId }, tx);
+      return requestView(saved);
+    });
+  }
+
+  private async write(tx: Prisma.TransactionClient, staff: StaffContext, dto: CreateLeadDto, opts: WriteOptions): Promise<WriteResult> {
     assertBranch(staff, dto.branchId);
     const phone = normalizePhone(dto.phone);
     if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
-    return this.prisma.$transaction(async (tx) => {
+    {
       // UI-KIT-02: the leads screen's own form (not an invitation, which has its own screen) must fill what the
       // club made required in Settings.
       if (!dto.referredByMemberId) {
@@ -40,7 +126,7 @@ export class LeadsService {
       }
       // REF-001: an invited friend uses one invitation of the inviter's current subscription and gets a one-visit pass.
       let invite: { code: string | null; expiresAt: Date | null; subscriptionId: string } | null = null;
-      let override: { overridden: string[]; overrideReason: string | null } = { overridden: [], overrideReason: null };
+      let override: InviteRuleResult = { overridden: [], overrideReason: null };
       const nationalId = normalizeNationalId(dto.nationalId);
       if (dto.referredByMemberId) {
         const settings = await loadReferralSettings(tx);
@@ -63,7 +149,23 @@ export class LeadsService {
         override = await checkInviteRules(tx, staff, policy, {
           branchId: dto.branchId, timeZone: branch.timezone, today, phone, nationalId,
           confirmNationalId: dto.confirmNationalId, overrideReason: dto.overrideReason,
+          mode: opts.request !== undefined ? { request: opts.request } : opts.approved ? { approved: { rules: opts.approved.rules, reason: opts.approved.reason } } : undefined,
         });
+        if (override.request) {
+          const created = await tx.inviteOverrideRequest.create({
+            data: {
+              branchId: dto.branchId, referredByMemberId: dto.referredByMemberId, guestName: dto.fullName.trim(), guestPhone: phone,
+              invite: { ...dto } as unknown as Prisma.InputJsonValue, rules: override.request.rules, message: override.request.message,
+              reason: (opts.request ?? '').trim(), requestedById: staff.userId,
+            },
+            include: { referredBy: { select: { fullName: true, memberNo: true } } },
+          });
+          await this.audit.record({
+            action: 'INVITE_OVERRIDE_REQUESTED', entity: 'invite_override_request', entityId: created.id, branchId: created.branchId,
+            data: { rules: created.rules, referredByMemberId: created.referredByMemberId },
+          }, tx);
+          return { request: requestView(created) };
+        }
         invite = policy.passEnabled
           ? { code: newInviteCode(), expiresAt: passExpiry(policy, today, branch.timezone), subscriptionId: allowance.subscriptionId }
           : { code: null, expiresAt: null, subscriptionId: allowance.subscriptionId };
@@ -81,7 +183,7 @@ export class LeadsService {
           source: dto.source,
           nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : null,
           notes: dto.notes,
-          createdById: staff.userId,
+          createdById: opts.createdById ?? staff.userId,
         },
       });
       await this.audit.record({
@@ -89,14 +191,35 @@ export class LeadsService {
         ...(lead.referredByMemberId ? { data: {
           referredByMemberId: lead.referredByMemberId, inviteSubscriptionId: lead.inviteSubscriptionId, inviteExpiresAt: lead.inviteExpiresAt?.toISOString() ?? null,
           ...(override.overridden.length ? { overridden: override.overridden, overrideReason: override.overrideReason } : {}),
+          ...(opts.approved ? { overrideRequestId: opts.approved.requestId, approvedById: opts.approved.approvedById } : {}),
         } } : {}),
       }, tx);
       await this.outbox.append(tx, {
         eventType: 'crm.lead.created', aggregateType: 'lead', aggregateId: lead.id,
         branchId: lead.branchId, payload: { leadId: lead.id, branchId: lead.branchId, status: lead.status, referredByMemberId: lead.referredByMemberId },
       });
-      return lead;
+      if (lead.referredByMemberId) {
+        // SUB-INVITES-02: the guest's agreement to WhatsApp, as staff recorded it. A stop the guest sent is kept.
+        if (dto.whatsappConsent) await this.recordGuestConsent(tx, staff, phone, lead.id);
+        await this.outbox.append(tx, {
+          eventType: 'crm.lead.invite_created', aggregateType: 'lead', aggregateId: lead.id,
+          branchId: lead.branchId, payload: { leadId: lead.id, memberId: lead.referredByMemberId },
+        });
+      }
+      return { lead };
+    }
+  }
+
+  private async recordGuestConsent(tx: Prisma.TransactionClient, staff: StaffContext, phone: string, leadId: string): Promise<void> {
+    const existing = await tx.whatsappConsent.findUnique({ where: { phone_kind: { phone, kind: WhatsappConsentKind.SERVICE } }, select: { status: true, source: true } });
+    if (existing?.status === WhatsappConsentStatus.GRANTED) return;
+    if (existing?.source === WhatsappConsentSource.STOP_WORD) return;
+    const row = await tx.whatsappConsent.upsert({
+      where: { phone_kind: { phone, kind: WhatsappConsentKind.SERVICE } },
+      create: { phone, kind: WhatsappConsentKind.SERVICE, status: WhatsappConsentStatus.GRANTED, source: WhatsappConsentSource.STAFF, note: 'Invitation', recordedById: staff.userId },
+      update: { status: WhatsappConsentStatus.GRANTED, source: WhatsappConsentSource.STAFF, note: 'Invitation', recordedById: staff.userId, recordedAt: new Date() },
     });
+    await this.audit.record({ action: 'WHATSAPP_CONSENT_CHANGED', entity: 'whatsapp_consent', entityId: row.id, data: { status: 'GRANTED', kind: 'SERVICE', leadId, via: 'invitation' } }, tx);
   }
 
   // SRV-02 (owner decision 7): a walk-in who books a service is recorded as a lead, inside the booking's transaction.

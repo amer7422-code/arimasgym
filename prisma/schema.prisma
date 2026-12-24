@@ -321,6 +321,7 @@ model Branch {
   subscriptionChanges                SubscriptionChange[]
   subscriptionTransferRequests       SubscriptionTransferRequest[]
   subscriptionCancelRequests         SubscriptionCancelRequest[]
+  inviteOverrideRequests             InviteOverrideRequest[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -1252,6 +1253,7 @@ model Member {
   transferRequestsIn  SubscriptionTransferRequest[] @relation("MemberTransferRequestsIn")
   // SUB-CANCEL-02: requests to cancel this member's subscriptions.
   cancelRequests      SubscriptionCancelRequest[]
+  inviteOverrideRequests InviteOverrideRequest[]
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -1301,6 +1303,11 @@ model Lead {
   rewardGrantedAt      DateTime?  @map("reward_granted_at") @db.Timestamptz(6)
   rewardDays           Int?       @map("reward_days") @db.SmallInt
   rewardSubscriptionId String?    @map("reward_subscription_id") @db.Uuid
+  // SUB-INVITES-02: the guest's rating of the visit, through a one-use link sent after it.
+  ratingToken          String?    @unique @map("rating_token") @db.VarChar(48)
+  ratingScore          Int?       @map("rating_score") @db.SmallInt
+  ratingComment        String?    @map("rating_comment") @db.VarChar(500)
+  ratedAt              DateTime?  @map("rated_at") @db.Timestamptz(6)
   createdById          String?    @map("created_by_id") @db.Uuid
   createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1629,6 +1636,34 @@ model SubscriptionCancelRequest {
   @@index([subscriptionId, status])
   @@index([status, branchId])
   @@map("subscription_cancel_requests")
+}
+
+// SUB-INVITES-02: an invitation a limit stopped, sent by staff without lead.invite.override for someone who holds
+// it. invite is the invitation as staff filled it; approving creates it then (leadId), with createdById the requester.
+// status: PENDING, APPROVED, REJECTED, CANCELLED (withdrawn by the requester).
+model InviteOverrideRequest {
+  id                 String    @id @default(uuid()) @db.Uuid
+  branchId           String    @map("branch_id") @db.Uuid
+  referredByMemberId String    @map("referred_by_member_id") @db.Uuid
+  guestName          String    @map("guest_name") @db.VarChar(200)
+  guestPhone         String    @map("guest_phone") @db.VarChar(20)
+  invite             Json
+  rules              String[]  @default([]) @db.VarChar(40)
+  message            String    @db.VarChar(300)
+  reason             String    @db.VarChar(500)
+  status             String    @default("PENDING") @db.VarChar(10)
+  requestedById      String    @map("requested_by_id") @db.Uuid
+  requestedAt        DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  decidedById        String?   @map("decided_by_id") @db.Uuid
+  decidedAt          DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote       String?   @map("decision_note") @db.VarChar(500)
+  leadId             String?   @map("lead_id") @db.Uuid
+
+  branch     Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  referredBy Member @relation(fields: [referredByMemberId], references: [id], onDelete: Restrict)
+
+  @@index([status, branchId])
+  @@map("invite_override_requests")
 }
 
 // SUB-TRANSFER-02: a transfer asked for by staff without the final approval, while the settings require approval.
@@ -2774,6 +2809,10 @@ enum WhatsappAutomationTrigger {
   // SUB-INST-01: an instalment due in the settings' reminder days, and an instalment left unpaid after its due day.
   INSTALMENT_DUE_SOON
   INSTALMENT_OVERDUE
+  // SUB-INVITES-02: the pass to the guest, a word to the inviting member when the guest visits, and the rating link.
+  INVITE_CREATED
+  INVITE_VISITED
+  INVITE_RATING
 }
 
 // WA-004: automatic messages on events. Off until the owner turns one on with a template; events that happened
@@ -2867,6 +2906,8 @@ model SubscriptionSettings {
   staffInvitePeriod        String   @default("MONTH") @map("staff_invite_period") @db.VarChar(5)
   staffReinviteBlock       Boolean  @default(false) @map("staff_reinvite_block")
   inviteNationalIdPolicy   String   @default("ALLOW") @map("invite_national_id_policy") @db.VarChar(5)
+  // SUB-INVITES-02: staff without lead.invite.override may ask for an override in the approvals center.
+  inviteOverrideRequestsEnabled Boolean @default(false) @map("invite_override_requests_enabled")
   // MEM-APP-PHOTO: a member may change their own photo from the member app. Off until the owner turns it on.
   memberPhotoSelfService   Boolean  @default(false) @map("member_photo_self_service")
   // MEM-ADD-005: which add-member fields and buttons show and which fields are required (add-member-layout.ts).

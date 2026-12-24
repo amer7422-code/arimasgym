@@ -34,6 +34,7 @@ import { OutboxWorkersController } from '../events/outbox-workers.controller';
 import { OutboxDeadLettersController } from '../events/outbox.controller';
 import { MemberAppController } from '../member-app/member-app.controller';
 import { LeadsController, MembersController } from '../members/members.controller';
+import { InviteRatingsController } from '../members/invite-ratings.controller';
 import { BranchesController, StaffController } from '../org/org.controller';
 import { AuditLogsController, DashboardCardsController, ReportsController } from '../reports/reports.controller';
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
@@ -51,7 +52,7 @@ import {
 
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
-  PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
+  PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController, InviteRatingsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
   AttendanceController, EntrySettingsController, ReportsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
@@ -255,6 +256,12 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'LeadsController.convert': { kind: 'permission', permissions: ['lead.manage', 'member.write'] },
   'LeadsController.inviteAllowance': { kind: 'permission', permissions: ['lead.manage', 'member.read'] },
   'LeadsController.inviteCard': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.requestOverride': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.approveOverride': { kind: 'permission', permissions: ['lead.invite.override'] },
+  'LeadsController.rejectOverride': { kind: 'permission', permissions: ['lead.invite.override'] },
+  'LeadsController.withdrawOverride': { kind: 'permission', permissions: ['lead.manage'] },
+  'InviteRatingsController.page': { kind: 'public' },
+  'InviteRatingsController.rate': { kind: 'public' },
   'CashSessionsController.list': { kind: 'permission', permissions: ['cash.session'] },
   'CashSessionsController.open': { kind: 'permission', permissions: ['cash.session'] },
   'CashSessionsController.close': { kind: 'permission', permissions: ['cash.session'] },

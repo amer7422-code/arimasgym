@@ -253,7 +253,11 @@ export type AutomationTrigger =
   // SUB-CANCEL-01: a subscription cancelled.
   | 'SUBSCRIPTION_CANCELLED'
   | 'INSTALMENT_DUE_SOON'
-  | 'INSTALMENT_OVERDUE';
+  | 'INSTALMENT_OVERDUE'
+  // SUB-INVITES-02: the pass to the guest, a word to the inviting member, and the visit rating link.
+  | 'INVITE_CREATED'
+  | 'INVITE_VISITED'
+  | 'INVITE_RATING';
 
 export type WhatsappAutomation = {
   trigger: AutomationTrigger;

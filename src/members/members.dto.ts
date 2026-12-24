@@ -1,4 +1,5 @@
-import { IsBoolean, IsDateString, IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import type { Gender, IdentityDocumentType, LeadStatus, MemberStatus } from '@prisma/client';
 import { PaginationDto } from '../common/pagination';
 import { EMAIL_PATTERN } from '../enrollment/add-member-layout';
@@ -74,6 +75,24 @@ export class CreateLeadDto {
   @IsOptional() @IsString() @MaxLength(40) nationalId?: string;
   @IsOptional() @IsBoolean() confirmNationalId?: boolean;
   @IsOptional() @IsString() @MaxLength(500) overrideReason?: string;
+  // SUB-INVITES-02: staff recorded that the guest agrees to WhatsApp messages (the pass and the rating link).
+  @IsOptional() @IsBoolean() whatsappConsent?: boolean;
+}
+
+// SUB-INVITES-02: an invitation a limit stopped, sent for a manager's approval with the reason.
+export class InviteOverrideRequestDto {
+  @ValidateNested() @Type(() => CreateLeadDto) invite!: CreateLeadDto;
+  @IsString() @Length(3, 500) reason!: string;
+}
+
+export class InviteOverrideDecisionDto {
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+// SUB-INVITES-02: the guest's rating of the visit, from the rating page.
+export class InviteRatingDto {
+  @Type(() => Number) @IsInt() @Min(1) @Max(5) score!: number;
+  @IsOptional() @IsString() @MaxLength(500) comment?: string;
 }
 
 // REF-001: invitations left for a member, counted in the branch's today.

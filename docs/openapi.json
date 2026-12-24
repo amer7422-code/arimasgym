@@ -20444,7 +20444,10 @@
                 "SUBSCRIPTION_CHANGED",
                 "SUBSCRIPTION_CANCELLED",
                 "INSTALMENT_DUE_SOON",
-                "INSTALMENT_OVERDUE"
+                "INSTALMENT_OVERDUE",
+                "INVITE_CREATED",
+                "INVITE_VISITED",
+                "INVITE_RATING"
               ]
             }
           }
@@ -39755,7 +39758,8 @@
                 "LEAVE",
                 "ATTENDANCE_CORRECTION",
                 "CONTRACT",
-                "PAYROLL"
+                "PAYROLL",
+                "INVITE_OVERRIDE"
               ]
             }
           },
@@ -39882,6 +39886,518 @@
           },
           "401": {
             "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/invite-override-requests": {
+      "post": {
+        "operationId": "post_leads_invite_override_requests",
+        "summary": "SUB-INVITES-02: send an invitation a limit stopped for an override approval (requires lead.manage)",
+        "tags": [
+          "CRM"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "lead.manage"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteOverrideRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The request, waiting in the approvals center",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteOverrideRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/invite-override-requests/{id}/approve": {
+      "post": {
+        "operationId": "post_leads_invite_override_requests_id_approve",
+        "summary": "SUB-INVITES-02: approve an override request; the invitation is saved (requires lead.invite.override)",
+        "tags": [
+          "CRM"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "lead.invite.override"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteOverrideDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The approved request with its leadId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteOverrideRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/invite-override-requests/{id}/reject": {
+      "post": {
+        "operationId": "post_leads_invite_override_requests_id_reject",
+        "summary": "SUB-INVITES-02: reject an override request with a note (requires lead.invite.override)",
+        "tags": [
+          "CRM"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "lead.invite.override"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteOverrideDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rejected request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteOverrideRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/invite-override-requests/{id}/withdraw": {
+      "post": {
+        "operationId": "post_leads_invite_override_requests_id_withdraw",
+        "summary": "SUB-INVITES-02: the requester withdraws a waiting override request (requires lead.manage)",
+        "tags": [
+          "CRM"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "lead.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The withdrawn request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteOverrideRequestResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invite-ratings/{token}": {
+      "get": {
+        "operationId": "get_invite_ratings_token",
+        "summary": "SUB-INVITES-02: the guest's rating page (public, from the WhatsApp link)",
+        "tags": [
+          "CRM"
+        ],
+        "x-auth-mode": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{20,48}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the page shows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteRatingPageResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_invite_ratings_token",
+        "summary": "SUB-INVITES-02: the guest rates the visit once (public)",
+        "tags": [
+          "CRM"
+        ],
+        "x-auth-mode": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{20,48}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteRatingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Rated"
+          },
+          "400": {
+            "description": "Invalid rating",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already rated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The link has ended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
             "content": {
               "application/json": {
                 "schema": {
@@ -41022,6 +41538,10 @@
             "type": "string",
             "maxLength": 500,
             "description": "SUB-INVITES-01: with lead.invite.override, the reason to invite past the guest or staff limits"
+          },
+          "whatsappConsent": {
+            "type": "boolean",
+            "description": "SUB-INVITES-02: the guest agrees to WhatsApp messages (the pass and the rating link)"
           }
         }
       },
@@ -43939,7 +44459,11 @@
           "rewardGrantedAt",
           "rewardDays",
           "rewardSubscriptionId",
-          "nationalId"
+          "nationalId",
+          "ratingToken",
+          "ratingScore",
+          "ratingComment",
+          "ratedAt"
         ],
         "properties": {
           "id": {
@@ -44110,6 +44634,34 @@
               "null"
             ],
             "description": "SUB-INVITES-01: the guest's national ID"
+          },
+          "ratingToken": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SUB-INVITES-02: the guest's one-use rating link token, given at the visit"
+          },
+          "ratingScore": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5
+          },
+          "ratingComment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ratedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -50886,7 +51438,10 @@
               "SUBSCRIPTION_CHANGED",
               "SUBSCRIPTION_CANCELLED",
               "INSTALMENT_DUE_SOON",
-              "INSTALMENT_OVERDUE"
+              "INSTALMENT_OVERDUE",
+              "INVITE_CREATED",
+              "INVITE_VISITED",
+              "INVITE_RATING"
             ]
           },
           "kind": {
@@ -51257,7 +51812,8 @@
           "staffInviteMax",
           "staffInvitePeriod",
           "staffReinviteBlock",
-          "inviteNationalIdPolicy"
+          "inviteNationalIdPolicy",
+          "inviteOverrideRequestsEnabled"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -51990,6 +52546,10 @@
               "BLOCK"
             ],
             "description": "SUB-INVITES-01: a national ID already used by a member or an earlier invitation"
+          },
+          "inviteOverrideRequestsEnabled": {
+            "type": "boolean",
+            "description": "SUB-INVITES-02: staff without lead.invite.override may send an override request to the approvals center"
           }
         }
       },
@@ -52748,6 +53308,9 @@
               "BLOCK"
             ],
             "description": "SUB-INVITES-01: a national ID already used by a member or an earlier invitation"
+          },
+          "inviteOverrideRequestsEnabled": {
+            "type": "boolean"
           }
         }
       },
@@ -60998,7 +61561,8 @@
               "LEAVE",
               "ATTENDANCE_CORRECTION",
               "CONTRACT",
-              "PAYROLL"
+              "PAYROLL",
+              "INVITE_OVERRIDE"
             ]
           },
           "status": {
@@ -61138,7 +61702,8 @@
                   "employee",
                   "leaves",
                   "attendance",
-                  "payroll"
+                  "payroll",
+                  "leads"
                 ]
               },
               "memberId": {
@@ -61202,7 +61767,8 @@
               "LEAVE",
               "ATTENDANCE_CORRECTION",
               "CONTRACT",
-              "PAYROLL"
+              "PAYROLL",
+              "INVITE_OVERRIDE"
             ],
             "properties": {
               "SUBSCRIPTION_TRANSFER": {
@@ -61228,6 +61794,10 @@
               "PAYROLL": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "INVITE_OVERRIDE": {
+                "type": "integer",
+                "minimum": 0
               }
             },
             "description": "Requests waiting for this staff member's decision, per type, whatever the tab"
@@ -61246,7 +61816,8 @@
                 "LEAVE",
                 "ATTENDANCE_CORRECTION",
                 "CONTRACT",
-                "PAYROLL"
+                "PAYROLL",
+                "INVITE_OVERRIDE"
               ]
             },
             "description": "The types this staff member can see"
@@ -61401,6 +61972,193 @@
             },
             "maxItems": 20,
             "description": "SUB-REASONS-01: ready-made instalment-reschedule reasons"
+          }
+        }
+      },
+      "InviteOverrideRequestDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "invite",
+          "reason"
+        ],
+        "properties": {
+          "invite": {
+            "$ref": "#/components/schemas/CreateLeadDto"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        }
+      },
+      "InviteOverrideDecisionDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required (3 or more characters) to reject"
+          }
+        }
+      },
+      "InviteRatingDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "score"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "InviteOverrideRequestResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "branchId",
+          "status",
+          "guestName",
+          "guestPhone",
+          "referredBy",
+          "rules",
+          "message",
+          "reason",
+          "requestedById",
+          "requestedAt",
+          "decidedById",
+          "decidedAt",
+          "decisionNote",
+          "leadId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED"
+            ]
+          },
+          "guestName": {
+            "type": "string"
+          },
+          "guestPhone": {
+            "type": "string"
+          },
+          "referredBy": {
+            "type": "object",
+            "required": [
+              "id",
+              "fullName",
+              "memberNo"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "fullName": {
+                "type": "string"
+              },
+              "memberNo": {
+                "type": "integer"
+              }
+            }
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "GUEST_LIMIT",
+                "STAFF_LIMIT",
+                "STAFF_REINVITE"
+              ]
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedById": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedById": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "leadId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "InviteRatingPageResponse": {
+        "type": "object",
+        "required": [
+          "gymName",
+          "branchName",
+          "guestFirstName",
+          "rated"
+        ],
+        "properties": {
+          "gymName": {
+            "type": "string"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "guestFirstName": {
+            "type": "string"
+          },
+          "rated": {
+            "type": "boolean"
           }
         }
       }

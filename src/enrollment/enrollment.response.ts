@@ -116,6 +116,9 @@ export interface SubscriptionSettingsResponse {
   firstVisitLapse: 'KEEP_ORIGINAL' | 'START_LAST_DAY';
   noShowFollowUp: boolean;
   noShowDays: number;
+  // SUB-PLANS-01: the package policy section.
+  planTypesFirst: boolean;
+  overlapByType: boolean;
   // SUB-RENEW-01: the renewals-and-returning-customers section.
   renewAutoTag: boolean;
   renewDashboardCard: boolean;

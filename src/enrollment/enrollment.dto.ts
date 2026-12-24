@@ -236,6 +236,9 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsIn(['KEEP_ORIGINAL', 'START_LAST_DAY']) firstVisitLapse?: 'KEEP_ORIGINAL' | 'START_LAST_DAY';
   @IsOptional() @IsBoolean() noShowFollowUp?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(60) noShowDays?: number;
+  // SUB-PLANS-01: the package policy section.
+  @IsOptional() @IsBoolean() planTypesFirst?: boolean;
+  @IsOptional() @IsBoolean() overlapByType?: boolean;
   // SUB-RENEW-01: the renewals-and-returning-customers section. 0 returning days turns the returning price off.
   @IsOptional() @IsBoolean() renewAutoTag?: boolean;
   @IsOptional() @IsBoolean() renewDashboardCard?: boolean;

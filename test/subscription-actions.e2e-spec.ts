@@ -855,4 +855,29 @@ describe('subscription actions (e2e)', () => {
 
     await as(tok.owner).put('/subscription-settings', { startFutureMaxDays: null, startPastMaxDays: 31, firstVisitStart: false, firstVisitWaitDays: 7, noShowFollowUp: false }).expect(200);
   });
+
+  it('lets subscriptions of different package types run together when the package policy says so', async () => {
+    expect((await as(tok.owner).get('/subscription-settings').expect(200)).body).toMatchObject({ planTypesFirst: true, overlapByType: false });
+    const gymType = (await as(tok.owner).post('/plan-types', { name: 'جيم سياسة الباقات' }).expect(201)).body.id as string;
+    const ptType = (await as(tok.owner).post('/plan-types', { name: 'تدريب سياسة الباقات' }).expect(201)).body.id as string;
+    const gym = (await as(tok.owner).post('/plans', { name: 'جيم شهري للسياسة', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: gymType }).expect(201)).body.id as string;
+    const pt = (await as(tok.owner).post('/plans', { name: 'تدريب شهري للسياسة', durationDays: 30, price: '20000.00', access: 'HOME_BRANCH', typeId: ptType }).expect(201)).body.id as string;
+    const sell = (memberId: string, planId: string, extra: object = {}) =>
+      as(tok.owner).post('/subscriptions', { memberId, planId, branchId: ids.b1, ...extra }, idem());
+
+    // Off, as before: no two subscriptions of a member overlap, whatever their packages.
+    const member = await newMember('عضو جيم وتدريب');
+    expect((await sell(member, gym).expect(201)).body).toMatchObject({ startDate: today, endDate: addDays(today, 29) });
+    await sell(member, pt, { startDate: today }).expect(409);
+
+    // On: personal training runs beside the gym subscription; the same type still never overlaps.
+    await as(tok.owner).put('/subscription-settings', { overlapByType: true }).expect(200);
+    expect((await sell(member, pt, { startDate: today }).expect(201)).body).toMatchObject({ startDate: today, endDate: addDays(today, 29) });
+    await sell(member, gym, { startDate: addDays(today, 5) }).expect(409);
+    // A sale with no start day queues after the current subscription of its own type only.
+    expect((await sell(member, gym).expect(201)).body).toMatchObject({ startDate: addDays(today, 30), endDate: addDays(today, 59) });
+    expect((await sell(member, pt).expect(201)).body).toMatchObject({ startDate: addDays(today, 30) });
+
+    await as(tok.owner).put('/subscription-settings', { overlapByType: false }).expect(200);
+  });
 });

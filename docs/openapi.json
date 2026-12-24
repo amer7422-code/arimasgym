@@ -51159,7 +51159,9 @@
           "firstVisitWaitDays",
           "firstVisitLapse",
           "noShowFollowUp",
-          "noShowDays"
+          "noShowDays",
+          "planTypesFirst",
+          "overlapByType"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -51748,6 +51750,14 @@
             "minimum": 1,
             "maximum": 60,
             "description": "SUB-START-01: days after the start before the no-show follow-up"
+          },
+          "planTypesFirst": {
+            "type": "boolean",
+            "description": "SUB-PLANS-01: the add-member form shows package types as cards first (true, as before) or one list of every package"
+          },
+          "overlapByType": {
+            "type": "boolean",
+            "description": "SUB-PLANS-01: only subscriptions of the same package type may not overlap; a new one of that type starts after the current one ends (false: none overlap, as before)"
           }
         }
       },
@@ -52362,6 +52372,14 @@
             "minimum": 1,
             "maximum": 60,
             "description": "SUB-START-01: days after the start before the no-show follow-up"
+          },
+          "planTypesFirst": {
+            "type": "boolean",
+            "description": "SUB-PLANS-01: the add-member form shows package types as cards first (true, as before) or one list of every package"
+          },
+          "overlapByType": {
+            "type": "boolean",
+            "description": "SUB-PLANS-01: only subscriptions of the same package type may not overlap; a new one of that type starts after the current one ends (false: none overlap, as before)"
           }
         }
       },

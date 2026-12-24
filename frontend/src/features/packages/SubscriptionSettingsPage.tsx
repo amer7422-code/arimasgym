@@ -11,6 +11,7 @@ import RenewSettingsPanel from './RenewSettingsPanel';
 import InstalmentSettingsPanel from './InstalmentSettingsPanel';
 import ChangeSettingsPanel from './ChangeSettingsPanel';
 import StartSettingsPanel from './StartSettingsPanel';
+import PlanPolicySettingsPanel from './PlanPolicySettingsPanel';
 
 // MEM-ADD-001: organisation-wide rules for selling subscriptions. Section 1 (general rules), section 2 (freezing,
 // SUB-FREEZE-01), section 3 (transfers between members, SUB-TRANSFER-01) and section 4 (upgrade and change between
@@ -41,7 +42,8 @@ type Settings = {
 
 type Props = { isArabic: boolean };
 
-// SUB-INST-01: 7. Instalments and debt is built, so the sections still to come start at 8.
+// SUB-INST-01: 7. Instalments and debt is built; SUB-START-01 (8) and SUB-PLANS-01 (9) followed, so the sections
+// still to come start at 10.
 const LATER_SECTIONS_AR = [
   'الحضور والدخول', 'الحصص والجلسات', 'العروض والخصومات', 'الإشعارات', 'الأجهزة والبوابات', 'التقارير',
 ];
@@ -58,7 +60,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   // SUB-FREEZE-01: which section the page shows.
-  const [section, setSection] = useState<'general' | 'freeze' | 'transfer' | 'change' | 'cancel' | 'renew' | 'instalments' | 'start'>('general');
+  const [section, setSection] = useState<'general' | 'freeze' | 'transfer' | 'change' | 'cancel' | 'renew' | 'instalments' | 'start' | 'plans'>('general');
 
   const t = {
     eyebrow: isArabic ? 'الباقات' : 'PACKAGES',
@@ -72,6 +74,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     renew: isArabic ? 'التجديدات والعملاء العائدون' : 'Renewals and returning customers',
     instalments: isArabic ? 'الأقساط والمديونية' : 'Instalments and debt',
     start: isArabic ? 'البداية وأول حضور' : 'Start and first attendance',
+    plans: isArabic ? 'سياسة الباقات' : 'Package policy',
     later: isArabic ? 'مرحلة لاحقة' : 'Later phase',
     subscriptionOptional: isArabic ? 'يمكن إضافة عضو بدون اشتراك' : 'A member can be added without a subscription',
     requireIdentity: isArabic ? 'إثبات الهوية إلزامي' : 'An identity document is required',
@@ -170,7 +173,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
       <div className="grid items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <nav aria-label={t.title} className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm">
           <ol className="space-y-1 text-sm">
-            {([['general', t.general], ['freeze', t.freeze], ['transfer', t.transfer], ['change', t.change], ['cancel', t.cancel], ['renew', t.renew], ['instalments', t.instalments], ['start', t.start]] as const).map(([id, name], index) => (
+            {([['general', t.general], ['freeze', t.freeze], ['transfer', t.transfer], ['change', t.change], ['cancel', t.cancel], ['renew', t.renew], ['instalments', t.instalments], ['start', t.start], ['plans', t.plans]] as const).map(([id, name], index) => (
               <li key={id}>
                 <button
                   aria-current={section === id ? 'page' : undefined}
@@ -185,7 +188,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
             {later.map((name, index) => (
               <li key={name}>
                 <span className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-slate-400">
-                  <span>{index + 9}. {name}</span>
+                  <span>{index + 10}. {name}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold">{t.later}</span>
                 </span>
               </li>
@@ -193,7 +196,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
           </ol>
         </nav>
 
-        {section === 'freeze' ? <FreezeSettingsPanel isArabic={isArabic} /> : section === 'transfer' ? <TransferSettingsPanel isArabic={isArabic} /> : section === 'change' ? <ChangeSettingsPanel isArabic={isArabic} /> : section === 'cancel' ? <CancelSettingsPanel isArabic={isArabic} /> : section === 'renew' ? <RenewSettingsPanel isArabic={isArabic} /> : section === 'instalments' ? <InstalmentSettingsPanel isArabic={isArabic} /> : section === 'start' ? <StartSettingsPanel isArabic={isArabic} /> : (
+        {section === 'freeze' ? <FreezeSettingsPanel isArabic={isArabic} /> : section === 'transfer' ? <TransferSettingsPanel isArabic={isArabic} /> : section === 'change' ? <ChangeSettingsPanel isArabic={isArabic} /> : section === 'cancel' ? <CancelSettingsPanel isArabic={isArabic} /> : section === 'renew' ? <RenewSettingsPanel isArabic={isArabic} /> : section === 'instalments' ? <InstalmentSettingsPanel isArabic={isArabic} /> : section === 'start' ? <StartSettingsPanel isArabic={isArabic} /> : section === 'plans' ? <PlanPolicySettingsPanel isArabic={isArabic} /> : (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           {loading ? (
             <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />{t.loading}</p>

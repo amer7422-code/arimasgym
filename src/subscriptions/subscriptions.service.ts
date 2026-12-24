@@ -13,7 +13,7 @@ import { pageResult, pageWindow } from '../common/pagination';
 import { subscriptionState } from './state';
 import { discountFloor, fmtPercent, staffAtBranch, trainerAtBranch } from './sale-rules';
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
-import { awardSalePoints, reverseSalePoints } from '../members/points';
+import { activeRate, awardInvitePoints, awardSalePoints, expireMemberPoints, lockMemberPoints, pointsValue, readPointsSettings, returnDiscountPoints, reverseSalePoints, spendPoints } from '../members/points';
 import { grantReferralReward } from '../members/referrals';
 import { copyServiceBalances } from '../services/balances';
 import { assessCancel, readCancelSettings } from './cancel-rules';
@@ -599,10 +599,11 @@ export class SubscriptionsService {
       // What staff may sell at without discount.apply: the returning price for a returning customer, else the list price.
       const basePrice = returningPrice ?? listPrice;
 
-      const price = dto.price ? toMoney(dto.price) : Prisma.Decimal.max(0, basePrice.minus(credit));
-      if (price.greaterThan(listPrice)) throw new BadRequestException('price cannot exceed the plan price');
+      // SUB-POINTS-01: the price staff quote, before any points come off it.
+      const quoted = dto.price ? toMoney(dto.price) : Prisma.Decimal.max(0, basePrice.minus(credit));
+      if (quoted.greaterThan(listPrice)) throw new BadRequestException('price cannot exceed the plan price');
       // The credit of a change is not a discount; only what staff take off beyond it is.
-      const charged = Prisma.Decimal.min(listPrice, price.plus(credit));
+      const charged = Prisma.Decimal.min(listPrice, quoted.plus(credit));
       if (charged.lessThan(basePrice) && !hasPermission(staff, 'discount.apply', dto.branchId)) throw new ForbiddenException('Discounts need discount.apply');
       // MEM-ADD-001: the plan's discount cap; discount.unlimited goes past it. For a returning customer it counts from the returning price.
       const discountAboveCap = plan.maxDiscountPercent !== null && charged.lessThan(discountFloor(basePrice, plan.maxDiscountPercent));
@@ -613,6 +614,27 @@ export class SubscriptionsService {
       const discounted = charged.lessThan(basePrice);
       const discountRule = discounted ? reasonFor((await readFinancialReasons(tx)).discountReasonMode, dto.discountReason) : { reason: null, problem: null };
       if (discountRule.problem) throw new BadRequestException('A reason is required for the discount');
+      // SUB-POINTS-01: points off the price at the active rate of the sale's currency, with member.points.redeem.
+      // They are not a staff discount: the discount rules above count the price before them.
+      let pointsUsed = 0;
+      let pointsDiscount = new Prisma.Decimal(0);
+      if (dto.pointsUsed) {
+        if (change) throw new BadRequestException('A package change cannot use points');
+        if (!hasPermission(staff, 'member.points.redeem', member.homeBranchId)) throw new ForbiddenException('Using points needs member.points.redeem');
+        const pointsSettings = await readPointsSettings(tx);
+        if (!pointsSettings.enabled) throw new ConflictException('Rewards and points are turned off');
+        const rate = await activeRate(tx, currency);
+        if (!rate) throw new ConflictException(`No points rate for ${currency}`);
+        pointsDiscount = pointsValue(dto.pointsUsed, rate);
+        if (!pointsDiscount.greaterThan(0)) throw new BadRequestException('Too few points for any discount');
+        if (pointsDiscount.greaterThan(quoted)) throw new BadRequestException('The points are worth more than the price');
+        await lockMemberPoints(tx, member.id);
+        await expireMemberPoints(tx, member.id, member.homeBranchId, todayIn(branch.timezone));
+        const fresh = await tx.member.findUnique({ where: { id: member.id }, select: { pointsBalance: true } });
+        if ((fresh?.pointsBalance ?? 0) < dto.pointsUsed) throw new ConflictException('The member does not have that many points');
+        pointsUsed = dto.pointsUsed;
+      }
+      const price = quoted.minus(pointsDiscount);
       const sellerId = dto.sellerId ?? staff.userId;
       if (dto.sellerId && !(await staffAtBranch(tx, dto.sellerId, branch.id))) throw new BadRequestException('The seller is not active staff at this branch');
       if (dto.trainerId && !(await trainerAtBranch(tx, dto.trainerId, branch.id))) throw new BadRequestException('The trainer is not an active trainer at this branch');
@@ -712,6 +734,14 @@ export class SubscriptionsService {
       }
       const allowedBranchIds =
         plan.access === 'HOME_BRANCH' ? [member.homeBranchId] : plan.access === 'SELECTED_BRANCHES' ? plan.allowedBranches.map((b) => b.branchId) : [];
+      // SUB-POINTS-01: a sale while another subscription still runs or waits is a renewal for the points; the days
+      // left on it decide whether it earns.
+      const running = change ? null : await tx.subscription.findFirst({
+        where: { memberId: member.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) }, ...sameType },
+        orderBy: { endDate: 'desc' },
+        select: { endDate: true },
+      });
+      const renewalDaysLeft = running ? daysBetween(today, fromDbDate(running.endDate)) : null;
 
       const sub = await tx.subscription.create({
         data: {
@@ -751,10 +781,18 @@ export class SubscriptionsService {
           runDays: waiting ? plan.durationDays : null,
           firstVisitLapse: waiting ? startRules.lapse : null,
           discountReason: discountRule.reason,
+          pointsUsed,
+          pointsDiscount,
         },
       });
       // SRV-01: the services the package includes become this subscription's own balances.
       await copyServiceBalances(tx, plan.id, sub.id);
+      if (pointsUsed > 0) {
+        await spendPoints(tx, {
+          memberId: member.id, branchId: member.homeBranchId, kind: 'DISCOUNT', points: pointsUsed, today, subscriptionId: sub.id,
+          reason: `${fmt(pointsDiscount)} ${currency}`, createdById: staff.userId,
+        });
+      }
       if (instalmentRows.length > 0) {
         await tx.subscriptionInstalment.createMany({
           data: instalmentRows.map((row, i) => ({ subscriptionId: sub.id, seq: i + 1, dueDate: toDbDate(row.dueDate), amount: row.amount, createdById: staff.userId })),
@@ -801,6 +839,7 @@ export class SubscriptionsService {
             sellerId, trainerId: dto.trainerId ?? null, source: dto.source?.trim() || null,
             ...(discountAboveCap ? { discountAboveCap: true } : {}),
             ...(discountRule.reason ? { discountReason: discountRule.reason } : {}),
+            ...(pointsUsed > 0 ? { pointsUsed, pointsDiscount: fmt(pointsDiscount) } : {}),
             ...(overrideReason ? { overrideReason } : {}),
             ...(overridden.length ? { overridden } : {}),
             ...(change ? { changeCredit: fmt(credit), changedFromSubscriptionId: change.fromSubscriptionId } : {}),
@@ -821,8 +860,16 @@ export class SubscriptionsService {
         // SUB-POINTS-01: the package's points, when the rewards section is on.
         await awardSalePoints(tx, {
           memberId: member.id, branchId: member.homeBranchId, subscriptionId: sub.id, planPoints: plan.points, price, today,
-          createdById: staff.userId,
+          createdById: staff.userId, renewalDaysLeft,
         });
+        // SUB-POINTS-01: the inviter's points for a friend's first paid subscription, when that switch is on.
+        const invite = await awardInvitePoints(tx, { memberId: member.id, subscriptionId: sub.id, price, createdById: staff.userId });
+        if (invite) {
+          await this.audit.record({
+            action: 'MEMBER_POINTS_INVITE_EARNED', entity: 'member', entityId: invite.inviterId, branchId: branch.id,
+            data: { friendMemberId: member.id, friendSubscriptionId: sub.id, points: invite.points },
+          }, tx);
+        }
       }
       return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)), balanceCurrency: currency };
     };
@@ -1302,6 +1349,16 @@ export class SubscriptionsService {
       await this.audit.record({
         action: 'MEMBER_POINTS_REVERSED', entity: 'subscription', entityId: id, branchId: sub.homeBranchId,
         data: { memberId: current.memberId, points: pointsBack },
+      }, tx);
+    }
+    // SUB-POINTS-01: the points taken off this sale's price come back to the member.
+    const pointsReturned = await returnDiscountPoints(tx, {
+      memberId: current.memberId, branchId: sub.homeBranchId, subscriptionId: id, pointsUsed: current.pointsUsed, today: todayIn(tz), createdById: staff.userId,
+    });
+    if (pointsReturned > 0) {
+      await this.audit.record({
+        action: 'MEMBER_POINTS_RETURNED', entity: 'subscription', entityId: id, branchId: sub.homeBranchId,
+        data: { memberId: current.memberId, points: pointsReturned },
       }, tx);
     }
 

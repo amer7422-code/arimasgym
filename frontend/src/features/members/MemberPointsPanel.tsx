@@ -13,7 +13,7 @@ import { formatDate } from '../../shared/formatters';
 
 export type PointEntry = {
   id: string;
-  kind: 'SALE' | 'VISIT' | 'ADJUST' | 'REDEEM' | 'EXPIRE' | 'REVERSE';
+  kind: 'SALE' | 'VISIT' | 'ADJUST' | 'INVITE' | 'RETURN' | 'REDEEM' | 'DISCOUNT' | 'EXPIRE' | 'REVERSE';
   points: number;
   earnedOn: string;
   expiresOn: string | null;
@@ -31,8 +31,16 @@ export type MemberPoints = {
   nextExpiry: { points: number; on: string } | null;
   canRedeem: boolean;
   canAdjust: boolean;
+  /** The active "points = amount" rates, one a currency. */
+  discountRates: { currency: string; amount: string; points: number }[];
   entries: PointEntry[];
 };
+
+/** What points are worth at a rate, rounded down to the cent, as the server counts it. */
+export function pointsWorth(points: number, rate: { amount: string; points: number }): string {
+  const cents = Math.round(Number(rate.amount) * 100);
+  return (Math.floor((points * cents) / rate.points) / 100).toFixed(2);
+}
 
 const panel = 'space-y-3 border-t border-slate-100 pt-4';
 const smallButton = 'inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50';
@@ -42,6 +50,7 @@ export function entryLabel(entry: PointEntry, isArabic: boolean): string {
   const t = texts(isArabic);
   if (entry.kind === 'REDEEM') return t.redeemLine(entry.reason ?? '');
   if (entry.kind === 'ADJUST') return entry.reason ? `${t.kinds.ADJUST}: ${entry.reason}` : t.kinds.ADJUST;
+  if (entry.kind === 'DISCOUNT') return entry.reason ? `${t.kinds.DISCOUNT}: ${entry.reason}` : t.kinds.DISCOUNT;
   return t.kinds[entry.kind];
 }
 
@@ -214,6 +223,9 @@ function texts(ar: boolean) {
       REDEEM: p('استبدال', 'Swap'),
       EXPIRE: p('انتهاء المدة', 'Ended'),
       REVERSE: p('سحب عند إلغاء الاشتراك', 'Taken back on cancel'),
+      INVITE: p('دعوة صديق', 'Invited a friend'),
+      RETURN: p('إعادة خصم عند إلغاء الاشتراك', 'Given back on cancel'),
+      DISCOUNT: p('خصم من سعر اشتراك', 'Taken off a price'),
     },
   };
 }

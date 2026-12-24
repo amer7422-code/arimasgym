@@ -179,6 +179,13 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1000) pointsPerVisit?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) pointsPerFreeDay?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(3650) pointsExpiryDays?: number;
+  // Matched to the owner's picture: renewals earn within the days before the end (0 = any time), reminders add the
+  // balance, an inviter earns points.
+  @IsOptional() @IsBoolean() pointsRenewalEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) pointsRenewalDays?: number;
+  @IsOptional() @IsBoolean() pointsReminderEnabled?: boolean;
+  @IsOptional() @IsBoolean() pointsInviteEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) pointsPerInvite?: number;
   // MEM-APP-PHOTO: members may change their own photo from the member app.
   @IsOptional() @IsBoolean() memberPhotoSelfService?: boolean;
   // MEM-ADD-005: { fields: { key: HIDDEN|OPTIONAL|REQUIRED }, buttons: { key: SHOWN|HIDDEN }, rules: { key: boolean } }.

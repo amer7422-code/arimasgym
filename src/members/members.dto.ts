@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import type { Gender, IdentityDocumentType, LeadStatus, MemberStatus } from '@prisma/client';
+import { MONEY_PATTERN } from '../common/money';
 import { PaginationDto } from '../common/pagination';
 import { EMAIL_PATTERN } from '../enrollment/add-member-layout';
 import { PHOTO_MAX_LENGTH, PHOTO_PATTERN } from '../enrollment/eligibility';
@@ -132,6 +133,20 @@ export class MemberPointsRedeemDto {
 export class MemberPointsAdjustDto {
   @Type(() => Number) @IsInt() @Min(-100000) @Max(100000) points!: number;
   @IsString() @Length(3, 300) reason!: string;
+}
+
+// SUB-POINTS-01: a "points = amount" rate of one currency, for points taken off a sale's price.
+export class CreatePointRateDto {
+  @Matches(/^[A-Z]{3}$/, { message: 'currency is a three-letter code' }) currency!: string;
+  @Matches(MONEY_PATTERN, { message: 'amount is a money amount' }) amount!: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(100000) points!: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
+export class UpdatePointRateDto {
+  @IsOptional() @Matches(MONEY_PATTERN, { message: 'amount is a money amount' }) amount?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) points?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
 }
 
 // MEM-ADD-004: replace the member's photo.

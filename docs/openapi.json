@@ -40686,6 +40686,343 @@
           }
         }
       }
+    },
+    "/subscription-settings/point-rates": {
+      "get": {
+        "operationId": "get_subscription_settings_point_rates",
+        "summary": "SUB-POINTS-01: the points = amount rates and the branches' currencies (requires subscription.settings.manage)",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.settings.manage"
+        ],
+        "x-branch-scope": "Organization-wide; subscription.settings.manage must be held for all branches.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The rates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointRatesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_subscription_settings_point_rates",
+        "summary": "SUB-POINTS-01: add a points = amount rate (requires subscription.settings.manage)",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.settings.manage"
+        ],
+        "x-branch-scope": "Organization-wide; subscription.settings.manage must be held for all branches.",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePointRateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new rate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointRateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscription-settings/point-rates/{id}": {
+      "patch": {
+        "operationId": "patch_subscription_settings_point_rates_id",
+        "summary": "SUB-POINTS-01: change a rate or turn it on or off (requires subscription.settings.manage)",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.settings.manage"
+        ],
+        "x-branch-scope": "Organization-wide; subscription.settings.manage must be held for all branches.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePointRateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The rate",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointRateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_subscription_settings_point_rates_id",
+        "summary": "SUB-POINTS-01: delete a rate (requires subscription.settings.manage)",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.settings.manage"
+        ],
+        "x-branch-scope": "Organization-wide; subscription.settings.manage must be held for all branches.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -41547,6 +41884,12 @@
             "type": "string",
             "maxLength": 500,
             "description": "SUB-REASONS-01: the reason for a discount, when the settings ask for one"
+          },
+          "pointsUsed": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000,
+            "description": "SUB-POINTS-01: points taken off the price at the active rate of the sale's currency (requires member.points.redeem; not for a package change)"
           }
         }
       },
@@ -52112,7 +52455,12 @@
           "pointsEnabled",
           "pointsPerVisit",
           "pointsPerFreeDay",
-          "pointsExpiryDays"
+          "pointsExpiryDays",
+          "pointsRenewalEnabled",
+          "pointsRenewalDays",
+          "pointsReminderEnabled",
+          "pointsInviteEnabled",
+          "pointsPerInvite"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -52871,6 +53219,29 @@
             "minimum": 0,
             "maximum": 3650,
             "description": "SUB-POINTS-01: days points last after they are earned (0 = never expire)"
+          },
+          "pointsRenewalEnabled": {
+            "type": "boolean",
+            "description": "SUB-POINTS-01: a renewal earns the package points"
+          },
+          "pointsRenewalDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90,
+            "description": "SUB-POINTS-01: a renewal earns only this many days or fewer before the current subscription ends (0 = any time)"
+          },
+          "pointsReminderEnabled": {
+            "type": "boolean",
+            "description": "SUB-POINTS-01: renewal reminders end with the member's points"
+          },
+          "pointsInviteEnabled": {
+            "type": "boolean",
+            "description": "SUB-POINTS-01: an inviter earns points when the friend first pays"
+          },
+          "pointsPerInvite": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
           }
         }
       },
@@ -53650,6 +54021,25 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 3650
+          },
+          "pointsRenewalEnabled": {
+            "type": "boolean"
+          },
+          "pointsRenewalDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90
+          },
+          "pointsReminderEnabled": {
+            "type": "boolean"
+          },
+          "pointsInviteEnabled": {
+            "type": "boolean"
+          },
+          "pointsPerInvite": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
           }
         }
       },
@@ -62559,7 +62949,10 @@
               "SALE",
               "VISIT",
               "ADJUST",
+              "INVITE",
+              "RETURN",
               "REDEEM",
+              "DISCOUNT",
               "EXPIRE",
               "REVERSE"
             ]
@@ -62610,7 +63003,8 @@
           "nextExpiry",
           "canRedeem",
           "canAdjust",
-          "entries"
+          "entries",
+          "discountRates"
         ],
         "properties": {
           "enabled": {
@@ -62664,6 +63058,133 @@
             "items": {
               "$ref": "#/components/schemas/MemberPointEntryResponse"
             }
+          },
+          "discountRates": {
+            "type": "array",
+            "description": "The active points = amount rates, one a currency",
+            "items": {
+              "type": "object",
+              "required": [
+                "currency",
+                "amount",
+                "points"
+              ],
+              "properties": {
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "amount": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "CreatePointRateDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "amount",
+          "points"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "What the points are worth"
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Default true; turning one on turns the currency's others off"
+          }
+        }
+      },
+      "UpdatePointRateDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PointRateResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "currency",
+          "amount",
+          "points",
+          "isActive",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PointRatesResponse": {
+        "type": "object",
+        "required": [
+          "rates",
+          "currencies"
+        ],
+        "properties": {
+          "rates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointRateResponse"
+            }
+          },
+          "currencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The currencies the active branches sell in"
           }
         }
       }

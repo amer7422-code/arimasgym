@@ -37,6 +37,7 @@ import { WhatsappDailySummaryService } from './daily-summary.service';
 import { sendRules, WhatsappMessagesService } from './messages.service';
 import { toE164 } from './phone';
 import { ratingLink } from '../members/invite-ratings.service';
+import { daysFor, readPointsSettings } from '../members/points';
 import { renderTemplate } from './placeholders';
 import { AUTOMATION_TIMING_DEFAULTS } from './send-rules';
 import type { UpdateWhatsappAutomationDto } from './whatsapp.dto';
@@ -152,7 +153,12 @@ interface Target {
   branchId?: string;
 }
 
-const memberSelect = { id: true, fullName: true, phone: true, memberNo: true, status: true, homeBranchId: true, homeBranch: { select: { name: true } } } as const;
+const memberSelect = { id: true, fullName: true, phone: true, memberNo: true, status: true, homeBranchId: true, pointsBalance: true, homeBranch: { select: { name: true } } } as const;
+// SUB-POINTS-01: the reminders that carry the member's points, and the line they end with.
+const REMINDER_KEYS: readonly WhatsappAutomationTrigger[] = [WhatsappAutomationTrigger.SUBSCRIPTION_EXPIRING, WhatsappAutomationTrigger.SUBSCRIPTION_EXPIRED];
+export function pointsLine(balance: number, freeDays: number): string {
+  return freeDays > 0 ? `رصيدك من النقاط: ${balance} نقطة، تكفي لـ ${freeDays} يوم مجاني.` : `رصيدك من النقاط: ${balance} نقطة.`;
+}
 const subscriptionSelect = { startDate: true, endDate: true, plan: { select: { name: true } }, soldAtBranchId: true, soldAtBranch: { select: { name: true } } } as const;
 
 function toResponse(trigger: WhatsappAutomationTrigger, row: AutomationWithTemplate | null, sent: number, waiting: number): WhatsappAutomationResponse {
@@ -683,8 +689,13 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     }
     Object.assign(values, target.extra ?? {});
     if (target.branchId) branchId = target.branchId;
-    const body = renderTemplate(template.body, values);
+    let body = renderTemplate(template.body, values);
     if (body === '') return null;
+    // SUB-POINTS-01: with «تطبيق النقاط عند إرسال التذكيرات», the renewal reminders end with the member's points.
+    if (member.pointsBalance > 0 && REMINDER_KEYS.some((key) => target.key.startsWith(`${key}:`))) {
+      const points = await readPointsSettings(this.prisma);
+      if (points.enabled && points.reminderEnabled) body = `${body}\n\n${pointsLine(member.pointsBalance, daysFor(member.pointsBalance, points.perFreeDay))}`;
+    }
     return { toPhone, body: body.slice(0, 4096), memberCode: String(member.memberNo), branchId };
   }
 

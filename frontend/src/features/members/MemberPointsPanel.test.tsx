@@ -13,7 +13,7 @@ vi.mock('../../api/client', () => ({
 }));
 vi.mock('../../shared/ui/ConfirmDialog', () => ({ askConfirm: mocks.askConfirm }));
 
-import { entryLabel, MemberPointsPanel, type MemberPoints, type PointEntry } from './MemberPointsPanel';
+import { entryLabel, MemberPointsPanel, pointsWorth, type MemberPoints, type PointEntry } from './MemberPointsPanel';
 
 const entry = (over: Partial<PointEntry>): PointEntry => ({
   id: 'e1', kind: 'SALE', points: 250, earnedOn: '2026-12-24', expiresOn: '2027-12-24', reason: null, subscriptionId: 's1', createdAt: '2026-12-24T10:00:00.000Z', ...over,
@@ -21,7 +21,7 @@ const entry = (over: Partial<PointEntry>): PointEntry => ({
 
 const points = (over: Partial<MemberPoints> = {}): MemberPoints => ({
   enabled: true, balance: 260, pointsPerFreeDay: 100, expiryDays: 365, freeDaysAvailable: 2,
-  nextExpiry: { points: 260, on: '2027-12-24' }, canRedeem: true, canAdjust: true,
+  nextExpiry: { points: 260, on: '2027-12-24' }, canRedeem: true, canAdjust: true, discountRates: [],
   entries: [entry({ id: 'e2', kind: 'VISIT', points: 10 }), entry({})], ...over,
 });
 
@@ -101,5 +101,13 @@ describe('the member file → reward points (SUB-POINTS-01)', () => {
     expect(entryLabel(entry({ kind: 'REDEEM', points: -200, reason: '2' }), true)).toBe('استبدال بـ 2 يوم مجاني');
     expect(entryLabel(entry({ kind: 'ADJUST', points: 40, reason: 'هدية' }), false)).toBe('Changed by hand: هدية');
     expect(entryLabel(entry({ kind: 'REVERSE', points: -50 }), true)).toBe('سحب عند إلغاء الاشتراك');
+    expect(entryLabel(entry({ kind: 'DISCOUNT', points: -3, reason: '300.00 SDG' }), true)).toBe('خصم من سعر اشتراك: 300.00 SDG');
+    expect(entryLabel(entry({ kind: 'INVITE', points: 100 }), false)).toBe('Invited a friend');
+  });
+
+  it('counts what points are worth in whole cents, rounded down as the server does', () => {
+    expect(pointsWorth(3, { amount: '100.00', points: 1 })).toBe('300.00');
+    expect(pointsWorth(1, { amount: '0.29', points: 1 })).toBe('0.29');
+    expect(pointsWorth(5, { amount: '1.00', points: 3 })).toBe('1.66');
   });
 });

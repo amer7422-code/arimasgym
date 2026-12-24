@@ -6,7 +6,7 @@ import type { MemberPointsResponse } from './members.response';
 import { MemberPointsService } from './points.service';
 
 // SUB-POINTS-01: the member's points. Anyone who may see the member sees the balance; swapping points for free days
-// and changing them by hand each need their own permission, held by the owner until he grants it in Roles.
+// and changing them by hand each need their own permission, held by the owner until granted in Roles.
 @Controller('members')
 export class MemberPointsController {
   constructor(private readonly points: MemberPointsService) {}

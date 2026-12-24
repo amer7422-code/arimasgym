@@ -27,6 +27,8 @@ import { LeadsController, MembersController } from './members/members.controller
 import { InviteRatingsController } from './members/invite-ratings.controller';
 import { InviteRatingsService } from './members/invite-ratings.service';
 import { MemberPointsController } from './members/points.controller';
+import { PointRatesController } from './members/point-rates.controller';
+import { PointRatesService } from './members/point-rates.service';
 import { MemberPointsExpiryService } from './members/points-expiry.service';
 import { MemberPointsService } from './members/points.service';
 import { MembersService } from './members/members.service';
@@ -75,8 +77,8 @@ export class OrgModule {}
 
 @Module({
   imports: [FinanceModule],
-  controllers: [MembersController, LeadsController, InviteRatingsController, MemberPointsController],
-  providers: [MembersService, LeadsService, InviteRatingsService, MemberPointsService, MemberPointsExpiryService],
+  controllers: [MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController],
+  providers: [MembersService, LeadsService, InviteRatingsService, MemberPointsService, MemberPointsExpiryService, PointRatesService],
   exports: [MembersService, LeadsService],
 })
 export class MembersModule {}

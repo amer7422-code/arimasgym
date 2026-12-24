@@ -12,7 +12,7 @@ import { daysFor, earnPoints, expireMemberPoints, lockMemberPoints, readPointsSe
 // SUB-POINTS-01: a member's points on their file: the balance, the last changes, and the two acts on them. Swapping
 // points for free days (member.points.redeem) extends the member's current subscription as the invite reward does;
 // a change by hand (member.points.adjust) needs a reason and never takes the balance below 0. Both are refused while
-// the rewards section is off, and both are the owner's alone until he grants them in Roles.
+// the rewards section is off, and both are the owner's alone until they are granted in Roles.
 
 const HISTORY = 50;
 
@@ -39,7 +39,7 @@ export class MemberPointsService {
     const member = await this.member(db, staff, id);
     const settings = await readPointsSettings(db);
     const today = todayIn(member.homeBranch.timezone);
-    const [entries, next] = await Promise.all([
+    const [entries, next, rates] = await Promise.all([
       db.memberPointEntry.findMany({
         where: { memberId: id },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -51,6 +51,7 @@ export class MemberPointsService {
         orderBy: [{ expiresOn: 'asc' }],
         select: { expiresOn: true },
       }),
+      db.pointDiscountRate.findMany({ where: { isActive: true }, orderBy: { currency: 'asc' }, select: { currency: true, amount: true, points: true } }),
     ]);
     let nextExpiry: MemberPointsResponse['nextExpiry'] = null;
     if (next?.expiresOn) {
@@ -70,6 +71,7 @@ export class MemberPointsService {
       nextExpiry,
       canRedeem: hasPermission(staff, 'member.points.redeem', member.homeBranchId),
       canAdjust: hasPermission(staff, 'member.points.adjust', member.homeBranchId),
+      discountRates: rates.map((r) => ({ currency: r.currency, amount: r.amount.toFixed(2), points: r.points })),
       entries: entries.map((e) => ({
         id: e.id,
         kind: e.kind as MemberPointsResponse['entries'][number]['kind'],

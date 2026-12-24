@@ -16,6 +16,8 @@ import ChangePackageForm, { type ChangeRules } from './ChangePackageForm';
 import CancelSubscriptionForm from './CancelSubscriptionForm';
 import InstalmentSaleFields from './InstalmentSaleFields';
 import InstalmentSchedule from './InstalmentSchedule';
+import { pointsWorth, type MemberPoints } from './MemberPointsPanel';
+import { Stepper } from '../../shared/ui/Stepper';
 import type { InstalmentOffer, InstalmentRow } from './instalmentPlan';
 
 type SubscriptionSummary = {
@@ -127,7 +129,7 @@ type FreezeRules = {
   blockLastDays: number;
 };
 
-type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string; instalments?: InstalmentRow[]; startOnFirstVisit?: boolean; discountReason?: string };
+type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string; instalments?: InstalmentRow[]; startOnFirstVisit?: boolean; discountReason?: string; pointsUsed?: number };
 
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -198,6 +200,9 @@ export default function SubscriptionsPanel(props: Props) {
   const [overrideReason, setOverrideReason] = useState(() => pendingSale?.body?.overrideReason ?? '');
   // SUB-REASONS-01: the reason for a discount, when Subscription settings → 10 asks for one.
   const [discountReason, setDiscountReason] = useState(() => pendingSale?.body?.discountReason ?? '');
+  // SUB-POINTS-01: the member's points, and how many to take off this sale's price.
+  const [memberPoints, setMemberPoints] = useState<MemberPoints | null>(null);
+  const [pointsUsed, setPointsUsed] = useState(() => (pendingSale?.body?.pointsUsed ? String(pendingSale.body.pointsUsed) : ''));
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -309,6 +314,22 @@ export default function SubscriptionsPanel(props: Props) {
     return () => { active = false; };
   }, [canSell, branchId, memberId, planId]);
 
+  // SUB-POINTS-01: the member's points, read again after each sale.
+  useEffect(() => {
+    if (!canSell) return undefined;
+    let active = true;
+    apiRequest<MemberPoints>(`/members/${encodeURIComponent(memberId)}/points`)
+      .then((loaded) => { if (active) setMemberPoints(loaded); })
+      .catch(() => { if (active) setMemberPoints(null); });
+    return () => { active = false; };
+  }, [canSell, memberId, saleRound]);
+
+  const salePlan = plans.find((plan) => plan.id === planId);
+  const pointsRate = salePlan?.priceAtBranch ? memberPoints?.discountRates.find((rate) => rate.currency === salePlan.priceAtBranch?.currency) ?? null : null;
+  // Points come off the price at the active rate of the sale's currency; not with instalments, whose parts add up to the price.
+  const offersPoints = Boolean(memberPoints?.enabled && memberPoints.canRedeem && memberPoints.balance > 0 && pointsRate && !instalmentRows);
+  const pointsCount = offersPoints ? Math.min(memberPoints?.balance ?? 0, Math.max(0, Math.round(Number(pointsUsed) || 0))) : 0;
+
   const startOffer = saleQuote?.start ?? null;
   // Any sale that starts today or later may wait for the first attendance; the chosen day stays its planned start.
   const offersFirstVisit = startOffer !== null && (!startDate || startDate >= startOffer.today);
@@ -324,6 +345,7 @@ export default function SubscriptionsPanel(props: Props) {
       ...(canDiscount && salePrice.trim() && discountReason.trim() ? { discountReason: discountReason.trim() } : {}),
       ...(instalmentRows ? { instalments: instalmentRows } : {}),
       ...(offersFirstVisit && firstVisitChoice !== null ? { startOnFirstVisit: firstVisitChoice } : {}),
+      ...(pointsCount > 0 ? { pointsUsed: pointsCount } : {}),
     };
   }
   const pendingDiffers = pendingSale !== null && !isSameRequest(pendingSale, currentSaleBody());
@@ -360,6 +382,7 @@ export default function SubscriptionsPanel(props: Props) {
       setStartDate('');
       setSalePrice('');
       setOverrideReason('');
+      setPointsUsed('');
     } catch (saleError) {
       if (!saleCommitted) {
         // Only a clear refusal proves nothing was sold; otherwise the key stays for the retry.
@@ -381,6 +404,7 @@ export default function SubscriptionsPanel(props: Props) {
       setStartDate('');
       setSalePrice('');
       setOverrideReason('');
+      setPointsUsed('');
       setNotice(words.saleDone);
     } catch {
       setError(words.refreshFailed);
@@ -529,6 +553,15 @@ export default function SubscriptionsPanel(props: Props) {
               )}
               {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={saleQuote?.returningPrice ?? plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
               {canDiscount && salePrice.trim() && Number(salePrice) < Number(saleQuote?.returningPrice ?? plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? 0) && <ModeReasonField disabled={busy || saleNeedsRefresh || actionNeedsRefresh} fallback="HIDDEN" isArabic={isArabic} label={words.discountReason} list="discountReasons" mode="discountReasonMode" name="discountReason" onChange={setDiscountReason} value={discountReason} />}
+              {offersPoints && pointsRate && memberPoints && (
+                <label className="block space-y-1.5" data-testid="sale-points">
+                  <span className="text-sm font-semibold">{isArabic ? 'خصم بالنقاط' : 'Points off the price'}</span>
+                  <Stepper><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="numeric" max={memberPoints.balance} min={0} name="pointsUsed" onChange={(event) => setPointsUsed(event.target.value)} type="number" value={pointsUsed} /></Stepper>
+                  <span className="block text-xs text-slate-500">{isArabic
+                    ? `الرصيد ${formatNumber(memberPoints.balance, locale)} نقطة · ${formatNumber(pointsRate.points, locale)} نقطة = ${formatCurrency(pointsRate.amount, pointsRate.currency, locale)}${pointsCount > 0 ? ` · الخصم ${formatCurrency(pointsWorth(pointsCount, pointsRate), pointsRate.currency, locale)}` : ''}`
+                    : `Balance ${formatNumber(memberPoints.balance, locale)} points · ${formatNumber(pointsRate.points, locale)} points = ${formatCurrency(pointsRate.amount, pointsRate.currency, locale)}${pointsCount > 0 ? ` · discount ${formatCurrency(pointsWorth(pointsCount, pointsRate), pointsRate.currency, locale)}` : ''}`}</span>
+                </label>
+              )}
               {saleQuote?.returning && saleQuote.returningPrice && saleQuote.currency && (
                 <p className="rounded-xl bg-emerald-50 p-2 text-xs leading-6 text-emerald-800" data-testid="sale-returning" role="status">
                   {isArabic ? 'عميل عائد' : 'Returning customer'}{saleQuote.daysSinceLastEnd !== null ? ` · ${isArabic ? `انتهى آخر اشتراك منذ ${formatNumber(saleQuote.daysSinceLastEnd, locale)} يوماً` : `last subscription ended ${formatNumber(saleQuote.daysSinceLastEnd, locale)} days ago`}` : ''} · {isArabic ? 'سعر العائد' : 'returning price'}: {formatCurrency(saleQuote.returningPrice, saleQuote.currency, locale)}

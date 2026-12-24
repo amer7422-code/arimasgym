@@ -141,6 +141,9 @@ export class SellSubscriptionDto {
   @IsOptional() @IsBoolean() startOnFirstVisit?: boolean;
   // SUB-REASONS-01: the reason for a discount, when the settings ask for one.
   @IsOptional() @IsString() @MaxLength(500) discountReason?: string;
+  // SUB-POINTS-01: the member's points to take off the price, at the active rate of the sale's currency
+  // (member.points.redeem). Not for a package change.
+  @IsOptional() @IsInt() @Min(1) @Max(10000000) pointsUsed?: number;
 }
 
 export class FreezeDto {

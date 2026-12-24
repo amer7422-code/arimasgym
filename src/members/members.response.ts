@@ -159,7 +159,7 @@ export interface MemberStatementLine {
 // SUB-POINTS-01: the member's points, the last 50 changes, and what the reader may do with them.
 export interface MemberPointEntryResponse {
   id: string;
-  kind: 'SALE' | 'VISIT' | 'ADJUST' | 'REDEEM' | 'EXPIRE' | 'REVERSE';
+  kind: 'SALE' | 'VISIT' | 'ADJUST' | 'INVITE' | 'RETURN' | 'REDEEM' | 'DISCOUNT' | 'EXPIRE' | 'REVERSE';
   /** Positive when earned, negative when spent. */
   points: number;
   earnedOn: string;
@@ -181,7 +181,24 @@ export interface MemberPointsResponse {
   nextExpiry: { points: number; on: string } | null;
   canRedeem: boolean;
   canAdjust: boolean;
+  /** The active "points = amount" rates a sale can take points off its price at, one a currency. */
+  discountRates: { currency: string; amount: string; points: number }[];
   entries: MemberPointEntryResponse[];
+}
+
+export interface PointRateResponse {
+  id: string;
+  currency: string;
+  amount: string;
+  points: number;
+  isActive: boolean;
+  updatedAt: string;
+}
+
+export interface PointRatesResponse {
+  rates: PointRateResponse[];
+  /** The currencies the active branches sell in. */
+  currencies: string[];
 }
 
 export interface MemberPhotoResponse {

@@ -20,6 +20,9 @@ Replace the React home placeholder with a real role-aware operational overview.
 - DASH-DND-01 (owner, 2026-12-22): the six-dot drag handles show only while the "تخصيص الداشبورد" panel is open. Dragging a handle (mouse, finger or pen, via pointer events) reorders the dashboard sections, and a handle on each quick-action card reorders the cards; a focused handle also moves its item with the arrow keys (left means later in RTL). The old up/down arrow buttons are removed. Quick-action order is saved per user in this browser under `arimas.dashboard.quick-actions-order.v1.<userId>`; "استعادة الإجراءات الافتراضية" resets both the order and the visibility.
 - DASH-DND-01: the Services and Bookings cards are quick actions of the same size as the others, with no arrow; their figures move to the card's footer line (active services; today and upcoming bookings). They still show only while services are on, the owner shows that card in Settings > الخدمات والحجوزات, and the account may open its page; each user can also hide or reorder them like any other quick action.
 - Render all dashboard quick-action cards with the same shared card shell and visual treatment as the owner-approved Services and Bookings cards; the shared component is also used by Services and Bookings so future cards inherit the same design.
+- DASH-LOOK-01 (owner, 2026-12-24: "انا اقصد جعل التصميم احالي مثل تصميم الصورة"): the dashboard takes the look of the owner's reference picture. From the top: a revenue card (today, this month against the same days of last month, one bar per day), the overdue-instalments bar as a coloured strip with a review button, four coloured buttons (add a member, new subscription, record a check-in, record a payment), cards with a large number and chips, and a notifications panel beside the cards on wide screens and under them on phones. Chips and labels wrap; none is cut off. The picture's lion is not used: the panel shows the club's own logo, or the bell.
+- DASH-LOOK-01: the revenue card reads `GET /reports/revenue-glance` (`report.view` in that branch); the card numbers read `GET /dashboard-cards`, where each group is null without the permission of the screen it opens. Both are read-only and add no table. The notifications panel shows what the bell already read, for the active branch, so the notification rules are unchanged.
+- DASH-LOOK-01: the whole club can hide each part in Settings > عام > تخصيص لوحة التحكم (`role.manage`, the `dashboard` entry of the screen-layouts registry); each user who may customize can also hide or move the revenue card, the coloured buttons and the notifications panel for themselves. A stored layout that is still the old default moves to the new default; an order somebody chose is kept.
 - Keep all navigation on the shared React shell and preserve `/admin/` as the legacy fallback.
 - Keep the desktop sidebar compact at rest and expand it on pointer hover or keyboard focus; a per-user pin preference can keep it expanded across reloads. The pin control replaces the redundant manual collapse/expand toggle. Mobile navigation remains a full-width drawer and never inherits desktop compact styling.
 - Preserve the sidebar's vertical geometry while it expands: fixed-height brand row, fixed workspace-label slot, unchanged navigation row heights and a constant main-content gutter. Expansion changes width only, overlays the content area, and must not move the item under the pointer.
@@ -27,7 +30,7 @@ Replace the React home placeholder with a real role-aware operational overview.
 
 ## Non-goals
 
-- No new backend endpoint, database model, migration, ledger operation, financial write, or access decision.
+- No database model, migration, ledger operation, financial write, or access decision. (Since DASH-LOOK-01 there are two read-only endpoints.)
 - No AI-generated summary or recommendation.
 - No invented KPIs, sample figures, or client-side financial calculations.
 - No route cutover, legacy retirement, merge, or deployment.
@@ -35,7 +38,7 @@ Replace the React home placeholder with a real role-aware operational overview.
 ## Acceptance
 
 - [ ] Dashboard summary request is GET-only and includes the currently selected branch.
-- [ ] KPI values and currency amounts match the server response exactly.
+- [ ] KPI values and currency amounts match the server response exactly; the browser only scales the daily bars.
 - [ ] A user without `report.view` triggers no report-summary request.
 - [ ] Quick actions are limited to existing permissions and never include Reception & Attendance.
 - [ ] An authorized user can independently show or hide each permitted quick action; choices persist per user and cannot grant permissions.
@@ -56,6 +59,9 @@ Replace the React home placeholder with a real role-aware operational overview.
 - `frontend/src/features/dashboard/DashboardActionCard.tsx` (shared shell for quick actions, services and bookings)
 - `frontend/src/features/dashboard/DashboardActionCard.test.tsx`
 - `frontend/src/features/dashboard/WelcomeHero.tsx` and `WelcomeScenes.tsx` (welcome card and its illustrations; styles at the end of `frontend/src/styles.css`)
+- `frontend/src/features/dashboard/RevenueGlanceCard.tsx`, `DashboardShortcuts.tsx`, `DashboardAlertsPanel.tsx`, `useDashboardCards.ts`, `dashboardPreferences.ts` and `dashboardLook.css` (DASH-LOOK-01)
+- `src/reports/dashboard-look.service.ts` and `dashboard-look.rules.ts` (DASH-LOOK-01)
+- `test/dashboard-look.e2e-spec.ts`
 - `frontend/src/App.tsx`
 - `test/ui/dashboard-overview.spec.cjs`
 

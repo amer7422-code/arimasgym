@@ -52,35 +52,36 @@
   --glass-bg: rgb(255 255 255 / 0.74);
   --glass-border: var(--ap-hairline);
 
-  /* Section colours: Apple's system colours in their higher-contrast values, all of one strength (OKLCH 0.51 to 0.6). */
+  /* Section colours: Apple's system colours in their higher-contrast values and shades between them, all of about one strength.
+     Every section keeps a colour of its own, so a colour tells which page it is. */
   --acc-home: #1e6ef4;
   --acc-members: #008575;
-  --acc-memberCreate: #1e6ef4;
+  --acc-memberCreate: #00875a;
   --acc-followUps: #007eae;
   --acc-expiring: #c55300;
-  --acc-subscriptions: #1e6ef4;
+  --acc-subscriptions: #0077c8;
   --acc-leads: #008932;
   --acc-import: #007f89;
   --acc-plans: #b02fc2;
-  --acc-packageCreate: #b02fc2;
+  --acc-packageCreate: #9b3fd8;
   --acc-subscriptionSettings: #564ade;
-  --acc-products: #c55300;
+  --acc-products: #b56200;
   --acc-categories: #e9152d;
-  --acc-pos: #c55300;
+  --acc-pos: #d14a10;
   --acc-orders: #956d51;
   --acc-whatsappTemplates: #e7124d;
-  --acc-whatsappAccounts: #b02fc2;
-  --acc-whatsappConsents: #e7124d;
-  --acc-whatsappSettings: #956d51;
-  --acc-cash: #008932;
-  --acc-invoices: #008575;
+  --acc-whatsappAccounts: #c02a9e;
+  --acc-whatsappConsents: #d42a78;
+  --acc-whatsappSettings: #916a80;
+  --acc-cash: #3a8a16;
+  --acc-invoices: #5f8300;
   --acc-reports: #a16a00;
   --acc-audit: #6c6c70;
-  --acc-administration: #6c6c70;
-  --acc-roles: #564ade;
-  --acc-policies: #956d51;
-  --acc-services: #564ade;
-  --acc-serviceBookings: #e7124d;
+  --acc-administration: #5f7084;
+  --acc-roles: #4a6fa8;
+  --acc-policies: #7c6a90;
+  --acc-services: #7a48e0;
+  --acc-serviceBookings: #dd2d63;
 
   background-color: #f4f7fd;
   background-image:

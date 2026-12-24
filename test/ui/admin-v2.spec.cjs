@@ -2362,6 +2362,8 @@ test('domain navigation groups collapse and reveal only permitted workspace link
   await expect(clubGroup).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('button', { name: 'الأعضاء', exact: true })).toHaveCount(0);
 
+  // The pointer leaves the sidebar first, as a person's would: while it is over it, the open rail covers the first card.
+  await page.getByRole('main').hover();
   await page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ }).click();
   await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
   await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');

@@ -132,7 +132,8 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   await expect(welcome.getByRole('heading', { name: 'الحديد لا يكذب أبداً' })).toBeVisible();
   await welcome.getByRole('button', { name: 'إيقاف التبديل التلقائي' }).click();
   await expect(welcome.getByRole('button', { name: 'تشغيل التبديل التلقائي' })).toBeVisible();
-  const sidebar = page.getByRole('complementary');
+  // The alerts panel is a complementary area too, so the sidebar is found by its own class.
+  const sidebar = page.locator('.app-sidebar');
   const contentShell = page.locator('.app-sidebar + div');
   await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(80);
   const contentWidthBeforeHover = await contentShell.evaluate((element) => Math.round(element.getBoundingClientRect().width));

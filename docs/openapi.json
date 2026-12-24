@@ -39023,7 +39023,8 @@
               }
             }
           }
-        }
+        },
+        "x-idempotency": "required"
       }
     }
   },

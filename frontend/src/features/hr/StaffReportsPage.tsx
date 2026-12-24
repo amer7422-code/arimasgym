@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { LoaderCircle } from 'lucide-react';
+import { BarSeries, ChartKey, PartsBar, type ChartBar } from '../../shared/ui/Charts';
+import { LoadingState } from '../../shared/ui/Primitives';
+import { LevelBar } from '../../shared/ui/Shapes';
 import { Download } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { downloadText } from './attendanceCsv';
+import { EmployeeFileLink } from './EmployeeFileLink';
 import { durationText, errorText, isoDay, query, type LeaveBalances } from './hrShared';
 import { PAYROLL_STATUS_LABELS, monthName, moneyText, type PayrollStatus } from './payrollShared';
 import {
-  CLASSIFICATION_LABELS, csvText, employeeFileHash, words,
+  CLASSIFICATION_LABELS, csvText, words,
   type AttendanceReport, type HeadcountReport, type PayrollCostReport, type StaffScreenSettings,
 } from './staffScreensShared';
 
@@ -104,6 +107,9 @@ export default function StaffReportsPage({ isArabic }: Props) {
   }
 
   const monthly = report === 'headcount' || report === 'attendance';
+  const costBars: ChartBar[] = [...(cost?.months ?? [])].sort((a, b) => a.month - b.month).map((m) => ({
+    key: m.periodId, label: monthName(m.month, isArabic), short: monthName(m.month, isArabic), value: Number(m.net),
+  }));
   return (
     <div className="space-y-4" dir={isArabic ? 'rtl' : 'ltr'}>
       <header className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -112,13 +118,13 @@ export default function StaffReportsPage({ isArabic }: Props) {
       </header>
       {settings && available.length === 0 && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">{pick('لا تقرير متاح لك هنا.', 'No report is open to you here.')}</p>}
       {available.length > 0 && <div className="flex flex-wrap items-end gap-2">
-        {available.map((r) => <button aria-pressed={report === r.id} className={report === r.id ? 'primary-button' : 'secondary-button'} key={r.id} onClick={() => setReport(r.id)} type="button">{r.label}</button>)}
+        <div aria-label={pick('التقرير', 'Report')} className="view-switch flex flex-wrap rounded-lg border border-slate-200 p-1" role="group">{available.map((r) => <button aria-pressed={report === r.id} className={`rounded-md px-3 py-1 text-sm font-bold ${report === r.id ? 'bg-slate-900 text-white' : 'text-slate-600'}`} key={r.id} onClick={() => setReport(r.id)} type="button">{r.label}</button>)}</div>
         <label className="space-y-1 text-sm"><span>{pick('السنة', 'Year')}</span><input className="form-control w-24" max={2100} min={2000} onChange={(e) => setYear(Number(e.target.value))} type="number" value={year} /></label>
         {monthly && <label className="space-y-1 text-sm"><span>{pick('الشهر', 'Month')}</span><select className="form-control" onChange={(e) => setMonth(Number(e.target.value))} value={month}>{Array.from({ length: 12 }, (_, i) => i + 1).map((m) => <option key={m} value={m}>{monthName(m, isArabic)}</option>)}</select></label>}
         <button className="secondary-button" disabled={loading} onClick={download} type="button"><Download className="h-4 w-4" />{pick('تنزيل', 'Download')}</button>
       </div>}
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
-      {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{pick('جارٍ التحميل…', 'Loading…')}</p>}
+      {loading && <LoadingState label={pick('جارٍ التحميل…', 'Loading…')} rows={4} />}
 
       {!loading && report === 'headcount' && headcount && <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm shadow-sm">
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -127,10 +133,11 @@ export default function StaffReportsPage({ isArabic }: Props) {
           <div><dt className="text-slate-500">{pick('انضموا', 'Joined')}</dt><dd className="text-2xl font-black">{headcount.joined.length}</dd></div>
           <div><dt className="text-slate-500">{pick('غادروا', 'Left')}</dt><dd className="text-2xl font-black">{headcount.left.length}</dd></div>
         </dl>
-        <p>{Object.entries(headcount.classifications).map(([k, v]) => `${words(CLASSIFICATION_LABELS[k], isArabic, k)}: ${v}`).join(' · ')}</p>
+        <PartsBar values={Object.values(headcount.classifications)} />
+        <ul className="flex flex-wrap gap-x-4 gap-y-2">{Object.entries(headcount.classifications).map(([k, v], index) => <li className="inline-flex items-center gap-2" key={k}><ChartKey index={index} />{words(CLASSIFICATION_LABELS[k], isArabic, k)}: {v}</li>)}</ul>
         {headcount.teams.length > 0 && <p>{headcount.teams.map((t) => `${t.name}: ${t.members}`).join(' · ')}</p>}
         {[...headcount.joined.map((j) => ({ id: j.employeeProfileId, name: j.fullName, text: pick(`انضم ${j.startsOn}`, `Joined ${j.startsOn}`) })), ...headcount.left.map((l) => ({ id: l.employeeProfileId, name: l.fullName, text: pick(`غادر ${l.endsOn}`, `Left ${l.endsOn}`) }))]
-          .map((p) => <p key={`${p.id}-${p.text}`}><a className="font-semibold text-indigo-700 underline" href={employeeFileHash(p.id)}>{p.name}</a> · {p.text}</p>)}
+          .map((p) => <p key={`${p.id}-${p.text}`}><EmployeeFileLink employeeProfileId={p.id} name={p.name} note={p.text} /></p>)}
       </section>}
 
       {!loading && report === 'attendance' && attendance && <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -139,7 +146,7 @@ export default function StaffReportsPage({ isArabic }: Props) {
           <tbody>
             {attendance.rows.length === 0 && <tr><td className="p-3 text-slate-500" colSpan={7}>{pick('لا أحد يعمل في هذا الفرع هذا الشهر.', 'Nobody worked at this branch this month.')}</td></tr>}
             {attendance.rows.map((r) => <tr className="border-t border-slate-100" key={r.employee.employeeProfileId}>
-              <td className="p-2"><a className="font-semibold text-indigo-700 underline" href={employeeFileHash(r.employee.employeeProfileId)}>{r.employee.fullName}</a></td>
+              <td className="p-2"><EmployeeFileLink employeeProfileId={r.employee.employeeProfileId} name={r.employee.fullName} /></td>
               <td className="p-2 text-center">{r.summary.present}</td><td className="p-2 text-center">{r.summary.absent}</td><td className="p-2 text-center">{r.summary.onLeave}</td>
               <td className="p-2 text-center">{r.summary.lateDays}</td><td className="p-2 text-center">{durationText(r.summary.workedMinutes, isArabic)}</td><td className="p-2 text-center">{r.corrections}</td>
             </tr>)}
@@ -152,10 +159,10 @@ export default function StaffReportsPage({ isArabic }: Props) {
           <thead><tr className="text-slate-500"><th className="p-2 text-start">{pick('الموظف', 'Employee')}</th>{leaves.types.map((t) => <th className="p-2" key={t.id}>{t.name}</th>)}</tr></thead>
           <tbody>
             {leaves.rows.map((r) => <tr className="border-t border-slate-100" key={r.employee.employeeProfileId}>
-              <td className="p-2"><a className="font-semibold text-indigo-700 underline" href={employeeFileHash(r.employee.employeeProfileId)}>{r.employee.fullName}</a></td>
+              <td className="p-2"><EmployeeFileLink employeeProfileId={r.employee.employeeProfileId} name={r.employee.fullName} /></td>
               {leaves.types.map((t) => {
                 const b = r.balances.find((x) => x.leaveTypeId === t.id);
-                return <td className="p-2 text-center" key={t.id}>{b?.used ?? 0}{b?.remaining !== null && b?.remaining !== undefined ? ` / ${b.remaining}` : ''}</td>;
+                return <td className="p-2 text-center" key={t.id}>{b?.used ?? 0}{b?.remaining !== null && b?.remaining !== undefined && <> / {b.remaining}<LevelBar kind="left" max={b.used + b.remaining} value={b.remaining} /></>}</td>;
               })}
             </tr>)}
           </tbody>
@@ -163,6 +170,9 @@ export default function StaffReportsPage({ isArabic }: Props) {
         <p className="mt-2 text-xs text-slate-500">{pick('المستخدم / المتبقي من الأيام.', 'Days used / days left.')}</p>
       </section>}
 
+      {!loading && report === 'payrollCost' && cost && costBars.length > 1 && <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <BarSeries bars={costBars} isArabic={isArabic} locale={isArabic ? 'ar-EG' : 'en-GB'} name={pick('صافي الرواتب كل شهر', 'Net payroll each month')} summary={pick(`صافي الرواتب كل شهر من ${year}`, `Net payroll each month of ${year}`)} valueText={(value) => moneyText(String(value), cost.currency)} />
+      </section>}
       {!loading && report === 'payrollCost' && cost && <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <table className="w-full text-sm">
           <thead><tr className="text-slate-500"><th className="p-2 text-start">{pick('الشهر', 'Month')}</th><th className="p-2">{pick('الحالة', 'Status')}</th><th className="p-2">{pick('القسائم', 'Payslips')}</th><th className="p-2">{pick('الصافي', 'Net')}</th></tr></thead>

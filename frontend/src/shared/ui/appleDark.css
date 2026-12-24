@@ -337,6 +337,18 @@
   :root[data-appearance="dark"] [data-accent-mode="liquid"] .level-bar[data-tone="info"] { --level: #0091ff; }
   :root[data-appearance="dark"] [data-accent-mode="liquid"] .date-tile { background: #3a3a3c; box-shadow: none; }
 
+  /* ---------- Charts and steps (appleSymbols.css) ---------- */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .bar-chart { --chart: #0091ff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .bar-chart-line { border-color: rgb(235 235 245 / 0.18); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(.parts-bar-part, .chart-key) { --part: #0091ff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(.parts-bar-part, .chart-key)[data-part="1"] { --part: #ff9230; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(.parts-bar-part, .chart-key)[data-part="2"] { --part: #30d158; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(.parts-bar-part, .chart-key)[data-part="3"] { --part: #db34f2; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(.parts-bar-part, .chart-key)[data-part="4"] { --part: #98989d; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .change-mark { color: #30d158; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .change-mark[data-tone="bad"] { color: #ff6165; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .activity-list > li:not(:last-child)::before { background: rgb(235 235 245 / 0.2); }
+
   /* ---------- Cards of figures and the dashboard ---------- */
   :root[data-appearance="dark"] [data-accent-mode="liquid"] .kpi-stat-card { border-color: var(--ap-hairline); background: #1c1c1e; }
   :root[data-appearance="dark"] [data-accent-mode="liquid"] .kpi-stat-value { color: #f5f5f7; }

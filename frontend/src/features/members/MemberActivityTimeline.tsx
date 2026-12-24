@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Activity } from '../../shared/ui/solidGlyphs';
 import { SkeletonRows } from '../../shared/liveSync/Skeleton';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
+import { activitySection, activityText } from '../../shared/activityWords';
+import IconFrame from '../../shared/ui/IconFrame';
 import { ApiError, apiRequest } from '../../api/client';
 
 type AuditRow = {
@@ -47,7 +49,7 @@ function actionText(action: string, isArabic: boolean): string {
     SUBSCRIPTION_DOWNGRADED: ['خُفّض اشتراكه إلى باقة أخرى', 'Their subscription was downgraded to another package'],
   };
   const label = labels[action];
-  return label ? label[isArabic ? 0 : 1] : action;
+  return label ? label[isArabic ? 0 : 1] : activityText(action, isArabic);
 }
 
 export default function MemberActivityTimeline({ memberId, branchId, isArabic }: Props) {
@@ -107,10 +109,10 @@ export default function MemberActivityTimeline({ memberId, branchId, isArabic }:
       ) : error ? (
         <div className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700" role="alert"><p className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</p><button className="mt-2 font-bold underline" onClick={() => void load()} type="button">{isArabic ? 'إعادة المحاولة' : 'Retry'}</button></div>
       ) : items.length ? (
-        <ol className="cascade-list space-y-3">
+        <ol className="activity-list cascade-list space-y-3">
           {items.map((item) => (
             <li className="relative flex gap-3" key={item.id}>
-              <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-slate-400" aria-hidden="true" />
+              <IconFrame className="shrink-0" name={activitySection(item.action)} size="sm" variant="white-surface" />
               <div className="min-w-0 flex-1 rounded-xl bg-slate-50 p-3">
                 <p className="text-sm font-semibold text-slate-800">{actionText(item.action, isArabic)}</p>
                 <p className="mt-1 text-xs text-slate-500">{new Date(item.createdAt).toLocaleString(isArabic ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</p>

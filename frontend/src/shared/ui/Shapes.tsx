@@ -145,8 +145,9 @@ export function PaymentMethodMark({
 type LevelBarProps = {
   value: number;
   max: number;
-  /** "left": what remains of an allowance. "used": how full something is. It decides when the colour warns. */
-  kind: "left" | "used";
+  /** "left": what remains of an allowance. "used": how full something is. "compare": this row beside the largest one,
+   *  which never warns. */
+  kind: "left" | "used" | "compare";
 };
 
 export function levelTone(
@@ -154,6 +155,7 @@ export function levelTone(
   max: number,
   kind: LevelBarProps["kind"],
 ): RingTone {
+  if (kind === "compare") return "info";
   const share = value / max;
   if (kind === "left")
     return share <= 0 ? "danger" : share <= 0.2 ? "warning" : "success";

@@ -48,6 +48,9 @@ export const PERMISSIONS = [
   'subscription.change.override',
   // SUB-CANCEL-01: cancel past the time-window and after-visit rules of the subscription settings, with a reason.
   'subscription.cancel.override',
+  // SUB-INST-01: sell a package on instalments, and change the dates and amounts of the unpaid instalments.
+  'subscription.instalment.sell',
+  'subscription.instalment.reschedule',
   'subscription.expiring.manage',
   'payment.collect',
   'payment.refund',
@@ -234,6 +237,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'subscription.change': 'BRANCH',
   'subscription.change.override': 'BRANCH',
   'subscription.cancel.override': 'BRANCH',
+  'subscription.instalment.sell': 'BRANCH',
+  'subscription.instalment.reschedule': 'BRANCH',
   'subscription.expiring.manage': 'BRANCH',
   'payment.collect': 'BRANCH',
   'payment.refund': 'BRANCH',

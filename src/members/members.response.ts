@@ -49,6 +49,8 @@ export interface MemberSubscriptionSummary {
   // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
   isRenewal: boolean;
   isReturning: boolean;
+  // SUB-INST-01: the instalments of a sale on instalments; 0 for any other sale.
+  instalmentCount: number;
   // SUB-TRANSFER-02: the transfer request waiting for approval, if there is one.
   pendingTransfer: PendingTransferRequest | null;
 }

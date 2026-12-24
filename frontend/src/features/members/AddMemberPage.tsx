@@ -28,10 +28,14 @@ type Options = {
     requirePhoto: boolean; requireGender: boolean; requireBirthDate: boolean; requireEmergencyContact: boolean;
     // MEM-ADD-005: which fields and buttons show and which fields are required.
     addMemberLayout?: Partial<AddMemberLayout> | null;
+    // SUB-INST-01: selling on instalments.
+    instalmentsEnabled?: boolean;
+    instalmentMaxCount?: number;
+    instalmentIntervalDays?: number;
   };
   capabilities: {
     canSell: boolean; canDiscount: boolean; unlimitedDiscount: boolean; canOverride: boolean; canCollect: boolean; canManageSettings: boolean;
-    canFollowUp: boolean; canWriteHealth: boolean;
+    canFollowUp: boolean; canWriteHealth: boolean; canSellInstalments?: boolean;
   };
   cashSessionOpen: boolean;
   packageTypes: { id: string | null; name: string; planCount: number; isPersonalTraining: boolean }[];
@@ -648,6 +652,16 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                           </div>
                         )}
                         {sub.paymentMode === 'PARTIAL' && <p className="text-xs text-slate-500">{t.partialNote(money(fromCentsSafe(finalCents - paidCents)))}</p>}
+                        {sub.paymentMode === 'PARTIAL' && options?.settings.instalmentsEnabled && caps.canSellInstalments && paidCents > 0 && (
+                          <label className="block space-y-1.5" data-testid="add-member-instalments">
+                            <span className="text-sm font-semibold">{t.instalmentCount}</span>
+                            <select className="form-control" name="instalmentCount" onChange={(e) => setSub({ instalmentCount: Number(e.target.value) })} value={sub.instalmentCount}>
+                              <option value={0}>{t.noSchedule}</option>
+                              {Array.from({ length: Math.max(0, (options.settings.instalmentMaxCount ?? 3) - 1) }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{n}</option>)}
+                            </select>
+                            {sub.instalmentCount >= 2 && <span className="block text-xs text-slate-500">{t.instalmentHint(sub.instalmentCount, options.settings.instalmentIntervalDays ?? 30)}</span>}
+                          </label>
+                        )}
                         {paymentProblem && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="alert">{paymentProblem}</p>}
                       </div>
                     ) : (
@@ -815,6 +829,9 @@ function text(ar: boolean) {
     paymentType: pick('نوع الدفع', 'Payment type'),
     full: pick('دفع كامل', 'Full'),
     installment: pick('خطة تقسيط', 'Installment'),
+    instalmentCount: pick('جدول الأقساط', 'Instalment schedule'),
+    noSchedule: pick('بدون جدول (الباقي دين على العضو)', 'No schedule (the rest stays as debt)'),
+    instalmentHint: (count: number, days: number) => (ar ? `الدفعة الآن هي القسط الأول، والباقي يُقسَّم بالتساوي على ${count - 1} أقساط، قسط كل ${days} يوماً. تظهر الأقساط في ملف العضو.` : `The payment now is the first instalment; the rest is split equally over ${count - 1} more, one every ${days} days. The instalments show on the member's profile.`),
     discountPercent: pick('الخصم (%)', 'Discount (%)'),
     discountAmount: pick('مبلغ الخصم', 'Discount'),
     finalPrice: pick('السعر النهائي', 'Final price'),

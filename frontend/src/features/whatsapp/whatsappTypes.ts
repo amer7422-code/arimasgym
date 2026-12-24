@@ -2,7 +2,7 @@ import { type BadgeTone } from '../../shared/ui/StatusBadge';
 
 // WA-001 phase 1: shapes returned by /whatsapp/templates and /whatsapp/settings.
 
-export type TemplateCategory = 'WELCOME' | 'PAYMENT_CONFIRMATION' | 'RENEWAL_REMINDER' | 'ATTENDANCE' | 'TRAINING_SESSIONS' | 'INVITATION' | 'DAILY_SUMMARY' | 'BOOKING' | 'GENERAL';
+export type TemplateCategory = 'WELCOME' | 'PAYMENT_CONFIRMATION' | 'RENEWAL_REMINDER' | 'ATTENDANCE' | 'TRAINING_SESSIONS' | 'INVITATION' | 'DAILY_SUMMARY' | 'BOOKING' | 'INSTALMENT' | 'GENERAL';
 export type MediaType = 'NONE' | 'IMAGE' | 'DOCUMENT' | 'VIDEO';
 
 export type WhatsappTemplate = {
@@ -61,6 +61,7 @@ export const CATEGORY_LABELS: Record<TemplateCategory, { ar: string; en: string 
   INVITATION: { ar: 'دعوات', en: 'Invitations' },
   DAILY_SUMMARY: { ar: 'ملخص يومي', en: 'Daily summary' },
   BOOKING: { ar: 'حجوزات الخدمات', en: 'Service bookings' },
+  INSTALMENT: { ar: 'الأقساط', en: 'Instalments' },
   GENERAL: { ar: 'عام', en: 'General' },
 };
 
@@ -250,7 +251,9 @@ export type AutomationTrigger =
   // SUB-CHANGE-01: a subscription changed to another package.
   | 'SUBSCRIPTION_CHANGED'
   // SUB-CANCEL-01: a subscription cancelled.
-  | 'SUBSCRIPTION_CANCELLED';
+  | 'SUBSCRIPTION_CANCELLED'
+  | 'INSTALMENT_DUE_SOON'
+  | 'INSTALMENT_OVERDUE';
 
 export type WhatsappAutomation = {
   trigger: AutomationTrigger;

@@ -5,7 +5,7 @@ import type { WhatsappTemplateCategory } from '@prisma/client';
 // Each placeholder belongs to one source, and each template category allows only the sources whose data exists
 // when that kind of message is sent, so a template cannot ask for a value its event will never have.
 
-export type PlaceholderSource = 'MEMBER' | 'SUBSCRIPTION' | 'ORGANIZATION' | 'GUARDIAN' | 'SESSION' | 'INVITATION' | 'SUMMARY' | 'BOOKING';
+export type PlaceholderSource = 'MEMBER' | 'SUBSCRIPTION' | 'ORGANIZATION' | 'GUARDIAN' | 'SESSION' | 'INVITATION' | 'SUMMARY' | 'BOOKING' | 'INSTALMENT';
 
 export interface PlaceholderDefinition {
   key: string;
@@ -40,6 +40,9 @@ export const PLACEHOLDERS: readonly PlaceholderDefinition[] = [
   { key: 'booking_date', source: 'BOOKING', labelAr: 'تاريخ الحجز', labelEn: 'Booking date', sample: '2026-12-20' },
   { key: 'booking_time', source: 'BOOKING', labelAr: 'وقت الحجز', labelEn: 'Booking time', sample: '17:00' },
   { key: 'specialist_name', source: 'BOOKING', labelAr: 'الأخصائي', labelEn: 'Specialist', sample: 'منى' },
+  // SUB-INST-01: an instalment of a sale on instalments: what is still unpaid of it, with the currency, and its due day.
+  { key: 'instalment_amount', source: 'INSTALMENT', labelAr: 'مبلغ القسط', labelEn: 'Instalment amount', sample: '25000.00 SDG' },
+  { key: 'instalment_due_date', source: 'INSTALMENT', labelAr: 'تاريخ استحقاق القسط', labelEn: 'Instalment due date', sample: '2027-01-15' },
   // total_sessions is shared by session messages (one member's package) and the daily summary (all sessions).
   { key: 'total_sessions', source: 'SUMMARY', labelAr: 'إجمالي الجلسات', labelEn: 'Total sessions', sample: '12' },
   { key: 'period', source: 'SUMMARY', labelAr: 'الفترة', labelEn: 'Period', sample: 'اليوم' },
@@ -62,6 +65,7 @@ export const CATEGORY_SOURCES: Record<WhatsappTemplateCategory, readonly Placeho
   DAILY_SUMMARY: ['SUMMARY', 'ORGANIZATION'],
   GENERAL: ['MEMBER', 'SUBSCRIPTION', 'ORGANIZATION'],
   BOOKING: ['MEMBER', 'BOOKING', 'ORGANIZATION'],
+  INSTALMENT: ['MEMBER', 'SUBSCRIPTION', 'INSTALMENT', 'ORGANIZATION'],
 };
 
 const BY_KEY = new Map(PLACEHOLDERS.map((p) => [p.key, p]));

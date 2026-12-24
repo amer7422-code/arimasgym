@@ -18,6 +18,7 @@ import { isEffectActive, useVisualEffects, type VisualEffectId } from '../../sha
 import { useServiceQuickActions } from '../services/useServiceQuickActions';
 import { useRenewalsQuickAction } from './useRenewalsQuickAction';
 import DashboardGlobalSearch from './DashboardGlobalSearch';
+import InstalmentsOverdueBanner from './InstalmentsOverdueBanner';
 import DashboardActionCard from './DashboardActionCard';
 import { useDragReorder, type ReorderHandleProps } from './useDragReorder';
 
@@ -268,6 +269,9 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         greeting={`${t.greeting}، ${auth.user?.fullName || auth.user?.phone || ''}`}
         isArabic={isArabic}
       />
+
+      {/* SUB-INST-01: the overdue-instalments warning bar, while the subscription settings turn it on. */}
+      <InstalmentsOverdueBanner isArabic={isArabic} locale={isArabic ? 'ar-EG' : 'en-GB'} />
 
       {(auth.hasPermission('member.read') || auth.hasPermission('checkin.record') || auth.hasPermission('hr.attendance.scan')) && (
         <DashboardGlobalSearch branchId={branchId} isArabic={isArabic} onCheckInRecorded={() => setAttendanceRefreshKey((current) => current + 1)} />

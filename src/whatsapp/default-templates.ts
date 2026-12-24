@@ -38,6 +38,19 @@ export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
     category: 'GENERAL',
     body: 'مرحباً {name}، تم إلغاء اشتراكك في باقة {package}. نتمنى رؤيتك قريباً في {gym_name}.',
   },
+  // SUB-INST-01: for the two instalment reminders.
+  {
+    key: 'instalment_due_soon',
+    name: 'تذكير بقسط قادم',
+    category: 'INSTALMENT',
+    body: 'مرحباً {name}، نذكرك بأن قسط اشتراكك في {package} بمبلغ {instalment_amount} يستحق في {instalment_due_date}. شكراً لك من {gym_name}.',
+  },
+  {
+    key: 'instalment_overdue',
+    name: 'قسط متأخر',
+    category: 'INSTALMENT',
+    body: 'مرحباً {name}، قسط اشتراكك في {package} الذي استحق في {instalment_due_date} لم يُسدد بعد، والمتبقي منه {instalment_amount}. يسعدنا مساعدتك في {gym_name} - {branch_name}.',
+  },
   {
     key: 'welcome',
     name: 'رسالة ترحيبية',

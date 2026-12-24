@@ -8,6 +8,7 @@ import { fromDbDate, toDbDate } from '../common/dates';
 import { fmt, ZERO } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
+import { earlyPayCap } from '../subscriptions/instalment-rules';
 import { ACCOUNTS, LedgerService } from './ledger.service';
 import type { PaymentAllocationReversalResponse, PaymentAllocationResult } from './finance.response';
 import type { InvoiceDetailResponse, InvoicePageResponse, InvoiceSummaryResponse } from './invoices.response';
@@ -481,7 +482,15 @@ export class InvoicesService {
       const credited = invoice.creditNotes.reduce((sum, row) => sum.plus(row.total), ZERO);
       const outstanding = invoice.total.minus(credited).minus(allocated);
       if (!outstanding.greaterThan(0)) continue;
-      const amount = remaining.lessThan(outstanding) ? remaining : outstanding;
+      // SUB-INST-01: with early payment off, an instalment sale settles no more than what is due by today. A payment
+      // aimed at it is refused; spread over the member's invoices, the rest stays as credit.
+      const cap = await earlyPayCap(tx, invoice.id);
+      const open = cap === null ? outstanding : Prisma.Decimal.min(outstanding, cap);
+      if (target && cap !== null && open.lessThan(outstanding) && remaining.greaterThan(open)) {
+        throw new ConflictException(`Early payment of instalments is turned off: ${fmt(open)} is due now`);
+      }
+      if (!open.greaterThan(0)) continue;
+      const amount = remaining.lessThan(open) ? remaining : open;
       const allocation = await tx.paymentAllocation.create({
         data: { id: randomUUID(), paymentId, invoiceId, amount, createdById: staff.userId },
         select: { id: true, invoiceId: true, amount: true },

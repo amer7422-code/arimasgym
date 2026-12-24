@@ -35,6 +35,9 @@ export interface PlanResponse {
   guestPasses: number;
   // SUB-RENEW-01: the price for a returning customer, in the package's currency; null = none.
   returningPrice: string | null;
+  // SUB-INST-01: the package's own minimum first payment for an instalment sale; null = the settings' minimum.
+  instalmentMinFirstType: 'FIXED' | 'PERCENT' | null;
+  instalmentMinFirstValue: string | null;
   isActive: boolean;
   // F-53: list prices at branches that override the plan price (organization-wide plans only).
   branchPrices: { branchId: string; price: string; currency: string }[];
@@ -92,6 +95,53 @@ export interface SaleQuoteResponse {
   // The list price at this branch and the returning price staff may sell at without discount.apply.
   listPrice: string | null;
   returningPrice: string | null;
+  currency: string | null;
+  // SUB-INST-01: selling on instalments, while the settings turn it on; null when they are off.
+  instalments: SaleInstalmentOffer | null;
+}
+
+export interface SaleInstalmentOffer {
+  // The caller holds subscription.instalment.sell at this branch.
+  allowed: boolean;
+  maxCount: number;
+  intervalDays: number;
+  // The smallest first payment at the price staff may sell at without a discount; null when there is no price here.
+  minFirst: string | null;
+  today: string;
+}
+
+// SUB-INST-01: one instalment of a sale on instalments and what the payments so far settle of it.
+export interface InstalmentRowResponse {
+  seq: number;
+  dueDate: string;
+  amount: string;
+  paid: string;
+  remaining: string;
+  state: 'PAID' | 'PARTIAL' | 'DUE' | 'OVERDUE' | 'UPCOMING';
+}
+
+export interface InstalmentScheduleResponse {
+  subscriptionId: string;
+  currency: string;
+  total: string;
+  paid: string;
+  remaining: string;
+  // Still unpaid of the instalments due by today.
+  dueNow: string;
+  // A cancelled subscription keeps its schedule for the record; nothing more is due on it.
+  closed: boolean;
+  earlyPay: boolean;
+  canReschedule: boolean;
+  today: string;
+  rows: InstalmentRowResponse[];
+}
+
+// SUB-INST-01: the dashboard warning bar, only while the settings turn it on.
+export interface InstalmentsSummaryResponse {
+  bannerEnabled: boolean;
+  overdueCount: number;
+  overdueMembers: number;
+  overdueAmount: string;
   currency: string | null;
 }
 

@@ -29,8 +29,10 @@ import { OutboxHandlerRegistry } from '../events/outbox-handler.registry';
 import { OutboxDispatcher } from '../events/outbox.dispatcher';
 import type { ClaimedOutboxEvent } from '../events/outbox.service';
 import { WorkerHeartbeatService } from '../events/worker-heartbeat.service';
+import { fmt } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
 import { clock, localParts } from '../services/booking-time';
+import { openInstalments, readInstalmentSettings } from '../subscriptions/instalment-rules';
 import { WhatsappDailySummaryService } from './daily-summary.service';
 import { sendRules, WhatsappMessagesService } from './messages.service';
 import { toE164 } from './phone';
@@ -94,6 +96,9 @@ export const TRIGGERS: Record<WhatsappAutomationTrigger, TriggerDefinition> = {
   SUBSCRIPTION_CHANGED: { kind: 'EVENT', eventType: 'membership.subscription.changed', category: WhatsappTemplateCategory.GENERAL },
   // SUB-CANCEL-01: a subscription cancelled from the member profile.
   SUBSCRIPTION_CANCELLED: { kind: 'EVENT', eventType: 'membership.subscription.cancelled', category: WhatsappTemplateCategory.GENERAL },
+  // SUB-INST-01: an instalment due in the settings' reminder days, and one still unpaid the day after it fell due.
+  INSTALMENT_DUE_SOON: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.INSTALMENT, consentKind: WhatsappConsentKind.SERVICE },
+  INSTALMENT_OVERDUE: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.INSTALMENT, consentKind: WhatsappConsentKind.SERVICE },
 };
 
 // The event automations whose message speaks of the subscription in the event (package and dates).
@@ -397,6 +402,9 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
         const subs = await this.endingOn(addDays(today, -1 - timing.winBackDays));
         return subs.map((sub) => ({ key: `${trigger}:${sub.id}`, memberId: sub.memberId, subscriptionId: sub.id }));
       }
+      case WhatsappAutomationTrigger.INSTALMENT_DUE_SOON:
+      case WhatsappAutomationTrigger.INSTALMENT_OVERDUE:
+        return this.instalmentTargets(trigger, today);
       case WhatsappAutomationTrigger.MEMBER_INACTIVE:
         return this.inactiveMembers(today, timing);
       case WhatsappAutomationTrigger.BOOKING_REMINDER:
@@ -427,6 +435,22 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
 
   // Active or frozen subscriptions of active members that end on `endDate`, leaving out members who already
   // hold a later subscription (they renewed). One per member.
+  // SUB-INST-01: the unpaid instalments due in the settings' reminder days, or due yesterday and still unpaid. One
+  // message per instalment and due day, while instalments are turned on in the subscription settings.
+  private async instalmentTargets(trigger: WhatsappAutomationTrigger, today: string): Promise<Target[]> {
+    const settings = await readInstalmentSettings(this.prisma);
+    if (!settings.enabled) return [];
+    const day = trigger === WhatsappAutomationTrigger.INSTALMENT_DUE_SOON ? addDays(today, settings.remindDays) : addDays(today, -1);
+    const branches = await this.prisma.branch.findMany({ where: { isActive: true }, select: { id: true } });
+    const { rows } = await openInstalments(this.prisma, { branchIds: branches.map((b) => b.id), dueFrom: day, dueTo: day, today: () => today, limit: 5000 });
+    return rows.map((row) => ({
+      key: `${trigger}:${row.subscriptionId}:${row.dueDate}`,
+      memberId: row.memberId,
+      subscriptionId: row.subscriptionId,
+      extra: { instalment_amount: `${fmt(row.remaining)} ${row.currency}`, instalment_due_date: row.dueDate },
+    }));
+  }
+
   private async endingOn(endDate: string): Promise<{ id: string; memberId: string }[]> {
     const subs: { id: string; memberId: string }[] = [];
     let cursor: string | null = null;

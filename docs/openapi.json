@@ -20198,7 +20198,9 @@
                 "SUBSCRIPTION_TRANSFERRED_OUT",
                 "SUBSCRIPTION_TRANSFERRED_IN",
                 "SUBSCRIPTION_CHANGED",
-                "SUBSCRIPTION_CANCELLED"
+                "SUBSCRIPTION_CANCELLED",
+                "INSTALMENT_DUE_SOON",
+                "INSTALMENT_OVERDUE"
               ]
             }
           }
@@ -38757,6 +38759,272 @@
           }
         }
       }
+    },
+    "/subscriptions/instalments-summary": {
+      "get": {
+        "operationId": "get_subscriptions_instalments_summary",
+        "summary": "SUB-INST-01: the dashboard warning bar for the branch's overdue instalments",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.finance.read"
+        ],
+        "x-branch-scope": "subscription.expiring.manage in branchId.",
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bar's figures; zeros while it is off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalmentsSummaryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/subscriptions/{id}/instalments": {
+      "get": {
+        "operationId": "get_subscriptions_id_instalments",
+        "summary": "SUB-INST-01: the instalments of a sale on instalments, with what the payments so far settle of each",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.finance.read"
+        ],
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalmentScheduleResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscription not found, not visible, or not sold on instalments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_subscriptions_id_instalments",
+        "summary": "SUB-INST-01: new dates and amounts for the instalments not yet paid; paid ones stay as they are",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.instalment.reschedule"
+        ],
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleInstalmentsDto"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalmentScheduleResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The new instalments do not add up to what is owed, or their dates are out of order or before today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Subscription not found, not visible, or not sold on instalments",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The subscription is cancelled, or a request with the same key is still running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was used with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -39384,6 +39652,33 @@
               }
             ],
             "description": "SUB-RENEW-01: the price for a returning customer, below price; omitted or null = none"
+          },
+          "instalmentMinFirstType": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "FIXED",
+                  "PERCENT"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-INST-01: the package's own minimum first payment for an instalment sale; omitted = the settings' minimum"
+          },
+          "instalmentMinFirstValue": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The package's own minimum first payment, set with its type; null with a null type"
           }
         }
       },
@@ -39452,6 +39747,33 @@
               }
             ],
             "description": "SUB-RENEW-01: the price for a returning customer (new sales only), below price; null removes it"
+          },
+          "instalmentMinFirstType": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "FIXED",
+                  "PERCENT"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-INST-01: the package's own minimum first payment for an instalment sale; null with a null value goes back to the settings' minimum"
+          },
+          "instalmentMinFirstValue": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The package's own minimum first payment, set with its type; null with a null type"
           }
         }
       },
@@ -39517,6 +39839,15 @@
             "minLength": 3,
             "maxLength": 500,
             "description": "Reason for passing an overridable registration rule; needs member.identity.override"
+          },
+          "instalments": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/components/schemas/InstalmentRowDto"
+            },
+            "description": "SUB-INST-01: sell on instalments while the settings allow it, with subscription.instalment.sell: the dated parts, the first due today and at least the minimum first payment, adding up to the price"
           }
         }
       },
@@ -41078,6 +41409,11 @@
           "isReturning": {
             "type": "boolean",
             "description": "SUB-RENEW-01: the subscription was sold to a returning customer"
+          },
+          "instalmentCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "SUB-INST-01: the instalments of a sale on instalments; 0 for any other sale"
           }
         }
       },
@@ -42130,7 +42466,9 @@
           "guestPasses",
           "changeUpgradeDays",
           "changeDowngradeDays",
-          "returningPrice"
+          "returningPrice",
+          "instalmentMinFirstType",
+          "instalmentMinFirstValue"
         ],
         "properties": {
           "id": {
@@ -42328,6 +42666,33 @@
               }
             ],
             "description": "SUB-RENEW-01: the price for a returning customer, in the package currency; null = none"
+          },
+          "instalmentMinFirstType": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "FIXED",
+                  "PERCENT"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-INST-01: the package's own minimum first payment for an instalment sale; null = the settings' minimum"
+          },
+          "instalmentMinFirstValue": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The package's own minimum first payment, set with its type; null with a null type"
           }
         }
       },
@@ -48028,7 +48393,8 @@
               "TRAINING_SESSIONS",
               "INVITATION",
               "DAILY_SUMMARY",
-              "GENERAL"
+              "GENERAL",
+              "INSTALMENT"
             ]
           },
           "body": {
@@ -48098,7 +48464,8 @@
               "TRAINING_SESSIONS",
               "INVITATION",
               "DAILY_SUMMARY",
-              "GENERAL"
+              "GENERAL",
+              "INSTALMENT"
             ]
           },
           "body": {
@@ -48287,7 +48654,8 @@
               "TRAINING_SESSIONS",
               "INVITATION",
               "DAILY_SUMMARY",
-              "GENERAL"
+              "GENERAL",
+              "INSTALMENT"
             ]
           },
           "body": {
@@ -48418,7 +48786,8 @@
                 "TRAINING_SESSIONS",
                 "INVITATION",
                 "DAILY_SUMMARY",
-                "GENERAL"
+                "GENERAL",
+                "INSTALMENT"
               ]
             }
           }
@@ -49501,7 +49870,9 @@
               "SUBSCRIPTION_TRANSFERRED_OUT",
               "SUBSCRIPTION_TRANSFERRED_IN",
               "SUBSCRIPTION_CHANGED",
-              "SUBSCRIPTION_CANCELLED"
+              "SUBSCRIPTION_CANCELLED",
+              "INSTALMENT_DUE_SOON",
+              "INSTALMENT_OVERDUE"
             ]
           },
           "kind": {
@@ -49531,7 +49902,8 @@
               "RENEWAL_REMINDER",
               "INVITATION",
               "ATTENDANCE",
-              "GENERAL"
+              "GENERAL",
+              "INSTALMENT"
             ]
           },
           "enabled": {
@@ -49825,7 +50197,16 @@
           "cancelReasons",
           "renewAutoTag",
           "renewDashboardCard",
-          "returningDays"
+          "returningDays",
+          "instalmentsEnabled",
+          "instalmentMaxCount",
+          "instalmentIntervalDays",
+          "instalmentMinFirstType",
+          "instalmentMinFirstValue",
+          "instalmentEarlyPay",
+          "instalmentBell",
+          "instalmentRemindDays",
+          "instalmentOverdueBanner"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -50276,6 +50657,53 @@
             "minimum": 0,
             "maximum": 3650,
             "description": "A member whose last subscription ended at least this many days ago is a returning customer and may be sold the package's returning price; 0 = off"
+          },
+          "instalmentsEnabled": {
+            "type": "boolean",
+            "description": "SUB-INST-01: staff with subscription.instalment.sell may sell a package with a first payment now and the rest in dated instalments"
+          },
+          "instalmentMaxCount": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 24,
+            "description": "The most instalments in one schedule, first payment included"
+          },
+          "instalmentIntervalDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Days between two instalments in an equal schedule"
+          },
+          "instalmentMinFirstType": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "PERCENT"
+            ],
+            "description": "The smallest first payment: a fixed amount or a percent of the price"
+          },
+          "instalmentMinFirstValue": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The minimum first payment's amount, or percent (at most 100); 0 = none. A package can set its own"
+          },
+          "instalmentEarlyPay": {
+            "type": "boolean",
+            "description": "A payment may settle an instalment before its due day; off, it settles only what is due by today"
+          },
+          "instalmentBell": {
+            "type": "boolean",
+            "description": "Bell alerts for instalments due within instalmentRemindDays and for overdue ones"
+          },
+          "instalmentRemindDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "Days before the due day for the bell alert and the upcoming-instalment WhatsApp reminder"
+          },
+          "instalmentOverdueBanner": {
+            "type": "boolean",
+            "description": "A warning bar above the dashboard search while the branch has overdue instalments"
           }
         }
       },
@@ -50752,6 +51180,53 @@
             "minimum": 0,
             "maximum": 3650,
             "description": "A member whose last subscription ended at least this many days ago is a returning customer and may be sold the package's returning price; 0 = off"
+          },
+          "instalmentsEnabled": {
+            "type": "boolean",
+            "description": "SUB-INST-01: staff with subscription.instalment.sell may sell a package with a first payment now and the rest in dated instalments"
+          },
+          "instalmentMaxCount": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 24,
+            "description": "The most instalments in one schedule, first payment included"
+          },
+          "instalmentIntervalDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "Days between two instalments in an equal schedule"
+          },
+          "instalmentMinFirstType": {
+            "type": "string",
+            "enum": [
+              "FIXED",
+              "PERCENT"
+            ],
+            "description": "The smallest first payment: a fixed amount or a percent of the price"
+          },
+          "instalmentMinFirstValue": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The minimum first payment's amount, or percent (at most 100); 0 = none. A package can set its own"
+          },
+          "instalmentEarlyPay": {
+            "type": "boolean",
+            "description": "A payment may settle an instalment before its due day; off, it settles only what is due by today"
+          },
+          "instalmentBell": {
+            "type": "boolean",
+            "description": "Bell alerts for instalments due within instalmentRemindDays and for overdue ones"
+          },
+          "instalmentRemindDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60,
+            "description": "Days before the due day for the bell alert and the upcoming-instalment WhatsApp reminder"
+          },
+          "instalmentOverdueBanner": {
+            "type": "boolean",
+            "description": "A warning bar above the dashboard search while the branch has overdue instalments"
           }
         }
       },
@@ -50946,6 +51421,12 @@
           "trainerNote": {
             "type": "string",
             "maxLength": 500
+          },
+          "instalmentCount": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 24,
+            "description": "SUB-INST-01: with a partial payment, the number of instalments, first payment included; the rest is split equally every instalmentIntervalDays"
           }
         }
       },
@@ -51340,7 +51821,8 @@
               "canCollect",
               "canManageSettings",
               "canFollowUp",
-              "canWriteHealth"
+              "canWriteHealth",
+              "canSellInstalments"
             ],
             "properties": {
               "canSell": {
@@ -51366,6 +51848,10 @@
               },
               "canWriteHealth": {
                 "type": "boolean"
+              },
+              "canSellInstalments": {
+                "type": "boolean",
+                "description": "SUB-INST-01: the caller holds subscription.instalment.sell at this branch"
               }
             }
           },
@@ -53513,7 +53999,9 @@
               "whatsapp.messages_failed",
               "members.follow_up_due",
               "stock.low",
-              "leaves.request_pending"
+              "leaves.request_pending",
+              "subscriptions.instalment_due",
+              "subscriptions.instalment_overdue"
             ]
           },
           "category": {
@@ -58005,7 +58493,8 @@
           "returningDays",
           "listPrice",
           "returningPrice",
-          "currency"
+          "currency",
+          "instalments"
         ],
         "properties": {
           "renewal": {
@@ -58067,6 +58556,17 @@
                 "type": "null"
               }
             ]
+          },
+          "instalments": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SaleInstalmentOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "SUB-INST-01: selling on instalments; null while instalments are off"
           }
         }
       },
@@ -58150,6 +58650,241 @@
           "debtAllowance": {
             "type": "string",
             "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          }
+        }
+      },
+      "InstalmentRowDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dueDate",
+          "amount"
+        ],
+        "properties": {
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          }
+        }
+      },
+      "RescheduleInstalmentsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rows"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 24,
+            "items": {
+              "$ref": "#/components/schemas/InstalmentRowDto"
+            },
+            "description": "The new instalments for what is still owed, from today on, each after the one before"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "SaleInstalmentOffer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "allowed",
+          "maxCount",
+          "intervalDays",
+          "minFirst",
+          "today"
+        ],
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "The caller holds subscription.instalment.sell at this branch"
+          },
+          "maxCount": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 24
+          },
+          "intervalDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365
+          },
+          "minFirst": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The smallest first payment at the price staff may sell at without a discount; null when the package has no price here"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "InstalmentRowResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "seq",
+          "dueDate",
+          "amount",
+          "paid",
+          "remaining",
+          "state"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "paid": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "remaining": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "PARTIAL",
+              "DUE",
+              "OVERDUE",
+              "UPCOMING"
+            ],
+            "description": "Payments settle instalments oldest first"
+          }
+        }
+      },
+      "InstalmentScheduleResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subscriptionId",
+          "currency",
+          "total",
+          "paid",
+          "remaining",
+          "dueNow",
+          "closed",
+          "earlyPay",
+          "canReschedule",
+          "today",
+          "rows"
+        ],
+        "properties": {
+          "subscriptionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "paid": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "remaining": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "dueNow": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "Still unpaid of the instalments due by today"
+          },
+          "closed": {
+            "type": "boolean",
+            "description": "The subscription is cancelled; nothing more is due on it"
+          },
+          "earlyPay": {
+            "type": "boolean"
+          },
+          "canReschedule": {
+            "type": "boolean",
+            "description": "The caller holds subscription.instalment.reschedule and something is still owed"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstalmentRowResponse"
+            }
+          }
+        }
+      },
+      "InstalmentsSummaryResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "bannerEnabled",
+          "overdueCount",
+          "overdueMembers",
+          "overdueAmount",
+          "currency"
+        ],
+        "properties": {
+          "bannerEnabled": {
+            "type": "boolean",
+            "description": "The owner shows the bar (instalmentOverdueBanner) and instalments are on"
+          },
+          "overdueCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "overdueMembers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "overdueAmount": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "currency": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }

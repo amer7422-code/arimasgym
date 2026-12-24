@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus, RefreshCw } from 'lucide-react';
 import { AlertCircle, PlayCircle, PauseCircle, XCircle } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
@@ -10,6 +10,9 @@ import TransferSubscriptionForm, { type TransferRules } from './TransferSubscrip
 import TransferRequestBox, { type PendingTransfer } from './TransferRequestBox';
 import ChangePackageForm, { type ChangeRules } from './ChangePackageForm';
 import CancelSubscriptionForm from './CancelSubscriptionForm';
+import InstalmentSaleFields from './InstalmentSaleFields';
+import InstalmentSchedule from './InstalmentSchedule';
+import type { InstalmentOffer, InstalmentRow } from './instalmentPlan';
 
 type SubscriptionSummary = {
   id: string;
@@ -40,10 +43,13 @@ type SubscriptionSummary = {
   // SUB-RENEW-01: the sale renewed a subscription of the same package type, and it was sold to a returning customer.
   isRenewal?: boolean;
   isReturning?: boolean;
+  // SUB-INST-01: the instalments of a sale on instalments; 0 for any other sale.
+  instalmentCount?: number;
 };
 
-// SUB-RENEW-01: what selling the chosen package to this member would be.
-type SaleQuote = { renewal: boolean; returning: boolean; daysSinceLastEnd: number | null; returningPrice: string | null; currency: string | null };
+// SUB-RENEW-01: what selling the chosen package to this member would be. SUB-INST-01: and whether it may be sold on
+// instalments (null while instalments are off in the subscription settings).
+type SaleQuote = { renewal: boolean; returning: boolean; daysSinceLastEnd: number | null; listPrice?: string | null; returningPrice: string | null; currency: string | null; instalments?: InstalmentOffer | null };
 
 type Plan = {
   id: string;
@@ -98,7 +104,7 @@ type FreezeRules = {
   blockLastDays: number;
 };
 
-type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string };
+type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string; instalments?: InstalmentRow[] };
 
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -137,6 +143,11 @@ export default function SubscriptionsPanel(props: Props) {
   const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
   const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');
   const [saleQuote, setSaleQuote] = useState<SaleQuote | null>(null);
+  // SUB-INST-01: the parts of a sale on instalments, and whether they pass the same rules as the server.
+  const [instalmentRows, setInstalmentRows] = useState<InstalmentRow[] | null>(null);
+  const [instalmentsValid, setInstalmentsValid] = useState(true);
+  const [saleRound, setSaleRound] = useState(0);
+  const onInstalmentsChange = useCallback((rows: InstalmentRow[] | null, valid: boolean) => { setInstalmentRows(rows); setInstalmentsValid(valid); }, []);
   const [overrideReason, setOverrideReason] = useState(() => pendingSale?.body?.overrideReason ?? '');
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
@@ -235,6 +246,9 @@ export default function SubscriptionsPanel(props: Props) {
   // a price typed in, the server sells a returning customer at that price.
   useEffect(() => {
     setSaleQuote(null);
+    // SUB-INST-01: another package starts without instalments.
+    setInstalmentRows(null);
+    setInstalmentsValid(true);
     if (!canSell || !branchId || !planId) return undefined;
     let active = true;
     const query = new URLSearchParams({ branchId, memberId, planId });
@@ -249,6 +263,7 @@ export default function SubscriptionsPanel(props: Props) {
     return {
       memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}),
       ...(props.canOverrideRules && overrideReason.trim() ? { overrideReason: overrideReason.trim() } : {}),
+      ...(instalmentRows ? { instalments: instalmentRows } : {}),
     };
   }
   const pendingDiffers = pendingSale !== null && !isSameRequest(pendingSale, currentSaleBody());
@@ -261,7 +276,7 @@ export default function SubscriptionsPanel(props: Props) {
   async function sell(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const saleBody = currentSaleBody();
-    if (!saleBody || pendingDiffers || memberStatus !== 'ACTIVE' || saleNeedsRefresh || actionNeedsRefresh) return;
+    if (!saleBody || pendingDiffers || memberStatus !== 'ACTIVE' || saleNeedsRefresh || actionNeedsRefresh || !instalmentsValid) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -276,6 +291,8 @@ export default function SubscriptionsPanel(props: Props) {
       saleCommitted = true;
       clearPending(pendingScope);
       setPendingSale(null);
+      // SUB-INST-01: the next sale starts without instalments.
+      setSaleRound((round) => round + 1);
       setSaleNeedsRefresh(true);
       setNotice(words.saleDone);
       await onChanged();
@@ -446,6 +463,18 @@ export default function SubscriptionsPanel(props: Props) {
                 </p>
               )}
               {saleQuote?.renewal && <p className="text-xs leading-6 text-slate-600" data-testid="sale-renewal">{isArabic ? 'سيُسجَّل هذا البيع تجديداً لأن العضو كان لديه اشتراك من نوع الباقة نفسه.' : 'This sale will be marked as a renewal because the member had a subscription of the same package type.'}</p>}
+              {saleQuote?.instalments?.allowed && (
+                <InstalmentSaleFields
+                  currency={saleQuote.currency}
+                  disabled={busy || saleNeedsRefresh || actionNeedsRefresh}
+                  isArabic={isArabic}
+                  key={`${planId}:${saleQuote.instalments.today}:${saleRound}`}
+                  locale={locale}
+                  offer={saleQuote.instalments}
+                  onChange={onInstalmentsChange}
+                  price={(canDiscount && salePrice.trim()) || saleQuote.returningPrice || plans.find((plan) => plan.id === planId)?.priceAtBranch?.price || null}
+                />
+              )}
               {props.canOverrideRules && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.overrideReason}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} maxLength={500} onChange={(event) => setOverrideReason(event.target.value)} value={overrideReason} /></label>}
               <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
               {pendingSale && (
@@ -455,7 +484,7 @@ export default function SubscriptionsPanel(props: Props) {
                 </div>
               )}
               {saleNeedsRefresh && <button className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={busy} onClick={() => void retryProfileRefresh()} type="button">{words.retryProfile}</button>}
-              <button className="primary-button" disabled={busy || !planId || saleNeedsRefresh || actionNeedsRefresh || pendingDiffers} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
+              <button className="primary-button" disabled={busy || !planId || saleNeedsRefresh || actionNeedsRefresh || pendingDiffers || !instalmentsValid} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
             </>
           )}
         </form>
@@ -482,6 +511,7 @@ export default function SubscriptionsPanel(props: Props) {
               {subscription.changedBy && <p className="mt-2 text-xs text-slate-600">{subscription.changedBy === 'UPGRADE' ? (isArabic ? 'وصل بترقية من باقة سابقة' : 'Came from an upgrade') : (isArabic ? 'وصل بتخفيض من باقة سابقة' : 'Came from a downgrade')}{(subscription.changeCount ?? 0) > 1 ? ` · ${isArabic ? 'عدد التغييرات' : 'changes'}: ${formatNumber(subscription.changeCount ?? 0, locale)}` : ''}</p>}
               <p className="mt-2 text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
               <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
+              {props.canReadFinancials && (subscription.instalmentCount ?? 0) > 0 && <InstalmentSchedule isArabic={isArabic} locale={locale} subscriptionId={subscription.id} />}
               <div className="mt-3 flex flex-wrap gap-2">
                 {canFreeze && subscription.state === 'ACTIVE' && (
                   <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => openFreeze(subscription.id)} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>

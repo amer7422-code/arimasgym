@@ -1,4 +1,5 @@
 import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../../common/dates';
+import { openInstalments, readInstalmentSettings } from '../../subscriptions/instalment-rules';
 import { DAY_PATTERN, UUID_PATTERN, type NotificationCard, type NotificationSource } from './types';
 
 // Subscriptions that ended this many days ago or fewer, and were not renewed, are listed.
@@ -14,7 +15,7 @@ export const subscriptionsSource: NotificationSource = {
   id: 'subscriptions',
   receiveKind: 'subscriptions',
   screen: 'subscription.expiring.manage',
-  keyPattern: `subscriptions\\.(?:expiring|ended|freeze_used_up):${UUID_PATTERN}:${DAY_PATTERN}`,
+  keyPattern: `subscriptions\\.(?:expiring|ended|freeze_used_up|instalment_due|instalment_overdue):${UUID_PATTERN}:${DAY_PATTERN}`,
   async collect({ prisma, now, branches, truncation, limits }) {
     if (branches.length === 0) return [];
     const settings = await prisma.subscriptionSettings.findUnique({ where: { id: 1 }, select: { expiringWindowDays: true, freezeExhaustedAlert: true } });
@@ -22,8 +23,25 @@ export const subscriptionsSource: NotificationSource = {
     const ended: NotificationCard[] = [];
     const expiring: NotificationCard[] = [];
     const usedUp: NotificationCard[] = [];
+    // SUB-INST-01: instalments due within the reminder days, and overdue ones, while the settings' bell switch is on.
+    const instalmentSettings = await readInstalmentSettings(prisma);
+    const instalmentsOn = instalmentSettings.enabled && instalmentSettings.bell;
+    const dueSoon: NotificationCard[] = [];
+    const overdue: NotificationCard[] = [];
     for (const branch of branches) {
       const today = todayIn(branch.timezone, now);
+      if (instalmentsOn) {
+        const open = await openInstalments(prisma, { branchIds: [branch.id], dueTo: addDays(today, instalmentSettings.remindDays), today: () => today });
+        if (open.truncated) truncation.value = true;
+        for (const row of open.rows) {
+          const kind = row.state === 'OVERDUE' ? 'subscriptions.instalment_overdue' : 'subscriptions.instalment_due';
+          (kind === 'subscriptions.instalment_overdue' ? overdue : dueSoon).push({
+            key: `${kind}:${row.subscriptionId}:${row.dueDate}`, kind, category: 'subscriptions',
+            branchId: branch.id, branchName: branch.name, at: localMidnightUtc(row.dueDate, branch.timezone).toISOString(),
+            memberId: row.memberId, memberName: row.memberName, planName: row.planName,
+          });
+        }
+      }
       // SUB-FREEZE-01: frozen subscriptions whose freeze days ran out, while the owner's switch is on. The card is
       // dated the day the allowance ran out.
       if (settings?.freezeExhaustedAlert) {
@@ -80,7 +98,13 @@ export const subscriptionsSource: NotificationSource = {
     ended.sort((a, b) => b.at.localeCompare(a.at));
     expiring.sort((a, b) => a.at.localeCompare(b.at));
     usedUp.sort((a, b) => a.at.localeCompare(b.at));
-    if (ended.length > MEMBER_ALERT_LIMIT || expiring.length > MEMBER_ALERT_LIMIT || usedUp.length > MEMBER_ALERT_LIMIT) truncation.value = true;
-    return [...usedUp.slice(0, MEMBER_ALERT_LIMIT), ...ended.slice(0, MEMBER_ALERT_LIMIT), ...expiring.slice(0, MEMBER_ALERT_LIMIT)];
+    // The longest overdue first; then the soonest due.
+    overdue.sort((a, b) => a.at.localeCompare(b.at));
+    dueSoon.sort((a, b) => a.at.localeCompare(b.at));
+    if ([ended, expiring, usedUp, overdue, dueSoon].some((list) => list.length > MEMBER_ALERT_LIMIT)) truncation.value = true;
+    return [
+      ...overdue.slice(0, MEMBER_ALERT_LIMIT), ...dueSoon.slice(0, MEMBER_ALERT_LIMIT),
+      ...usedUp.slice(0, MEMBER_ALERT_LIMIT), ...ended.slice(0, MEMBER_ALERT_LIMIT), ...expiring.slice(0, MEMBER_ALERT_LIMIT),
+    ];
   },
 };

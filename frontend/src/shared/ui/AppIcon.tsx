@@ -86,6 +86,8 @@ const ENTRIES = {
   cancelSettings: { icon: ReceiptText, tone: '#bf5257' },
   // SUB-RENEW-01: Subscription settings → Renewals and returning customers.
   renewSettings: { icon: CalendarClock, tone: '#796ac7' },
+  // SUB-INST-01: Subscription settings → Instalments and debt.
+  instalmentSettings: { icon: CalendarRange, tone: '#398f43' },
 
   // UI-ICONS-03: the eight reference concepts from the owner's image, for KPI cards, alerts, menus and badges.
   // Colours are checked so the drawing keeps at least 3:1 contrast with the middle of its tile (WCAG 1.4.11).

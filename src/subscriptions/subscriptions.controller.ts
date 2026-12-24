@@ -3,14 +3,14 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
 import {
-  CancelDto, ChangeQuoteQueryDto, ChangeSubscriptionDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RejectTransferRequestDto, RenewalsSummaryQueryDto, SaleQuoteQueryDto, SellSubscriptionDto, SetPlanBranchPriceDto,
+  CancelDto, ChangeQuoteQueryDto, ChangeSubscriptionDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RejectTransferRequestDto, RenewalsSummaryQueryDto, RescheduleInstalmentsDto, SaleQuoteQueryDto, SellSubscriptionDto, SetPlanBranchPriceDto,
   SubscriptionRegisterQueryDto, SuspendSubscriptionDto, TransferSubscriptionDto, UpdatePlanDto, UpdatePlanTypeDto, UpdateSellerDto,
 } from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
 import { SubscriptionTransferService } from './transfer.service';
 import { SubscriptionChangeService } from './change.service';
 import type {
-  CancelQuoteResponse, ChangeQuoteResponse, ChangeRulesResponse, ExpiringSubscriptionsResponse, FreezeRulesResponse, PlanResponse, RenewalsSummaryResponse, SaleQuoteResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
+  CancelQuoteResponse, ChangeQuoteResponse, ChangeRulesResponse, ExpiringSubscriptionsResponse, FreezeRulesResponse, InstalmentScheduleResponse, InstalmentsSummaryResponse, PlanResponse, RenewalsSummaryResponse, SaleQuoteResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse,
   SubscriptionChangeResponse, SubscriptionSaleResponse, SubscriptionTransferResponse, TransferRequestResponse, TransferRulesResponse,
 } from './subscriptions.response';
 
@@ -147,6 +147,13 @@ export class SubscriptionsController {
     return this.subs.renewalsSummary(staff, query.branchId);
   }
 
+  // SUB-INST-01: the dashboard warning bar for overdue instalments.
+  @Get('instalments-summary')
+  @RequirePermission('member.finance.read', { scope: 'branch' })
+  instalmentsSummary(@CurrentStaff() staff: StaffContext, @Query() query: RenewalsSummaryQueryDto): Promise<InstalmentsSummaryResponse> {
+    return this.subs.instalmentsSummary(staff, query.branchId);
+  }
+
   @Get('stats')
   @RequirePermission('member.read', { scope: 'branch' })
   stats(@CurrentStaff() staff: StaffContext, @Query() query: SubscriptionRegisterQueryDto) {
@@ -178,6 +185,21 @@ export class SubscriptionsController {
   @RequirePermission('member.finance.read', { scope: 'branch' })
   get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<SubscriptionResponse> {
     return this.subs.get(staff, id);
+  }
+
+  // SUB-INST-01: the instalments of a sale on instalments, with what is paid of each.
+  @Get(':id/instalments')
+  @RequirePermission('member.finance.read', { scope: 'branch' })
+  instalments(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<InstalmentScheduleResponse> {
+    return this.subs.instalmentSchedule(staff, id);
+  }
+
+  // SUB-INST-01: new dates and amounts for the instalments not yet paid.
+  @Put(':id/instalments')
+  @Idempotent()
+  @RequirePermission('subscription.instalment.reschedule', { scope: 'branch' })
+  rescheduleInstalments(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RescheduleInstalmentsDto): Promise<InstalmentScheduleResponse> {
+    return this.subs.rescheduleInstalments(staff, id, dto);
   }
 
   @Post(':id/freeze')

@@ -503,7 +503,7 @@ describe('subscription actions (e2e)', () => {
     expect(settings.body).toMatchObject({ renewAutoTag: false, renewDashboardCard: false, returningDays: 0 });
     const quoteUrl = `/subscriptions/sale-quote?branchId=${ids.b1}&memberId=${member}&planId=${plan.id}`;
     const off = await as(tok.rec).get(quoteUrl).expect(200);
-    expect(off.body).toEqual({ renewal: false, returning: false, daysSinceLastEnd: 11, returningDays: 0, listPrice: '15000.00', returningPrice: null, currency: 'SDG' });
+    expect(off.body).toEqual({ renewal: false, returning: false, daysSinceLastEnd: 11, returningDays: 0, listPrice: '15000.00', returningPrice: null, currency: 'SDG', instalments: null });
     await as(tok.recB2).get(quoteUrl).expect(403);
 
     await as(tok.manager).put('/subscription-settings', { renewAutoTag: true }).expect(403);
@@ -537,5 +537,100 @@ describe('subscription actions (e2e)', () => {
     expect(shown.body.dueCount).toBeGreaterThanOrEqual(1);
 
     await as(tok.owner).put('/subscription-settings', { renewAutoTag: false, renewDashboardCard: false, returningDays: 0, expiringWindowDays: 7 }).expect(200);
+  });
+  it('sells on instalments by the settings, settles them oldest first, and reschedules the unpaid ones', async () => {
+    const put = (token: string, url: string, body: object) => http().put(url).set('Authorization', `Bearer ${token}`).set('Idempotency-Key', idem()).send(body);
+    const member = await newMember('عضو بالتقسيط');
+    const quoteUrl = `/subscriptions/sale-quote?branchId=${ids.b1}&memberId=${member}&planId=${ids.plan}`;
+    const rows = (...parts: [number, string][]) => parts.map(([days, amount]) => ({ dueDate: addDays(today, days), amount }));
+    const sellOn = (token: string, instalments: { dueDate: string; amount: string }[]) =>
+      as(token).post('/subscriptions', { memberId: member, planId: ids.plan, branchId: ids.b1, instalments }, idem());
+
+    // Off by default: no offer, and a sale on instalments is refused.
+    const settings = await as(tok.owner).get('/subscription-settings').expect(200);
+    expect(settings.body).toMatchObject({ instalmentsEnabled: false, instalmentMaxCount: 3, instalmentIntervalDays: 30, instalmentMinFirstType: 'FIXED', instalmentMinFirstValue: '0.00', instalmentEarlyPay: true, instalmentBell: false, instalmentRemindDays: 3, instalmentOverdueBanner: false });
+    expect((await as(tok.owner).get(quoteUrl).expect(200)).body.instalments).toBeNull();
+    await sellOn(tok.owner, rows([0, '5000.00'], [30, '10000.00'])).expect(400);
+
+    await as(tok.owner).put('/subscription-settings', { instalmentMinFirstType: 'PERCENT', instalmentMinFirstValue: '150.00' }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { instalmentsEnabled: true, instalmentMinFirstType: 'PERCENT', instalmentMinFirstValue: '20.00' }).expect(200);
+    expect((await as(tok.owner).get(quoteUrl).expect(200)).body.instalments).toEqual({ allowed: true, maxCount: 3, intervalDays: 30, minFirst: '3000.00', today });
+    // Reception sells, but not on instalments until Roles grant it.
+    expect((await as(tok.rec).get(quoteUrl).expect(200)).body.instalments).toMatchObject({ allowed: false });
+    await sellOn(tok.rec, rows([0, '5000.00'], [30, '10000.00'])).expect(403);
+
+    // The schedule follows the rules: first part due today and at least the minimum, at most 3 parts, adding up to the price.
+    await sellOn(tok.owner, rows([0, '2000.00'], [30, '6500.00'], [60, '6500.00'])).expect(400);
+    await sellOn(tok.owner, rows([0, '3000.00'], [30, '6000.00'], [60, '5000.00'])).expect(400);
+    await sellOn(tok.owner, rows([0, '3000.00'], [30, '4000.00'], [60, '4000.00'], [90, '4000.00'])).expect(400);
+    await sellOn(tok.owner, rows([1, '3000.00'], [30, '6000.00'], [60, '6000.00'])).expect(400);
+    await sellOn(tok.owner, rows([0, '3000.00'], [60, '6000.00'], [30, '6000.00'])).expect(400);
+    const sale = (await sellOn(tok.owner, rows([0, '3000.00'], [30, '6000.00'], [60, '6000.00'])).expect(201)).body;
+    expect(sale.price).toBe('15000.00');
+    const profile = await as(tok.owner).get(`/members/${member}`).expect(200);
+    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === sale.id)).toMatchObject({ instalmentCount: 3 });
+
+    const scheduleUrl = `/subscriptions/${sale.id}/instalments`;
+    const first = (await as(tok.owner).get(scheduleUrl).expect(200)).body;
+    expect(first).toMatchObject({ total: '15000.00', paid: '0.00', remaining: '15000.00', dueNow: '3000.00', closed: false, earlyPay: true, canReschedule: true, today });
+    expect(first.rows.map((r: { state: string }) => r.state)).toEqual(['DUE', 'UPCOMING', 'UPCOMING']);
+    await as(tok.recB2).get(scheduleUrl).expect(404);
+    await as(tok.owner).get(`/subscriptions/${(await sell(await newMember('بلا تقسيط'))).id}/instalments`).expect(404);
+
+    // Payments settle the oldest instalment first.
+    const pay = (amount: string) => as(tok.owner).post('/payments', { memberId: member, branchId: ids.b1, amount, method: 'CARD', subscriptionId: sale.id }, idem());
+    await pay('3000.00').expect(201);
+    const paidFirst = (await as(tok.owner).get(scheduleUrl).expect(200)).body;
+    expect(paidFirst).toMatchObject({ paid: '3000.00', dueNow: '0.00' });
+    expect(paidFirst.rows.map((r: { state: string }) => r.state)).toEqual(['PAID', 'UPCOMING', 'UPCOMING']);
+
+    // With early payment off, a payment aimed at the subscription settles no more than what is due today.
+    await as(tok.owner).put('/subscription-settings', { instalmentEarlyPay: false }).expect(200);
+    expect((await pay('1000.00').expect(409)).body.message).toContain('Early payment of instalments is turned off');
+    await as(tok.owner).put('/subscription-settings', { instalmentEarlyPay: true }).expect(200);
+    await pay('1000.00').expect(201);
+    expect((await as(tok.owner).get(scheduleUrl).expect(200)).body.rows[1]).toMatchObject({ seq: 2, paid: '1000.00', remaining: '5000.00', state: 'PARTIAL' });
+
+    // Rescheduling replaces the unpaid instalments; the paid one stays as it is.
+    await put(tok.rec, scheduleUrl, { rows: rows([10, '4000.00'], [40, '8000.00']) }).expect(403);
+    await put(tok.owner, scheduleUrl, { rows: rows([10, '4000.00'], [40, '7000.00']) }).expect(400);
+    await put(tok.owner, scheduleUrl, { rows: rows([-1, '4000.00'], [40, '8000.00']) }).expect(400);
+    const moved = (await put(tok.owner, scheduleUrl, { rows: rows([10, '4000.00'], [40, '8000.00']), reason: 'طلب العضو' }).expect(200)).body;
+    expect(moved.rows).toEqual([
+      expect.objectContaining({ seq: 1, dueDate: today, amount: '3000.00', state: 'PAID' }),
+      expect.objectContaining({ seq: 2, dueDate: addDays(today, 10), amount: '4000.00', paid: '1000.00', state: 'PARTIAL' }),
+      expect.objectContaining({ seq: 3, dueDate: addDays(today, 40), amount: '8000.00', paid: '0.00', state: 'UPCOMING' }),
+    ]);
+    expect(await prisma.auditLog.count({ where: { action: 'SUBSCRIPTION_INSTALMENTS_RESCHEDULED', entityId: sale.id } })).toBe(1);
+
+    // The dashboard bar and the bell count overdue instalments only while they are on.
+    const summaryUrl = `/subscriptions/instalments-summary?branchId=${ids.b1}`;
+    await prisma.subscriptionInstalment.update({ where: { subscriptionId_seq: { subscriptionId: sale.id, seq: 2 } }, data: { dueDate: new Date(`${addDays(today, -2)}T00:00:00Z`) } });
+    expect((await as(tok.owner).get(summaryUrl).expect(200)).body).toMatchObject({ bannerEnabled: false, overdueCount: 0 });
+    await as(tok.owner).put('/subscription-settings', { instalmentOverdueBanner: true, instalmentBell: true }).expect(200);
+    expect((await as(tok.owner).get(summaryUrl).expect(200)).body).toMatchObject({ bannerEnabled: true, overdueCount: 1, overdueMembers: 1, overdueAmount: '3000.00' });
+    expect((await as(tok.owner).get(scheduleUrl).expect(200)).body).toMatchObject({ dueNow: '3000.00' });
+    const bell = await as(tok.owner).get('/notifications').expect(200);
+    expect(bell.body.items).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'subscriptions.instalment_overdue', memberId: member })]));
+
+    // A package sets its own minimum first payment, whole or not at all.
+    await as(tok.owner).patch(`/plans/${ids.plan}`, { instalmentMinFirstType: 'FIXED' }).expect(400);
+    const own = await as(tok.owner).patch(`/plans/${ids.plan}`, { instalmentMinFirstType: 'FIXED', instalmentMinFirstValue: '1000.00' }).expect(200);
+    expect(own.body).toMatchObject({ instalmentMinFirstType: 'FIXED', instalmentMinFirstValue: '1000.00' });
+    const other = await newMember('عضو آخر بالتقسيط');
+    expect((await as(tok.owner).get(`/subscriptions/sale-quote?branchId=${ids.b1}&memberId=${other}&planId=${ids.plan}`).expect(200)).body.instalments).toMatchObject({ minFirst: '1000.00' });
+    await as(tok.owner).patch(`/plans/${ids.plan}`, { instalmentMinFirstType: null, instalmentMinFirstValue: null }).expect(200);
+
+    // The add-member screen: the payment now is the first instalment and the rest is split equally.
+    const enrolled = await as(tok.owner).post('/enrollments', {
+      branchId: ids.b1,
+      member: { fullName: 'عضو جديد بالتقسيط', phone: nextPhone() },
+      subscription: { planId: ids.plan, paymentMode: 'PARTIAL', payments: [{ method: 'CARD', amount: '5000.00' }], instalmentCount: 3 },
+    }, idem()).expect(201);
+    const parts = await prisma.subscriptionInstalment.findMany({ where: { subscriptionId: enrolled.body.subscription.id }, orderBy: { seq: 'asc' } });
+    expect(parts.map((p) => p.amount.toFixed(2))).toEqual(['5000.00', '5000.00', '5000.00']);
+    expect(parts.map((p) => p.dueDate.toISOString().slice(0, 10))).toEqual([today, addDays(today, 30), addDays(today, 60)]);
+
+    await as(tok.owner).put('/subscription-settings', { instalmentsEnabled: false, instalmentOverdueBanner: false, instalmentBell: false, instalmentMinFirstType: 'FIXED', instalmentMinFirstValue: '0.00' }).expect(200);
   });
 });

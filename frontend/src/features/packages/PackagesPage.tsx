@@ -1,9 +1,10 @@
+import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { LoaderCircle, Plus } from 'lucide-react';
-import { AlertCircle, CalendarDays, Printer, Copy, Eye, Pencil, Snowflake, Ticket } from '../../shared/ui/solidGlyphs';
+import { Tags, AlertCircle, CalendarDays, Printer, Copy, Eye, Pencil, Snowflake, Ticket } from '../../shared/ui/solidGlyphs';
 import { FilterBar, SearchField } from '../../shared/ui/SearchField';
 import { ApiError } from '../../api/client';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
@@ -422,8 +423,8 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
       </FilterBar>
 
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500" role="status"><LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />{t.loading}</p>}
-      {!loading && !error && packages.length === 0 && branch && <div className="grid justify-items-center gap-3 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500"><p>{t.empty}</p><button className="primary-button" onClick={() => setView({ kind: 'create' })} type="button">{isArabic ? 'أضف أول باقة' : 'Add the first package'}</button></div>}
-      {!loading && packages.length > 0 && filtered.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{t.noMatch}</p>}
+      {!loading && !error && packages.length === 0 && branch && <EmptyState action={<button className="primary-button" onClick={() => setView({ kind: 'create' })} type="button">{isArabic ? 'أضف أول باقة' : 'Add the first package'}</button>} icon={<Tags className="h-6 w-6" />}>{t.empty}</EmptyState>}
+      {!loading && packages.length > 0 && filtered.length === 0 && <EmptyState icon={<Tags className="h-6 w-6" />}>{t.noMatch}</EmptyState>}
 
       <section aria-label={t.title} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map((pkg) => (

@@ -1,7 +1,9 @@
+import { Monogram } from '../../shared/ui/Shapes';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
-import { Eraser, Wand2 } from '../../shared/ui/solidGlyphs';
+import { CalendarRange, Eraser, Wand2 } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatTime } from '../../shared/formatters';
@@ -155,7 +157,7 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
       {notice && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{pick('جارٍ التحميل…', 'Loading…')}</p>}
-      {!loading && plan && employees.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{pick('لا يوجد موظفون يعملون في هذا الفرع هذا الأسبوع. أضف لهم مكان عمل من ملف الموظف.', 'Nobody works at this branch this week. Give staff a workplace from their staff file.')}</p>}
+      {!loading && plan && employees.length === 0 && <EmptyState icon={<CalendarRange className="h-6 w-6" />}>{pick('لا يوجد موظفون يعملون في هذا الفرع هذا الأسبوع. أضف لهم مكان عمل من ملف الموظف.', 'Nobody works at this branch this week. Give staff a workplace from their staff file.')}</EmptyState>}
 
       {plan && employees.length > 0 && <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="min-w-[56rem] w-full border-collapse text-sm">
@@ -178,7 +180,7 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
               <tr className="border-t border-slate-100" key={employee.employeeProfileId}>
                 <th className="sticky start-0 z-10 bg-white p-3 text-start font-semibold">
                   <button className="text-start hover:underline" disabled={!canManage} onClick={() => toggle(days.map((d) => cellKey(employee.employeeProfileId, d)))} type="button">
-                    {employee.fullName}
+                    <span className="person-name"><Monogram name={employee.fullName} />{employee.fullName}</span>
                     {employee.title && <span className="block text-xs font-normal text-slate-500">{employee.title}</span>}
                   </button>
                 </th>

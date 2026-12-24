@@ -331,6 +331,11 @@
   :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring[data-tone="info"] { --ring: #0091ff; }
   :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring-track { stroke: color-mix(in srgb, var(--ring) 28%, transparent); }
   :root[data-appearance="dark"] [data-accent-mode="liquid"] .empty-symbol.app-icon-tile { background: #3a3a3c; box-shadow: 0 0 0 0.75rem rgb(118 118 128 / 0.18); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .level-bar { --level: #30d158; background: color-mix(in srgb, var(--level) 28%, transparent); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .level-bar[data-tone="warning"] { --level: #ff9230; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .level-bar[data-tone="danger"] { --level: #ff4245; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .level-bar[data-tone="info"] { --level: #0091ff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .date-tile { background: #3a3a3c; box-shadow: none; }
 
   /* ---------- Cards of figures and the dashboard ---------- */
   :root[data-appearance="dark"] [data-accent-mode="liquid"] .kpi-stat-card { border-color: var(--ap-hairline); background: #1c1c1e; }

@@ -1,3 +1,4 @@
+import { Monogram } from '../../shared/ui/Shapes';
 import { useEffect, useState } from 'react';
 import { LoaderCircle, X } from 'lucide-react';
 import { UserRound, Camera } from '../../shared/ui/solidGlyphs';
@@ -7,9 +8,9 @@ import MemberPhotoPicker from './MemberPhotoPicker';
 // MEM-ADD-004: the member photo on the profile. Anyone who can open the member sees it; staff with member.write can
 // add, change or remove it. The picture is fetched on its own so the member list and profile stay light.
 
-type Props = { isArabic: boolean; memberId: string; hasPhoto: boolean; canWrite: boolean };
+type Props = { isArabic: boolean; memberId: string; name: string; hasPhoto: boolean; canWrite: boolean };
 
-export default function MemberProfilePhoto({ isArabic, memberId, hasPhoto, canWrite }: Props) {
+export default function MemberProfilePhoto({ isArabic, memberId, name, hasPhoto, canWrite }: Props) {
   const t = text(isArabic);
   const [image, setImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -54,7 +55,7 @@ export default function MemberProfilePhoto({ isArabic, memberId, hasPhoto, canWr
     <div className="space-y-2">
       <div className="flex items-center gap-3">
         <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-50">
-          {loading ? <LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /> : image ? <img alt={t.photo} className="h-full w-full object-cover" src={image} /> : <UserRound className="h-8 w-8 text-slate-300" />}
+          {loading ? <LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /> : image ? <img alt={t.photo} className="h-full w-full object-cover" src={image} /> : <><Monogram id={memberId} name={name} size="lg" /><UserRound aria-hidden="true" className="monogram-off h-8 w-8 text-slate-300" /></>}
         </div>
         {canWrite && (
           <button className="inline-flex items-center rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" onClick={() => setEditing((v) => !v)} type="button">

@@ -83,7 +83,7 @@ describe('Apple design layer', () => {
     const colours = [...css.matchAll(/--acc-\w+: (#[0-9a-f]{6});/g)].map(
       (match) => match[1] ?? '',
     );
-    expect(colours).toHaveLength(28);
+    expect(colours).toHaveLength(29);
     expect(new Set(colours).size).toBe(colours.length);
   });
 

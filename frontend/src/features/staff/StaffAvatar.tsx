@@ -25,5 +25,5 @@ export default function StaffAvatar({ userId, hasPhoto, name, version = 0, size 
 
   const box = size === 'lg' ? 'h-20 w-20' : 'h-10 w-10';
   if (image) return <img alt={name} className={`${box} shrink-0 rounded-full object-cover`} src={image} />;
-  return <Monogram id={userId} name={name} size={size === 'lg' ? 'lg' : 'md'} />;
+  return <Monogram name={name} size={size === 'lg' ? 'lg' : 'md'} />;
 }

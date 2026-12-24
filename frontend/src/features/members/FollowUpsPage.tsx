@@ -1,3 +1,6 @@
+import { Monogram } from '../../shared/ui/Shapes';
+import { PhoneCall } from '../../shared/ui/solidGlyphs';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { useCallback, useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
@@ -60,11 +63,11 @@ export default function FollowUpsPage({ isArabic }: { isArabic: boolean }) {
         {!page && !error ? <LoaderCircle className="h-5 w-5 animate-spin text-slate-400" /> : page && (
           <>
             <p className="text-xs text-slate-500">{t.total(page.total)}</p>
-            {page.items.length === 0 ? <p className="text-sm text-slate-500">{t.empty}</p> : (
+            {page.items.length === 0 ? <EmptyState icon={<PhoneCall className="h-6 w-6" />}>{t.empty}</EmptyState> : (
               <div className="space-y-3">
                 {page.items.map((item) => (
                   <div key={item.id}>
-                    <a className="mb-1 block text-sm font-black text-teal-800 hover:underline" href={`#/members/${encodeURIComponent(item.memberId)}`}>#{item.memberNo} · {item.memberName}</a>
+                    <span className="person-name mb-2"><Monogram id={item.memberId} name={item.memberName} /><a className="text-sm font-black text-teal-800 hover:underline" href={`#/members/${encodeURIComponent(item.memberId)}`}>#{item.memberNo} · {item.memberName}</a></span>
                     <ul><FollowUpRow isArabic={isArabic} item={item} onChange={() => void load()} /></ul>
                   </div>
                 ))}

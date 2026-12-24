@@ -1,4 +1,6 @@
-import { paymentMethod } from "./statusSymbols";
+import type { CSSProperties } from "react";
+import { formatDate } from "../formatters";
+import { contactChannelSymbol, paymentMethod } from "./statusSymbols";
 
 // APPLE-04: Apple's shapes that carry a fact at a glance: the ring that closes as something is used up or paid, the circle
 // with a person's first letter, and the drawing beside a payment. Their looks are in appleSymbols.css.
@@ -132,6 +134,83 @@ export function PaymentMethodMark({
   isArabic: boolean;
 }) {
   const { name, symbol: Symbol } = paymentMethod(method, isArabic);
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <Symbol aria-hidden="true" className="payment-symbol h-4 w-4 shrink-0" />
+      {name}
+    </span>
+  );
+}
+
+type LevelBarProps = {
+  value: number;
+  max: number;
+  /** "left": what remains of an allowance. "used": how full something is. It decides when the colour warns. */
+  kind: "left" | "used";
+};
+
+export function levelTone(
+  value: number,
+  max: number,
+  kind: LevelBarProps["kind"],
+): RingTone {
+  const share = value / max;
+  if (kind === "left")
+    return share <= 0 ? "danger" : share <= 0.2 ? "warning" : "success";
+  return share >= 1 ? "danger" : share >= 0.8 ? "warning" : "info";
+}
+
+/** A thin bar beside words that already say the numbers, so a screen reader is told nothing twice. */
+export function LevelBar({ value, max, kind }: LevelBarProps) {
+  if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="level-bar"
+      data-tone={levelTone(value, max, kind)}
+    >
+      <span
+        className="level-bar-fill"
+        style={{ "--share": `${ringShare(value, max)}%` } as CSSProperties}
+      />
+    </span>
+  );
+}
+
+// A date with no hour belongs to the calendar, not to a time zone: 24 December stays 24 December on every device.
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}(T00:00:00(\.0+)?Z)?$/;
+
+/** The month over the day, like a page of a desk calendar. It stands beside the full date, never in its place. */
+export function DateTile({
+  date,
+  locale,
+  tone = "neutral",
+}: {
+  date: string;
+  locale: string;
+  tone?: "neutral" | "warning" | "danger";
+}) {
+  if (Number.isNaN(Date.parse(date))) return null;
+  const zone = DATE_ONLY.test(date) ? { timeZone: "UTC" } : {};
+  return (
+    <span
+      aria-hidden="true"
+      className="date-tile"
+      data-day={formatDate(date, locale, { day: "numeric", ...zone })}
+      data-month={formatDate(date, locale, { month: "short", ...zone })}
+      data-tone={tone}
+    />
+  );
+}
+
+export function ContactChannelMark({
+  channel,
+  name,
+}: {
+  channel: string;
+  name: string;
+}) {
+  const Symbol = contactChannelSymbol(channel);
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <Symbol aria-hidden="true" className="payment-symbol h-4 w-4 shrink-0" />

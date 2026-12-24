@@ -1,3 +1,4 @@
+import { LevelBar } from '../../shared/ui/Shapes';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -281,7 +282,7 @@ export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props)
                   </div>
                   <StatusBadge tone={status.tone}>{isArabic ? status.ar : status.en}</StatusBadge>
                   {account.isAutoSend && <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">{t.autoTag}</span>}
-                  <span className="text-xs text-slate-500" data-testid="whatsapp-account-usage">{account.sentToday} / {account.dailyLimit} {t.sentToday}</span>
+                  <span className="text-xs text-slate-500" data-testid="whatsapp-account-usage">{account.sentToday} / {account.dailyLimit} {t.sentToday}<LevelBar kind="used" max={account.dailyLimit} value={account.sentToday} /></span>
                   {branches.length > 0 && (
                     <select
                       aria-label={t.branch}

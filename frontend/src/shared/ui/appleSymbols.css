@@ -46,6 +46,10 @@
 .monogram[data-hue="6"] { --person: 150; }
 .monogram[data-hue="7"] { --person: 195; }
 
+/* Where the circle stands in place of a photo, the plain drawing takes over when circles are off. */
+.monogram-off { display: none; }
+[data-status-symbols="off"] .monogram-off { display: block; }
+
 /* An empty list: a large drawing on two soft circles, one inside the other. */
 [data-accent-mode="liquid"] .empty-symbol {
   width: 4rem;
@@ -58,17 +62,50 @@
 }
 [data-accent-mode="liquid"] .empty-symbol > svg { width: 1.875rem; height: 1.875rem; }
 
-/* A person who wants fewer drawings turns them off in Settings. The words stay, and so do the rings, which carry a number. */
-[data-status-symbols="off"] :is(.status-symbol, .payment-symbol, .monogram) { display: none; }
+/* The level beside "3 of 10 left": it fills from the side the language starts at. */
+.level-bar { display: block; overflow: hidden; width: 100%; max-width: 12rem; height: 0.375rem; margin-block-start: 0.375rem; border-radius: 999px; --level: #008932; background: color-mix(in srgb, var(--level) 18%, transparent); }
+.level-bar[data-tone="warning"] { --level: #c55300; }
+.level-bar[data-tone="danger"] { --level: #d9142b; }
+.level-bar[data-tone="info"] { --level: #1e6ef4; }
+.level-bar-fill { display: block; inline-size: var(--share, 0%); height: 100%; border-radius: inherit; background: var(--level); }
+
+/* A page of a desk calendar: the month over the day. */
+.date-tile {
+  display: inline-grid;
+  grid-template-rows: auto 1fr;
+  flex-shrink: 0;
+  overflow: hidden;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.6875rem;
+  --tile: #1e6ef4;
+  background: var(--ap-card, #fff);
+  box-shadow: inset 0 0 0 1px rgb(60 60 67 / 0.18);
+  text-align: center;
+}
+.date-tile[data-tone="warning"] { --tile: #c55300; }
+.date-tile[data-tone="danger"] { --tile: #d9142b; }
+.date-tile::before { content: attr(data-month); padding-block: 0.0625rem; background: var(--tile); color: #fff; font-size: 0.6875rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.date-tile::after { content: attr(data-day); align-self: center; color: var(--color-slate-900, #0f172b); font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+
+/* A name with its circle, in a table or a list. */
+.person-name { display: inline-flex; align-items: center; gap: 0.625rem; }
+
+/* A person who wants fewer drawings turns them off in Settings. The words and numbers stay, and so do the rings, which hold a number. */
+[data-status-symbols="off"] :is(.status-symbol, .payment-symbol, .monogram, .date-tile, .level-bar) { display: none; }
 
 @media (prefers-contrast: more) {
   .monogram { background: oklch(0.4 0.1 var(--person)); }
   .progress-ring-track { stroke: color-mix(in srgb, var(--ring) 40%, transparent); }
+  .level-bar { background: color-mix(in srgb, var(--level) 40%, transparent); }
 }
 @media (forced-colors: active) {
   .monogram { border: 1px solid; }
   .progress-ring-value { stroke: Highlight; }
+  .level-bar { border: 1px solid; }
+  .level-bar-fill { background: Highlight; }
+  .date-tile { border: 1px solid; }
 }
 @media print {
-  .monogram { display: none; }
+  .monogram, .date-tile, .level-bar { display: none; }
 }

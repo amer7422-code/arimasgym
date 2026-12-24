@@ -1,3 +1,6 @@
+import { Monogram } from '../../shared/ui/Shapes';
+import { Users } from '../../shared/ui/solidGlyphs';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
@@ -50,17 +53,17 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><dt className="text-sm text-slate-500">{pick('ينتهي اشتراكهم خلال 7 أيام', 'Ending within 7 days')}</dt><dd className="text-2xl font-black text-amber-700">{soon}</dd></div>
       </dl>
 
-      <div className="flex gap-2">
-        <button aria-pressed={filter === 'all'} className={filter === 'all' ? 'primary-button' : 'secondary-button'} onClick={() => setFilter('all')} type="button">{pick('الكل', 'All')}</button>
-        <button aria-pressed={filter === 'soon'} className={filter === 'soon' ? 'primary-button' : 'secondary-button'} onClick={() => setFilter('soon')} type="button">{pick('ينتهي قريباً', 'Ending soon')}</button>
+      <div aria-label={pick('عرض الأعضاء', 'Member view')} className="view-switch inline-flex gap-1 rounded-xl border border-slate-200 p-1" role="group">
+        <button aria-pressed={filter === 'all'} className={`rounded-lg px-4 py-2 text-sm font-bold ${filter === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600'}`} onClick={() => setFilter('all')} type="button">{pick('الكل', 'All')}</button>
+        <button aria-pressed={filter === 'soon'} className={`rounded-lg px-4 py-2 text-sm font-bold ${filter === 'soon' ? 'bg-slate-900 text-white' : 'text-slate-600'}`} onClick={() => setFilter('soon')} type="button">{pick('ينتهي قريباً', 'Ending soon')}</button>
       </div>
 
       <ul className="space-y-2">
-        {members.length === 0 && <li className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">{pick('لا أعضاء مسجلون باسمك الآن.', 'No members are assigned to you right now.')}</li>}
+        {members.length === 0 && <li><EmptyState icon={<Users className="h-6 w-6" />}>{pick('لا أعضاء مسجلون باسمك الآن.', 'No members are assigned to you right now.')}</EmptyState></li>}
         {members.map((m) => <li className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm" key={m.subscriptionId}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <a className="font-bold text-indigo-700 underline" href={`#/members/${encodeURIComponent(m.memberId)}`}>{m.memberName}</a>
-            <StatusBadge tone={m.expiringSoon ? 'warning' : 'neutral'}><bdi dir="ltr">{m.endDate}</bdi></StatusBadge>
+            <span className="person-name"><Monogram id={m.memberId} name={m.memberName} /><a className="font-bold text-indigo-700 underline" href={`#/members/${encodeURIComponent(m.memberId)}`}>{m.memberName}</a></span>
+            <StatusBadge status={m.expiringSoon ? 'UPCOMING' : null} tone={m.expiringSoon ? 'warning' : 'neutral'}><bdi dir="ltr">{m.endDate}</bdi></StatusBadge>
           </div>
           <p className="text-sm text-slate-500">
             #{m.memberNo} · {m.planName} · {m.branchName}

@@ -1,3 +1,5 @@
+import { statusTone, StatusBadge } from '../../shared/ui/StatusBadge';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeftRight, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
 import { AlertCircle, UserRound, Search } from '../../shared/ui/solidGlyphs';
@@ -598,11 +600,12 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               </div>
             </>
           ) : (
-            <div className="py-12 text-center text-sm text-slate-500"><UserRound className="mx-auto mb-3 h-8 w-8 text-slate-300" />{query.trim() ? text.noResults : text.empty}
-              {query.trim()
-                ? <p className="mt-3"><button className="secondary-button" onClick={() => { setQuery(''); void loadMembers(1, ''); }} type="button">{isArabic ? 'عرض كل الأعضاء' : 'Show all members'}</button></p>
-                : canWrite && <p className="mt-3"><a className="primary-button" href="#/members/new">{isArabic ? 'سجّل أول عضو' : 'Register the first member'}</a></p>}
-            </div>
+            <EmptyState
+              action={query.trim()
+                ? <button className="secondary-button" onClick={() => { setQuery(''); void loadMembers(1, ''); }} type="button">{isArabic ? 'عرض كل الأعضاء' : 'Show all members'}</button>
+                : canWrite && <a className="primary-button" href="#/members/new">{isArabic ? 'سجّل أول عضو' : 'Register the first member'}</a>}
+              icon={<UserRound className="h-6 w-6" />}
+            >{query.trim() ? text.noResults : text.empty}</EmptyState>
           )}
         </section>
 
@@ -648,9 +651,9 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
           ) : detail ? (
             <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <MemberProfilePhoto canWrite={canWrite} hasPhoto={Boolean(detail.hasPhoto)} isArabic={isArabic} key={detail.id} memberId={detail.id} />
+                <MemberProfilePhoto canWrite={canWrite} hasPhoto={Boolean(detail.hasPhoto)} isArabic={isArabic} key={detail.id} memberId={detail.id} name={detail.fullName} />
                 <div><p className="text-xs font-bold text-slate-400">{text.profile}</p><h2 className="mt-1 text-xl font-black text-slate-950">{detail.fullName}</h2><p className="mt-1 text-sm text-slate-500">#{formatNumber(detail.memberNo, locale)} · {detail.homeBranch.name}</p></div>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{statusLabel(detail.status, isArabic)}</span>
+                <StatusBadge status={detail.status} tone={statusTone(detail.status)}>{statusLabel(detail.status, isArabic)}</StatusBadge>
                 {detail.changeIndicator && <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800" data-testid="member-change-indicator">{isArabic ? `تغيّرت الباقة ${detail.changeCount ?? 0} مرات` : `Changed package ${detail.changeCount ?? 0} times`}</span>}
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -776,7 +779,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               )}
             </div>
           ) : (
-            <div className="grid min-h-64 place-items-center rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500"><div><UserRound className="mx-auto mb-3 h-8 w-8 text-slate-300" />{text.select}</div></div>
+            <EmptyState className="min-h-64 content-center" icon={<UserRound className="h-6 w-6" />}>{text.select}</EmptyState>
           )}
           {actionError && !formMode && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{actionError}</p>}
         </section>

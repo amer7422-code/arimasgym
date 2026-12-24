@@ -63,8 +63,8 @@ export default function ColorIconsSetting({ isArabic, userId, liquidActive }: Pr
           <span className="block text-sm font-bold text-slate-900">{isArabic ? 'رموز الحالات ودوائر الأسماء' : 'State symbols and name circles'}</span>
           <span className="mt-0.5 block text-xs leading-5 text-slate-500">
             {isArabic
-              ? 'رمز بجانب كل حالة وطريقة دفع، ودائرة بأول حرف من اسم الشخص، في كل أنماط الألوان. إيقافه يُبقي الكلمات وحدها.'
-              : 'A drawing beside each state and payment method, and a circle with the first letter of a person, in every colour style. Turning it off leaves the words alone.'}
+              ? 'رمز بجانب كل حالة وطريقة دفع، ودائرة بأول حرف من اسم الشخص، ومربع للتاريخ، وشريط للمتبقي، في كل أنماط الألوان. إيقافه يُبقي الكلمات والأرقام وحدها.'
+              : 'A drawing beside each state and payment method, a circle with the first letter of a person, a tile for a date and a bar for what is left, in every colour style. Turning it off leaves the words and numbers alone.'}
           </span>
         </span>
         <input checked={statusSymbols} className="mt-1 h-5 w-5 shrink-0" id="status-symbols" onChange={(event) => saveStatusSymbols(event.target.checked)} role="switch" type="checkbox" />

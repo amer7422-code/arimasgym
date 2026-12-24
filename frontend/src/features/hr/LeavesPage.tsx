@@ -1,10 +1,12 @@
+import { DateTile, LevelBar, Monogram } from '../../shared/ui/Shapes';
+import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { TabPanel, Tabs } from '../../shared/ui/Tabs';
 import { notify } from '../../shared/ui/Toast';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Check, LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
-import { Archive, CalendarPlus, ArchiveRestore, Ban, Pencil, Save } from '../../shared/ui/solidGlyphs';
+import { Users, CalendarDays, Archive, CalendarPlus, ArchiveRestore, Ban, Pencil, Save } from '../../shared/ui/solidGlyphs';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmployeeFileLink } from './EmployeeFileLink';
@@ -119,7 +121,7 @@ export default function LeavesPage({ isArabic }: Props) {
             {(Object.keys(LEAVE_STATUS_LABELS) as LeaveStatus[]).map((s) => <option key={s} value={s}>{isArabic ? LEAVE_STATUS_LABELS[s].ar : LEAVE_STATUS_LABELS[s].en}</option>)}
           </select>
         </label>
-        {!loading && requests.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{pick('لا توجد طلبات.', 'No requests.')}</p>}
+        {!loading && requests.length === 0 && <EmptyState icon={<CalendarDays className="h-6 w-6" />}>{pick('لا توجد طلبات.', 'No requests.')}</EmptyState>}
         {requests.length > 0 && <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
           <table className="min-w-[60rem] w-full text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500"><tr>{[pick('الموظف', 'Employee'), pick('النوع', 'Type'), pick('الفترة', 'Dates'), pick('الأيام', 'Days'), pick('السبب', 'Reason'), pick('الحالة', 'Status'), ''].map((h, i) => <th className="p-3 text-start" key={i}>{h}</th>)}</tr></thead>
@@ -132,7 +134,7 @@ export default function LeavesPage({ isArabic }: Props) {
                     <tr className="border-t border-slate-100">
                       <td className="p-3 font-semibold"><EmployeeFileLink employeeProfileId={r.employeeProfileId} name={r.employeeName} /></td>
                       <td className="p-3"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: r.color }} /> {r.typeName}{!r.paid && <span className="block text-xs text-slate-500">{pick('بدون أجر', 'Unpaid')}</span>}</td>
-                      <td className="p-3" dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</td>
+                      <td className="p-3"><span className="person-name"><DateTile date={r.startsOn} locale={isArabic ? 'ar-EG' : 'en-GB'} /><bdi dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</bdi></span></td>
                       <td className="p-3 font-bold">{r.days}</td>
                       <td className="p-3 text-xs">{r.reason}{r.decisionNote && <span className="block text-slate-500">{pick('ملاحظة القرار: ', 'Decision note: ')}{r.decisionNote}</span>}</td>
                       <td className="p-3"><StatusBadge status={r.status} tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>
@@ -165,14 +167,14 @@ export default function LeavesPage({ isArabic }: Props) {
         <label className="inline-flex items-center gap-2 text-sm"><span>{pick('السنة', 'Year')}</span>
           <input className="form-control w-28" max={2100} min={2000} onChange={(e) => setYear(Number(e.target.value) || year)} type="number" value={year} />
         </label>
-        {balances.rows.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{pick('لا يوجد موظفون في هذا الفرع في هذه السنة.', 'Nobody works at this branch this year.')}</p>}
+        {balances.rows.length === 0 && <EmptyState icon={<Users className="h-6 w-6" />}>{pick('لا يوجد موظفون في هذا الفرع في هذه السنة.', 'Nobody works at this branch this year.')}</EmptyState>}
         {balances.rows.length > 0 && <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
           <table className="min-w-[48rem] w-full text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500"><tr><th className="p-3 text-start">{pick('الموظف', 'Employee')}</th>{balances.types.map((t) => <th className="p-3 text-start" key={t.id}><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: t.color }} /> {t.name}</th>)}</tr></thead>
             <tbody>
               {balances.rows.map((row) => (
                 <tr className="border-t border-slate-100" key={row.employee.employeeProfileId}>
-                  <td className="p-3 font-semibold">{row.employee.fullName}</td>
+                  <td className="p-3 font-semibold"><span className="person-name"><Monogram name={row.employee.fullName} />{row.employee.fullName}</span></td>
                   {balances.types.map((t) => {
                     const b = row.balances.find((x) => x.leaveTypeId === t.id);
                     const cell = `${row.employee.employeeProfileId}|${t.id}`;
@@ -182,6 +184,7 @@ export default function LeavesPage({ isArabic }: Props) {
                         {b.allowance === null
                           ? <span className="font-bold">{pick(`${b.used} يوم`, `${b.used} days`)}</span>
                           : <span className={`font-bold ${b.remaining !== null && b.remaining <= 0 ? 'text-rose-700' : ''}`}>{pick(`متبقي ${b.remaining} من ${b.allowance}`, `${b.remaining} of ${b.allowance} left`)}</span>}
+                        {b.allowance !== null && b.remaining !== null && <LevelBar kind="left" max={b.allowance} value={b.remaining} />}
                         <span className="block text-xs text-slate-500">{pick(`معتمد ${b.used}، منتظر ${b.pending}`, `${b.used} approved, ${b.pending} waiting`)}{b.custom && pick(' · رصيد خاص', ' · own allowance')}</span>
                         {canManage && editingCell !== cell && <button className="mt-1 text-xs font-bold text-violet-700 hover:underline" onClick={() => { setEditingCell(cell); setCellDays(b.custom && b.allowance !== null ? String(b.allowance) : ''); }} type="button"><Pencil className="inline h-3 w-3" /> {pick('تعديل الرصيد', 'Edit days')}</button>}
                         {canManage && editingCell === cell && <div className="mt-1 flex items-center gap-1">

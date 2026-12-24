@@ -1,7 +1,8 @@
+import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { Download, LogIn, LogOut, Pencil } from '../../shared/ui/solidGlyphs';
+import { Clock3, Download, LogIn, LogOut, Pencil } from '../../shared/ui/solidGlyphs';
 import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmployeeFileLink } from './EmployeeFileLink';
@@ -175,7 +176,7 @@ export default function AttendancePage({ isArabic }: Props) {
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
       {notice && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{pick('جارٍ التحميل…', 'Loading…')}</p>}
-      {!loading && data && rows.length === 0 && <p className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{pick('لا توجد سجلات في هذه الفترة.', 'No records in this period.')}</p>}
+      {!loading && data && rows.length === 0 && <EmptyState icon={<Clock3 className="h-6 w-6" />}>{pick('لا توجد سجلات في هذه الفترة.', 'No records in this period.')}</EmptyState>}
 
       {data && rows.length > 0 && <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="min-w-[64rem] w-full text-sm">
@@ -192,7 +193,7 @@ export default function AttendancePage({ isArabic }: Props) {
               return (
                 <Fragment key={key}>
                   <tr className="border-t border-slate-100">
-                    <td className="p-3 font-semibold"><EmployeeFileLink employeeProfileId={r.employee.employeeProfileId} name={r.employee.fullName} /><span className="block text-xs font-normal text-slate-500">#{r.employee.employeeNo}</span></td>
+                    <td className="p-3 font-semibold"><EmployeeFileLink employeeProfileId={r.employee.employeeProfileId} name={r.employee.fullName} note={`#${r.employee.employeeNo}`} /></td>
                     <td className="p-3"><span dir="ltr">{r.workDate}</span><span className="block text-xs text-slate-500">{weekdayName(weekdayOfIso(r.workDate), isArabic)}</span></td>
                     <td className="p-3">{r.shift ? <><span className="font-semibold">{r.shift.name}</span><span className="block text-xs text-slate-500" dir="ltr">{time(r.shift.startsAt)}–{time(r.shift.endsAt)}</span></> : <span className="text-xs text-slate-400">{pick('بلا وردية', 'No shift')}</span>}</td>
                     <td className="p-3"><span dir="ltr">{time(r.firstIn)}</span>{r.firstIn && r.shift?.kind === 'STRICT' && <StatusBadge className="ms-1" tone={r.lateMinutes > 0 ? 'warning' : 'success'}>{r.lateMinutes > 0 ? pick('متأخر', 'Late') : pick('في الموعد', 'On time')}</StatusBadge>}</td>

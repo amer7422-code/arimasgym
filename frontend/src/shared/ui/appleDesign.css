@@ -140,6 +140,11 @@
   [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="start"] + .lg\:ps-72 { padding-inline-start: 18.5rem; }
   [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="end"] + .lg\:pe-20 { padding-inline-end: 5.5rem; }
   [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="end"] + .lg\:pe-72 { padding-inline-end: 18.5rem; }
+  /* The top bar runs on under the sidebar, so the glass has the same bar behind it and no seam beside it. */
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="start"] + .lg\:ps-20 > header.sticky { margin-inline-start: -5.5rem; padding-inline-start: 7rem; }
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="start"] + .lg\:ps-72 > header.sticky { margin-inline-start: -18.5rem; padding-inline-start: 20rem; }
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="end"] + .lg\:pe-20 > header.sticky { margin-inline-end: -5.5rem; padding-inline-end: 7rem; }
+  [data-accent-mode="liquid"] .app-sidebar[data-sidebar-side="end"] + .lg\:pe-72 > header.sticky { margin-inline-end: -18.5rem; padding-inline-end: 20rem; }
 }
 
 /* ---------- Type ---------- */
@@ -192,6 +197,17 @@
 }
 [data-accent-mode="liquid"] :is(button, a).border:is(.border-slate-200, .border-slate-300):is(.rounded-lg, .rounded-xl):is(.py-1, .py-1\.5, .py-2):not(.w-full, .text-start, [aria-pressed], [role]):is(:hover, :active):not(:disabled) { background: var(--ap-fill-press); }
 [data-accent-mode="liquid"] :is(button, a).border:is(.border-slate-200, .border-slate-300):is(.rounded-lg, .rounded-xl):is(.py-1, .py-1\.5, .py-2):not(.w-full, .text-start, [aria-pressed], [role], [class*="text-rose"]) { color: var(--ap-accent-text); }
+/* A small button that holds only a drawing (the page arrows under a table) becomes a round 44-point one. */
+[data-accent-mode="liquid"] button.border.border-slate-200.rounded-xl.p-2 {
+  display: inline-grid;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  place-items: center;
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--ap-fill);
+}
+[data-accent-mode="liquid"] button.border.border-slate-200.rounded-xl.p-2:is(:hover, :active):not(:disabled) { background: var(--ap-fill-press); }
 /* The destructive ones keep red words and take the capsule. */
 [data-accent-mode="liquid"] :is(button, a).border.border-rose-200:is(.rounded-lg, .rounded-xl):is(.py-1\.5, .py-2) {
   border-color: transparent;

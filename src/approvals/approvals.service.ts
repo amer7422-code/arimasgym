@@ -1,0 +1,294 @@
+import { Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+import { holdsAtOrganizationLevel, hasPermission, scopeForPermissions, type StaffContext } from '../auth/staff-scope';
+import type { Permission } from '../common/permissions';
+import { addDays, fromDbDate, localMidnightUtc } from '../common/dates';
+import { fmt } from '../common/money';
+import { PrismaService } from '../prisma/prisma.service';
+import { requestDecision } from '../subscriptions/transfer.service';
+import type { ApprovalsQueryDto } from './approvals.dto';
+import {
+  APPROVAL_TYPES, type ApprovalItem, type ApprovalStatus, type ApprovalType, type ApprovalsResponse,
+} from './approvals.response';
+
+// APPROVALS-01: the approvals center (owner's screen and words, 2026-12-24: "مركز الموافقات يشمل كل موافقات
+// النظام"). It reads the requests of every feature that asks for an approval and shows each one only to the staff
+// who may decide it, in that request's branch: subscription transfers and cancellations (first and final approval),
+// leave requests, attendance corrections, contract versions and payroll periods. Staff also see the transfer and
+// cancel requests they sent themselves. It changes nothing: the center's buttons call each feature's own routes, which
+// check the permission and every rule again. Contracts and payroll post money or need their own screen, so the
+// center opens them there.
+
+const LIMIT = 200;
+const PENDING_TWO_STEP = ['PENDING_FIRST', 'PENDING_FINAL'];
+
+type Where = { branchId?: { in: string[] } };
+type Window = { gte?: Date; lt?: Date } | undefined;
+
+// The branches where the staff member holds any of the permissions: every branch, or a list (maybe empty).
+function branchesWith(staff: StaffContext, permissions: Permission[]): 'all' | string[] {
+  const ids = new Set<string>();
+  for (const permission of permissions) {
+    const scope = scopeForPermissions(staff, [permission]);
+    if (scope.kind === 'all') return 'all';
+    for (const id of scope.branchIds) ids.add(id);
+  }
+  return [...ids];
+}
+
+function inBranches(scope: 'all' | string[]): Where | null {
+  if (scope === 'all') return {};
+  return scope.length === 0 ? null : { branchId: { in: scope } };
+}
+
+function twoStepStatus(status: string): ApprovalStatus {
+  if (status === 'PENDING_FIRST' || status === 'PENDING_FINAL') return 'PENDING';
+  return status === 'APPROVED' || status === 'REJECTED' ? status : 'CANCELLED';
+}
+
+function twoStepWhere(status: ApprovalStatus): { in: string[] } | string {
+  return status === 'PENDING' ? { in: PENDING_TWO_STEP } : status;
+}
+
+@Injectable()
+export class ApprovalsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async list(staff: StaffContext, query: ApprovalsQueryDto): Promise<ApprovalsResponse> {
+    const status = query.status ?? 'PENDING';
+    const branches = await this.prisma.branch.findMany({ select: { id: true, name: true, timezone: true } });
+    const names = new Map(branches.map((b) => [b.id, b.name]));
+    const tz = branches.find((b) => staff.branchScope.kind === 'all' || staff.branchScope.branchIds.includes(b.id))?.timezone ?? 'UTC';
+    const window: Window = query.from || query.to
+      ? { ...(query.from ? { gte: localMidnightUtc(query.from, tz) } : {}), ...(query.to ? { lt: localMidnightUtc(addDays(query.to, 1), tz) } : {}) }
+      : undefined;
+
+    const types = APPROVAL_TYPES.filter((type) => this.canSee(staff, type));
+    const wanted = query.type ? types.filter((t) => t === query.type) : types;
+    let truncated = false;
+    const load = async (type: ApprovalType, tab: ApprovalStatus, dates: Window) => {
+      const rows = await this.loaders[type](staff, tab, dates);
+      if (rows.length > LIMIT) truncated = true;
+      return rows.slice(0, LIMIT);
+    };
+
+    const pendingLists = await Promise.all(types.map((type) => load(type, 'PENDING', undefined)));
+    // What waits for this staff member: a step they may approve or reject here, or a contract or payroll period
+    // their permission lets them decide on its own screen.
+    const pending = Object.fromEntries(APPROVAL_TYPES.map((type) => [type, 0])) as Record<ApprovalType, number>;
+    types.forEach((type, i) => {
+      pending[type] = pendingLists[i].filter((item) => item.actions.approve || item.actions.reject || type === 'CONTRACT' || type === 'PAYROLL').length;
+    });
+
+    const lists = status === 'PENDING' && !window
+      ? types.map((type, i) => (wanted.includes(type) ? pendingLists[i] : []))
+      : await Promise.all(types.map((type) => (wanted.includes(type) ? load(type, status, window) : Promise.resolve([]))));
+    const all = lists.flat().map((item) => ({ ...item, branchName: item.branchId ? names.get(item.branchId) ?? null : null }));
+    await this.nameRequesters(all);
+    const q = query.q?.trim().toLowerCase();
+    const items = all
+      .filter((item) => !q || item.subject.toLowerCase().includes(q) || item.id.toLowerCase().startsWith(q) || (item.requestedBy?.name ?? '').toLowerCase().includes(q))
+      .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+    return { items, pending, pendingTotal: Object.values(pending).reduce((a, b) => a + b, 0), types, truncated };
+  }
+
+  private canSee(staff: StaffContext, type: ApprovalType): boolean {
+    const any = (permissions: Permission[]) => {
+      const scope = branchesWith(staff, permissions);
+      return scope === 'all' || scope.length > 0;
+    };
+    switch (type) {
+      case 'SUBSCRIPTION_TRANSFER': return any(['subscription.transfer.approve_first', 'subscription.transfer.approve', 'subscription.transfer']);
+      case 'SUBSCRIPTION_CANCEL': return any(['subscription.cancel.approve_first', 'subscription.cancel.approve', 'subscription.cancel']);
+      case 'LEAVE': return any(['hr.leaves.approve']);
+      case 'ATTENDANCE_CORRECTION': return any(['hr.attendance.correct']);
+      case 'CONTRACT': return holdsAtOrganizationLevel(staff, 'hr.contracts.approve');
+      case 'PAYROLL': return any(['hr.payroll.review']) || holdsAtOrganizationLevel(staff, 'hr.payroll.approve');
+    }
+  }
+
+  private readonly loaders: Record<ApprovalType, (staff: StaffContext, status: ApprovalStatus, window: Window) => Promise<ApprovalItem[]>> = {
+    SUBSCRIPTION_TRANSFER: (staff, status, window) => this.transfers(staff, status, window),
+    SUBSCRIPTION_CANCEL: (staff, status, window) => this.cancels(staff, status, window),
+    LEAVE: (staff, status, window) => this.leaves(staff, status, window),
+    ATTENDANCE_CORRECTION: (staff, status, window) => this.corrections(staff, status, window),
+    CONTRACT: (staff, status, window) => this.contracts(staff, status, window),
+    PAYROLL: (staff, status, window) => this.payroll(staff, status, window),
+  };
+
+  // Approvers see every request of their branches; staff who send requests see their own.
+  private twoStepScope(staff: StaffContext, approvers: Permission[]): { OR: Record<string, unknown>[] } {
+    const approve = inBranches(branchesWith(staff, approvers));
+    const own = staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } };
+    return { OR: [...(approve ? [approve] : []), { requestedById: staff.userId, ...own }] };
+  }
+
+  private async transfers(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const scope = this.twoStepScope(staff, ['subscription.transfer.approve_first', 'subscription.transfer.approve']) as Prisma.SubscriptionTransferRequestWhereInput;
+    const rows = await this.prisma.subscriptionTransferRequest.findMany({
+      where: { ...scope, status: twoStepWhere(status), ...(window ? { requestedAt: window } : {}) },
+      include: {
+        fromMember: { select: { id: true, fullName: true } },
+        toMember: { select: { fullName: true } },
+        subscription: { select: { plan: { select: { name: true } } } },
+      },
+      orderBy: { requestedAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => {
+      const may = requestDecision({
+        status: row.status, actorId: staff.userId, requestedById: row.requestedById, firstApprovedById: row.firstApprovedById,
+        canApproveFirst: hasPermission(staff, 'subscription.transfer.approve_first', row.branchId),
+        canApproveFinal: hasPermission(staff, 'subscription.transfer.approve', row.branchId),
+      });
+      return {
+        id: row.id, type: 'SUBSCRIPTION_TRANSFER', status: twoStepStatus(row.status),
+        step: row.status === 'PENDING_FIRST' ? 'FIRST' : row.status === 'PENDING_FINAL' ? 'FINAL' : null,
+        subject: row.fromMember.fullName, detail: `${row.subscription.plan.name} → ${row.toMember.fullName}`, reason: row.reason,
+        requestedBy: { id: row.requestedById, name: null }, requestedAt: row.requestedAt.toISOString(),
+        decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null, amounts: null,
+        link: { kind: 'member', memberId: row.fromMember.id },
+        actions: { approve: may.approve, reject: may.reject, withdraw: may.cancel }, rejectNeedsNote: true,
+      };
+    });
+  }
+
+  private async cancels(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const scope = this.twoStepScope(staff, ['subscription.cancel.approve_first', 'subscription.cancel.approve']) as Prisma.SubscriptionCancelRequestWhereInput;
+    const rows = await this.prisma.subscriptionCancelRequest.findMany({
+      where: { ...scope, status: twoStepWhere(status), ...(window ? { requestedAt: window } : {}) },
+      include: { member: { select: { id: true, fullName: true } }, subscription: { select: { plan: { select: { name: true } } } } },
+      orderBy: { requestedAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => {
+      const may = requestDecision({
+        status: row.status, actorId: staff.userId, requestedById: row.requestedById, firstApprovedById: row.firstApprovedById,
+        canApproveFirst: hasPermission(staff, 'subscription.cancel.approve_first', row.branchId),
+        canApproveFinal: hasPermission(staff, 'subscription.cancel.approve', row.branchId),
+      });
+      return {
+        id: row.id, type: 'SUBSCRIPTION_CANCEL', status: twoStepStatus(row.status),
+        step: row.status === 'PENDING_FIRST' ? 'FIRST' : row.status === 'PENDING_FINAL' ? 'FINAL' : null,
+        subject: row.member.fullName, detail: row.subscription.plan.name, reason: row.reason,
+        requestedBy: { id: row.requestedById, name: null }, requestedAt: row.requestedAt.toISOString(),
+        decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null,
+        amounts: { credit: fmt(row.estimatedCredit), fee: fmt(row.estimatedFee), currency: row.currency },
+        link: { kind: 'member', memberId: row.member.id },
+        actions: { approve: may.approve, reject: may.reject, withdraw: may.cancel }, rejectNeedsNote: true,
+      };
+    });
+  }
+
+  private async leaves(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const where = inBranches(branchesWith(staff, ['hr.leaves.approve']));
+    if (!where) return [];
+    const rows = await this.prisma.leaveRequest.findMany({
+      where: { ...where, status, ...(window ? { createdAt: window } : {}) },
+      include: { employeeProfile: { select: { id: true, fullName: true, userId: true } }, leaveType: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => {
+      const decides = row.status === 'PENDING' && row.employeeProfile.userId !== staff.userId && hasPermission(staff, 'hr.leaves.approve', row.branchId);
+      return {
+        id: row.id, type: 'LEAVE', status: row.status as ApprovalStatus, step: null,
+        subject: row.employeeProfile.fullName,
+        detail: `${row.leaveType.name} · ${fromDbDate(row.startsOn)} → ${fromDbDate(row.endsOn)} (${row.days})`,
+        reason: row.reason, requestedBy: { id: row.requestedById, name: null }, requestedAt: row.createdAt.toISOString(),
+        decidedAt: (row.decidedAt ?? row.cancelledAt)?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'leaves' },
+        actions: { approve: decides, reject: decides, withdraw: false }, rejectNeedsNote: true,
+      };
+    });
+  }
+
+  private async corrections(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    if (status === 'CANCELLED') return [];
+    const where = inBranches(branchesWith(staff, ['hr.attendance.correct']));
+    if (!where) return [];
+    const rows = await this.prisma.employeeAttendanceCorrection.findMany({
+      where: { ...where, status: status as 'PENDING' | 'APPROVED' | 'REJECTED', ...(window ? { createdAt: window } : {}) },
+      include: { employeeProfile: { select: { id: true, fullName: true, userId: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => {
+      const decides = row.status === 'PENDING' && row.employeeProfile.userId !== staff.userId && hasPermission(staff, 'hr.attendance.correct', row.branchId);
+      return {
+        id: row.id, type: 'ATTENDANCE_CORRECTION', status: row.status as ApprovalStatus, step: null,
+        subject: row.employeeProfile.fullName,
+        detail: [row.action, row.type, row.occurredAt?.toISOString()].filter(Boolean).join(' · ') || null,
+        reason: row.reason, requestedBy: { id: row.requestedById, name: null }, requestedAt: row.createdAt.toISOString(),
+        decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'attendance' },
+        actions: { approve: decides, reject: decides, withdraw: false }, rejectNeedsNote: false,
+      };
+    });
+  }
+
+  // Contract versions are the organization's: only organization-wide holders of hr.contracts.approve see them.
+  private async contracts(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    if (!holdsAtOrganizationLevel(staff, 'hr.contracts.approve')) return [];
+    if (status === 'REJECTED' || status === 'CANCELLED') return [];
+    const rows = await this.prisma.employeeContractVersion.findMany({
+      where: {
+        status: status === 'PENDING' ? 'UNDER_REVIEW' : { in: ['APPROVED', 'SUPERSEDED', 'EXPIRED'] },
+        submittedAt: { not: null, ...(window ?? {}) },
+      },
+      include: { contract: { select: { contractNumber: true, employeeProfile: { select: { id: true, fullName: true } } } } },
+      orderBy: { submittedAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => ({
+      id: row.id, type: 'CONTRACT', status: row.status === 'UNDER_REVIEW' ? 'PENDING' : 'APPROVED', step: null,
+      subject: row.contract.employeeProfile.fullName, detail: `${row.contract.contractNumber} · v${row.version}`, reason: null,
+      requestedBy: row.submittedById ? { id: row.submittedById, name: null } : null,
+      requestedAt: (row.submittedAt ?? row.createdAt).toISOString(), decidedAt: row.approvedAt?.toISOString() ?? null, decisionNote: null,
+      branchId: null, branchName: null, amounts: null, link: { kind: 'employee', employeeProfileId: row.contract.employeeProfile.id },
+      actions: { approve: false, reject: false, withdraw: false }, rejectNeedsNote: false,
+    }));
+  }
+
+  // Payroll: a calculated period waits for review (hr.payroll.review in its branch), a reviewed one for the
+  // organization's approval (hr.payroll.approve). Both are done on the payroll screen.
+  private async payroll(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    if (status === 'REJECTED' || status === 'CANCELLED') return [];
+    const reviewers = inBranches(branchesWith(staff, ['hr.payroll.review']));
+    const approver = holdsAtOrganizationLevel(staff, 'hr.payroll.approve');
+    const ors: Prisma.PayrollPeriodWhereInput[] = [];
+    if (status === 'PENDING') {
+      if (reviewers) ors.push({ ...reviewers, status: 'CALCULATED' });
+      if (approver) ors.push({ status: 'REVIEWED' });
+    } else {
+      if (reviewers) ors.push({ ...reviewers, status: { in: ['APPROVED', 'CLOSED'] } });
+      if (approver) ors.push({ status: { in: ['APPROVED', 'CLOSED'] } });
+    }
+    if (ors.length === 0) return [];
+    const rows = await this.prisma.payrollPeriod.findMany({
+      where: { OR: ors, ...(window ? { calculatedAt: window } : {}) },
+      orderBy: { calculatedAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => ({
+      id: row.id, type: 'PAYROLL',
+      status: row.status === 'CALCULATED' || row.status === 'REVIEWED' ? 'PENDING' : 'APPROVED',
+      step: row.status === 'CALCULATED' ? 'REVIEW' : row.status === 'REVIEWED' ? 'APPROVE' : null,
+      subject: `${row.year}-${String(row.month).padStart(2, '0')}`, detail: `${fmt(row.total)} ${row.currency}`, reason: row.returnNote,
+      requestedBy: { id: row.reviewedById ?? row.calculatedById, name: null },
+      requestedAt: (row.reviewedAt ?? row.calculatedAt).toISOString(), decidedAt: row.approvedAt?.toISOString() ?? null, decisionNote: null,
+      branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'payroll' },
+      actions: { approve: false, reject: false, withdraw: false }, rejectNeedsNote: false,
+    }));
+  }
+
+  private async nameRequesters(items: ApprovalItem[]) {
+    const ids = [...new Set(items.map((i) => i.requestedBy?.id).filter((id): id is string => Boolean(id)))];
+    if (ids.length === 0) return;
+    const users = await this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true, phone: true } });
+    const names = new Map(users.map((u) => [u.id, u.fullName ?? u.phone]));
+    for (const item of items) if (item.requestedBy) item.requestedBy.name = names.get(item.requestedBy.id) ?? null;
+  }
+}

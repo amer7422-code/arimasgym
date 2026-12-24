@@ -215,6 +215,13 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'SubscriptionsController.approveTransferRequest': { kind: 'staff' },
   'SubscriptionsController.rejectTransferRequest': { kind: 'staff' },
   'SubscriptionsController.cancelTransferRequest': { kind: 'staff' },
+  // SUB-CANCEL-02: the step decides the permission, so the service checks it in the request's branch.
+  'SubscriptionsController.requestCancel': { kind: 'permission', permissions: ['subscription.cancel'] },
+  'SubscriptionsController.approveCancelRequest': { kind: 'staff' },
+  'SubscriptionsController.rejectCancelRequest': { kind: 'staff' },
+  'SubscriptionsController.withdrawCancelRequest': { kind: 'staff' },
+  // APPROVALS-01: each request is filtered by the permission that decides it.
+  'ApprovalsController.list': { kind: 'staff' },
   'SubscriptionsController.changeRules': { kind: 'permission', permissions: ['subscription.change'] },
   'SubscriptionsController.changeQuote': { kind: 'permission', permissions: ['subscription.change'] },
   'SubscriptionsController.change': { kind: 'permission', permissions: ['subscription.change'] },

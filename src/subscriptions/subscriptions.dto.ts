@@ -169,6 +169,11 @@ export class RejectTransferRequestDto {
   @IsString() @Length(3, 500) note!: string;
 }
 
+// SUB-CANCEL-02: why a cancel request is rejected.
+export class RejectCancelRequestDto {
+  @IsString() @Length(3, 500) note!: string;
+}
+
 export class CancelDto {
   // SUB-CANCEL-01: required unless the settings make the reason optional or hidden.
   @IsOptional() @IsString() @MaxLength(500) reason?: string;

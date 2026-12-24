@@ -31,6 +31,7 @@ beforeEach(() => {
     if (path === '/subscriptions/s-1/cancel-quote') return currentQuote;
     if (path === '/subscriptions/s-1/cancel' && init?.method === 'POST') return { credit: '7500.00', fee: '1500.00', refund };
     if (path === '/payments/pay-1/refund' && init?.method === 'POST') return { kind: 'REFUND', amount: '6000.00' };
+    if (path === '/subscriptions/s-1/cancel-requests' && init?.method === 'POST') return { id: 'req-1', status: 'PENDING_FINAL' };
     throw new Error(`unexpected ${path}`);
   });
 });
@@ -77,6 +78,21 @@ describe('Member profile → cancel a subscription', () => {
     expect(post?.[1].body).toEqual({ amount: '6000.00', reason: 'إلغاء الاشتراك' });
     expect(post?.[1].headers['Idempotency-Key']).toBeTruthy();
     expect(onCancelled).toHaveBeenCalledTimes(1);
+  });
+
+  // SUB-CANCEL-02: while cancellations need approval, the form sends a request and the subscription stays.
+  it('sends a cancel request with an Idempotency-Key when the settings require approval', async () => {
+    currentQuote = quote({ needsApproval: true });
+    const onCancelled = vi.fn(async () => undefined);
+    const view = await render(true, onCancelled);
+    expect(view.querySelector('[data-testid="cancel-needs-approval"]')).not.toBeNull();
+    expect(view.textContent).not.toContain('بعد التأكيد يمكنك رد المبلغ');
+    await act(async () => { button(view, 'إرسال طلب الإلغاء').click(); });
+    const post = mocks.apiRequest.mock.calls.find(([path]) => path === '/subscriptions/s-1/cancel-requests');
+    expect(post?.[1].body).toEqual({});
+    expect(post?.[1].headers['Idempotency-Key']).toBeTruthy();
+    expect(mocks.apiRequest.mock.calls.some(([path]) => path === '/subscriptions/s-1/cancel')).toBe(false);
+    expect(onCancelled).toHaveBeenCalledWith('أُرسل طلب الإلغاء وهو بانتظار الموافقة.');
   });
 
   it('keeps the money as credit for staff who may not refund', async () => {

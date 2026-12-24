@@ -21,6 +21,8 @@ export type CancelQuote = {
   refundNow: boolean;
   breaks: { rule: 'window' | 'visit'; message: string }[];
   canOverride: boolean;
+  // SUB-CANCEL-02: the settings require approval and this staff member lacks the final approval.
+  needsApproval?: boolean;
 };
 
 export type CancelRefund = { amount: string; currency: string; payments: { paymentId: string; method: string; amount: string }[] };
@@ -52,6 +54,7 @@ export default function CancelSubscriptionForm({ subscriptionId, canRefund, disa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const keys = useRef(new Map<string, string>());
+  const requestKey = useRef(newIdempotencyKey());
 
   useEffect(() => {
     let active = true;
@@ -73,6 +76,18 @@ export default function CancelSubscriptionForm({ subscriptionId, canRefund, disa
         ...(reason.trim() ? { reason: reason.trim() } : {}),
         ...(quote.breaks.length > 0 && override.trim() ? { overrideReason: override.trim() } : {}),
       };
+      // SUB-CANCEL-02: while cancellations need approval, the form sends a request and the subscription stays.
+      if (quote.needsApproval) {
+        try {
+          await apiRequest(`/subscriptions/${subscriptionId}/cancel-requests`, { method: 'POST', body, headers: { 'Idempotency-Key': requestKey.current } });
+        } catch (requestError) {
+          if (requestError instanceof ApiError && requestError.status >= 400 && requestError.status < 500) requestKey.current = newIdempotencyKey();
+          throw requestError;
+        }
+        await onCancelled(w.requested);
+        setBusy(false);
+        return;
+      }
       const result = await apiRequest<CancelResult>(`/subscriptions/${subscriptionId}/cancel`, { method: 'POST', body });
       const offer = result.refund && canRefund && result.refund.payments.length > 0 ? result.refund : null;
       if (offer) {
@@ -146,7 +161,8 @@ export default function CancelSubscriptionForm({ subscriptionId, canRefund, disa
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-xl border border-rose-100 bg-white p-3 text-xs" data-testid="cancel-quote">
           <dt className="text-slate-500">{quote.creditMode === 'UNUSED' ? w.creditUnused(quote.remainingDays) : w.credit}</dt><dd className="tabular-nums">{money(quote.credit)}</dd>
           {Number(quote.fee) > 0 && <><dt className="text-slate-500">{w.fee}</dt><dd className="tabular-nums">− {money(quote.fee)}</dd></>}
-          {quote.refundNow && canRefund && <dd className="col-span-2 text-emerald-800">{w.refundOffer}</dd>}
+          {quote.refundNow && canRefund && !quote.needsApproval && <dd className="col-span-2 text-emerald-800">{w.refundOffer}</dd>}
+          {quote.needsApproval && <dd className="col-span-2 text-amber-800" data-testid="cancel-needs-approval">{w.needsApproval}</dd>}
         </dl>
       )}
       {quote && quote.breaks.length > 0 && (
@@ -170,7 +186,7 @@ export default function CancelSubscriptionForm({ subscriptionId, canRefund, disa
       )}
       {error && <p className="rounded-xl bg-rose-100 p-2 text-xs text-rose-700" role="alert">{error}</p>}
       <div className="flex gap-2">
-        <button className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-bold text-white" disabled={busy || disabled || blocked} type="submit">{busy ? <LoaderCircle className="me-1 inline h-4 w-4 animate-spin" aria-hidden="true" /> : null}{w.confirm}</button>
+        <button className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-bold text-white" disabled={busy || disabled || blocked} type="submit">{busy ? <LoaderCircle className="me-1 inline h-4 w-4 animate-spin" aria-hidden="true" /> : null}{quote?.needsApproval ? w.sendRequest : w.confirm}</button>
         <button className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold" disabled={busy} onClick={onDismiss} type="button">{w.dismiss}</button>
       </div>
     </form>
@@ -196,6 +212,10 @@ function words(ar: boolean) {
     reasonRequired: p('سبب الإلغاء (مطلوب)', 'Cancellation reason (required)'),
     reasonOptional: p('سبب الإلغاء (اختياري)', 'Cancellation reason (optional)'),
     confirm: p('تأكيد الإلغاء', 'Confirm cancellation'),
+    // SUB-CANCEL-02
+    sendRequest: p('إرسال طلب الإلغاء', 'Send cancel request'),
+    needsApproval: p('الإلغاء يحتاج موافقة حسب إعدادات الاشتراكات. يبقى الاشتراك قائماً حتى الموافقة، ويُحسب المبلغ يوم الموافقة.', 'Cancelling needs approval in the subscription settings. The subscription stays until it is approved, and the amounts are worked out on that day.'),
+    requested: p('أُرسل طلب الإلغاء وهو بانتظار الموافقة.', 'Cancel request sent; it is waiting for approval.'),
     dismiss: p('رجوع', 'Back'),
     failed: p('تعذر إلغاء الاشتراك.', 'Could not cancel the subscription.'),
     done: (credit: string, fee: string) => (ar ? `أُلغي الاشتراك. رُد ${credit} ورسوم الإلغاء ${fee}.` : `Subscription cancelled. ${credit} credited back, cancellation fee ${fee}.`),

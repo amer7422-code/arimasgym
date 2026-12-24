@@ -18,6 +18,8 @@ export type KnownNotificationKind =
   | 'subscriptions.instalment_overdue'
   | 'subscriptions.transfer_first_pending'
   | 'subscriptions.transfer_pending'
+  | 'subscriptions.cancel_first_pending'
+  | 'subscriptions.cancel_pending'
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
   | 'whatsapp.account_disconnected'
@@ -113,6 +115,8 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'subscriptions.instalment_overdue': Banknote,
   'subscriptions.transfer_first_pending': Handshake,
   'subscriptions.transfer_pending': Handshake,
+  'subscriptions.cancel_first_pending': ScrollText,
+  'subscriptions.cancel_pending': ScrollText,
   'leads.follow_up_due': Bell,
   'cash.session_left_open': Wallet,
   'whatsapp.account_disconnected': WifiOff,
@@ -153,6 +157,13 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
       return item.memberId
         ? [{ id: 'member', label: isArabic ? 'عرض ملف العميل' : 'Open member', route: `#/members/${encodeURIComponent(item.memberId)}`, icon: UserRound }]
         : [];
+    // SUB-CANCEL-02: a cancel request is decided from the member's profile or the approvals center.
+    case 'subscriptions.cancel_first_pending':
+    case 'subscriptions.cancel_pending':
+      return [
+        ...(item.memberId ? [{ id: 'member', label: isArabic ? 'عرض ملف العميل' : 'Open member', route: `#/members/${encodeURIComponent(item.memberId)}`, icon: UserRound }] : []),
+        { id: 'approvals', label: isArabic ? 'مركز الموافقات' : 'Approvals center', route: '#/system/approvals', icon: ClipboardList },
+      ];
     case 'leads.follow_up_due':
       return [{ id: 'leads', label: isArabic ? 'فتح العملاء المحتملين' : 'Open leads', route: '#/leads', icon: UserRoundCheck }];
     case 'cash.session_left_open':
@@ -248,6 +259,16 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: `${name}: طلب تحويل اشتراك بانتظار ${first ? 'الموافقة الأولى' : 'الموافقة النهائية'}`, body: `طُلب تحويل اشتراك «${plan}» إلى ${to}. يرجى الموافقة عليه أو رفضه من ملف العميل.`, time: when }
         : { title: `${name}: transfer request waiting for ${first ? 'the first approval' : 'the final approval'}`, body: `Moving the «${plan}» subscription to ${to} was requested. Please approve or reject it from the member's profile.`, time: when };
+    }
+    case 'subscriptions.cancel_first_pending':
+    case 'subscriptions.cancel_pending': {
+      const name = item.memberName ?? (isArabic ? 'عميل' : 'A member');
+      const plan = item.planName ?? '';
+      const first = item.kind === 'subscriptions.cancel_first_pending';
+      const when = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: `${name}: طلب إلغاء اشتراك بانتظار ${first ? 'الموافقة الأولى' : 'الموافقة النهائية'}`, body: `طُلب إلغاء اشتراك «${plan}». يبقى الاشتراك قائماً حتى الموافقة، ويمكن الموافقة عليه أو رفضه من ملف العميل أو مركز الموافقات.`, time: when }
+        : { title: `${name}: cancel request waiting for ${first ? 'the first approval' : 'the final approval'}`, body: `Cancelling the «${plan}» subscription was requested. The subscription stays until it is approved; approve or reject it from the member's profile or the approvals center.`, time: when };
     }
     // SUB-INST-01: an instalment due within the reminder days of the subscription settings, or past its due day.
     case 'subscriptions.instalment_due':

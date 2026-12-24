@@ -10,6 +10,8 @@ export type NotificationKind =
   | 'subscriptions.instalment_overdue'
   | 'subscriptions.transfer_first_pending'
   | 'subscriptions.transfer_pending'
+  | 'subscriptions.cancel_first_pending'
+  | 'subscriptions.cancel_pending'
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
   | 'whatsapp.account_disconnected'

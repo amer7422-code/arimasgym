@@ -24,6 +24,7 @@ import StaffDirectoryPage from './features/staff/StaffDirectoryPage';
 import DashboardPage from './features/dashboard/DashboardPage';
 import MembershipPoliciesPage from './features/membership-policies/MembershipPoliciesPage';
 import RolesPage from './features/roles/RolesPage';
+import { APPROVAL_PERMISSIONS } from './features/approvals/approvalTypes';
 // Store pages load on first use so they stay out of the main bundle.
 const ProductsPage = lazyScreen(() => import('./features/store/ProductsPage'));
 const CategoriesPage = lazyScreen(() => import('./features/store/CategoriesPage'));
@@ -47,6 +48,7 @@ const StaffReportsPage = lazyScreen(() => import('./features/hr/StaffReportsPage
 const TrainerWorkspacePage = lazyScreen(() => import('./features/hr/TrainerWorkspacePage'));
 const ServicesPage = lazyScreen(() => import('./features/services/ServicesPage'));
 const BookingsPage = lazyScreen(() => import('./features/services/BookingsPage'));
+const ApprovalsPage = lazyScreen(() => import('./features/approvals/ApprovalsPage'));
 import { notifyPermissionDenied } from './shared/permissionEvents';
 import { trackUiEvent } from './shared/analytics/uiAnalytics';
 import { DEFAULT_LAYOUT, fetchServiceSettings, type ServiceSettings } from './features/services/servicesShared';
@@ -77,7 +79,7 @@ import {
 import { useColorIcons, useSecondaryIconStyle } from './shared/iconStylePreference';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 // UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
@@ -98,6 +100,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   cash: '#/finance/cash',
   invoices: '#/finance/invoices',
   audit: '#/system/audit',
+  // APPROVALS-01.
+  approvals: '#/system/approvals',
   reports: '#/reports',
   attendanceAnalytics: '#/attendance/analytics',
   import: '#/club/import',
@@ -457,6 +461,8 @@ function DashboardShell() {
   const canOpenCash = auth.hasPermission('cash.session') || auth.hasPermission('payment.collect');
   const canOpenInvoices = auth.hasPermission('invoice.read');
   const canOpenAudit = auth.hasPermission('audit.read');
+  // APPROVALS-01: the approvals center opens for anyone who decides or sends a request of a kind it lists.
+  const canOpenApprovals = APPROVAL_PERMISSIONS.some((permission) => auth.hasPermission(permission));
   const canOpenReports = auth.hasPermission('report.view');
   const canOpenAttendanceAnalytics = auth.hasPermission('attendance.analytics.read');
   const canOpenImport = auth.hasPermission('import.run');
@@ -534,6 +540,7 @@ function DashboardShell() {
   const showingCash = activeSection === 'cash' && canOpenCash;
   const showingInvoices = activeSection === 'invoices' && canOpenInvoices;
   const showingAudit = activeSection === 'audit' && canOpenAudit;
+  const showingApprovals = activeSection === 'approvals' && canOpenApprovals;
   const showingReports = activeSection === 'reports' && canOpenReports;
   const showingAttendanceAnalytics = activeSection === 'attendanceAnalytics' && canOpenAttendanceAnalytics;
   const showingImport = activeSection === 'import' && canOpenImport;
@@ -653,6 +660,7 @@ function DashboardShell() {
       id: 'system',
       label: isArabic ? 'إدارة النظام والرقابة' : 'System & governance',
       items: [
+        { id: 'approvals', label: isArabic ? 'مركز الموافقات' : 'Approvals center', icon: 'approvals', allowed: canOpenApprovals },
         { id: 'audit', label: isArabic ? 'سجل التدقيق' : 'Audit log', icon: 'audit', allowed: canOpenAudit },
         { id: 'administration', label: isArabic ? 'الإدارة والإعدادات' : 'Administration', icon: 'administration', allowed: canOpenAdministration },
         { id: 'roles', label: isArabic ? 'الأدوار والصلاحيات' : 'Roles & permissions', icon: 'roles', allowed: canOpenRoles },
@@ -735,6 +743,7 @@ function DashboardShell() {
         cash: canOpenCash,
         invoices: canOpenInvoices,
         audit: canOpenAudit,
+        approvals: canOpenApprovals,
         reports: canOpenReports,
         attendanceAnalytics: canOpenAttendanceAnalytics,
         import: canOpenImport,
@@ -879,6 +888,7 @@ function DashboardShell() {
       invoices: 'finance',
       reports: 'insights',
       audit: 'system',
+      approvals: 'system',
       administration: 'system',
       staffUsers: 'users',
       staffCreate: 'users',
@@ -1070,6 +1080,8 @@ function DashboardShell() {
             <CashPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingInvoices ? (
             <InvoicesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingApprovals ? (
+            <Suspense fallback={<PageSkeleton />}><ApprovalsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
           ) : showingAudit ? (
             <AuditPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingReports ? (

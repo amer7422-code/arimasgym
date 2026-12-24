@@ -105,6 +105,9 @@ export interface SubscriptionSettingsResponse {
   cancelRefundNow: boolean;
   cancelReasonMode: FreezeReasonMode;
   cancelReasons: string[];
+  // SUB-CANCEL-02: cancellations need approval, with an optional first approval before the final one.
+  cancelApprovalRequired: boolean;
+  cancelApprovalFirstStep: boolean;
   // SUB-RENEW-01: the renewals-and-returning-customers section.
   renewAutoTag: boolean;
   renewDashboardCard: boolean;

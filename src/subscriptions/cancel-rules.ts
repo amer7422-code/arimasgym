@@ -21,6 +21,7 @@ export async function readCancelSettings(db: Db) {
     select: {
       cancelCreditMode: true, cancelFeeType: true, cancelFeeValue: true, cancelWindowEnabled: true, cancelWindowDays: true,
       cancelBlockAfterVisit: true, cancelRefundNow: true, cancelReasonMode: true, cancelReasons: true,
+      cancelApprovalRequired: true, cancelApprovalFirstStep: true,
     },
   });
   const mode = s?.cancelReasonMode;
@@ -34,6 +35,9 @@ export async function readCancelSettings(db: Db) {
     refundNow: s?.cancelRefundNow ?? false,
     reasonMode: (mode === 'HIDDEN' || mode === 'OPTIONAL' ? mode : 'REQUIRED') as CancelReasonMode,
     reasons: s?.cancelReasons ?? [],
+    // SUB-CANCEL-02
+    approvalRequired: s?.cancelApprovalRequired ?? false,
+    approvalFirstStep: s?.cancelApprovalFirstStep ?? false,
   };
 }
 

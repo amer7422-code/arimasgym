@@ -36,6 +36,11 @@ function actionText(action: string, isArabic: boolean): string {
     SUBSCRIPTION_TRANSFERRED_IN: ['استلم اشتراكاً محوَّلاً من عضو آخر', 'Received a subscription from another member'],
     SUBSCRIPTION_TRANSFER_REQUESTED: ['طُلب تحويل اشتراكه إلى عضو آخر', 'A transfer of their subscription was requested'],
     SUBSCRIPTION_TRANSFER_FIRST_APPROVED: ['الموافقة الأولى على تحويل اشتراكه', 'First approval of their subscription transfer'],
+    // SUB-CANCEL-02
+    SUBSCRIPTION_CANCEL_REQUESTED: ['طُلب إلغاء اشتراكه', 'Cancel of their subscription requested'],
+    SUBSCRIPTION_CANCEL_FIRST_APPROVED: ['الموافقة الأولى على إلغاء اشتراكه', 'First approval of their subscription cancel'],
+    SUBSCRIPTION_CANCEL_REJECTED: ['رُفض طلب إلغاء اشتراكه', 'Their subscription cancel request was rejected'],
+    SUBSCRIPTION_CANCEL_REQUEST_WITHDRAWN: ['سُحب طلب إلغاء اشتراكه', 'Their subscription cancel request was withdrawn'],
     SUBSCRIPTION_TRANSFER_REJECTED: ['رُفض طلب تحويل اشتراكه', 'Their subscription transfer request was rejected'],
     SUBSCRIPTION_TRANSFER_REQUEST_CANCELLED: ['سُحب طلب تحويل اشتراكه', 'Their subscription transfer request was withdrawn'],
     SUBSCRIPTION_UPGRADED: ['رُقّي اشتراكه إلى باقة أخرى', 'Their subscription was upgraded to another package'],

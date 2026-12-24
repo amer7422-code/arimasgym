@@ -97,7 +97,7 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
         setError(t.nationalIdSeen);
       } else if (err instanceof ApiError && err.status === 409 && err.message.includes('Write an override reason')) {
         setAskOverride(true);
-        setError(t.overrideNeeded(err.message.split('. Write')[0]));
+        setError(t.overrideNeeded(err.message.split('. Write')[0] ?? err.message));
       } else {
         setError(err instanceof ApiError ? err.message : t.failed);
       }

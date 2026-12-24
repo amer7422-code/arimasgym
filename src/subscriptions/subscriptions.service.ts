@@ -781,6 +781,8 @@ export class SubscriptionsService {
           runDays: waiting ? plan.durationDays : null,
           firstVisitLapse: waiting ? startRules.lapse : null,
           discountReason: discountRule.reason,
+          // SUB-REASONS-02: what staff took off, kept for the reasons and fees report.
+          discountAmount: discounted ? basePrice.minus(charged) : new Prisma.Decimal(0),
           pointsUsed,
           pointsDiscount,
         },

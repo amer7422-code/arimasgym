@@ -129,6 +129,8 @@ export class ImportsService {
                 endDate: toDbDate(v.end),
                 listPrice: v.plan.price,
                 price: ZERO,
+                // SUB-REASONS-02: an imported subscription is not a discounted sale.
+                discountAmount: ZERO,
                 currency: v.plan.currency,
                 access: v.plan.access,
                 allowedBranchIds:

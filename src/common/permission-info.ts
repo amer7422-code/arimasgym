@@ -108,6 +108,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'order.read': { group: 'STORE', label: 'عرض المبيعات', description: 'رؤية عمليات البيع السابقة.' },
   'report.view': { group: 'REPORTS', label: 'التقارير', description: 'فتح التقارير المالية والتشغيلية للفرع.' },
   'report.sales.own': { group: 'REPORTS', label: 'عرض مبيعاتي الشخصية', description: 'عرض مبيعات الاشتراكات المسجلة باسم الموظف الحالي فقط، ضمن نطاق الفروع المصرح بها. لا تمنح صلاحية عرض مبيعات الموظفين الآخرين.' },
+  'report.reasons.view': { group: 'REPORTS', label: 'تقرير الأسباب والرسوم', description: 'فتح تقرير أسباب الخصومات والمرتجعات والإلغاءات والتجميد والتحويل وتغيير الباقة وتغيير البائع وإعادة جدولة الأقساط، ورسوم التحويل والتغيير والإلغاء، للفروع التي يعمل بها الموظف.' },
   'report.sales.all': { group: 'REPORTS', label: 'عرض جميع مبيعات الاشتراكات', description: 'عرض مبيعات الاشتراكات المسجلة باسم جميع البائعين داخل الفروع المصرح بها. لا تمنح صلاحية الوصول إلى فروع خارج نطاق الموظف.' },
   'audit.read': { group: 'REPORTS', label: 'سجل التدقيق', description: 'رؤية من غيّر ماذا ومتى.' },
   'import.run': { group: 'REPORTS', label: 'استيراد البيانات', description: 'استيراد الأعضاء من ملف.' },

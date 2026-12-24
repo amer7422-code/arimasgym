@@ -79,6 +79,7 @@ export const PERMISSIONS = [
   // FIN-REPORT-01: subscription sales visibility is independent from general report access.
   'report.sales.own',
   'report.sales.all',
+  'report.reasons.view',
   'import.run',
   'audit.read',
   // Store catalog (APP-007): one permission per action.
@@ -272,6 +273,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'report.view': 'BRANCH',
   'report.sales.own': 'BRANCH',
   'report.sales.all': 'BRANCH',
+  'report.reasons.view': 'BRANCH',
   'import.run': 'BRANCH',
   'audit.read': 'BRANCH',
   'product.read': 'BRANCH',

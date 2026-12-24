@@ -45,5 +45,5 @@ Nothing changes until the owner edits the section:
 
 ## Not built
 
-- Reasons in the reports (a breakdown of discounts or refunds by reason).
+- Reasons in the reports: built in SUB-REASONS-02 (Reports → «الأسباب والرسوم»).
 - A mode for refunds, credit notes, cancelled sales and seller changes: they always need a reason.

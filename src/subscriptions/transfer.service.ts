@@ -468,6 +468,8 @@ export class SubscriptionTransferService {
         endDate: toDbDate(dates.endDate),
         listPrice: new Prisma.Decimal(0),
         price: new Prisma.Decimal(0),
+        // SUB-REASONS-02: a received subscription is not a discounted sale.
+        discountAmount: new Prisma.Decimal(0),
         currency: current.currency,
         access: current.access,
         allowedBranchIds,

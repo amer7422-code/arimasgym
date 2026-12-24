@@ -708,6 +708,37 @@ describe('add member and subscription (e2e)', () => {
     await as(tok.owner).put('/subscription-settings', { pointsEnabled: false, pointsRenewalDays: 7 }).expect(200);
   });
 
+  it('reports the reasons and fees of a period (SUB-REASONS-02)', async () => {
+    await as(tok.owner).put('/subscription-settings', { discountReasonMode: 'OPTIONAL' }).expect(200);
+    const plan = await as(tok.owner).post('/plans', { name: 'جيم تقرير الأسباب', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: ids.gymType }).expect(201);
+    const first = await as(tok.owner).post('/enrollments', {
+      branchId: ids.b1,
+      member: member({ identityType: 'OTHER', identityNumber: 'RSN-0201' }),
+      subscription: { planId: plan.body.id, paymentMode: 'FULL', payments: [{ method: 'CARD', amount: '15000.00' }] },
+    }, idem()).expect(201);
+    const memberId = first.body.member.id;
+    // A sale 3,000 below the package price, with its reason; the discount itself is kept from now on.
+    const sold = await as(tok.owner).post('/subscriptions', { memberId, planId: plan.body.id, branchId: ids.b1, price: '12000.00', discountReason: 'عرض تقرير الأسباب' }, idem()).expect(201);
+    const kept = await prisma.subscription.findUniqueOrThrow({ where: { id: sold.body.id }, select: { discountAmount: true } });
+    expect(kept.discountAmount?.toFixed(2)).toBe('3000.00');
+    const full = await prisma.subscription.findFirstOrThrow({ where: { memberId, id: { not: sold.body.id } }, select: { discountAmount: true } });
+    expect(full.discountAmount?.toFixed(2)).toBe('0.00');
+    await as(tok.owner).post(`/subscriptions/${sold.body.id}/cancel`, { reason: 'إلغاء تقرير الأسباب' }).expect(200);
+
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const url = `/reports/reasons?from=${day(-2)}&to=${day(2)}&branchId=${ids.b1}`;
+    await as(tok.rec).get(url).expect(403);
+    await as(tok.owner).get(`/reports/reasons?from=${day(2)}&to=${day(-2)}&branchId=${ids.b1}`).expect(400);
+    await as(tok.owner).get(`/reports/reasons?from=2024-01-01&to=2025-06-01&branchId=${ids.b1}`).expect(400);
+    const report = await as(tok.owner).get(url).expect(200);
+    const branch = report.body.branches.find((b: { branch: { id: string } }) => b.branch.id === ids.b1);
+    expect(branch.reasons).toContainEqual({ kind: 'DISCOUNT', reason: 'عرض تقرير الأسباب', count: 1, currency: 'SDG', amount: '3000.00' });
+    expect(branch.reasons).toContainEqual({ kind: 'CANCEL', reason: 'إلغاء تقرير الأسباب', count: 1, currency: 'SDG', amount: '12000.00' });
+    expect(report.body.total.reasons).toContainEqual({ kind: 'DISCOUNT', reason: 'عرض تقرير الأسباب', count: 1, currency: 'SDG', amount: '3000.00' });
+    expect(Array.isArray(report.body.total.fees)).toBe(true);
+    await as(tok.owner).put('/subscription-settings', { discountReasonMode: 'HIDDEN' }).expect(200);
+  });
+
   it('lets the owner customise the add-member screen: fields, buttons and rules, kept on the server too', async () => {
     const start = await as(tok.owner).get('/subscription-settings').expect(200);
     expect(start.body.addMemberLayout.fields).toMatchObject({ phone: 'REQUIRED', email: 'HIDDEN', inviteCode: 'HIDDEN', notes: 'OPTIONAL', gender: 'OPTIONAL' });

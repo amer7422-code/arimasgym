@@ -228,11 +228,11 @@
 
 /* The chosen one of several: a tint, so it is not taken for the main action. */
 [data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is(
-  button:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]):is(.bg-slate-900, .bg-slate-950, .bg-teal-700, .bg-indigo-600),
+  button:not([role="tab"], .view-switch > *):is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]):is(.bg-slate-900, .bg-slate-950, .bg-teal-700, .bg-indigo-600),
   button.w-full.text-start:is(.bg-slate-900, .bg-slate-950)
 ),
 [data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is(
-  button:is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]):is(.bg-slate-900, .bg-slate-950, .bg-teal-700, .bg-indigo-600),
+  button:not([role="tab"], .view-switch > *):is([aria-pressed="true"], [aria-selected="true"], [aria-checked="true"], [aria-current]):is(.bg-slate-900, .bg-slate-950, .bg-teal-700, .bg-indigo-600),
   button.w-full.text-start:is(.bg-slate-900, .bg-slate-950)
 ):is(:hover, :active):not(:disabled) {
   border-color: rgb(30 110 244 / 0.45);

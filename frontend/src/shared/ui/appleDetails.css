@@ -61,7 +61,7 @@
   color: #1c1c1e;
   font-weight: 500;
 }
-[data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is([role="tablist"] > [role="tab"][aria-selected="true"], .view-switch > button[aria-pressed="true"]) {
+[data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is([role="tablist"] > [role="tab"][type="button"][aria-selected="true"], .view-switch > button[type="button"][aria-pressed="true"]) {
   background: #fff;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
   color: #1c1c1e;

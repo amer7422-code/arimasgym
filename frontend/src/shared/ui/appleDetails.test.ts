@@ -29,6 +29,14 @@ describe('Apple details layer', () => {
     expect(css).toMatch(/\[dir="rtl"\] \[class\*="tracking-"\]:not\(\[dir="ltr"\], \[dir="ltr"\] \*\) \{ letter-spacing: 0; \}/);
   });
 
+  it('shows the chosen view of a switch as a white segment, also while it is pressed', () => {
+    // The blue tint of other choices would win over it, so appleDesign.css leaves these two kinds of button out.
+    const tint = read('src/shared/ui/appleDesign.css').match(/button[^\n]*\[aria-pressed="true"\], \[aria-selected="true"\][^\n]*/g) ?? [];
+    expect(tint.length).toBeGreaterThan(0);
+    for (const line of tint) expect(line).toContain('button:not([role="tab"], .view-switch > *)');
+    expect(css).toContain('.view-switch > button[type="button"][aria-pressed="true"]) {\n  background: #fff;');
+  });
+
   it('keeps the words inside an empty field and the clear button readable', () => {
     const placeholder = /::placeholder \{ color: (#[0-9a-f]{6})/.exec(css)?.[1] ?? '';
     expect(contrastRatio(placeholder, '#ffffff')).toBeGreaterThanOrEqual(4.5);

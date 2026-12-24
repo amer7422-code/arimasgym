@@ -96,6 +96,12 @@ describe("Apple dark look", () => {
     },
   );
 
+  it('writes errors and the danger badge in a red that reads on the dark surfaces', () => {
+    expect(css).toMatch(/\.text-danger \{ color: var\(--ap-danger-text\); \}/);
+    for (const surface of [value('--ui-danger-subtle'), value('--ap-card'), value('--color-slate-50')])
+      expect(contrastRatio(value('--ap-danger-text'), surface), surface).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("keeps white words readable on the coloured surfaces that carry them", () => {
     for (const name of [
       "bg-teal-700",

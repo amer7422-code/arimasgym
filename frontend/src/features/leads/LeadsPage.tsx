@@ -21,6 +21,11 @@ type Lead = {
   source: string | null;
   status: LeadStatus;
   nextFollowUpAt: string | null;
+  // SUB-INVITES-01: who invited the friend, and the pass.
+  referredBy?: { fullName: string; memberNo: number } | null;
+  inviteCode?: string | null;
+  inviteExpiresAt?: string | null;
+  inviteUsedAt?: string | null;
 };
 
 type LeadPageResponse = {
@@ -86,6 +91,12 @@ export default function LeadsPage({ isArabic }: Props) {
     phone: isArabic ? 'الهاتف' : 'Phone',
     source: isArabic ? 'المصدر' : 'Source',
     followDate: isArabic ? 'موعد المتابعة' : 'Next follow-up',
+    invite: isArabic ? 'الدعوة' : 'Invitation',
+    invitedBy: (name: string, no: number) => (isArabic ? `دعاه ${name} · #${no}` : `Invited by ${name} · #${no}`),
+    passUsed: isArabic ? 'استُخدمت التذكرة' : 'Pass used',
+    passExpired: isArabic ? 'انتهت التذكرة' : 'Pass expired',
+    passValid: (day: string) => (isArabic ? `التذكرة صالحة حتى ${day}` : `Pass valid until ${day}`),
+    noPass: isArabic ? 'بلا تذكرة' : 'No pass',
     status: isArabic ? 'الحالة' : 'Status',
     actions: isArabic ? 'الإجراءات' : 'Actions',
     save: isArabic ? 'حفظ الاستفسار' : 'Save enquiry',
@@ -251,6 +262,12 @@ export default function LeadsPage({ isArabic }: Props) {
     { key: 'phone', header: text.phone, cell: (lead) => <bdi dir="ltr">{lead.phone}</bdi>, sortValue: (lead) => lead.phone },
     { key: 'source', header: text.source, cell: (lead) => <span className="text-slate-600">{lead.source || '—'}</span>, sortValue: (lead) => lead.source, hidden: !isShown(layout, 'columns', 'source') },
     { key: 'status', header: text.status, cell: (lead) => <StatusBadge status={lead.status} tone={leadTone[lead.status] ?? 'neutral'}>{statusLabels[lead.status] ?? lead.status}</StatusBadge>, sortValue: (lead) => statusLabels[lead.status] ?? lead.status },
+    { key: 'invite', header: text.invite, cell: (lead) => (lead.referredBy ? (
+      <span className="grid text-xs text-slate-600">
+        <span className="font-bold text-slate-800">{text.invitedBy(lead.referredBy.fullName, lead.referredBy.memberNo)}</span>
+        <span>{!lead.inviteCode ? text.noPass : lead.inviteUsedAt ? text.passUsed : lead.inviteExpiresAt && new Date(lead.inviteExpiresAt) <= new Date() ? text.passExpired : lead.inviteExpiresAt ? text.passValid(formatDate(lead.inviteExpiresAt, locale)) : text.noPass}</span>
+      </span>
+    ) : <span className="text-slate-400">—</span>), sortValue: (lead) => lead.referredBy?.fullName ?? '', hidden: !isShown(layout, 'columns', 'invite') },
     { key: 'followDate', header: text.followDate, cell: (lead) => <span className="text-slate-600">{lead.nextFollowUpAt ? formatDate(lead.nextFollowUpAt, locale) : '—'}</span>, sortValue: (lead) => lead.nextFollowUpAt, hidden: !isShown(layout, 'columns', 'followDate') },
     {
       key: 'actions',

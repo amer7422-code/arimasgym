@@ -1,3 +1,4 @@
+import { loadInvitePolicy } from '../members/invite-policy';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { AccessReason, AccessResult, CheckInMethod } from '@prisma/client';
 import { assertBranch, hasPermission, holdsAtOrganizationLevel, type StaffContext } from '../auth/staff-scope';
@@ -99,7 +100,8 @@ export class AttendanceService {
           where: { inviteCode: req.inviteCode },
           select: { id: true, branchId: true, fullName: true, status: true, inviteExpiresAt: true, inviteUsedAt: true, referredBy: { select: { fullName: true } } },
         });
-        if (!lead || lead.branchId !== branch.id) {
+        // SUB-INVITES-01: the invitation policy can let the pass work at any branch.
+        if (!lead || (lead.branchId !== branch.id && !(await loadInvitePolicy(tx)).anyBranch)) {
           const d = await record(null, 'DENIED', 'INVITE_NOT_FOUND');
           return this.view(d, null);
         }

@@ -1290,6 +1290,8 @@ model Lead {
   convertedMemberId    String?    @unique @map("converted_member_id") @db.Uuid
   // REF-001: the member who invited this friend (invite a friend). Kept if the member is removed as null.
   referredByMemberId   String?    @map("referred_by_member_id") @db.Uuid
+  // SUB-INVITES-01: the guest's national ID, when staff enter it on the invitation.
+  nationalId           String?    @map("national_id") @db.VarChar(40)
   // REF-001: the invited friend's one-visit pass (a code printed as a QR and a barcode), counted against the
   // inviter's current subscription, and the free days the inviter got when the friend first subscribed.
   inviteCode           String?    @unique @map("invite_code") @db.VarChar(16)
@@ -1316,6 +1318,7 @@ model Lead {
   @@index([nextFollowUpAt])
   @@index([referredByMemberId])
   @@index([inviteSubscriptionId])
+  @@index([nationalId])
   @@map("leads")
 }
 
@@ -2852,6 +2855,18 @@ model SubscriptionSettings {
   inviteFriendEnabled      Boolean  @default(false) @map("invite_friend_enabled")
   inviteValidDays          Int      @default(7) @map("invite_valid_days") @db.SmallInt
   referralRewardDays       Int      @default(7) @map("referral_reward_days") @db.SmallInt
+  // SUB-INVITES-01: 11. Invitation policy. inviteValidDays above is the pass's validity in inviteValidUnit.
+  invitePassEnabled        Boolean  @default(true) @map("invite_pass_enabled")
+  inviteValidUnit          String   @default("DAYS") @map("invite_valid_unit") @db.VarChar(5)
+  inviteAnyBranch          Boolean  @default(false) @map("invite_any_branch")
+  guestInviteLimitEnabled  Boolean  @default(false) @map("guest_invite_limit_enabled")
+  guestInviteMax           Int      @default(2) @map("guest_invite_max") @db.SmallInt
+  guestInviteReset         String   @default("CALENDAR_MONTH") @map("guest_invite_reset") @db.VarChar(14)
+  staffInviteLimitEnabled  Boolean  @default(false) @map("staff_invite_limit_enabled")
+  staffInviteMax           Int      @default(10) @map("staff_invite_max") @db.SmallInt
+  staffInvitePeriod        String   @default("MONTH") @map("staff_invite_period") @db.VarChar(5)
+  staffReinviteBlock       Boolean  @default(false) @map("staff_reinvite_block")
+  inviteNationalIdPolicy   String   @default("ALLOW") @map("invite_national_id_policy") @db.VarChar(5)
   // MEM-APP-PHOTO: a member may change their own photo from the member app. Off until the owner turns it on.
   memberPhotoSelfService   Boolean  @default(false) @map("member_photo_self_service")
   // MEM-ADD-005: which add-member fields and buttons show and which fields are required (add-member-layout.ts).

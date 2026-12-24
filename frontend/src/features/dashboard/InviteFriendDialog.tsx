@@ -22,6 +22,12 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
   const [allowance, setAllowance] = useState<InviteAllowance | null>(null);
   const [friendName, setFriendName] = useState('');
   const [friendPhone, setFriendPhone] = useState('');
+  // SUB-INVITES-01: the guest's national ID, and what the invitation policy asks back.
+  const [nationalId, setNationalId] = useState('');
+  const [confirmNationalId, setConfirmNationalId] = useState(false);
+  const [askOverride, setAskOverride] = useState(false);
+  const [overrideReason, setOverrideReason] = useState('');
+  const [askConfirm, setAskConfirm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -65,7 +71,12 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
     try {
       const lead = await apiRequest<{ id: string; phone: string; inviteCode: string | null; inviteExpiresAt: string | null }>('/leads', {
         method: 'POST',
-        body: { branchId, fullName: friendName.trim(), phone: friendPhone.trim(), source: INVITE_SOURCE, referredByMemberId: inviter.id },
+        body: {
+          branchId, fullName: friendName.trim(), phone: friendPhone.trim(), source: INVITE_SOURCE, referredByMemberId: inviter.id,
+          ...(nationalId.trim() ? { nationalId: nationalId.trim() } : {}),
+          ...(confirmNationalId ? { confirmNationalId: true } : {}),
+          ...(askOverride && overrideReason.trim() ? { overrideReason: overrideReason.trim() } : {}),
+        },
       });
       const lastDay = lead.inviteExpiresAt ? passLastDay(lead.inviteExpiresAt, 'ar-EG') : null;
       const pass = lead.inviteCode && lastDay ? { code: lead.inviteCode, lastDay } : undefined;
@@ -80,7 +91,16 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
         image: card?.image ?? null,
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t.failed);
+      // SUB-INVITES-01: the policy can warn about a national ID used before, or ask for an override reason.
+      if (err instanceof ApiError && err.status === 409 && err.message.includes('Confirm to invite anyway')) {
+        setAskConfirm(true);
+        setError(t.nationalIdSeen);
+      } else if (err instanceof ApiError && err.status === 409 && err.message.includes('Write an override reason')) {
+        setAskOverride(true);
+        setError(t.overrideNeeded(err.message.split('. Write')[0]));
+      } else {
+        setError(err instanceof ApiError ? err.message : t.failed);
+      }
     } finally {
       setSaving(false);
     }
@@ -144,7 +164,17 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
             )}
             <label className="block space-y-1.5"><span className="text-sm font-semibold">{t.friendName} *</span><input className="form-control" maxLength={120} onChange={(e) => setFriendName(e.target.value)} value={friendName} /></label>
             <label className="block space-y-1.5"><span className="text-sm font-semibold">{t.friendPhone} *</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setFriendPhone(e.target.value)} placeholder="+2499…" value={friendPhone} /></label>
-            <p className="text-xs text-slate-500">{allowance && !blocker ? t.notePass(allowance.validDays, allowance.rewardDays) : t.note}</p>
+            <label className="block space-y-1.5"><span className="text-sm font-semibold">{t.nationalId}</span><input className="form-control" dir="ltr" maxLength={40} name="nationalId" onChange={(e) => { setNationalId(e.target.value); setConfirmNationalId(false); setAskConfirm(false); }} value={nationalId} /></label>
+            {askConfirm && (
+              <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                <input checked={confirmNationalId} className="kit-switch mt-0.5" name="confirmNationalId" onChange={(e) => setConfirmNationalId(e.target.checked)} role="switch" type="checkbox" />
+                <span>{t.confirmNationalId}</span>
+              </label>
+            )}
+            {askOverride && (
+              <label className="block space-y-1.5"><span className="text-sm font-semibold">{t.overrideReason} *</span><input className="form-control" maxLength={500} minLength={3} name="overrideReason" onChange={(e) => setOverrideReason(e.target.value)} value={overrideReason} /></label>
+            )}
+            <p className="text-xs text-slate-500">{allowance && !blocker ? (allowance.passEnabled === false ? t.noteNoPass(allowance.rewardDays) : t.notePass(allowance.validDays, allowance.rewardDays, allowance.validUnit === 'HOURS')) : t.note}</p>
             {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
             <button className="primary-button w-full justify-center" disabled={saving || Boolean(blocker)} type="submit">{saving && <LoaderCircle className="h-4 w-4 animate-spin" />}{t.save}</button>
           </form>
@@ -166,11 +196,20 @@ function text(ar: boolean) {
     friendPhone: p('هاتف الصديق', "Friend's phone"),
     left: (remaining: number, total: number) => p(`الدعوات المتبقية في اشتراكه: ${remaining} من ${total}`, `Invitations left on this subscription: ${remaining} of ${total}`),
     note: p('يُسجَّل الصديق عميلاً محتملاً مرتبطاً بالعضو. الدعوة تُرسل من واتساب على هاتفك، ولا يُرسل شيء تلقائياً.', 'The friend is saved as a lead linked to the member. You send the invitation from WhatsApp on your phone; nothing is sent automatically.'),
-    notePass: (days: number, reward: number) => p(
-      `يحصل الصديق على رمز لزيارة واحدة صالح ${days} أيام.${reward > 0 ? ` وعند أول اشتراك مدفوع له تُضاف ${reward} أيام لاشتراك العضو.` : ''} الدعوة تُرسل من واتساب على هاتفك.`,
-      `The friend gets a one-visit code valid for ${days} days.${reward > 0 ? ` When they first pay for a subscription, the member gets ${reward} extra days.` : ''} You send it from WhatsApp on your phone.`,
+    notePass: (days: number, reward: number, hours = false) => p(
+      `يحصل الصديق على رمز لزيارة واحدة صالح ${days} ${hours ? 'ساعة' : 'أيام'}.${reward > 0 ? ` وعند أول اشتراك مدفوع له تُضاف ${reward} أيام لاشتراك العضو.` : ''} الدعوة تُرسل من واتساب على هاتفك.`,
+      `The friend gets a one-visit code valid for ${days} ${hours ? 'hours' : 'days'}.${reward > 0 ? ` When they first pay for a subscription, the member gets ${reward} extra days.` : ''} You send it from WhatsApp on your phone.`,
     ),
     save: p('حفظ الدعوة', 'Save invitation'),
+    nationalId: p('الرقم القومي للصديق (اختياري)', "Friend's national ID (optional)"),
+    nationalIdSeen: p('هذا الرقم القومي استُخدم من قبل لعضو أو لدعوة سابقة. فعّل التأكيد لتدعو رغم ذلك.', 'This national ID was used before by a member or an earlier invitation. Turn on the confirmation to invite anyway.'),
+    confirmNationalId: p('أؤكد الدعوة رغم تكرار الرقم القومي', 'Invite anyway, though the national ID was used before'),
+    overrideReason: p('سبب تجاوز حد الدعوات', 'Reason to pass the invitation limit'),
+    overrideNeeded: (why: string) => p(`تجاوزت الدعوة حداً في سياسة الدعوات (${why}). اكتب سبب التجاوز ثم احفظ.`, `This invitation passes a limit of the invitation policy (${why}). Write the reason, then save.`),
+    noteNoPass: (reward: number) => p(
+      `يُسجَّل الصديق عميلاً محتملاً بلا تذكرة دخول.${reward > 0 ? ` وعند أول اشتراك مدفوع له تُضاف ${reward} أيام لاشتراك العضو.` : ''}`,
+      `The friend is saved as a lead with no entry pass.${reward > 0 ? ` When they first pay for a subscription, the member gets ${reward} extra days.` : ''}`,
+    ),
     saved: p('حُفظت الدعوة في العملاء المحتملين.', 'The invitation is saved in leads.'),
     passAlt: p('رمز الدعوة: QR وباركود', 'Invitation code: QR and barcode'),
     validUntil: (day: string) => p(`صالح لزيارة واحدة حتى ${day}`, `Valid for one visit until ${day}`),

@@ -156,8 +156,21 @@ export class UpdateSubscriptionSettingsDto {
   // REF-001: invite a friend. On or off, days the friend's one-visit pass lasts, and the inviter's free days
   // when the friend's first paid subscription is sold (0 = no reward).
   @IsOptional() @IsBoolean() inviteFriendEnabled?: boolean;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(90) inviteValidDays?: number;
+  // SUB-INVITES-01: up to 90 days, or 720 hours with inviteValidUnit HOURS.
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(720) inviteValidDays?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) referralRewardDays?: number;
+  // SUB-INVITES-01: 11. Invitation policy.
+  @IsOptional() @IsBoolean() invitePassEnabled?: boolean;
+  @IsOptional() @IsIn(['DAYS', 'HOURS']) inviteValidUnit?: 'DAYS' | 'HOURS';
+  @IsOptional() @IsBoolean() inviteAnyBranch?: boolean;
+  @IsOptional() @IsBoolean() guestInviteLimitEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) guestInviteMax?: number;
+  @IsOptional() @IsIn(['CALENDAR_MONTH', 'CALENDAR_YEAR', 'NEVER']) guestInviteReset?: 'CALENDAR_MONTH' | 'CALENDAR_YEAR' | 'NEVER';
+  @IsOptional() @IsBoolean() staffInviteLimitEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) staffInviteMax?: number;
+  @IsOptional() @IsIn(['DAY', 'WEEK', 'MONTH']) staffInvitePeriod?: 'DAY' | 'WEEK' | 'MONTH';
+  @IsOptional() @IsBoolean() staffReinviteBlock?: boolean;
+  @IsOptional() @IsIn(['ALLOW', 'WARN', 'BLOCK']) inviteNationalIdPolicy?: 'ALLOW' | 'WARN' | 'BLOCK';
   // MEM-APP-PHOTO: members may change their own photo from the member app.
   @IsOptional() @IsBoolean() memberPhotoSelfService?: boolean;
   // MEM-ADD-005: { fields: { key: HIDDEN|OPTIONAL|REQUIRED }, buttons: { key: SHOWN|HIDDEN }, rules: { key: boolean } }.

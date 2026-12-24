@@ -78,6 +78,17 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     inviteFriendEnabled: s.inviteFriendEnabled,
     inviteValidDays: s.inviteValidDays,
     referralRewardDays: s.referralRewardDays,
+    invitePassEnabled: s.invitePassEnabled,
+    inviteValidUnit: s.inviteValidUnit as SubscriptionSettingsResponse['inviteValidUnit'],
+    inviteAnyBranch: s.inviteAnyBranch,
+    guestInviteLimitEnabled: s.guestInviteLimitEnabled,
+    guestInviteMax: s.guestInviteMax,
+    guestInviteReset: s.guestInviteReset as SubscriptionSettingsResponse['guestInviteReset'],
+    staffInviteLimitEnabled: s.staffInviteLimitEnabled,
+    staffInviteMax: s.staffInviteMax,
+    staffInvitePeriod: s.staffInvitePeriod as SubscriptionSettingsResponse['staffInvitePeriod'],
+    staffReinviteBlock: s.staffReinviteBlock,
+    inviteNationalIdPolicy: s.inviteNationalIdPolicy as SubscriptionSettingsResponse['inviteNationalIdPolicy'],
     memberPhotoSelfService: s.memberPhotoSelfService,
     addMemberLayout: readLayout(s.addMemberLayout, s),
     freezeDefaultMaxDays: s.freezeDefaultMaxDays,
@@ -320,6 +331,10 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
       const instalmentMinFirstType = dto.instalmentMinFirstType ?? before.instalmentMinFirstType;
       const instalmentMinFirstValue = dto.instalmentMinFirstValue === undefined ? before.instalmentMinFirstValue : new Prisma.Decimal(dto.instalmentMinFirstValue);
       if (instalmentMinFirstType === 'PERCENT' && instalmentMinFirstValue.greaterThan(100)) throw new BadRequestException('A percent minimum first payment is at most 100');
+      // SUB-INVITES-01: a pass lasts up to 90 days, or up to 720 hours.
+      const validUnit = dto.inviteValidUnit ?? before.inviteValidUnit;
+      const validAmount = dto.inviteValidDays ?? before.inviteValidDays;
+      if (validUnit !== 'HOURS' && validAmount > 90) throw new BadRequestException('An invitation pass lasts at most 90 days');
       const after = await tx.subscriptionSettings.update({
         where: { id: 1 },
         data: {
@@ -344,6 +359,17 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           inviteFriendEnabled: dto.inviteFriendEnabled,
           inviteValidDays: dto.inviteValidDays,
           referralRewardDays: dto.referralRewardDays,
+          invitePassEnabled: dto.invitePassEnabled,
+          inviteValidUnit: dto.inviteValidUnit,
+          inviteAnyBranch: dto.inviteAnyBranch,
+          guestInviteLimitEnabled: dto.guestInviteLimitEnabled,
+          guestInviteMax: dto.guestInviteMax,
+          guestInviteReset: dto.guestInviteReset,
+          staffInviteLimitEnabled: dto.staffInviteLimitEnabled,
+          staffInviteMax: dto.staffInviteMax,
+          staffInvitePeriod: dto.staffInvitePeriod,
+          staffReinviteBlock: dto.staffReinviteBlock,
+          inviteNationalIdPolicy: dto.inviteNationalIdPolicy,
           memberPhotoSelfService: dto.memberPhotoSelfService,
           ...(layout ? { addMemberLayout: layout.json, ...layout.required } : {}),
           freezeDefaultMaxDays: dto.freezeDefaultMaxDays,

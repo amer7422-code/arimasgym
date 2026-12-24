@@ -37,7 +37,7 @@ describe('screen layouts (e2e)', () => {
       screen: 'leads',
       fields: { source: 'OPTIONAL', nextFollowUpAt: 'OPTIONAL' },
       buttons: { followUp: 'SHOWN', convert: 'SHOWN', markLost: 'SHOWN' },
-      columns: { source: 'SHOWN', followDate: 'SHOWN' },
+      columns: { source: 'SHOWN', followDate: 'SHOWN', invite: 'SHOWN' },
       canManage: true,
     });
     // SET-LAYOUT-02: the staff directory's layout belongs to the staff-screens settings holder.

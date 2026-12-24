@@ -41008,6 +41008,20 @@
             "type": "string",
             "format": "uuid",
             "description": "REF-001: the inviting member. Needs invite a friend turned on in the settings and an invitation left on the member's current subscription; the lead then gets a one-visit pass (inviteCode)."
+          },
+          "nationalId": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "SUB-INVITES-01: the guest's national ID (optional)"
+          },
+          "confirmNationalId": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: invite anyway when the policy warns that the national ID was used before"
+          },
+          "overrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "SUB-INVITES-01: with lead.invite.override, the reason to invite past the guest or staff limits"
           }
         }
       },
@@ -43924,7 +43938,8 @@
           "inviteSubscriptionId",
           "rewardGrantedAt",
           "rewardDays",
-          "rewardSubscriptionId"
+          "rewardSubscriptionId",
+          "nationalId"
         ],
         "properties": {
           "id": {
@@ -44088,6 +44103,13 @@
                 "type": "null"
               }
             ]
+          },
+          "nationalId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "SUB-INVITES-01: the guest's national ID"
           }
         }
       },
@@ -44150,7 +44172,23 @@
               }
             }
           }
-        ]
+        ],
+        "properties": {
+          "referredBy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "fullName": {
+                "type": "string"
+              },
+              "memberNo": {
+                "type": "integer"
+              }
+            }
+          }
+        }
       },
       "LeadPageResponse": {
         "type": "object",
@@ -51208,7 +51246,18 @@
           "saleCancelReasons",
           "sellerChangeReasons",
           "rescheduleReasonMode",
-          "rescheduleReasons"
+          "rescheduleReasons",
+          "invitePassEnabled",
+          "inviteValidUnit",
+          "inviteAnyBranch",
+          "guestInviteLimitEnabled",
+          "guestInviteMax",
+          "guestInviteReset",
+          "staffInviteLimitEnabled",
+          "staffInviteMax",
+          "staffInvitePeriod",
+          "staffReinviteBlock",
+          "inviteNationalIdPolicy"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -51304,7 +51353,7 @@
           "inviteValidDays": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 90
+            "maximum": 720
           },
           "referralRewardDays": {
             "type": "integer",
@@ -51877,6 +51926,70 @@
             },
             "maxItems": 20,
             "description": "SUB-REASONS-01: ready-made instalment-reschedule reasons"
+          },
+          "invitePassEnabled": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: an invitation gives the guest a one-visit pass (on by default)"
+          },
+          "inviteValidUnit": {
+            "type": "string",
+            "enum": [
+              "DAYS",
+              "HOURS"
+            ],
+            "description": "SUB-INVITES-01: the unit of inviteValidDays"
+          },
+          "inviteAnyBranch": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: the pass works at any branch, not only the inviting one"
+          },
+          "guestInviteLimitEnabled": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: limit how often the same guest (phone or national ID) is invited"
+          },
+          "guestInviteMax": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "guestInviteReset": {
+            "type": "string",
+            "enum": [
+              "CALENDAR_MONTH",
+              "CALENDAR_YEAR",
+              "NEVER"
+            ]
+          },
+          "staffInviteLimitEnabled": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: limit the invitations each staff member records"
+          },
+          "staffInviteMax": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "staffInvitePeriod": {
+            "type": "string",
+            "enum": [
+              "DAY",
+              "WEEK",
+              "MONTH"
+            ],
+            "description": "Weeks start on Saturday"
+          },
+          "staffReinviteBlock": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: a staff member cannot invite the same guest again"
+          },
+          "inviteNationalIdPolicy": {
+            "type": "string",
+            "enum": [
+              "ALLOW",
+              "WARN",
+              "BLOCK"
+            ],
+            "description": "SUB-INVITES-01: a national ID already used by a member or an earlier invitation"
           }
         }
       },
@@ -51997,7 +52110,7 @@
           "inviteValidDays": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 90
+            "maximum": 720
           },
           "referralRewardDays": {
             "type": "integer",
@@ -52571,6 +52684,70 @@
             },
             "maxItems": 20,
             "description": "SUB-REASONS-01: ready-made instalment-reschedule reasons"
+          },
+          "invitePassEnabled": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: an invitation gives the guest a one-visit pass (on by default)"
+          },
+          "inviteValidUnit": {
+            "type": "string",
+            "enum": [
+              "DAYS",
+              "HOURS"
+            ],
+            "description": "SUB-INVITES-01: the unit of inviteValidDays"
+          },
+          "inviteAnyBranch": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: the pass works at any branch, not only the inviting one"
+          },
+          "guestInviteLimitEnabled": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: limit how often the same guest (phone or national ID) is invited"
+          },
+          "guestInviteMax": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "guestInviteReset": {
+            "type": "string",
+            "enum": [
+              "CALENDAR_MONTH",
+              "CALENDAR_YEAR",
+              "NEVER"
+            ]
+          },
+          "staffInviteLimitEnabled": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: limit the invitations each staff member records"
+          },
+          "staffInviteMax": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "staffInvitePeriod": {
+            "type": "string",
+            "enum": [
+              "DAY",
+              "WEEK",
+              "MONTH"
+            ],
+            "description": "Weeks start on Saturday"
+          },
+          "staffReinviteBlock": {
+            "type": "boolean",
+            "description": "SUB-INVITES-01: a staff member cannot invite the same guest again"
+          },
+          "inviteNationalIdPolicy": {
+            "type": "string",
+            "enum": [
+              "ALLOW",
+              "WARN",
+              "BLOCK"
+            ],
+            "description": "SUB-INVITES-01: a national ID already used by a member or an earlier invitation"
           }
         }
       },

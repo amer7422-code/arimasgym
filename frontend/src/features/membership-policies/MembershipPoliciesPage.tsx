@@ -405,7 +405,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
                 </form>
               )}
             </div>
-          ) : <div className="mt-4"><EmptyState>{t.select}</EmptyState></div>}
+          ) : <div className="mt-4"><EmptyState icon={<ShieldCheck className="h-6 w-6" />}>{t.select}</EmptyState></div>}
         </Panel>
       </div>
 

@@ -5,6 +5,8 @@ import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 import { clearPending, isDefiniteRefusal, isSameRequest, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import { useAuth } from '../../auth/AuthProvider';
+import { ProgressRing, daysLeft } from '../../shared/ui/Shapes';
+import { StatusBadge, statusTone } from '../../shared/ui/StatusBadge';
 import SubscriptionActions from './SubscriptionActions';
 import TransferSubscriptionForm, { type TransferRules } from './TransferSubscriptionForm';
 import TransferRequestBox, { type PendingTransfer } from './TransferRequestBox';
@@ -115,6 +117,28 @@ type SaleBody = { memberId: string; planId: string; branchId: string; startDate?
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
   return error instanceof Error ? error.message : fallback;
+}
+
+/** A subscription that was transferred or changed to another package: its own state says nothing any more. */
+function movedOn(subscription: SubscriptionSummary): boolean {
+  return Boolean(subscription.transferredTo || subscription.changedAway);
+}
+
+/** APPLE-04: the days still ahead, as a ring that opens as the subscription runs out. Only while it is running. */
+function DaysRing({ subscription, isArabic, locale }: { subscription: SubscriptionSummary; isArabic: boolean; locale: string }) {
+  const days = subscription.state === 'ACTIVE' && !movedOn(subscription) ? daysLeft(subscription.startDate, subscription.endDate) : null;
+  if (!days) return null;
+  const left = formatNumber(days.left, locale);
+  const total = formatNumber(days.total, locale);
+  return (
+    <ProgressRing
+      centre={left}
+      label={isArabic ? `الأيام المتبقية: ${left} من ${total}` : `Days left: ${left} of ${total}`}
+      max={days.total}
+      tone={days.left <= 2 ? 'danger' : days.left <= 7 ? 'warning' : 'success'}
+      value={days.left}
+    />
+  );
 }
 
 function stateName(state: string, isArabic: boolean): string {
@@ -504,7 +528,7 @@ export default function SubscriptionsPanel(props: Props) {
             <article className="rounded-2xl border border-slate-200 p-3" data-testid={`subscription-card-${subscription.id}`} key={subscription.id}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-sm">{subscription.planName}</strong>
-                <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{subscription.transferredTo ? (isArabic ? 'محوَّل' : 'Transferred') : subscription.changedAway ? (subscription.changedAway === 'UPGRADE' ? (isArabic ? 'رُقّي' : 'Upgraded') : (isArabic ? 'خُفّض' : 'Downgraded')) : stateName(subscription.state, isArabic)}</span>
+                <StatusBadge status={movedOn(subscription) ? null : subscription.state} tone={movedOn(subscription) ? 'neutral' : statusTone(subscription.state)}>{subscription.transferredTo ? (isArabic ? 'محوَّل' : 'Transferred') : subscription.changedAway ? (subscription.changedAway === 'UPGRADE' ? (isArabic ? 'رُقّي' : 'Upgraded') : (isArabic ? 'خُفّض' : 'Downgraded')) : stateName(subscription.state, isArabic)}</StatusBadge>
               </div>
               {subscription.transferredTo && <p className="mt-2 text-xs text-slate-600">{isArabic ? 'حُوِّل إلى' : 'Transferred to'} <a className="font-bold underline" href={`#/members/${subscription.transferredTo.id}`}>{subscription.transferredTo.fullName} ({subscription.transferredTo.memberNo})</a></p>}
               {subscription.transferredFrom && <p className="mt-2 text-xs text-slate-600">{isArabic ? 'وصل بالتحويل من' : 'Transferred from'} <a className="font-bold underline" href={`#/members/${subscription.transferredFrom.id}`}>{subscription.transferredFrom.fullName} ({subscription.transferredFrom.memberNo})</a></p>}
@@ -515,8 +539,13 @@ export default function SubscriptionsPanel(props: Props) {
                 </p>
               )}
               {subscription.changedBy && <p className="mt-2 text-xs text-slate-600">{subscription.changedBy === 'UPGRADE' ? (isArabic ? 'وصل بترقية من باقة سابقة' : 'Came from an upgrade') : (isArabic ? 'وصل بتخفيض من باقة سابقة' : 'Came from a downgrade')}{(subscription.changeCount ?? 0) > 1 ? ` · ${isArabic ? 'عدد التغييرات' : 'changes'}: ${formatNumber(subscription.changeCount ?? 0, locale)}` : ''}</p>}
-              <p className="mt-2 text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
-              <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
+              <div className="mt-2 flex items-center gap-3">
+                <DaysRing isArabic={isArabic} locale={locale} subscription={subscription} />
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
+                  <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
+                </div>
+              </div>
               {props.canReadFinancials && (subscription.instalmentCount ?? 0) > 0 && <InstalmentSchedule isArabic={isArabic} locale={locale} subscriptionId={subscription.id} />}
               <div className="mt-3 flex flex-wrap gap-2">
                 {canFreeze && subscription.state === 'ACTIVE' && (

@@ -3,6 +3,7 @@ import { ChevronDown, Repeat2 } from 'lucide-react';
 import { Building2, UserRound, KeyRound, Phone, BadgeCheck, LogOut } from './ui/solidGlyphs';
 import type { AuthenticatedUser } from '../auth/AuthProvider';
 import { systemRoleName } from '../features/roles/roleNames';
+import AppearanceSelector from './AppearanceSelector';
 
 /** One line of the staff file in the menu. Later staff details (targets, badges, goals and the like)
  * are added by returning more rows from staffMenuDetails, so the menu itself needs no change. */
@@ -12,6 +13,8 @@ type StaffMenuProps = {
   user: AuthenticatedUser;
   isArabic: boolean;
   branchName?: string | null;
+  /** Whether the club's colour style has a dark look. */
+  liquidActive?: boolean;
   onSwitchAccount: () => void;
   onLogout: () => void;
 };
@@ -51,7 +54,7 @@ export function StaffAvatar({ fullName, size = 'md' }: { fullName?: string | nul
   );
 }
 
-export default function StaffMenu({ user, isArabic, branchName, onSwitchAccount, onLogout }: StaffMenuProps) {
+export default function StaffMenu({ user, isArabic, branchName, liquidActive = true, onSwitchAccount, onLogout }: StaffMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const name = user.fullName?.trim() || (isArabic ? 'موظف' : 'Staff member');
@@ -121,6 +124,11 @@ export default function StaffMenu({ user, isArabic, branchName, onSwitchAccount,
             </dl>
 
             <div className="my-1 h-px bg-slate-200" aria-hidden="true" />
+            {/* APPLE-03: here too, because not everyone can open Settings. */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-2">
+              <span className="text-sm font-semibold text-slate-700">{isArabic ? 'المظهر' : 'Appearance'}</span>
+              <AppearanceSelector isArabic={isArabic} liquidActive={liquidActive} />
+            </div>
             <button className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start text-sm font-semibold text-slate-700 hover:bg-slate-50" onClick={() => choose(onSwitchAccount)} role="menuitem" type="button">
               <span className="staff-menu-tile app-icon-tile grid h-9 w-9 place-items-center rounded-xl"><Repeat2 className="h-5 w-5" aria-hidden="true" /></span>
               <span className="min-w-0">

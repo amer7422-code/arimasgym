@@ -1,4 +1,4 @@
-// APPLE-02: two things Apple's guidance asks of every screen, done once for the whole app.
+// APPLE-02 and 03: small things that Apple's guidance asks of every screen, done once for the whole app.
 //
 // 1. Text follows the text size the person chose on their iPhone or iPad (Settings > Display > Text Size).
 //    The app measures everything in rem, so changing the root size grows words, fields and buttons together.
@@ -56,7 +56,36 @@ function showFullTextOfCutLabel(event: Event): void {
   }
 }
 
-/** Start both; returns a function that stops them. */
+/** 3. A button that shows only a drawing says its name when the pointer rests on it (Apple: Offering help, tooltips). */
+function showNameOfIconButton(event: Event): void {
+  const button =
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>('button[aria-label], a[aria-label]')
+      : null;
+  if (!button || button.textContent?.trim()) return;
+  const name = button.getAttribute('aria-label') ?? '';
+  // A title that a screen wrote itself stays; one written here follows the label when the label changes.
+  if (button.title && button.dataset.iconName === undefined) return;
+  button.title = name;
+  button.dataset.iconName = '';
+}
+
+/** 4. A number field opens the phone's number pad (Apple: Virtual keyboards). A field that may go below zero keeps the
+ * fuller keyboard, because the pad has no minus sign. */
+function chooseNumberPad(event: Event): void {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || field.type !== 'number') return;
+  if (
+    field.hasAttribute('inputmode') ||
+    field.min === '' ||
+    Number(field.min) < 0
+  )
+    return;
+  const whole = field.step === '' || Number.isInteger(Number(field.step));
+  field.setAttribute('inputmode', whole ? 'numeric' : 'decimal');
+}
+
+/** Start them all; returns a function that stops them. */
 export function startDeviceDetails(): () => void {
   const onVisible = () => {
     if (!document.hidden) applyDeviceTextSize();
@@ -68,8 +97,15 @@ export function startDeviceDetails(): () => void {
     document.addEventListener('visibilitychange', onVisible);
   }
   document.addEventListener('pointerover', showFullTextOfCutLabel);
+  document.addEventListener('pointerover', showNameOfIconButton);
+  // Before the field takes the focus, because the phone chooses its keyboard at that moment.
+  document.addEventListener('pointerdown', chooseNumberPad);
+  document.addEventListener('focusin', chooseNumberPad);
   return () => {
     document.removeEventListener('visibilitychange', onVisible);
     document.removeEventListener('pointerover', showFullTextOfCutLabel);
+    document.removeEventListener('pointerover', showNameOfIconButton);
+    document.removeEventListener('pointerdown', chooseNumberPad);
+    document.removeEventListener('focusin', chooseNumberPad);
   };
 }

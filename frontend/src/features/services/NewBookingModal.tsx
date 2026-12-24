@@ -209,7 +209,7 @@ export default function NewBookingModal({ isArabic, branchId, date: initialDate,
               </div>
             ) : (
               <div className="grid gap-1">
-                <input aria-label={pick('بحث عن عضو', 'Find a member')} className="form-control" onChange={(e) => setSearch(e.target.value)} placeholder={pick('الاسم أو الرقم أو الهاتف', 'Name, number or phone')} value={search} />
+                <input aria-label={pick('بحث عن عضو', 'Find a member')} className="form-control" data-unsaved="ignore" onChange={(e) => setSearch(e.target.value)} placeholder={pick('الاسم أو الرقم أو الهاتف', 'Name, number or phone')} value={search} />
                 {hits.length > 0 && (
                   <ul className="grid gap-1 rounded-xl border border-slate-200 p-1">
                     {hits.map((h) => <li key={h.id}><button className="w-full rounded-lg px-3 py-2 text-start hover:bg-slate-50" onClick={() => { setMember(h); setHits([]); }} type="button">{h.fullName} · #{h.memberNo}</button></li>)}

@@ -1,7 +1,7 @@
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus } from 'lucide-react';
-import { Package, Archive, FolderTree, Pencil } from '../../shared/ui/solidGlyphs';
+import { Package, Archive, FolderTree, Pencil, Building2 } from '../../shared/ui/solidGlyphs';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { SearchField } from '../../shared/ui/SearchField';
 import { ApiError } from '../../api/client';
@@ -157,7 +157,7 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
         </div>
       </section>
 
-      {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
+      {!branchId ? <EmptyState icon={<Building2 className="h-6 w-6" />}>{t.noBranch}</EmptyState> : (
         <>
           <div className="rounded-2xl border border-slate-200 bg-white p-4" role="search">
             <SearchField clearLabel={isArabic ? 'مسح البحث' : 'Clear search'} label={t.search} onChange={setSearch} value={search} />
@@ -166,7 +166,7 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
           {error && <InlineAlert message={error} />}
 
           {loading ? <LoadingState label={t.loading} /> : visible.length === 0 ? (
-            <EmptyState action={needle
+            <EmptyState icon={<FolderTree className="h-6 w-6" />} action={needle
               ? <button className="secondary-button" onClick={() => setSearch('')} type="button">{isArabic ? 'عرض كل الأقسام' : 'Show all sections'}</button>
               : canManage && <button className="primary-button" onClick={() => { setFormError(null); setDraft({ id: null, name: '', parentId: '', sortOrder: '0' }); }} type="button">{isArabic ? 'أضف أول قسم' : 'Create the first section'}</button>}
             >{needle ? t.emptySearch : t.empty}</EmptyState>

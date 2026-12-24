@@ -60,9 +60,9 @@ export const PAYROLL_LINE_LABELS: Record<PayrollLineKind, Words> = {
 };
 
 export const PAYROLL_METHOD_LABELS: Record<PayrollMethod | 'CARD', Words> = {
-  CASH: { ar: 'نقدا', en: 'Cash' },
+  CASH: { ar: 'نقدي', en: 'Cash' },
   BANK_TRANSFER: { ar: 'تحويل بنكي', en: 'Bank transfer' },
-  MOBILE_WALLET: { ar: 'محفظة', en: 'Mobile wallet' },
+  MOBILE_WALLET: { ar: 'محفظة إلكترونية', en: 'Mobile wallet' },
   CARD: { ar: 'بطاقة', en: 'Card' },
 };
 

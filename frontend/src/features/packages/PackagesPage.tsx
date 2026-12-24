@@ -500,7 +500,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
       </section>
 
       {typesOpen && (
-        <Modal closeLabel={t.close} onClose={() => setTypesOpen(false)} title={t.manageTypes}>
+        <Modal asksBeforeLosing={false} closeLabel={t.close} onClose={() => setTypesOpen(false)} title={t.manageTypes}>
           <div className="grid gap-4">
             <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void saveType(); }}>
               <input className="form-control min-w-0 flex-1" maxLength={60} minLength={2} onChange={(event) => setTypeName(event.target.value)} placeholder={t.typeName} value={typeName} />

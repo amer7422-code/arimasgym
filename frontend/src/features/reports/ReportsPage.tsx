@@ -139,7 +139,7 @@ export default function ReportsPage({ isArabic }: Props) {
       </Panel>
       {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => void load(from,to)} type="button">{t.retry}</button>} />}
       {loading && <LoadingState label={isArabic ? 'جارٍ تحميل التقارير…' : 'Loading reports…'} />}
-      {!loading && !error && !hasRows && <EmptyState>{t.noData}</EmptyState>}
+      {!loading && !error && !hasRows && <EmptyState icon={<BarChart3 className="h-6 w-6" />}>{t.noData}</EmptyState>}
 
       {data && <>
       {data && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

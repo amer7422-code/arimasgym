@@ -1,0 +1,411 @@
+/* APPLE-03 (owner, 24 Dec: "كل اشادات ابل و طبقها في سائر النظام لكل التفاصيل"): Apple's Dark Mode, for every screen.
+
+   html[data-appearance] is set by shared/appearance.ts: it follows the device unless the person picked light or dark.
+   Everything here belongs to the liquid glass style, like APPLE-01 and 02, and to the screen: paper stays white.
+   Loaded last in main.tsx.
+
+   How it works: the screens name their colours through Tailwind's palette (text-slate-500, bg-rose-50 ...), and that palette is a
+   set of variables. Here the same names get their dark values, so a new screen turns dark with no extra code. What a
+   screen spells out in its own CSS is set again below. Values are Apple's dark system colours (Color and Dark Mode pages):
+     - three surfaces, each a step lighter the closer it is: page, card, and what sits on a card
+     - colours are brighter than in the light look, not the same ones inverted
+     - small words keep at least 4.5:1 on their surface (appleDark.test.ts)
+   A picture that needs its own light colours (a sidebar sample, a WhatsApp preview) carries data-keep-light. */
+
+/* Before the app has started, a dark device does not flash white. */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-appearance]) { background: #000; }
+}
+
+@media screen {
+  :root[data-appearance="dark"]:has([data-accent-mode="liquid"]) { color-scheme: dark; background: #000; }
+
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] {
+    color-scheme: dark;
+
+    /* Greys: Apple's system greys. 50 to 300 are surfaces and lines, 400 to 950 are words. */
+    --color-slate-50: #2c2c2e;
+    --color-slate-100: #363638;
+    --color-slate-200: #3a3a3c;
+    --color-slate-300: #545458;
+    --color-slate-400: #98989f;
+    --color-slate-500: #aeaeb2;
+    --color-slate-600: #c7c7cc;
+    --color-slate-700: #d8d8dc;
+    --color-slate-800: #e5e5ea;
+    --color-slate-900: #f5f5f7;
+    --color-slate-950: #ffffff;
+
+    /* States: a deep tint for the surface, the bright colour for the words on it. */
+    --color-rose-50: #402224;
+    --color-rose-100: #492426;
+    --color-rose-200: #6e2a2c;
+    --color-rose-300: #923032;
+    --color-rose-400: #ff4245;
+    --color-rose-500: #ff4245;
+    --color-rose-600: #ff6165;
+    --color-rose-700: #ff6165;
+    --color-rose-800: #ff8d90;
+    --color-rose-900: #ffb0b2;
+    --color-rose-950: #ffccce;
+    --color-amber-50: #403a19;
+    --color-amber-100: #524917;
+    --color-amber-200: #6e5f13;
+    --color-amber-300: #927d0e;
+    --color-amber-400: #ffd600;
+    --color-amber-500: #ffd600;
+    --color-amber-600: #fedf43;
+    --color-amber-700: #fedf43;
+    --color-amber-800: #fee878;
+    --color-amber-900: #ffefa1;
+    --color-amber-950: #fff5c3;
+    --color-orange-50: #402f21;
+    --color-orange-100: #523822;
+    --color-orange-200: #6e4624;
+    --color-orange-300: #925927;
+    --color-orange-700: #ffa056;
+    --color-orange-800: #ffbb85;
+    --color-orange-900: #ffd0ab;
+    --color-emerald-50: #1f3927;
+    --color-emerald-100: #21472c;
+    --color-emerald-200: #235d33;
+    --color-emerald-300: #267a3c;
+    --color-emerald-500: #30d158;
+    --color-emerald-600: #4ad968;
+    --color-emerald-700: #4ad968;
+    --color-emerald-800: #7de492;
+    --color-emerald-900: #a5ecb4;
+    --color-green-50: #1f3927;
+    --color-green-100: #21472c;
+    --color-green-200: #235d33;
+    --color-green-700: #4ad968;
+    --color-green-800: #7de492;
+    --color-green-900: #a5ecb4;
+    --color-teal-50: #18393d;
+    --color-teal-100: #15484d;
+    --color-teal-200: #125e64;
+    --color-teal-300: #0d7b83;
+    --color-teal-600: #3bddec;
+    --color-teal-700: #3bddec;
+    --color-teal-800: #72e7f1;
+    --color-teal-900: #9deef6;
+    --color-cyan-50: #213942;
+    --color-cyan-100: #244854;
+    --color-cyan-200: #285e6f;
+    --color-cyan-800: #96e4ff;
+    --color-cyan-900: #b6ecff;
+    --color-sky-50: #182f42;
+    --color-sky-100: #153854;
+    --color-sky-200: #12466f;
+    --color-sky-500: #0091ff;
+    --color-sky-600: #5cb8ff;
+    --color-sky-700: #5cb8ff;
+    --color-sky-800: #8accff;
+    --color-sky-900: #aedcff;
+    --color-blue-50: #182f42;
+    --color-blue-100: #153854;
+    --color-blue-200: #12466f;
+    --color-blue-700: #5cb8ff;
+    --color-blue-800: #8accff;
+    --color-blue-900: #aedcff;
+    --color-indigo-50: #292b42;
+    --color-indigo-100: #2f3354;
+    --color-indigo-200: #393f6f;
+    --color-indigo-300: #464e93;
+    --color-indigo-400: #6d7cff;
+    --color-indigo-500: #a7aaff;
+    --color-indigo-600: #a7aaff;
+    --color-indigo-700: #a7aaff;
+    --color-indigo-800: #c0c2ff;
+    --color-indigo-900: #d3d5ff;
+    --color-violet-50: #3b2040;
+    --color-violet-100: #4a2251;
+    --color-violet-200: #61256a;
+    --color-violet-600: #ea8dff;
+    --color-violet-700: #ea8dff;
+    --color-violet-800: #f0adff;
+    --color-violet-900: #f5c6ff;
+
+    /* The shared components' tokens (design-tokens.css). */
+    --ui-canvas: #000000;
+    --ui-surface: #1c1c1e;
+    --ui-surface-raised: #2c2c2e;
+    --ui-surface-muted: #2c2c2e;
+    --ui-surface-inverse: #f5f5f7;
+    --ui-brand-subtle: #2c2c2e;
+    --ui-text-primary: #f5f5f7;
+    --ui-text-secondary: #c7c7cc;
+    --ui-text-muted: #aeaeb2;
+    --ui-text-inverse: #1c1c1e;
+    --ui-text-disabled: #7c7c80;
+    --ui-border-default: #3a3a3c;
+    --ui-border-strong: #545458;
+    --ui-border-subtle: #2c2c2e;
+    --ui-focus-ring: #5cb8ff;
+    --ui-action-hover: #2c2c2e;
+    --ui-action-pressed: #3a3a3c;
+    --ui-action-disabled: #2c2c2e;
+    --ui-selection: #3a3a3c;
+    --ui-success: #4ad968;
+    --ui-on-success: #06270f;
+    --ui-success-subtle: #1f3927;
+    --ui-warning: #fedf43;
+    --ui-on-warning: #2b2500;
+    --ui-warning-subtle: #403a19;
+    --ui-danger-subtle: #402224;
+    --ui-info: #5cb8ff;
+    --ui-on-info: #04223a;
+    --ui-info-subtle: #182f42;
+    --ui-chart-grid: #3a3a3c;
+    --ui-chart-axis: #aeaeb2;
+
+    /* Apple's layer (appleDesign.css). The filled blue and red stay as they are: white words sit on them. */
+    --ap-accent-text: #5cb8ff;
+    --ap-accent-tint: #16304f;
+    --ap-danger-text: #ff7b7e;
+    --ap-card: #1c1c1e;
+    --ap-group: #2c2c2e;
+    --ap-fill: rgb(118 118 128 / 0.24);
+    --ap-fill-press: rgb(118 118 128 / 0.36);
+    --ap-hairline: rgb(84 84 88 / 0.65);
+    --ap-field-edge: rgb(142 142 147 / 0.55);
+    --ap-row: rgb(118 118 128 / 0.12);
+    --glass-bg: rgb(22 22 24 / 0.72);
+    --lg-surface: rgb(22 22 24 / 0.72);
+
+    /* A light behind the page, much quieter than by day: the page is black so the cards come forward. */
+    background-color: #000;
+    background-image:
+      radial-gradient(46rem 34rem at 96% -4%, rgb(0 145 255 / 0.16), transparent 70%),
+      radial-gradient(44rem 34rem at 0% 12%, rgb(219 52 242 / 0.09), transparent 70%),
+      radial-gradient(48rem 36rem at 2% 104%, rgb(109 124 255 / 0.12), transparent 70%);
+    color: #f5f5f7;
+  }
+
+  /* Drawings by job: the same hues, all lifted to one strength, so none shouts (owner: "يجب ان تكون حدة الالوان متساوية"). */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"]:not([data-color-icons="off"]) {
+    --fn-danger: oklch(0.76 0.14 22);
+    --fn-warning: oklch(0.76 0.14 80);
+    --fn-success: oklch(0.76 0.14 150);
+    --fn-money: oklch(0.76 0.12 180);
+    --fn-info: oklch(0.76 0.12 235);
+    --fn-star: oklch(0.76 0.14 50);
+    --fn-records: oklch(0.76 0.13 285);
+    --fn-people: oklch(0.76 0.11 205);
+    --fn-time: oklch(0.76 0.13 258);
+    --fn-message: oklch(0.76 0.14 5);
+    --fn-security: oklch(0.76 0.02 260);
+  }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] [data-section] { --item-accent-soft: color-mix(in srgb, var(--item-accent, var(--acc-home)) 28%, #1c1c1e); }
+
+  /* A sample keeps the light greys it was drawn with. */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] [data-keep-light] {
+    color-scheme: light;
+    --color-slate-200: #e2e8f0;
+    --color-slate-300: #cad5e2;
+    --color-slate-500: #62748e;
+    --color-slate-600: #45556c;
+    --color-slate-700: #314158;
+    --color-slate-900: #0f172b;
+    --color-slate-950: #020618;
+  }
+
+  /* ---------- Utility classes whose name is a colour and not a role ----------
+     :where keeps these as light as the classes themselves, so the rules for buttons and chosen items still win. */
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .bg-white:not([data-keep-light], [data-keep-light] *) { background-color: var(--ap-card); }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .bg-white\/95 { background-color: rgb(28 28 30 / 0.95); }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .hover\:bg-white:hover { background-color: #3a3a3c; }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .border-white { border-color: var(--ap-card); }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .ring-white { --tw-ring-color: var(--ap-card); }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .from-white { --tw-gradient-from: #1c1c1e; }
+  /* Dark surfaces of the light look, which carry white words: a grey a step above the card. */
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] :is(.bg-slate-900, .bg-slate-950, .bg-slate-800):not([data-keep-light] *) { background-color: #48484a; }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .bg-slate-500 { background-color: #636366; }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] :is(.hover\:bg-slate-700, .hover\:bg-slate-800, .hover\:bg-slate-900):hover { background-color: #636366; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(.bg-slate-950\/40, .bg-slate-900\/40, .bg-slate-900\/15) { background-color: rgb(0 0 0 / 0.56); }
+  /* Coloured surfaces that carry white words keep the deep colour. */
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] :is(.bg-rose-700, .bg-rose-500):not(.primary-button) { background-color: #d9142b; }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .hover\:bg-rose-800:hover { background-color: #b81024; }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .bg-teal-700 { background-color: #007a8f; }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .bg-teal-800 { background-color: #005f70; }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .bg-amber-700 { background-color: #a85a00; }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .bg-indigo-600 { background-color: #564ade; }
+  :where(:root[data-appearance="dark"]) [data-accent-mode="liquid"] .bg-emerald-500 { background-color: #008932; }
+  /* Words written for a dark surface stay light on it, although their grey has turned into a surface grey elsewhere. */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(.bg-slate-900, .bg-slate-950):is(.text-slate-100, .text-slate-200) { color: #e5e5ea; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] pre.bg-slate-950 { background-color: #0b0b0c; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .text-teal-50 { color: #fff; }
+  /* Codes are read by a camera, so they stay on white, a little softened so they do not glare. */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] img:is([src^="data:image/svg+xml"], .bg-white) { background-color: #f2f2f7; }
+
+  /* So does a logo on its own tile, which is often drawn in a dark ink. */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .place-items-center.bg-white:has(> img) { background-color: #f2f2f7; }
+  /* The filled red is made for white words on it; as words of its own it needs the lighter red. */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .text-danger { color: var(--ap-danger-text); }
+
+  /* ---------- Shared classes with colours of their own (styles.css) ---------- */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .form-control { background-color: #2c2c2e; color: #f5f5f7; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(input, textarea)::placeholder { color: #aeaeb2; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .icon-button { color: #c7c7cc; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .icon-button:hover { background: #3a3a3c; color: #fff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] header.sticky { background: var(--lg-surface); border-color: var(--ap-hairline); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .staff-menu-tile { background: #3a3a3c; color: #f5f5f7; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .staff-menu-head { background: linear-gradient(155deg, #3a3a3c 0%, #2c2c2e 100%); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .staff-avatar { background: linear-gradient(155deg, #636366 0%, #48484a 100%); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(.permission-notice, .permission-inline) { border-color: var(--ap-hairline); background: #2c2c2e; color: #f5f5f7; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .permission-notice-icon { background: #523822; color: #ffbb85; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .permission-notice-close { color: #c7c7cc; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .permission-notice-close:hover { background: #48484a; color: #fff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .skeleton-block::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.08), transparent); }
+  :root[data-appearance="dark"][data-reconnected="true"] [data-accent-mode="liquid"] main::after { background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.08) 50%, transparent 70%); }
+  :root[data-appearance="dark"] .morph-glider { background: rgb(255 255 255 / 0.12); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2); }
+
+  /* ---------- Sidebar: dark glass. The dark and navy ones already are dark and stay as chosen. ---------- */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .app-sidebar:is([data-sidebar-theme="glass"], [data-sidebar-theme="light"]) {
+    --sb-bg: rgb(28 28 30 / 0.72);
+    --sb-border: rgb(84 84 88 / 0.65);
+    --sb-text: #e5e5ea;
+    --sb-heading: #f5f5f7;
+    --sb-muted: #aeaeb2;
+    --sb-hover: rgb(118 118 128 / 0.24);
+    --sb-rule: rgb(84 84 88 / 0.65);
+    --sb-tile: rgb(118 118 128 / 0.24);
+    --sb-focus: #5cb8ff;
+    --sb-active-bg: rgb(0 145 255 / 0.24);
+    --sb-active-text: #8accff;
+    --sb-active-tile: rgb(0 145 255 / 0.24);
+    --sb-card-bg: rgb(118 118 128 / 0.18);
+    --sb-card-ring: rgb(84 84 88 / 0.65);
+    --sb-card-title: #e5e5ea;
+    --sb-card-text: #aeaeb2;
+    background: var(--sb-bg);
+    box-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.7);
+  }
+
+  /* ---------- Icons on tiles of their own (appIcon.css) ---------- */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(.app-icon-tile, .settings-card-icon:not(.app-icon-badge), .notification-icon) {
+    background: #2c2c2e;
+    box-shadow: inset 0 0 0 1px rgb(84 84 88 / 0.65);
+  }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .icon-frame-white { border-color: rgb(84 84 88 / 0.65); background: #2c2c2e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .icon-frame-tile:not(.icon-frame-white, .app-icon-badge) { background-color: #2c2c2e; color: #c7c7cc; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .icon-frame-count { background: #ff9230; color: #1c1c1e; box-shadow: 0 0 0 2px #1c1c1e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"][data-color-icons] .notification-badge { border-color: #1c1c1e; background: #d9142b; color: #fff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) .icon-button:not(.app-sidebar *) { border-color: rgb(84 84 88 / 0.65); background: #2c2c2e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) .icon-button:not(.app-sidebar *):hover { background: #3a3a3c; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"]:not([data-color-icons="off"]):not([data-secondary-icons="plain"]) :is(h1, h2, h3, h4, summary) > svg.lucide:first-child:not(:is(.app-sidebar, [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-teal-7"], [class*="bg-teal-8"]) *) { border-color: rgb(84 84 88 / 0.65); background: #2c2c2e; }
+  /* A drawing in its section's own colour is lifted to the strength of the others. */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"]:not([data-color-icons="off"]) .icon-frame-white { color: color-mix(in oklab, var(--icon-glyph, #aeaeb2) 62%, #fff); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(.app-icon-tile, .settings-card-icon:not(.app-icon-badge), .app-icon-duotone) { color: color-mix(in oklab, var(--icon-tone, #aeaeb2) 62%, #fff); }
+  @supports (color: oklch(from red l c h)) {
+    :root[data-appearance="dark"] [data-accent-mode="liquid"]:not([data-color-icons="off"]) .icon-frame-white { color: oklch(from var(--icon-glyph, #aeaeb2) 0.76 c h); }
+    :root[data-appearance="dark"] [data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(.app-icon-tile, .settings-card-icon:not(.app-icon-badge), .app-icon-duotone) { color: oklch(from var(--icon-tone, var(--fn-records)) 0.76 c h); }
+  }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"][data-color-icons="off"] button[data-section] .dashboard-action-icon { background: #2c2c2e; color: #e5e5ea; }
+
+  /* ---------- Notification centre ---------- */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .notification-panel { --notif: #3bddec; --notif-soft: #18393d; border-color: var(--ap-hairline); background: #1c1c1e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .notification-head { background: #1c1c1e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(.notification-square-button, .notification-chip, .notification-action) { border-color: var(--ap-hairline); background: #2c2c2e; color: #e5e5ea; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(.notification-square-button, .notification-action):hover:not(:disabled) { background: #3a3a3c; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .notification-head .notification-square-button { color: var(--notif); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .notification-chip-count { color: #c7c7cc; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .notification-chip[data-active="true"] { border-color: transparent; background: #007a8f; color: #fff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .notification-chip[data-active="true"] .notification-chip-count { color: #fff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .notification-card[data-category] { border-color: var(--ap-hairline); background: #2c2c2e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .notification-card[data-read="true"] { background: #232325; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"]:not([data-color-icons="off"]) .notification-card .notification-icon { background: #3a3a3c; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .notification-footer-arrow { color: #06272b; }
+
+  /* ---------- Fields, switches and view switches ---------- */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:not(:checked) { background: #5a5a5e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:checked { background: #30d158; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .search-clear { color: #e5e5ea; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is([role="tablist"] > [role="tab"], .view-switch > button) { color: #e5e5ea; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is([role="tablist"] > [role="tab"][type="button"][aria-selected="true"], .view-switch > button[type="button"][aria-pressed="true"]) { background: #636366; color: #fff; }
+
+  /* ---------- Rings and empty lists (appleSymbols.css) ---------- */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring { --ring: #30d158; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring[data-tone="warning"] { --ring: #ff9230; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring[data-tone="danger"] { --ring: #ff4245; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring[data-tone="info"] { --ring: #0091ff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .progress-ring-track { stroke: color-mix(in srgb, var(--ring) 28%, transparent); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .empty-symbol.app-icon-tile { background: #3a3a3c; box-shadow: 0 0 0 0.75rem rgb(118 118 128 / 0.18); }
+
+  /* ---------- Cards of figures and the dashboard ---------- */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .kpi-stat-card { border-color: var(--ap-hairline); background: #1c1c1e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .kpi-stat-value { color: #f5f5f7; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .kpi-stat-label { color: #aeaeb2; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .kpi-star-off { fill: #3a3a3c; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .kit-table[data-stack="true"] td[data-label]::before { color: #aeaeb2; }
+
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look { --bright-glass: rgb(28 28 30 / 0.92); --bright-edge: var(--ap-hairline); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look[data-bright] { --bright-glass: rgb(28 28 30 / 0.92); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look :is(.dash-glance, .dash-alerts, .dash-shortcuts) { border-color: var(--ap-hairline); background: var(--bright-glass); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcuts { background: none; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look[data-bright] .dash-card:hover { background: #2c2c2e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look :is(.dash-figure, .dash-bars) { border-color: var(--ap-hairline); background: #2c2c2e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look :is(.dash-glance-period, .dash-figure-value) { color: #f5f5f7; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-figure-value[data-tone="good"] { color: #4ad968; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-figure-value[data-tone="bad"] { color: #ff7b7e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-figure-label,
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look[data-bright] :is(.dash-card, article, .dash-glance, .dash-alerts-list) .text-slate-500 { color: #aeaeb2; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-bar { fill: #30d158; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-bar[data-today] { fill: #0091ff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-report-link { border-color: transparent; background: var(--ap-fill); color: var(--ap-accent-text); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-chip { background: #3a3a3c; color: #d8d8dc; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-chip[data-tone="good"] { background: #21472c; color: #7de492; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-chip[data-tone="info"] { background: #153854; color: #8accff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-chip[data-tone="bad"] { background: #492426; color: #ff8d90; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-chip[data-tone="warn"] { background: #523822; color: #ffbb85; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-shortcut { --shortcut: #5cb8ff; border-color: var(--ap-hairline); background: #2c2c2e; color: #f5f5f7; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-shortcut:is(:hover, :active) { background: #3a3a3c; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-shortcut[data-shortcut="newSubscription"] { --shortcut: #ea8dff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-shortcut[data-shortcut="checkIn"] { --shortcut: #4ad968; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-shortcut[data-shortcut="payment"] { --shortcut: #ffa056; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut[data-shortcut="addMember"] { background: var(--ap-accent); color: #fff; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look[data-bright] .dash-shortcut[data-shortcut="addMember"]:is(:hover, :active) { background: var(--ap-accent-press); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look[data-bright] .dash-alerts-head { color: #f5f5f7; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-alerts-tabs { border-color: var(--ap-hairline); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-alerts-tab { color: #c7c7cc; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-alerts-tab:hover { background: #2c2c2e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-alerts-tab[aria-pressed="true"] { border-bottom-color: #0091ff; color: var(--ap-accent-text); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look :is(.dash-alerts-count, .dash-alerts-mark) { background: var(--ap-accent-tint); color: var(--ap-accent-text); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-alerts-open { color: var(--ap-accent-text); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-alerts-list > li + li { border-color: var(--ap-hairline); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-alerts-list > li[data-unread] { background: rgb(0 145 255 / 0.1); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look .dash-alerts-empty { background: #21472c; color: #7de492; }
+}
+
+/* ---------- What the person asked the device for ---------- */
+@media screen and (max-width: 767px) {
+  /* Phones draw the bars without blur (UI-DS-05), so they are nearly solid. */
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] header.sticky { background: rgb(22 22 24 / 0.97); }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .app-sidebar:is([data-sidebar-theme="glass"], [data-sidebar-theme="light"]) { background: #1c1c1e; }
+}
+@media screen and (prefers-reduced-transparency: reduce) {
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] { --glass-bg: #1c1c1e; --lg-surface: #1c1c1e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .app-sidebar:is([data-sidebar-theme="glass"], [data-sidebar-theme="light"]) { background: #1c1c1e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .dash-look[data-bright] { --bright-glass: #1c1c1e; }
+}
+@media screen and (prefers-contrast: more) {
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] {
+    --ap-accent: #0a4fc0;
+    --ap-accent-press: #083f9b;
+    --ap-accent-text: #a8d8ff;
+    --ap-danger-text: #ffb0b2;
+    --ap-hairline: #8e8e93;
+    --ap-field-edge: #aeaeb2;
+    --ap-fill: #3a3a3c;
+    --ap-row: #2c2c2e;
+    --lg-surface: #1c1c1e;
+    --color-slate-200: #7c7c80;
+    --color-slate-400: #c7c7cc;
+    --color-slate-500: #d8d8dc;
+    --color-slate-600: #e5e5ea;
+    background-image: none;
+  }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] header.sticky { border-color: #8e8e93; background: #1c1c1e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] .app-sidebar:is([data-sidebar-theme="glass"], [data-sidebar-theme="light"]) { --sb-border: #8e8e93; background: #1c1c1e; }
+  :root[data-appearance="dark"] [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:checked { background: #008932; }
+}

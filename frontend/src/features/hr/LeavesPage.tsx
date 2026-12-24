@@ -135,7 +135,7 @@ export default function LeavesPage({ isArabic }: Props) {
                       <td className="p-3" dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</td>
                       <td className="p-3 font-bold">{r.days}</td>
                       <td className="p-3 text-xs">{r.reason}{r.decisionNote && <span className="block text-slate-500">{pick('ملاحظة القرار: ', 'Decision note: ')}{r.decisionNote}</span>}</td>
-                      <td className="p-3"><StatusBadge tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>
+                      <td className="p-3"><StatusBadge status={r.status} tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>
                         {(r.decidedByName || r.cancelledByName) && <span className="block text-xs text-slate-500">{r.cancelledByName ?? r.decidedByName}</span>}</td>
                       <td className="p-3">
                         {canApprove && !self && <div className="flex gap-1">

@@ -150,7 +150,7 @@ export default function MyAttendancePage({ isArabic }: Props) {
                 <span><span className="font-semibold">{r.typeName}</span> <span dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</span> · {pick(`${r.days} يوم`, `${r.days} days`)}
                   {r.decisionNote && <span className="block text-xs text-slate-500">{r.decisionNote}</span>}</span>
                 <span className="flex items-center gap-2">
-                  <StatusBadge tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>
+                  <StatusBadge status={r.status} tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>
                   {r.status === 'PENDING' && <button aria-label={pick('سحب الطلب', 'Withdraw the request')} className="secondary-button" onClick={() => void withdraw(r)} type="button"><RotateCcw className="h-4 w-4" /></button>}
                 </span>
               </li>
@@ -178,7 +178,7 @@ export default function MyAttendancePage({ isArabic }: Props) {
                     <td className="p-3">{r.shift ? <>{r.shift.name}<span className="block text-xs text-slate-500" dir="ltr">{t(r.shift.startsAt)}–{t(r.shift.endsAt)}</span></> : '—'}</td>
                     <td className="p-3" dir="ltr">{t(r.firstIn)}</td>
                     <td className="p-3" dir="ltr">{t(r.lastOut)}</td>
-                    <td className="p-3"><StatusBadge tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>{r.lateMinutes > 0 && <span className="block text-xs text-amber-700">{pick(`تأخير ${durationText(r.lateMinutes, true)}`, `Late ${durationText(r.lateMinutes, false)}`)}</span>}</td>
+                    <td className="p-3"><StatusBadge status={r.status} tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>{r.lateMinutes > 0 && <span className="block text-xs text-amber-700">{pick(`تأخير ${durationText(r.lateMinutes, true)}`, `Late ${durationText(r.lateMinutes, false)}`)}</span>}</td>
                     <td className="p-3 text-xs font-bold">{r.workedMinutes ? durationText(r.workedMinutes, isArabic) : '—'}</td>
                     <td className="p-3"><button aria-label={pick(`طلب تصحيح ${r.workDate}`, `Ask to correct ${r.workDate}`)} className="secondary-button" onClick={() => setCorrecting(correcting === key ? null : key)} type="button"><Pencil className="h-4 w-4" /></button></td>
                   </tr>

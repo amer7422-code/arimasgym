@@ -13,6 +13,7 @@ import PaymentsPanel from './PaymentsPanel';
 import MemberActivityTimeline from './MemberActivityTimeline';
 import MemberAttendanceCalendar from '../attendance/MemberAttendanceCalendar';
 import { MemberCodeCard, MemberFollowUpsPanel, MemberHealthPanel } from './MemberCarePanels';
+import { Monogram } from '../../shared/ui/Shapes';
 import MemberPhotoPicker from './MemberPhotoPicker';
 import MemberProfilePhoto from './MemberProfilePhoto';
 import ServiceBalancesPanel from '../services/ServiceBalancesPanel';
@@ -576,11 +577,11 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                     {data.items.map((member) => (
                       <tr key={member.id}>
                         <td className="px-3 py-3 font-bold tabular-nums">{formatNumber(member.memberNo, locale)}</td>
-                        <td className="px-3 py-3"><button className="text-start font-semibold text-slate-900 underline-offset-4 hover:underline" onClick={() => {
+                        <td className="px-3 py-3"><span className="flex items-center gap-3"><Monogram id={member.id} name={member.fullName} /><button className="text-start font-semibold text-slate-900 underline-offset-4 hover:underline" onClick={() => {
                           const nextHash = `#/members/${encodeURIComponent(member.id)}`;
                           if (window.location.hash === nextHash) void loadMember(member.id);
                           else window.location.hash = nextHash;
-                        }} type="button">{member.fullName}</button></td>
+                        }} type="button">{member.fullName}</button></span></td>
                         {show('columns', 'phone') && <td className="px-3 py-3 tabular-nums" dir="ltr">{member.phone || '—'}</td>}
                         {show('columns', 'branch') && <td className="px-3 py-3 text-slate-500">{member.homeBranch.code}</td>}
                       </tr>

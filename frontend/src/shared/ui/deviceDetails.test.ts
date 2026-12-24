@@ -76,4 +76,25 @@ describe('device details (APPLE-02)', () => {
     pointAt(own);
     expect(own.title).toBe('رقم الفاتورة');
   });
+
+  it('says the name of a button that shows only a drawing, and follows its label', () => {
+    stop = startDeviceDetails();
+    document.body.innerHTML = '<button aria-label="تعديل"><svg></svg></button><button aria-label="حفظ الآن">حفظ</button><button aria-label="حذف" title="حذف العضو"><svg></svg></button>';
+    const [drawing, worded, own] = Array.from(document.querySelectorAll('button'));
+    for (const button of [drawing, worded, own]) pointAt(button!.firstElementChild ?? button!);
+    expect(drawing!.title).toBe('تعديل');
+    expect(worded!.hasAttribute('title')).toBe(false);
+    expect(own!.title).toBe('حذف العضو');
+    drawing!.setAttribute('aria-label', 'حفظ');
+    pointAt(drawing!);
+    expect(drawing!.title).toBe('حفظ');
+  });
+
+  it('opens the number pad for numbers, and the fuller keyboard where a minus sign may be needed', () => {
+    stop = startDeviceDetails();
+    document.body.innerHTML = '<input type="number" min="0"><input type="number" min="0" step="0.01"><input type="number"><input type="number" min="1" inputmode="text"><input type="text">';
+    const fields = Array.from(document.querySelectorAll('input'));
+    for (const field of fields) field.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(fields.map((field) => field.getAttribute('inputmode'))).toEqual(['numeric', 'decimal', null, 'text', null]);
+  });
 });

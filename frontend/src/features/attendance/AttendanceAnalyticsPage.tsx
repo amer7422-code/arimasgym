@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LoaderCircle, RefreshCw } from 'lucide-react';
-import { AlertCircle } from '../../shared/ui/solidGlyphs';
+import { AlertCircle, BarChart3 } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatNumber } from '../../shared/formatters';
@@ -279,7 +279,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
               [labels.guestDenied, report.totals.guestDeniedAttempts],
             ].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{value === null ? labels.suppressed : number(Number(value))}</p></div>)}
           </div>
-          {noData && <EmptyState title={labels.empty} />}
+          {noData && <EmptyState icon={<BarChart3 className="h-6 w-6" />} title={labels.empty} />}
           <Panel>
             <div className="mb-3"><h2 className="font-semibold text-slate-900">{labels.byGender}</h2><p className="mt-1 text-xs text-slate-500">{labels.currentGender}</p></div>
             <div className="space-y-3">

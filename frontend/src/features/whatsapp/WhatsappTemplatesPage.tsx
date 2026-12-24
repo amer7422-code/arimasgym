@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CheckCheck, LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
-import { Archive, Library, Copy, Pencil } from '../../shared/ui/solidGlyphs';
+import { Archive, Library, Copy, Pencil, MessageSquareText } from '../../shared/ui/solidGlyphs';
 import { SearchField } from '../../shared/ui/SearchField';
 import { ApiError, apiRequest } from '../../api/client';
 import { EmptyState, InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
@@ -339,7 +339,7 @@ export default function WhatsappTemplatesPage({ isArabic }: Props) {
             </div>
           </div>
 
-          <aside aria-label={t.preview} className="rounded-2xl bg-[#e5ddd5] p-4">
+          <aside aria-label={t.preview} className="rounded-2xl bg-[#e5ddd5] p-4" data-keep-light="">
             <p className="mb-3 text-xs font-bold text-slate-600">{t.preview}</p>
             <div className="ms-auto max-w-[85%] rounded-2xl rounded-se-sm bg-[#d9fdd3] p-3 text-sm text-slate-900 shadow-sm">
               <p className="whitespace-pre-wrap break-words" data-testid="whatsapp-preview">{previewText || <span className="text-slate-500">{t.previewEmpty}</span>}</p>
@@ -368,7 +368,7 @@ export default function WhatsappTemplatesPage({ isArabic }: Props) {
         {loading ? (
           <LoadingState label={t.loading} />
         ) : templates.length === 0 ? (
-          <EmptyState>{t.empty}</EmptyState>
+          <EmptyState icon={<MessageSquareText className="h-6 w-6" />}>{t.empty}</EmptyState>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {templates.map((template, index) => (

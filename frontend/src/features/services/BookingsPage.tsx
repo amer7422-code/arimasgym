@@ -145,7 +145,7 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
         )}
         <div className="mt-4">
           {bookings === null ? <LoadingState label={pick('جارٍ التحميل', 'Loading')} /> : bookings.length === 0 ? (
-            <EmptyState>{pick('لا توجد حجوزات في هذا اليوم.', 'No bookings on this day.')}</EmptyState>
+            <EmptyState icon={<CalendarDays className="h-6 w-6" />}>{pick('لا توجد حجوزات في هذا اليوم.', 'No bookings on this day.')}</EmptyState>
           ) : (
             <ul className="grid gap-3">
               {bookings.map((b) => (
@@ -157,7 +157,7 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-extrabold">{b.service.name}</p>
-                      <StatusBadge tone={STATUS_TONE[b.status]}>{label(STATUS_LABELS[b.status])}</StatusBadge>
+                      <StatusBadge status={b.status} tone={STATUS_TONE[b.status]}>{label(STATUS_LABELS[b.status])}</StatusBadge>
                       {b.source === 'MEMBER_APP' && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-bold text-violet-700">{pick('من التطبيق', 'From the app')}</span>}
                       {b.freeUnit && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">{pick(`مجاني من ${b.freeUnit.planName}`, `Free from ${b.freeUnit.planName}`)}</span>}
                     </div>

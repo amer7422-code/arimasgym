@@ -20,6 +20,8 @@ export function useDialogFocus(panel: RefObject<HTMLElement | null>, onClose: ()
     panel.current?.focus();
 
     const onKey = (event: KeyboardEvent) => {
+      // A question asked over this window (ConfirmDialog) has the keyboard until it is answered.
+      if (document.querySelector('[role="alertdialog"]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();

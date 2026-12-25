@@ -159,6 +159,22 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       phone: { ar: 'رقم هاتف العضو في القوائم والملف', en: 'Member phone in the lists and the file' },
     },
   },
+  trainers: {
+    title: { ar: 'تخصيص صفحة المدربين', en: 'Customise the trainers page' },
+    description: { ar: 'يسري على كل من يفتح الصفحة. فتحها ونقل الأعضاء يحتاجان صلاحية تعديل الاشتراك.', en: 'Applies to everyone who opens the page. Opening it and moving members need the permission to edit a subscription.' },
+    fields: {},
+    buttons: {
+      move: { ar: 'نقل الأعضاء بين المدربين', en: 'Move members between trainers' },
+      export: { ar: 'زر التنزيل', en: 'Download button' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      load: { ar: 'الأعضاء والعبء', en: 'Members and load' },
+      unassigned: { ar: 'تنبيه الاشتراكات التي بلا مدرب', en: 'Notice about subscriptions with no trainer' },
+      sessions: { ar: 'سجل الجلسات', en: 'Sessions' },
+      compare: { ar: 'مقارنة المدربين', en: 'Trainers compared' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

@@ -63,7 +63,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'member.followup.manage': { group: 'MEMBERS', label: 'متابعات الأعضاء', description: 'تحديد موعد المتابعة القادمة للعضو (اتصال أو واتساب أو زيارة)، وإنجازها أو إلغاؤها، وعرض قائمة المتابعات المستحقة في الفرع.' },
   'member.health.read': { group: 'MEMBERS', label: 'عرض الملف الرياضي والصحي', description: 'عرض الأهداف ومستوى اللياقة والإصابات والأمراض والأدوية والحساسية وإذن الطبيب. بيانات صحية حساسة.' },
   'member.health.write': { group: 'MEMBERS', label: 'تعديل الملف الرياضي والصحي', description: 'إدخال الملف الرياضي والصحي للعضو أو تعديله، عند التسجيل أو من ملف العضو. يُسجَّل في سجل التدقيق أي الحقول تغيّرت دون قيمها.' },
-  'subscription.edit': { group: 'SUBSCRIPTIONS', label: 'تعديل الاشتراك', description: 'تعديل المدرب ومصدر الاشتراك والتفضيلات، ونقل تاريخ البداية قبل أول حضور مع كتابة السبب. لا يغيّر السعر.' },
+  'subscription.edit': { group: 'SUBSCRIPTIONS', label: 'تعديل الاشتراك', description: 'تعديل المدرب ومصدر الاشتراك والتفضيلات، وفتح صفحة المدربين ونقل الأعضاء بينهم، ونقل تاريخ البداية قبل أول حضور مع كتابة السبب. لا يغيّر السعر.' },
   'subscription.seller.update': { group: 'SUBSCRIPTIONS', label: 'تحديث البائع', description: 'تغيير الموظف المسجل كبائع للاشتراك مع كتابة السبب.' },
   'subscription.activation': { group: 'SUBSCRIPTIONS', label: 'تفعيل / تعطيل الاشتراك', description: 'إيقاف الاشتراك مؤقتاً (لا دخول ولا أيام إضافية) ثم إعادة تفعيله، مع كتابة السبب.' },
   'subscription.freeze.backdate': { group: 'SUBSCRIPTIONS', label: 'تجميد الاشتراكات بأثر رجعي', description: 'بدء التجميد من تاريخ سابق ضمن الحد في إعدادات الاشتراكات، بشرط عدم وجود حضور بعد ذلك التاريخ.' },

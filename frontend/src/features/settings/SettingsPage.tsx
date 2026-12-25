@@ -22,7 +22,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'invoicesLayout' | 'reportListsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'invoicesLayout' | 'reportListsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -101,6 +101,8 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'attendance', view: 'attendance', icon: 'staffAttendance', allowed: access.attendance, ar: ['الحضور والورديات', 'مهلة التأخير والخروج المبكر وأول يوم في الأسبوع لكل فرع'], en: ['Attendance and shifts', 'Late and early-leave grace and the first day of the week, per branch'] },
         { id: 'staffScreens', view: 'staffScreens', icon: 'staffScreens', allowed: access.staffScreens, ar: ['شاشات الموظفين', 'إظهار تبويبات ملف الموظف والتقارير ومساحة المدرب'], en: ['Staff screens', 'Show the employee file tabs, staff reports and trainer workspace'] },
         { id: 'staffLayout', view: 'staffLayout', icon: 'staffUsers', allowed: access.staffScreens, ar: ['تخصيص شاشة الموظفين', 'إظهار وإخفاء الأزرار ومنها «إضافة إلى الموارد البشرية»، وأجزاء الصف'], en: ['Customise the staff screen', 'Show or hide buttons, including Add to HR, and parts of each row'] },
+        // TRN-TEAM-01: role.manage, as for the report lists.
+        { id: 'trainersLayout', view: 'trainersLayout', icon: 'trainerWorkspace', allowed: access.salesLayout, ar: ['تخصيص صفحة المدربين', 'إظهار وإخفاء العبء وسجل الجلسات والمقارنة والنقل والتنزيل'], en: ['Customise the trainers page', 'Show or hide the load, sessions, comparison, move and download'] },
       ],
     },
     {
@@ -253,6 +255,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'membersLayout' && access.registration && <ScreenLayoutPanel icon="members" isArabic={isArabic} screen="members" />}
           {view === 'staffLayout' && access.staffScreens && <ScreenLayoutPanel icon="staffUsers" isArabic={isArabic} screen="staff" />}
           {view === 'receptionLayout' && access.receptionLayout && <ScreenLayoutPanel icon="checkins" isArabic={isArabic} screen="reception" />}
+          {view === 'trainersLayout' && access.salesLayout && <ScreenLayoutPanel icon="trainerWorkspace" isArabic={isArabic} screen="trainers" />}
           {view === 'posLayout' && access.salesLayout && <ScreenLayoutPanel icon="pos" isArabic={isArabic} screen="pos" />}
           {view === 'invoicesLayout' && access.salesLayout && <ScreenLayoutPanel icon="invoices" isArabic={isArabic} screen="invoices" />}
           {view === 'reportListsLayout' && access.salesLayout && <ScreenLayoutPanel icon="reports" isArabic={isArabic} screen="reportLists" />}

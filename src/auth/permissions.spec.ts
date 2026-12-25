@@ -42,6 +42,7 @@ import { PointRatesController } from '../members/point-rates.controller';
 import { BranchesController, StaffController } from '../org/org.controller';
 import { AuditLogsController, DashboardCardsController, ReasonsReportController, ReportListsController, ReportsController } from '../reports/reports.controller';
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
+import { TrainersDeskController } from '../subscriptions/trainers-desk.controller';
 import { EnrollmentsController, SubscriptionSettingsController } from '../enrollment/enrollment.controller';
 import { FinancialReasonsController } from '../subscriptions/financial-reasons.controller';
 import { MemberCareController, MemberFollowUpsController } from '../member-care/member-care.controller';
@@ -56,7 +57,7 @@ import {
 
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
-  PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
+  PlansController, PlanTypesController, SubscriptionsController, TrainersDeskController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, ExpensesController,
   AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, ReportListsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
@@ -240,6 +241,12 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'SubscriptionsController.instalmentsSummary': { kind: 'permission', permissions: ['member.finance.read'] },
   'SubscriptionsController.instalments': { kind: 'permission', permissions: ['member.finance.read'] },
   'SubscriptionsController.rescheduleInstalments': { kind: 'permission', permissions: ['subscription.instalment.reschedule'] },
+  // TRN-TEAM-01.
+  'TrainersDeskController.load': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
+  'TrainersDeskController.members': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
+  'TrainersDeskController.move': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
+  'TrainersDeskController.sessions': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
+  'TrainersDeskController.compare': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
   'SubscriptionsController.edit': { kind: 'permission', permissions: ['subscription.edit'] },
   'SubscriptionsController.updateSeller': { kind: 'permission', permissions: ['subscription.seller.update'] },
   'SubscriptionsController.suspend': { kind: 'permission', permissions: ['subscription.activation'] },

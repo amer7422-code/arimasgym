@@ -35,9 +35,9 @@ describe('screen layouts (e2e)', () => {
     expect(asOwner.map((layout: { screen: string }) => layout.screen)).toEqual(['leads', 'members', 'staff', 'reception', 'pos', 'invoices', 'dashboard', 'reportLists', 'trainers', 'inventory', 'people', 'fitness']);
     expect(asOwner[0]).toEqual({
       screen: 'leads',
-      fields: { source: 'OPTIONAL', nextFollowUpAt: 'OPTIONAL' },
-      buttons: { followUp: 'SHOWN', convert: 'SHOWN', markLost: 'SHOWN', importLeads: 'SHOWN' },
-      columns: { board: 'SHOWN', calendar: 'SHOWN', funnel: 'SHOWN', source: 'SHOWN', followDate: 'SHOWN', invite: 'SHOWN' },
+      fields: { source: 'OPTIONAL', nextFollowUpAt: 'OPTIONAL', assignedTo: 'OPTIONAL' },
+      buttons: { followUp: 'SHOWN', convert: 'SHOWN', markLost: 'SHOWN', importLeads: 'SHOWN', assign: 'SHOWN' },
+      columns: { board: 'SHOWN', calendar: 'SHOWN', funnel: 'SHOWN', source: 'SHOWN', followDate: 'SHOWN', invite: 'SHOWN', assignedTo: 'SHOWN', staffReport: 'SHOWN' },
       canManage: true,
     });
     // SET-LAYOUT-02: the staff directory's layout belongs to the staff-screens settings holder.

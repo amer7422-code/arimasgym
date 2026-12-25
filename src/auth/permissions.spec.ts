@@ -352,6 +352,9 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'LeadsController.funnel': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.sources': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.importLeads': { kind: 'permission', permissions: ['lead.manage', 'import.run'] },
+  // LEADS-02: the service lets a person without lead.assign take a free lead or give back their own.
+  'LeadsController.staff': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.assign': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.update': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.followUp': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.convert': { kind: 'permission', permissions: ['lead.manage', 'member.write'] },
@@ -576,7 +579,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
     'hr.hiring.read', 'hr.hiring.manage', 'hr.warnings.read', 'hr.warnings.manage', 'hr.training.read', 'hr.training.manage', 'hr.announcements.manage', 'notify.people',
-    'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage',
+    'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'lead.assign',
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete', 'service.booking.refund',

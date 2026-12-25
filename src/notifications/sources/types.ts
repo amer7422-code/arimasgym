@@ -29,6 +29,8 @@ export type NotificationCard = Omit<NotificationItem, 'read'>;
 export interface SourceContext {
   prisma: PrismaService;
   now: Date;
+  // LEADS-02: the reader, for a card that says how much of it is theirs.
+  readerId: string;
   // Active branches where the reader receives this source's alerts. For an organization-wide source, every
   // active branch; such a source does not have to look at it.
   branches: BranchRow[];

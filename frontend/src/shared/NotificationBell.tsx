@@ -56,6 +56,7 @@ export type NotificationItem = {
   at: string;
   count?: number;
   outCount?: number;
+  mineCount?: number;
   memberId?: string;
   memberName?: string;
   planName?: string;
@@ -321,10 +322,12 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
     }
     case 'leads.follow_up_due': {
       const n = item.count ?? 0;
+      // LEADS-02: how many of them are the reader's own.
+      const mine = item.mineCount ?? 0;
       const oldest = relativeTime(item.at, now, isArabic);
       return isArabic
-        ? { title: 'متابعات متأخرة', body: `يوجد ${n} ${n === 1 ? 'متابعة لعميل محتمل' : 'متابعات لعملاء محتملين'} موعدها اليوم أو فات في فرع ${branch}.`, time: `أقدمها ${oldest}` }
-        : { title: 'Overdue follow-ups', body: `${n} lead ${n === 1 ? 'follow-up is' : 'follow-ups are'} due today or overdue at ${branch}.`, time: `Oldest ${oldest}` };
+        ? { title: 'متابعات متأخرة', body: `يوجد ${n} ${n === 1 ? 'متابعة لعميل محتمل' : 'متابعات لعملاء محتملين'} موعدها اليوم أو فات في فرع ${branch}${mine > 0 ? `، منها ${mine} لك` : ''}.`, time: `أقدمها ${oldest}` }
+        : { title: 'Overdue follow-ups', body: `${n} lead ${n === 1 ? 'follow-up is' : 'follow-ups are'} due today or overdue at ${branch}${mine > 0 ? `, ${mine} of them yours` : ''}.`, time: `Oldest ${oldest}` };
     }
     case 'cash.session_left_open': {
       const opened = relativeTime(item.at, now, isArabic);

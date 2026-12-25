@@ -22,7 +22,18 @@ export type Lead = {
   // SUB-INVITES-02: the guest's rating of the visit.
   ratingScore?: number | null;
   ratingComment?: string | null;
+  // LEADS-02: who looks after the lead.
+  assignedToId?: string | null;
+  assignedTo?: { id: string; name: string } | null;
 };
+
+export type LeadStaffMember = { id: string; name: string; eligible: boolean; open: number; overdue: number };
+export type LeadStaff = { canAssign: boolean; unassigned: number; staff: LeadStaffMember[] };
+
+/** LEADS-02: who the reader may choose for a lead: everyone who works on leads here with lead.assign, otherwise oneself. */
+export function assigneeChoices(staff: LeadStaff, me: string | undefined): LeadStaffMember[] {
+  return staff.staff.filter((one) => one.eligible && (staff.canAssign || one.id === me));
+}
 
 export const LEAD_TONES: Record<LeadStatus, BadgeTone> = { NEW: 'info', CONTACTED: 'warning', TRIAL: 'info', CONVERTED: 'success', LOST: 'neutral' };
 

@@ -133,6 +133,7 @@ export const ACTIVITY_WORDS: Record<string, Words> = {
     "تسجيل متابعة عميل محتمل",
     "Lead follow-up recorded",
   ],
+  LEAD_ASSIGNED: ["إسناد عملاء محتملين إلى موظف", "Leads given to a staff member"],
   LEAD_CONVERTED: ["تحويل عميل محتمل إلى عضو", "Lead became a member"],
   LEAD_VISIT_RATED: ["تقييم الضيف لزيارته", "Guest rated the visit"],
   INVITE_OVERRIDE_REQUESTED: ["طلب تجاوز حد الدعوات", "Invitation limit override requested"],

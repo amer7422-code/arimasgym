@@ -53,6 +53,8 @@ export interface NotificationItem {
   // stock.low: how many of count are out of stock (the rest are at or under their low-stock level).
   // people.documents_expiring: how many of count already ran out (the rest have 30 days or less).
   outCount?: number;
+  // leads.follow_up_due: how many of count are the reader's own leads (LEADS-02); absent when none is.
+  mineCount?: number;
   // Who or what the alert is about. Only what the screen it opens already shows to the same reader.
   memberId?: string;
   memberName?: string;

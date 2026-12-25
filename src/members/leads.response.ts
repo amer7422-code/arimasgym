@@ -1,9 +1,11 @@
 import type { LeadStatus } from '@prisma/client';
 import type { PageResult } from '../common/pagination';
 import type { MemberListItem } from './members.response';
-export interface LeadResponse { id:string; branchId:string; fullName:string; phone:string; source:string|null; status:LeadStatus; nextFollowUpAt:Date|null; notes:string|null; convertedMemberId:string|null; referredByMemberId:string|null; nationalId:string|null; inviteCode:string|null; inviteExpiresAt:Date|null; inviteUsedAt:Date|null; inviteSubscriptionId:string|null; rewardGrantedAt:Date|null; rewardDays:number|null; rewardSubscriptionId:string|null; ratingToken:string|null; ratingScore:number|null; ratingComment:string|null; ratedAt:Date|null; createdById:string|null; createdAt:Date; updatedAt:Date; }
+export interface LeadResponse { id:string; branchId:string; fullName:string; phone:string; source:string|null; status:LeadStatus; nextFollowUpAt:Date|null; notes:string|null; convertedMemberId:string|null; referredByMemberId:string|null; nationalId:string|null; inviteCode:string|null; inviteExpiresAt:Date|null; inviteUsedAt:Date|null; inviteSubscriptionId:string|null; rewardGrantedAt:Date|null; rewardDays:number|null; rewardSubscriptionId:string|null; ratingToken:string|null; ratingScore:number|null; ratingComment:string|null; ratedAt:Date|null; assignedToId:string|null; createdById:string|null; createdAt:Date; updatedAt:Date; }
 export interface LeadFollowUpResponse { id:string; leadId:string; note:string; createdById:string|null; createdAt:Date; }
-export interface LeadListItem extends LeadResponse { followUps:LeadFollowUpResponse[]; referredBy:{ fullName:string; memberNo:number }|null; }
+// LEADS-02.
+export interface LeadPerson { id:string; name:string; }
+export interface LeadListItem extends LeadResponse { followUps:LeadFollowUpResponse[]; referredBy:{ fullName:string; memberNo:number }|null; assignedTo:LeadPerson|null; }
 export type LeadPageResponse = PageResult<LeadListItem>;
 export interface LeadWithFollowUpsResponse extends LeadResponse { followUps:LeadFollowUpResponse[]; }
 export type LeadConversionResponse = MemberListItem;
@@ -18,7 +20,13 @@ export interface LeadBoardResponse { stages:LeadStageResponse[]; }
 export interface LeadCalendarItem extends LeadListItem { day:string; }
 export interface LeadCalendarResponse { month:string; today:string; overdue:number; undated:number; truncated:boolean; items:LeadCalendarItem[]; }
 export interface LeadSourceRow { source:string|null; total:number; converted:number; lost:number; }
-export interface LeadFunnelResponse { from:string; to:string; total:number; contacted:number; stages:Array<{ status:LeadStatus; count:number }>; sources:LeadSourceRow[]; }
+export interface LeadFunnelResponse { from:string; to:string; total:number; contacted:number; stages:Array<{ status:LeadStatus; count:number }>; sources:LeadSourceRow[]; staff:LeadStaffRow[]; }
+// LEADS-02: one staff member's leads of the period, the follow-ups they recorded in it, and what is open and late now.
+// A null id is for the leads that nobody has.
+export interface LeadStaffRow { id:string|null; name:string|null; total:number; contacted:number; converted:number; lost:number; followUps:number; open:number; overdue:number; }
+export interface LeadStaffMember extends LeadPerson { eligible:boolean; open:number; overdue:number; }
+export interface LeadStaffResponse { canAssign:boolean; unassigned:number; staff:LeadStaffMember[]; }
+export interface AssignLeadsResponse { assigned:number; skipped:number; }
 export interface LeadSourcesResponse { sources:string[]; }
 export interface ImportLeadsRowError { row:number; field:string; message:string; }
 export interface ImportLeadsResponse { dryRun:boolean; ok:boolean; imported:number; summary:{ rows:number; withFollowUp:number }; errors:ImportLeadsRowError[]; }

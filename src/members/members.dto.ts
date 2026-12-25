@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsDefined, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import type { Gender, IdentityDocumentType, LeadStatus, MemberStatus } from '@prisma/client';
 import { MONEY_PATTERN } from '../common/money';
 import { PaginationDto } from '../common/pagination';
@@ -62,6 +62,8 @@ export class SearchMembersDto extends PaginationDto {
   @IsOptional() @IsUUID() branchId?: string;
 }
 
+// LEADS-02: a staff member, or "none" for the leads that nobody has.
+const ASSIGNEE_PATTERN = /^(none|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const LEAD_STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'TRIAL', 'CONVERTED', 'LOST'];
 
 export class CreateLeadDto {
@@ -80,6 +82,8 @@ export class CreateLeadDto {
   @IsOptional() @IsString() @MaxLength(500) overrideReason?: string;
   // SUB-INVITES-02: staff recorded that the guest agrees to WhatsApp messages (the pass and the rating link).
   @IsOptional() @IsBoolean() whatsappConsent?: boolean;
+  // LEADS-02: who looks after the lead. Another person than the caller needs lead.assign.
+  @IsOptional() @IsUUID() assignedToId?: string;
 }
 
 // SUB-INVITES-02: an invitation a limit stopped, sent for a manager's approval with the reason.
@@ -126,16 +130,22 @@ export class ListLeadsDto extends PaginationDto {
   @IsOptional() @IsIn(['true', 'false']) due?: string;
   // LEADS-01: part of a name or phone.
   @IsOptional() @IsString() @MaxLength(80) search?: string;
+  @IsOptional() @Matches(ASSIGNEE_PATTERN, { message: 'assignedTo must be a staff id or none' }) assignedTo?: string;
 }
 
 // LEADS-01: one branch at a time, as on the leads screen.
-export class LeadBoardQueryDto {
+export class LeadBranchQueryDto {
   @IsUUID() branchId!: string;
+}
+
+export class LeadBoardQueryDto extends LeadBranchQueryDto {
+  @IsOptional() @Matches(ASSIGNEE_PATTERN, { message: 'assignedTo must be a staff id or none' }) assignedTo?: string;
 }
 
 export class LeadCalendarQueryDto {
   @IsUUID() branchId!: string;
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'month must be YYYY-MM' }) month!: string;
+  @IsOptional() @Matches(ASSIGNEE_PATTERN, { message: 'assignedTo must be a staff id or none' }) assignedTo?: string;
 }
 
 export class LeadFunnelQueryDto {
@@ -149,6 +159,15 @@ export class ImportLeadsDto {
   @IsBoolean() dryRun!: boolean;
   // The CSV file's content as text (UTF-8). Columns: LEAD_IMPORT_COLUMNS.
   @IsString() @MaxLength(2_000_000) csv!: string;
+  // LEADS-02: who looks after every lead of the file.
+  @IsOptional() @IsUUID() assignedToId?: string;
+}
+
+// LEADS-02: give open leads of one branch to a staff member, or take them back with null.
+export class AssignLeadsDto {
+  @IsUUID() branchId!: string;
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsUUID(undefined, { each: true }) leadIds!: string[];
+  @IsDefined() @ValidateIf((dto: AssignLeadsDto) => dto.assignedToId !== null) @IsUUID() assignedToId!: string | null;
 }
 
 // SUB-POINTS-01: swap points for free days on the member's current subscription (at most a year at a time).

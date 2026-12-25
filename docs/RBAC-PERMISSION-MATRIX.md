@@ -53,6 +53,7 @@
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
 | `lead.manage` | ✓ | ✓ | ✓ | — | — | — |
+| `lead.assign` (give a lead to another staff member; LEADS-02) | ✓ | ✓ | — | — | — | — |
 | `lead.invite.override` (SUB-INVITES-01: record an invitation past the guest or staff limits, with a reason) | ✓ | — | — | — | — | — |
 | `plan.manage` | ✓ | — | — | — | — | — |
 | `membership.policy.manage` | ✓ | — | — | — | — | — |
@@ -294,6 +295,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /pos/sales`, `GET /pos/sales/:id` | `order.read` + branch scope |
 | `POST /pos/sales/:id/cancel` | `pos.cancel` + branch scope; Idempotency-Key. Point-of-sale payments are refused by the manual refund, allocation and allocation-reversal routes |
 | All `/leads/*` operations except conversion | `lead.manage` |
+| `POST /leads/assign`, and `assignedToId` on `POST /leads` and `/leads/import` (LEADS-02) | `lead.manage`; giving a lead to anyone but oneself, or changing a colleague's, also needs `lead.assign` at the branch (checked in the service) |
 | `POST /leads/:id/convert` | `lead.manage` and `member.write` |
 | All `/cash-sessions/*` operations | `cash.session` |
 | `GET /expenses`, `GET /expenses/options`, `GET /expenses/categories` | `expense.read` + branch scope |

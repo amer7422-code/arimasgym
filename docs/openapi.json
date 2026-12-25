@@ -5250,6 +5250,26 @@
               "maximum": 100,
               "default": 50
             }
+          },
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "required": false,
+            "description": "LEADS-02: a staff member's id, or none for the leads that nobody has",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            }
           }
         ],
         "responses": {
@@ -42743,6 +42763,26 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "required": false,
+            "description": "LEADS-02: a staff member's id, or none for the leads that nobody has",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            }
           }
         ],
         "security": [
@@ -42874,6 +42914,26 @@
             "schema": {
               "type": "string",
               "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "required": false,
+            "description": "LEADS-02: a staff member's id, or none for the leads that nobody has",
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
             }
           }
         ],
@@ -52172,6 +52232,250 @@
           }
         }
       }
+    },
+    "/leads/staff": {
+      "get": {
+        "operationId": "get_leads_staff",
+        "summary": "LEADS-02: who the leads of a branch can be given to, with the open and late leads each has",
+        "tags": [
+          "CRM"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "lead.manage"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "description": "Branch UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The staff, by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeadStaffResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/assign": {
+      "post": {
+        "operationId": "post_leads_assign",
+        "summary": "LEADS-02: give open leads to a staff member, or take them back. Without lead.assign a person can only take a lead that nobody has, or give back their own",
+        "tags": [
+          "CRM"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "lead.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "How many changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignLeadsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignLeadsDto"
+              }
+            }
+          }
+        },
+        "x-branch-scope": "branchId must be within staff branch scope"
+      }
     }
   },
   "components": {
@@ -53386,6 +53690,11 @@
           "whatsappConsent": {
             "type": "boolean",
             "description": "SUB-INVITES-02: the guest agrees to WhatsApp messages (the pass and the rating link)"
+          },
+          "assignedToId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "LEADS-02: who looks after the lead. Another person than the caller needs lead.assign"
           }
         }
       },
@@ -56449,7 +56758,8 @@
           "ratingToken",
           "ratingScore",
           "ratingComment",
-          "ratedAt"
+          "ratedAt",
+          "assignedToId"
         ],
         "properties": {
           "id": {
@@ -56648,6 +56958,18 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "assignedToId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LEADS-02: the staff member who looks after the lead"
           }
         }
       },
@@ -56725,6 +57047,16 @@
                 "type": "integer"
               }
             }
+          },
+          "assignedTo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LeadPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -68297,6 +68629,11 @@
           "toMemberName": {
             "type": "string",
             "description": "SUB-TRANSFER-02: subscriptions.transfer_* cards, the member who would receive the subscription"
+          },
+          "mineCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "leads.follow_up_due: how many of count are the reader's own leads (LEADS-02); absent when none is"
           }
         }
       },
@@ -75671,7 +76008,8 @@
           "total",
           "contacted",
           "stages",
-          "sources"
+          "sources",
+          "staff"
         ],
         "properties": {
           "from": {
@@ -75717,6 +76055,12 @@
             "items": {
               "$ref": "#/components/schemas/LeadSourceRow"
             }
+          },
+          "staff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadStaffRow"
+            }
           }
         }
       },
@@ -75753,6 +76097,11 @@
             "type": "string",
             "maxLength": 2000000,
             "description": "UTF-8 CSV text. Columns: full_name, phone, source, next_follow_up (YYYY-MM-DD), notes"
+          },
+          "assignedToId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "LEADS-02: who looks after every lead of the file"
           }
         }
       },
@@ -83306,6 +83655,199 @@
                 }
               }
             }
+          }
+        }
+      },
+      "LeadPerson": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "LeadStaffRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "total",
+          "contacted",
+          "converted",
+          "lost",
+          "followUps",
+          "open",
+          "overdue"
+        ],
+        "properties": {
+          "id": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for the leads that nobody has"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "contacted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "converted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lost": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "followUps": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Follow-ups this person recorded in the period, on any lead of the branch"
+          },
+          "open": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Open leads today, whenever they were recorded"
+          },
+          "overdue": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Those of them whose follow-up day has passed"
+          }
+        }
+      },
+      "LeadStaffResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "canAssign",
+          "unassigned",
+          "staff"
+        ],
+        "properties": {
+          "canAssign": {
+            "type": "boolean",
+            "description": "The caller holds lead.assign at the branch"
+          },
+          "unassigned": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Open leads that nobody has"
+          },
+          "staff": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "eligible",
+                "open",
+                "overdue"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "eligible": {
+                  "type": "boolean",
+                  "description": "False for someone who has open leads but no longer works on the leads of the branch"
+                },
+                "open": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "overdue": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "AssignLeadsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "leadIds",
+          "assignedToId"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leadIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "assignedToId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null takes the leads back"
+          }
+        }
+      },
+      "AssignLeadsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assigned",
+          "skipped"
+        ],
+        "properties": {
+          "assigned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Closed, already with this staff member, or not the caller's to change"
           }
         }
       }

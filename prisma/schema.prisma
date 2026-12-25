@@ -428,6 +428,7 @@ model User {
   trainedSubscriptions                        Subscription[]                             @relation("SubscriptionTrainer")
   enrollmentDrafts                            MemberEnrollmentDraft[]
   followUpsAssigned                           MemberFollowUp[]                           @relation("FollowUpAssignee")
+  leadsAssigned                               Lead[]                                     @relation("LeadAssignee")
   followUpsDone                               MemberFollowUp[]                           @relation("FollowUpDoneBy")
   followUpsCreated                            MemberFollowUp[]                           @relation("FollowUpCreatedBy")
   healthProfilesUpdated                       MemberHealthProfile[]
@@ -1332,11 +1333,14 @@ model Lead {
   ratingScore          Int?       @map("rating_score") @db.SmallInt
   ratingComment        String?    @map("rating_comment") @db.VarChar(500)
   ratedAt              DateTime?  @map("rated_at") @db.Timestamptz(6)
+  // LEADS-02: the staff member who looks after the lead; null when nobody does.
+  assignedToId         String?    @map("assigned_to_id") @db.Uuid
   createdById          String?    @map("created_by_id") @db.Uuid
   createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch             Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  assignedTo         User?            @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   convertedMember    Member?          @relation("LeadConvertedMember", fields: [convertedMemberId], references: [id], onDelete: Restrict)
   referredBy         Member?          @relation("LeadReferredBy", fields: [referredByMemberId], references: [id], onDelete: SetNull)
   inviteSubscription Subscription?    @relation("LeadInviteSubscription", fields: [inviteSubscriptionId], references: [id], onDelete: SetNull)
@@ -1347,6 +1351,7 @@ model Lead {
 
   @@index([branchId, status])
   @@index([nextFollowUpAt])
+  @@index([assignedToId, status])
   @@index([referredByMemberId])
   @@index([inviteSubscriptionId])
   @@index([nationalId])

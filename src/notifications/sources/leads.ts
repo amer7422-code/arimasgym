@@ -7,19 +7,20 @@ export const leadFollowUpsSource: NotificationSource = {
   receiveKind: 'leads',
   screen: 'lead.manage',
   keyPattern: `leads\\.follow_up_due:${UUID_PATTERN}:${DAY_PATTERN}`,
-  async collect({ prisma, now, branches }) {
+  async collect({ prisma, now, readerId, branches }) {
     const items: NotificationCard[] = [];
     for (const branch of branches) {
       const today = todayIn(branch.timezone, now);
       const where = { branchId: branch.id, status: { in: ['NEW', 'CONTACTED', 'TRIAL'] as ('NEW' | 'CONTACTED' | 'TRIAL')[] }, nextFollowUpAt: { lt: localMidnightUtc(addDays(today, 1), branch.timezone) } };
-      const [count, oldest] = await Promise.all([
+      const [count, mine, oldest] = await Promise.all([
         prisma.lead.count({ where }),
+        prisma.lead.count({ where: { ...where, assignedToId: readerId } }),
         prisma.lead.findFirst({ where, orderBy: { nextFollowUpAt: 'asc' }, select: { nextFollowUpAt: true } }),
       ]);
       if (count > 0 && oldest?.nextFollowUpAt) {
         items.push({
           key: `leads.follow_up_due:${branch.id}:${today}`, kind: 'leads.follow_up_due', category: 'messages',
-          branchId: branch.id, branchName: branch.name, at: oldest.nextFollowUpAt.toISOString(), count,
+          branchId: branch.id, branchName: branch.name, at: oldest.nextFollowUpAt.toISOString(), count, ...(mine > 0 ? { mineCount: mine } : {}),
         });
       }
     }

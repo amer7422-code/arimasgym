@@ -12,5 +12,15 @@ export interface InviteAllowanceResponse { enabled:boolean; validDays:number; re
 export interface InviteCardResponse { code:string; expiresAt:string; usedAt:string|null; image:string; }
 // SUB-INVITES-02: an invitation waiting for (or decided on) an override.
 export interface InviteOverrideRequestResponse { id:string; branchId:string; status:'PENDING'|'APPROVED'|'REJECTED'|'CANCELLED'; guestName:string; guestPhone:string; referredBy:{ id:string; fullName:string; memberNo:number }; rules:string[]; message:string; reason:string; requestedById:string; requestedAt:string; decidedById:string|null; decidedAt:string|null; decisionNote:string|null; leadId:string|null; }
+// LEADS-01: the leads by stage, by follow-up day, and in numbers.
+export interface LeadStageResponse { status:LeadStatus; count:number; items:LeadListItem[]; }
+export interface LeadBoardResponse { stages:LeadStageResponse[]; }
+export interface LeadCalendarItem extends LeadListItem { day:string; }
+export interface LeadCalendarResponse { month:string; today:string; overdue:number; undated:number; truncated:boolean; items:LeadCalendarItem[]; }
+export interface LeadSourceRow { source:string|null; total:number; converted:number; lost:number; }
+export interface LeadFunnelResponse { from:string; to:string; total:number; contacted:number; stages:Array<{ status:LeadStatus; count:number }>; sources:LeadSourceRow[]; }
+export interface LeadSourcesResponse { sources:string[]; }
+export interface ImportLeadsRowError { row:number; field:string; message:string; }
+export interface ImportLeadsResponse { dryRun:boolean; ok:boolean; imported:number; summary:{ rows:number; withFollowUp:number }; errors:ImportLeadsRowError[]; }
 // SUB-INVITES-02: what the guest's rating page shows; no name beyond the guest's first one.
 export interface InviteRatingPageResponse { gymName:string; branchName:string; guestFirstName:string; rated:boolean; }

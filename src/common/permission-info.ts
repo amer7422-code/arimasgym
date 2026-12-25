@@ -116,7 +116,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'report.reasons.view': { group: 'REPORTS', label: 'تقرير الأسباب والرسوم', description: 'فتح تقرير أسباب الخصومات والمرتجعات والإلغاءات والتجميد والتحويل وتغيير الباقة وتغيير البائع وإعادة جدولة الأقساط، ورسوم التحويل والتغيير والإلغاء، للفروع التي يعمل بها الموظف.' },
   'report.sales.all': { group: 'REPORTS', label: 'عرض جميع مبيعات الاشتراكات', description: 'عرض مبيعات الاشتراكات المسجلة باسم جميع البائعين داخل الفروع المصرح بها. لا تمنح صلاحية الوصول إلى فروع خارج نطاق الموظف.' },
   'audit.read': { group: 'REPORTS', label: 'سجل التدقيق', description: 'رؤية من غيّر ماذا ومتى.' },
-  'import.run': { group: 'REPORTS', label: 'استيراد البيانات', description: 'استيراد الأعضاء من ملف.' },
+  'import.run': { group: 'REPORTS', label: 'استيراد البيانات', description: 'استيراد الأعضاء من ملف، والعملاء المحتملين لمن يدير العملاء المحتملين.' },
   'whatsapp.template.manage': { group: 'MARKETING', label: 'قوالب واتساب', description: 'إنشاء قوالب رسائل واتساب وتعديلها وأرشفتها لكل الفروع. لا ترسل أي رسالة بنفسها.' },
   'whatsapp.settings.manage': { group: 'MARKETING', label: 'إعدادات واتساب', description: 'ضبط بيانات الربط مع واجهة واتساب الرسمية ورمز الدولة الافتراضي لكل الفروع.' },
   'whatsapp.account.manage': { group: 'MARKETING', label: 'حسابات واتساب', description: 'إضافة أرقام واتساب وربطها بمسح QR أو برمز ربط، وفك ربطها، وإرسال رسالة تجريبية لرقم موافق.' },

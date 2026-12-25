@@ -43,8 +43,14 @@ export const SCREENS = {
       followUp: { default: 'SHOWN' },
       convert: { default: 'SHOWN' },
       markLost: { default: 'SHOWN' },
+      // LEADS-01: leads from a file; the button also needs import.run.
+      importLeads: { default: 'SHOWN' },
     },
     columns: {
+      // LEADS-01: the other ways to look at the list.
+      board: { default: 'SHOWN' },
+      calendar: { default: 'SHOWN' },
+      funnel: { default: 'SHOWN' },
       source: { default: 'SHOWN' },
       followDate: { default: 'SHOWN' },
       // SUB-INVITES-01: who invited the friend, and the pass's state.

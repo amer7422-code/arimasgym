@@ -41,6 +41,7 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Finance | `CASH_SESSION_OPENED`, `CASH_SESSION_CLOSED`, `PAYMENT_COLLECTED`, `PAYMENT_REFUNDED` | cash_session/payment | Cash and payment mutations |
 | Finance | `PAYMENT_ALLOCATED`, `PAYMENT_ALLOCATION_REVERSED`, `INVOICE_ISSUED`, `CREDIT_NOTE_ISSUED` | payment/invoice/credit_note | Allocation and financial documents |
 | Imports | `MEMBERS_IMPORTED` | branch | Successful CSV import |
+| Leads | `LEADS_IMPORTED` | branch | Successful CSV import of leads (LEADS-01) |
 
 ## 4. Current event-delivery architecture
 
@@ -108,7 +109,7 @@ The following contracts describe approved event shapes. The following producer c
 | membership.plan.updated | SubscriptionsService plan update + audit | plan | planId, branchId, changedFieldNames, plan snapshot | Member app plan catalogue | eventId; per-plan sequence (enabled) |
 | membership.plan.branch_price_set | SubscriptionsService branch price upsert + audit | plan | planId, branchId, price, currency, previousPrice | Branch plan catalogue | eventId; per-plan sequence (enabled) |
 | membership.plan.branch_price_removed | SubscriptionsService branch price removal + audit | plan | planId, branchId, removedPrice, currency | Branch plan catalogue | eventId; per-plan sequence (enabled) |
-| crm.lead.created | LeadsService create + audit | lead | leadId, branchId, status | CRM pipeline projection | eventId; per-lead sequence (enabled) |
+| crm.lead.created | LeadsService create + audit; one per row of a leads file (LeadViewsService import) | lead | leadId, branchId, status | CRM pipeline projection | eventId; per-lead sequence (enabled) |
 | crm.lead.updated | LeadsService update + audit | lead | leadId, branchId, previousStatus, status, changedFieldNames | CRM pipeline projection | eventId; per-lead sequence (enabled) |
 | crm.lead.follow_up_recorded | LeadsService follow-up + audit | lead | leadId, followUpId, branchId, status transition, nextFollowUpAt | CRM follow-up automation | eventId; per-lead sequence (enabled) |
 | crm.lead.converted | LeadsService.convert transaction; also MembersService.create when a new member's phone matches an open invited lead (REF-001) | lead | leadId, memberId, branchId | CRM reporting, follow-up automation | eventId; per-lead sequence (enabled) |

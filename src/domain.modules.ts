@@ -24,6 +24,7 @@ import { ImportsService } from './imports/imports.service';
 import { MemberAppController } from './member-app/member-app.controller';
 import { MemberAppService } from './member-app/member-app.service';
 import { DisabledOtpSender, LogOtpSender, MemoryOtpSender, OTP_SENDER } from './member-app/otp-sender';
+import { LeadViewsService } from './members/lead-views.service';
 import { LeadsService } from './members/leads.service';
 import { LeadsController, MembersController } from './members/members.controller';
 import { InviteRatingsController } from './members/invite-ratings.controller';
@@ -81,7 +82,7 @@ export class OrgModule {}
 @Module({
   imports: [FinanceModule],
   controllers: [MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController],
-  providers: [MembersService, LeadsService, InviteRatingsService, MemberPointsService, MemberPointsExpiryService, PointRatesService],
+  providers: [MembersService, LeadsService, LeadViewsService, InviteRatingsService, MemberPointsService, MemberPointsExpiryService, PointRatesService],
   exports: [MembersService, LeadsService],
 })
 export class MembersModule {}

@@ -40,8 +40,12 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       followUp: { ar: 'زر تسجيل متابعة', en: 'Record follow-up button' },
       convert: { ar: 'زر التحويل إلى عضو', en: 'Convert to member button' },
       markLost: { ar: 'زر «غير مهتم»', en: 'Mark lost button' },
+      importLeads: { ar: 'زر الاستيراد من ملف (يحتاج صلاحية الاستيراد)', en: 'Import a file button (needs the import permission)' },
     },
     columns: {
+      board: { ar: 'عرض المراحل', en: 'Stages view' },
+      calendar: { ar: 'عرض التقويم', en: 'Calendar view' },
+      funnel: { ar: 'عرض التقرير', en: 'Report view' },
       source: { ar: 'عمود المصدر', en: 'Source column' },
       followDate: { ar: 'عمود موعد المتابعة', en: 'Follow-up date column' },
       invite: { ar: 'عمود الدعوة (من دعا وحالة التذكرة)', en: 'Invitation column (who invited, pass state)' },

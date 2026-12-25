@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
+import { LeadViewsService } from './lead-views.service';
 import { LeadsService } from './leads.service';
 import {
   ConvertLeadDto,
@@ -10,6 +11,10 @@ import {
   InviteOverrideRequestDto,
   CreateMemberDto,
   FollowUpDto,
+  ImportLeadsDto,
+  LeadBoardQueryDto,
+  LeadCalendarQueryDto,
+  LeadFunnelQueryDto,
   ListLeadsDto,
   SearchMembersDto,
   SetMemberPhotoDto,
@@ -19,7 +24,10 @@ import {
 } from './members.dto';
 import { MembersService } from './members.service';
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberPhotoResponse, MemberStatementLine } from './members.response';
-import type { InviteAllowanceResponse, InviteCardResponse, InviteOverrideRequestResponse, LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
+import type {
+  ImportLeadsResponse, InviteAllowanceResponse, InviteCardResponse, InviteOverrideRequestResponse, LeadBoardResponse, LeadCalendarResponse, LeadConversionResponse, LeadFunnelResponse,
+  LeadPageResponse, LeadResponse, LeadSourcesResponse, LeadWithFollowUpsResponse,
+} from './leads.response';
 
 @Controller('members')
 export class MembersController {
@@ -84,7 +92,7 @@ export class MembersController {
 @Controller('leads')
 @RequirePermission('lead.manage', { scope: 'branch' })
 export class LeadsController {
-  constructor(private readonly leads: LeadsService) {}
+  constructor(private readonly leads: LeadsService, private readonly views: LeadViewsService) {}
 
   @Get()
   list(@CurrentStaff() staff: StaffContext, @Query() query: ListLeadsDto): Promise<LeadPageResponse> {
@@ -94,6 +102,35 @@ export class LeadsController {
   @Post()
   create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateLeadDto): Promise<LeadResponse> {
     return this.leads.create(staff, dto);
+  }
+
+  // LEADS-01: the same leads by stage, by follow-up day and in numbers, and the names offered for a source.
+  @Get('board')
+  board(@CurrentStaff() staff: StaffContext, @Query() query: LeadBoardQueryDto): Promise<LeadBoardResponse> {
+    return this.views.board(staff, query);
+  }
+
+  @Get('calendar')
+  calendar(@CurrentStaff() staff: StaffContext, @Query() query: LeadCalendarQueryDto): Promise<LeadCalendarResponse> {
+    return this.views.calendar(staff, query);
+  }
+
+  @Get('funnel')
+  funnel(@CurrentStaff() staff: StaffContext, @Query() query: LeadFunnelQueryDto): Promise<LeadFunnelResponse> {
+    return this.views.funnel(staff, query);
+  }
+
+  @Get('sources')
+  sources(@CurrentStaff() staff: StaffContext, @Query() query: LeadBoardQueryDto): Promise<LeadSourcesResponse> {
+    return this.views.sources(staff, query);
+  }
+
+  // LEADS-01: leads from a CSV file; needs the import permission as well, like the members import.
+  @Post('import')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('lead.manage', 'import.run', { scope: 'branch' })
+  importLeads(@CurrentStaff() staff: StaffContext, @Body() dto: ImportLeadsDto): Promise<ImportLeadsResponse> {
+    return this.views.importLeads(staff, dto);
   }
 
   // REF-001: before inviting, whether the feature is on and how many invitations the member has left.

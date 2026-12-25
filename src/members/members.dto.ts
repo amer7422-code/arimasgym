@@ -124,6 +124,31 @@ export class ListLeadsDto extends PaginationDto {
   @IsOptional() @IsIn(LEAD_STATUSES) status?: LeadStatus;
   @IsOptional() @IsUUID() branchId?: string;
   @IsOptional() @IsIn(['true', 'false']) due?: string;
+  // LEADS-01: part of a name or phone.
+  @IsOptional() @IsString() @MaxLength(80) search?: string;
+}
+
+// LEADS-01: one branch at a time, as on the leads screen.
+export class LeadBoardQueryDto {
+  @IsUUID() branchId!: string;
+}
+
+export class LeadCalendarQueryDto {
+  @IsUUID() branchId!: string;
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'month must be YYYY-MM' }) month!: string;
+}
+
+export class LeadFunnelQueryDto {
+  @IsUUID() branchId!: string;
+  @IsString() @MaxLength(10) from!: string;
+  @IsString() @MaxLength(10) to!: string;
+}
+
+export class ImportLeadsDto {
+  @IsUUID() branchId!: string;
+  @IsBoolean() dryRun!: boolean;
+  // The CSV file's content as text (UTF-8). Columns: LEAD_IMPORT_COLUMNS.
+  @IsString() @MaxLength(2_000_000) csv!: string;
 }
 
 // SUB-POINTS-01: swap points for free days on the member's current subscription (at most a year at a time).

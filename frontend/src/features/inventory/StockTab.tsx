@@ -259,7 +259,7 @@ export default function StockTab({
                 <input
                   aria-invalid={
                     Boolean(counted[row.productId]?.trim()) &&
-                    !QUANTITY.test(counted[row.productId].trim())
+                    !QUANTITY.test(counted[row.productId]?.trim() ?? "")
                   }
                   aria-label={p(
                     `العدد على الرف: ${row.name}`,

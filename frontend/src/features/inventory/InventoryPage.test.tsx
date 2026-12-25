@@ -334,7 +334,7 @@ describe("INV-01: the inventory page", () => {
     );
     // The untracked product has nothing to count against.
     expect(boxes).toHaveLength(1);
-    await fill(boxes[0], "8");
+    await fill(boxes[0]!, "8");
     expect(document.body.textContent).toContain("عُدّ 1 منتج، وفي 1 منها فرق.");
     await click(button("حفظ الجرد"));
     expect(posts()).toEqual([

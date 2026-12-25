@@ -119,7 +119,7 @@ export default function AuditPage({ isArabic }: Props) {
     { key: 'actor', header: t.actor, cell: (row) => <bdi className="wrap-anywhere" dir="ltr">{row.actorUserId || '—'}</bdi>, sortValue: (row) => row.actorUserId },
     { key: 'roles', header: t.roles, cell: (row) => row.actorRoles?.map((role) => systemRoleName(role, isArabic)).join(isArabic ? '، ' : ', ') || '—' },
     { key: 'request', header: t.request, cell: (row) => <bdi className="wrap-anywhere" dir="ltr">{row.requestId || '—'}</bdi> },
-    { key: 'payload', header: t.payload, cell: (row) => <button className="secondary-button" onClick={() => setSelected(row)} type="button">{t.view}</button> },
+    { key: 'payload', header: t.payload, cell: (row) => <button className="secondary-button whitespace-nowrap" onClick={() => setSelected(row)} type="button">{t.view}</button> },
   ];
 
   return (

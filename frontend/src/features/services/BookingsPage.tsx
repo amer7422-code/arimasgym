@@ -118,7 +118,7 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
             <span>{pick('اليوم', 'Day')}</span>
             <div className="flex flex-wrap items-center gap-1">
               <button aria-label={pick('اليوم السابق', 'Previous day')} className="secondary-button px-2" onClick={() => setDate(shiftDate(date, -1))} type="button"><ChevronRight className="h-4 w-4 ltr:rotate-180" /></button>
-              <input aria-label={pick('التاريخ', 'Date')} className="form-control w-auto min-w-0 flex-1" onChange={(e) => e.target.value && setDate(e.target.value)} type="date" value={date} />
+              <input aria-label={pick('التاريخ', 'Date')} className="form-control w-auto min-w-[10rem] flex-1" onChange={(e) => e.target.value && setDate(e.target.value)} type="date" value={date} />
               <button aria-label={pick('اليوم التالي', 'Next day')} className="secondary-button px-2" onClick={() => setDate(shiftDate(date, 1))} type="button"><ChevronLeft className="h-4 w-4 ltr:rotate-180" /></button>
               {!isToday && <button className="secondary-button" onClick={() => setDate(localToday())} type="button"><CalendarDays className="h-4 w-4" />{pick('اليوم', 'Today')}</button>}
             </div>

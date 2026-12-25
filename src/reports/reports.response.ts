@@ -13,7 +13,7 @@ export interface ReportSummaryBranch {
   /** Legacy scalar amount, explicitly denominated in the branch home currency. */
   revenueCurrency: string;
   revenue: string;
-  /** Authoritative revenue totals grouped by journal-entry currency. */
+  /** Authoritative revenue totals grouped by journal-entry currency: subscriptions, shop and services. */
   revenueByCurrency: Record<string, string>;
   /** Legacy scalar amount, explicitly denominated in the branch home currency. */
   collectionsCurrency: string;

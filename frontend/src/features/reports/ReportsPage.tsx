@@ -68,6 +68,9 @@ export default function ReportsPage({ isArabic }: Props) {
   const branch = auth.branches.find((item) => item.id === branchId);
   // SUB-REASONS-02: the reasons and fees report shows only with its own permission.
   const canSeeReasons = auth.hasPermission('report.reasons.view');
+  // REP-BR-01: every branch the staff member may see reports for, added up per currency; the server picks the branches.
+  const [allBranches, setAllBranches] = useState(false);
+  const everyBranch = allBranches && auth.branches.length > 1;
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [from, setFrom] = useState(initialDate);
   const [to, setTo] = useState(initialDate);
@@ -80,6 +83,9 @@ export default function ReportsPage({ isArabic }: Props) {
   const t = {
     title: isArabic ? 'التقارير' : 'Reports',
     description: isArabic ? 'مؤشرات تشغيلية ومالية مصدرها الخادم، مع فصل الأرصدة حسب العملة.' : 'Server-derived operational and financial reporting, with currency-separated balances.',
+    scope: isArabic ? 'فروع التقرير' : 'Report branches',
+    thisBranch: isArabic ? 'هذا الفرع' : 'This branch',
+    everyBranch: isArabic ? 'كل فروعي' : 'All my branches',
     from: isArabic ? 'من تاريخ' : 'From',
     to: isArabic ? 'إلى تاريخ' : 'To',
     summary: isArabic ? 'ملخص الأداء حسب الفرع' : 'Branch performance summary',
@@ -129,13 +135,15 @@ export default function ReportsPage({ isArabic }: Props) {
     const version = quiet ? requestVersion.current : ++requestVersion.current;
     if (!quiet) { setLoading(true); setError(null); }
     try {
-      const scope = `branchId=${encodeURIComponent(branchId)}`;
+      const scope = everyBranch ? '' : `branchId=${encodeURIComponent(branchId)}`;
+      const and = scope && `&${scope}`;
+      const only = scope && `?${scope}`;
       const [summary, monthly, expiring, debtors, trialBalance] = await Promise.all([
-        apiRequest<Summary>(`/reports/summary?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}&${scope}`),
-        apiRequest<Monthly>(`/reports/monthly?month=${encodeURIComponent(month)}&${scope}&salesView=${salesView}`),
-        apiRequest<Expiring[]>(`/reports/expiring?days=7&${scope}`),
-        apiRequest<Debtor[]>(`/reports/debtors?${scope}`),
-        apiRequest<TrialBalance[]>(`/reports/trial-balance?${scope}`),
+        apiRequest<Summary>(`/reports/summary?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}${and}`),
+        apiRequest<Monthly>(`/reports/monthly?month=${encodeURIComponent(month)}${and}&salesView=${salesView}`),
+        apiRequest<Expiring[]>(`/reports/expiring?days=7${and}`),
+        apiRequest<Debtor[]>(`/reports/debtors${only}`),
+        apiRequest<TrialBalance[]>(`/reports/trial-balance${only}`),
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setData({ summary, monthly, expiring, debtors, trialBalance });
@@ -145,7 +153,7 @@ export default function ReportsPage({ isArabic }: Props) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل التقارير.' : 'Could not load reports.'));
     } finally { if (!quiet && version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
-  }, [branchId, isArabic, month, salesView]);
+  }, [branchId, everyBranch, isArabic, month, salesView]);
 
   useAutoRefresh(() => load(from, to, true), { enabled: !loading });
 
@@ -160,7 +168,14 @@ export default function ReportsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon="reports" eyebrow="ANALYTICS" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
+      <PageHeader icon="reports" eyebrow="ANALYTICS" title={t.title} description={`${everyBranch ? t.everyBranch : branch?.name ?? ''} · ${t.description}`} />
+      {auth.branches.length > 1 && (
+        <div className="view-switch flex w-fit rounded-lg border border-slate-200 p-1" role="group" aria-label={t.scope}>
+          {[false, true].map((every) => (
+            <button aria-pressed={everyBranch === every} className={`rounded-md px-3 py-1 text-xs font-bold ${everyBranch === every ? 'bg-slate-900 text-white' : 'text-slate-600'}`} key={String(every)} onClick={() => setAllBranches(every)} type="button">{every ? t.everyBranch : t.thisBranch}</button>
+          ))}
+        </div>
+      )}
       <Panel className="grid gap-3 sm:grid-cols-3">
         <label className="space-y-1 text-sm"><span>{t.month}</span><input className="form-control" type="month" value={month} onChange={(event) => setMonth(event.target.value)} /></label>
         <label className="space-y-1 text-sm"><span>{t.from}</span><input className="form-control" type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></label>
@@ -222,7 +237,7 @@ export default function ReportsPage({ isArabic }: Props) {
           {[[t.allowed,String(data.summary.total.checkInsAllowed)],[t.denied,String(data.summary.total.checkInsDenied)],[t.members,String(data.summary.total.newMembers)],[t.subscriptions,String(data.summary.total.newSubscriptions)]].map(([label,value]) => <div className="rounded-2xl border border-slate-200 bg-white p-5" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-black">{value}</p></div>)}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:col-span-2"><p className="text-xs text-slate-500">{t.revenue}</p>{currencyValues(data.summary.total.revenueByCurrency).map(([currency,value]) => <p className="mt-2 font-extrabold" dir="ltr" key={currency}>{value} {currency}</p>)}<p className="mt-3 text-xs text-slate-500">{t.collections}</p>{collectionValues(data.summary.total.collectionsByCurrency).map(([currency,value]) => <div key={currency}><p className="mt-1 font-bold" dir="ltr">{value.net} {currency}</p><CollectionsByMethod isArabic={isArabic} methods={value.byMethod} /></div>)}</div>
         </section>}
-        {canSeeReasons && <ReasonsReportPanel from={from} isArabic={isArabic} to={to} />}
+        {canSeeReasons && <ReasonsReportPanel everyBranch={everyBranch} from={from} isArabic={isArabic} to={to} />}
         {!data.summary.total && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{isArabic ? 'تختلف عملات الفروع؛ لذلك لم يجمع النظام الإجماليات المالية في رقم واحد. تُعرض كل عملة منفصلة أدناه.' : 'Branch home currencies differ. Financial totals are not combined into one figure; each currency is shown separately below.'}</p>}
         <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-2"><BarChart3 className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.summary}</h2></div>

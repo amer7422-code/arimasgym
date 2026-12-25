@@ -49,11 +49,12 @@ export function asReasonsReport(value: unknown): ReasonsReport['total'] {
   };
 }
 
-type Props = { isArabic: boolean; from: string; to: string };
+// REP-BR-01: everyBranch adds up every branch the staff member may see this report for.
+type Props = { isArabic: boolean; from: string; to: string; everyBranch?: boolean };
 
 const failedText = (isArabic: boolean) => (isArabic ? 'تعذر تحميل تقرير الأسباب والرسوم.' : 'Could not load the reasons and fees report.');
 
-export default function ReasonsReportPanel({ isArabic, from, to }: Props) {
+export default function ReasonsReportPanel({ isArabic, from, to, everyBranch = false }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
   const version = useRef(0);
@@ -82,11 +83,11 @@ export default function ReasonsReportPanel({ isArabic, from, to }: Props) {
     const mine = ++version.current;
     setLoading(true);
     setError(null);
-    apiRequest<unknown>(`/reports/reasons?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&branchId=${encodeURIComponent(branchId)}`)
+    apiRequest<unknown>(`/reports/reasons?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${everyBranch ? '' : `&branchId=${encodeURIComponent(branchId)}`}`)
       .then((answer) => { if (mine === version.current) setData(asReasonsReport(answer)); })
       .catch((e: unknown) => { if (mine === version.current) setError(e instanceof ApiError || e instanceof Error ? e.message : failedText(isArabic)); })
       .finally(() => { if (mine === version.current) setLoading(false); });
-  }, [branchId, from, to, round, isArabic]);
+  }, [branchId, everyBranch, from, to, round, isArabic]);
 
   const groups = data ? groupReasons(data.reasons) : [];
   const fees = data?.fees ?? [];

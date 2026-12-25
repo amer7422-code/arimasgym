@@ -34,13 +34,16 @@ export class ReportsService {
       const offsetEnd = localMidnightUtc(addDays(to, 1), b.timezone);
       const range = { gte: offsetStart, lt: offsetEnd };
 
+      // REP-BR-01: every revenue account (subscriptions, shop, services), so this figure is the one the monthly statistics
+      // and the dashboard's revenue card show for the same days.
       const [revenueRows, collections, decisions, newMembers, newSubs] = await Promise.all([
         this.prisma.$queryRaw<Array<{ currency: string; amount: Prisma.Decimal }>>`
           SELECT je."currency" AS "currency",
                  COALESCE(SUM(jl."credit" - jl."debit"), 0)::numeric AS "amount"
           FROM "journal_lines" jl
           INNER JOIN "journal_entries" je ON je."id" = jl."entry_id"
-          WHERE jl."account_code" = ${ACCOUNTS.MEMBERSHIP_REVENUE}
+          INNER JOIN "ledger_accounts" la ON la."code" = jl."account_code"
+          WHERE la."type" = 'REVENUE'
             AND je."branch_id" = ${b.id}::uuid
             AND je."posted_at" >= ${offsetStart}
             AND je."posted_at" < ${offsetEnd}

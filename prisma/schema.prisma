@@ -335,6 +335,7 @@ model Branch {
   staffAnnouncements                 StaffAnnouncement[]
   memberFitnessPlans                 MemberFitnessPlan[]
   memberFeedback                     MemberFeedback[]
+  staffTasks                         StaffTask[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -444,6 +445,7 @@ model User {
   announcementReads                           StaffAnnouncementRead[]
   feedbackAbout                               MemberFeedback[]                           @relation("FeedbackAbout")
   feedbackAssigned                            MemberFeedback[]                           @relation("FeedbackAssignee")
+  tasksAssigned                               StaffTask[]                                @relation("TaskAssignee")
 
   @@map("users")
 }
@@ -1283,6 +1285,7 @@ model Member {
   pointEntries        MemberPointEntry[]
   fitnessPlans        MemberFitnessPlan[]
   feedback            MemberFeedback[]
+  staffTasks          StaffTask[]
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -4268,6 +4271,7 @@ model MemberFeedback {
   assignedTo User?   @relation("FeedbackAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
 
   events MemberFeedbackEvent[]
+  tasks  StaffTask[]
 
   @@index([branchId, status, createdAt])
   @@index([branchId, createdAt])
@@ -4293,4 +4297,79 @@ model MemberFeedbackEvent {
 
   @@index([feedbackId, createdAt])
   @@map("member_feedback_events")
+}
+
+// ---------- TASKS-01: team tasks ----------
+// One task at one branch, for one staff member or, with nobody named, for whoever takes it. priority, status and repeat
+// are held by CHECK constraints. A repeating task has its day (a monthly one also its day of the month), and finishing
+// it writes the next one, which points back through previous. It may be about a member or a complaint, never both.
+model StaffTask {
+  id           String    @id @default(uuid()) @db.Uuid
+  taskNo       Int       @unique @default(autoincrement()) @map("task_no")
+  branchId     String    @map("branch_id") @db.Uuid
+  title        String    @db.VarChar(160)
+  details      String?   @db.VarChar(2000)
+  priority     String    @default("NORMAL") @db.VarChar(6)
+  status       String    @default("TODO") @db.VarChar(11)
+  assignedToId String?   @map("assigned_to_id") @db.Uuid
+  assignedAt   DateTime? @map("assigned_at") @db.Timestamptz(6)
+  dueOn        DateTime? @map("due_on") @db.Date
+  repeat       String    @default("NONE") @db.VarChar(7)
+  repeatDay    Int?      @map("repeat_day") @db.SmallInt
+  previousId   String?   @unique @map("previous_id") @db.Uuid
+  memberId     String?   @map("member_id") @db.Uuid
+  feedbackId   String?   @map("feedback_id") @db.Uuid
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedById   String?   @map("closed_by_id") @db.Uuid
+  createdById  String    @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch     Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  assignedTo User?           @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+  previous   StaffTask?      @relation("TaskRepeat", fields: [previousId], references: [id], onDelete: Restrict)
+  next       StaffTask?      @relation("TaskRepeat")
+  member     Member?         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  feedback   MemberFeedback? @relation(fields: [feedbackId], references: [id], onDelete: Restrict)
+
+  steps  StaffTaskStep[]
+  events StaffTaskEvent[]
+
+  @@index([branchId, status, dueOn])
+  @@index([branchId, closedAt])
+  @@index([assignedToId, status, dueOn])
+  @@index([memberId])
+  @@index([feedbackId])
+  @@map("staff_tasks")
+}
+
+model StaffTaskStep {
+  id       String    @id @default(uuid()) @db.Uuid
+  taskId   String    @map("task_id") @db.Uuid
+  position Int       @db.SmallInt
+  title    String    @db.VarChar(160)
+  doneAt   DateTime? @map("done_at") @db.Timestamptz(6)
+  doneById String?   @map("done_by_id") @db.Uuid
+
+  task StaffTask @relation(fields: [taskId], references: [id], onDelete: Restrict)
+
+  @@index([taskId, position])
+  @@map("staff_task_steps")
+}
+
+// What happened to it, in order; never changed or deleted. No author means that a repeating task wrote it by itself.
+model StaffTaskEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  taskId    String   @map("task_id") @db.Uuid
+  type      String   @db.VarChar(8)
+  body      String?  @db.VarChar(2000)
+  status    String?  @db.VarChar(11)
+  personId  String?  @map("person_id") @db.Uuid
+  authorId  String?  @map("author_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  task StaffTask @relation(fields: [taskId], references: [id], onDelete: Restrict)
+
+  @@index([taskId, createdAt])
+  @@map("staff_task_events")
 }

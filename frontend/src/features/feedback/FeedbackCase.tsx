@@ -20,6 +20,7 @@ import Modal from "../../shared/ui/Modal";
 import { InlineAlert, LoadingState, Panel } from "../../shared/ui/Primitives";
 import { notify } from "../../shared/ui/Toast";
 import { send, stepKeys } from "../inventory/inventoryShared";
+import LinkedTasks from "../tasks/LinkedTasks";
 import {
   CATEGORIES,
   CATEGORY_KEYS,
@@ -214,7 +215,7 @@ export default function FeedbackCase({
             {say(STATUSES[row.status], isArabic)}
           </StatusBadge>
           {row.priority === "URGENT" && (
-            <StatusBadge tone="danger">{p("عاجلة", "Urgent")}</StatusBadge>
+            <StatusBadge status="URGENT" tone="danger">{p("عاجلة", "Urgent")}</StatusBadge>
           )}
           {row.overdue && (
             <StatusBadge tone="danger">
@@ -312,6 +313,13 @@ export default function FeedbackCase({
           staff={staff}
         />
       )}
+
+      {/* TASKS-01: the team's tasks on this case; shows nothing without one of their permissions. */}
+      <LinkedTasks
+        about={{ feedback: { id: row.id, feedbackNo: row.feedbackNo } }}
+        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        isArabic={isArabic}
+      />
 
       <Panel className="space-y-3">
         <h2 className="font-bold">{p("ما حدث", "What happened")}</h2>

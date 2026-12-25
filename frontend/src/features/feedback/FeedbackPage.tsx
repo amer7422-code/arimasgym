@@ -373,7 +373,7 @@ function FeedbackList({
           <span className="flex flex-wrap items-center gap-2 font-bold">
             {say(KINDS[row.kind], isArabic)} #{row.feedbackNo}
             {row.priority === "URGENT" && (
-              <StatusBadge tone="danger">{p("عاجلة", "Urgent")}</StatusBadge>
+              <StatusBadge status="URGENT" tone="danger">{p("عاجلة", "Urgent")}</StatusBadge>
             )}
           </span>
           <span className="line-clamp-2 text-sm text-slate-600" dir="auto">

@@ -35,7 +35,10 @@ export type NotificationKind =
   | 'bookings.not_marked'
   | 'feedback.new'
   | 'feedback.overdue'
-  | 'feedback.assigned';
+  | 'feedback.assigned'
+  | 'tasks.assigned'
+  | 'tasks.due'
+  | 'tasks.overdue';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.
@@ -58,8 +61,10 @@ export interface NotificationItem {
   outCount?: number;
   // leads.follow_up_due: how many of count are the reader's own leads (LEADS-02); absent when none is.
   mineCount?: number;
-  // feedback.*: how many of count are urgent (CARE-01); absent when none is.
+  // feedback.*, tasks.assigned and tasks.overdue: how many of count are urgent (CARE-01, TASKS-01); absent when none is.
   urgentCount?: number;
+  // tasks.due: how many of count passed their day (TASKS-01); absent when none did.
+  lateCount?: number;
   // Who or what the alert is about. Only what the screen it opens already shows to the same reader.
   memberId?: string;
   memberName?: string;

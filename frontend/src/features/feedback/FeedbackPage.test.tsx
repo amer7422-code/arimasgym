@@ -144,6 +144,8 @@ beforeEach(() => {
     if (path.startsWith("/feedback?"))
       return { items: [row], total: 1, page: 1, pageSize: 20 };
     if (path === "/feedback/f1") return opened;
+    if (path.startsWith("/tasks?"))
+      return { items: [], total: 0, page: 1, pageSize: 5 };
     if (path === "/members/m1/feedback")
       return { memberId: "m1", canCreate: true, items: [row] };
     throw new Error(`unexpected ${path}`);

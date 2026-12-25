@@ -25,6 +25,8 @@ export type ScreenCatalogEntry = {
   columns: Record<string, Label>;
   // SET-LAYOUT-04: a screen whose shown/hidden parts are not table columns names that group itself.
   columnsTitle?: Label;
+  // TASKS-01: fields the server only hides or shows, so their page does not offer "required".
+  neverRequired?: readonly string[];
 };
 
 // Labels for each registered screen. Keys match the server's registry (src/screen-layouts/screen-layouts.ts).
@@ -290,6 +292,35 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       moreFilters: { ar: 'التصفية بالتصنيف والأولوية والمسؤول والتاريخ', en: 'Filters by category, priority, handler and date' },
       memberFile: { ar: 'البطاقة في ملف العضو', en: "The card in the member's file" },
       memberApp: { ar: 'إرسالها من تطبيق الأعضاء', en: "Sending them from the members' app" },
+    },
+  },
+  tasks: {
+    title: { ar: 'تخصيص مهام الفريق', en: 'Customise team tasks' },
+    description: { ar: 'يسري على كل من يفتح الصفحة وعلى المهام في ملف العضو والشكاوى، ولكل خطوة صلاحيتها أيضاً. الحقول هي حقول نموذج المهمة.', en: "Applies to everyone who opens the page and to the tasks in the member's file and on complaints, and each step keeps its own permission. The fields belong to the task form." },
+    fields: {
+      details: { ar: 'التفاصيل', en: 'Details' },
+      assignee: { ar: 'من ينفذها', en: 'Who does it' },
+      dueOn: { ar: 'الموعد', en: 'Due on' },
+      repeat: { ar: 'التكرار', en: 'Repeating' },
+      steps: { ar: 'الخطوات', en: 'Steps' },
+      member: { ar: 'العضو', en: 'Member' },
+    },
+    neverRequired: ['repeat', 'steps', 'member'],
+    buttons: {
+      add: { ar: 'مهمة جديدة', en: 'New task' },
+      addFromMember: { ar: 'كتابة مهمة من ملف العضو', en: "Writing a task from the member's file" },
+      addFromFeedback: { ar: 'كتابة مهمة من الشكوى أو المقترح', en: 'Writing a task from a complaint or suggestion' },
+      reopen: { ar: 'إعادة الفتح بعد الإغلاق', en: 'Reopening a closed one' },
+      export: { ar: 'زر التنزيل', en: 'Download button' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      figures: { ar: 'الأرقام أعلى الصفحة', en: 'Figures at the top' },
+      team: { ar: 'مقارنة الفريق', en: 'Comparison of the team' },
+      moreFilters: { ar: 'التصفية بالموعد والأولوية والتكرار', en: 'Filters by day, priority and repeating' },
+      memberFile: { ar: 'المهام في ملف العضو', en: "Tasks in the member's file" },
+      feedbackCase: { ar: 'المهام في صفحة الشكوى أو المقترح', en: 'Tasks on a complaint or suggestion' },
+      stepsFirst: { ar: 'منع إنهاء المهمة قبل خطواتها', en: 'No finishing before the steps are done' },
     },
   },
 };

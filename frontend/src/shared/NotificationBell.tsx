@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2 } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
@@ -44,7 +44,10 @@ export type KnownNotificationKind =
   | 'bookings.not_marked'
   | 'feedback.new'
   | 'feedback.overdue'
-  | 'feedback.assigned';
+  | 'feedback.assigned'
+  | 'tasks.assigned'
+  | 'tasks.due'
+  | 'tasks.overdue';
 
 export type NotificationKind = KnownNotificationKind | (string & {});
 
@@ -60,8 +63,10 @@ export type NotificationItem = {
   count?: number;
   outCount?: number;
   mineCount?: number;
-  // feedback.*: how many of count are urgent (CARE-01).
+  // feedback.*, tasks.assigned and tasks.overdue: how many of count are urgent (CARE-01, TASKS-01).
   urgentCount?: number;
+  // tasks.due: how many of count passed their day (TASKS-01).
+  lateCount?: number;
   memberId?: string;
   memberName?: string;
   planName?: string;
@@ -113,7 +118,7 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
     case 'subscriptions': return item.kind.startsWith('subscriptions.');
     case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.') || item.kind.startsWith('feedback.');
     case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('payroll.');
-    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.');
+    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.');
     case 'messages': return item.kind.startsWith('whatsapp.');
     case 'services': return item.kind.startsWith('bookings.');
     case 'store': return item.kind.startsWith('stock.');
@@ -154,6 +159,9 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'feedback.new': Lightbulb,
   'feedback.overdue': Hourglass,
   'feedback.assigned': Lightbulb,
+  'tasks.assigned': CheckCircle2,
+  'tasks.due': CheckCircle2,
+  'tasks.overdue': Hourglass,
 };
 
 export function notificationIcon(item: NotificationItem): LucideIcon {
@@ -225,6 +233,11 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
     case 'feedback.overdue':
     case 'feedback.assigned':
       return [{ id: 'feedback', label: isArabic ? 'فتح الشكاوى والمقترحات' : 'Open complaints and suggestions', route: '#/feedback', icon: Lightbulb }];
+    // TASKS-01.
+    case 'tasks.assigned':
+    case 'tasks.due':
+    case 'tasks.overdue':
+      return [{ id: 'tasks', label: isArabic ? 'فتح مهام الفريق' : 'Open team tasks', route: '#/hr/tasks', icon: CheckCircle2 }];
     // HR-PEOPLE-09.
     case 'people.new_applicants':
     case 'people.documents_expiring':
@@ -274,7 +287,8 @@ export type NotificationCopy = { title: string; body: string; time: string };
 
 /** The words of a card. The server sends facts only, so the sentences live here in both languages. */
 export function notificationCopy(item: NotificationItem, isArabic: boolean, now: Date = new Date()): NotificationCopy {
-  const branch = item.branchName ?? '';
+  // The Arabic sentences say "فرع" themselves, and many branches have the word in their name.
+  const branch = isArabic ? (item.branchName ?? '').replace(/^فرع\s+/, '') : (item.branchName ?? '');
   switch (item.kind) {
     case 'subscriptions.expiring':
     case 'subscriptions.ended': {
@@ -457,6 +471,30 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'شكاوى ومقترحات مسندة إليك', body: `يوجد ${n} في فرع ${branch} تنتظر ردك${more}.`, time: `آخرها ${when}` }
         : { title: 'Complaints and suggestions given to you', body: `${n} at ${branch} waiting for your answer${more}.`, time: `Latest ${when}` };
+    }
+    // TASKS-01: team tasks. The words of a task stay on its page.
+    case 'tasks.assigned':
+    case 'tasks.due':
+    case 'tasks.overdue': {
+      const n = item.count ?? 0;
+      const urgent = item.urgentCount ?? 0;
+      const late = item.lateCount ?? 0;
+      const more = urgent > 0 ? (isArabic ? `، منها ${urgent} عاجلة` : `, ${urgent} of them urgent`) : '';
+      const passed = late > 0 ? (isArabic ? `، منها ${late} تأخرت` : `, ${late} of them overdue`) : '';
+      const when = relativeTime(item.at, now, isArabic);
+      if (item.kind === 'tasks.due') {
+        return isArabic
+          ? { title: 'مهامك لليوم', body: `لديك ${n} من المهام موعدها اليوم أو قبله في فرع ${branch}${passed}.`, time: 'اليوم' }
+          : { title: 'Your tasks for today', body: `${n} at ${branch} due today or before${passed}.`, time: 'Today' };
+      }
+      if (item.kind === 'tasks.overdue') {
+        return isArabic
+          ? { title: 'مهام الفريق المتأخرة', body: `يوجد ${n} مضى موعدها في فرع ${branch}${more}.`, time: when }
+          : { title: 'Team tasks overdue', body: `${n} at ${branch} passed their day${more}.`, time: when };
+      }
+      return isArabic
+        ? { title: 'مهام مسندة إليك', body: `يوجد ${n} في فرع ${branch} لم تُنجز بعد${more}.`, time: `آخرها ${when}` }
+        : { title: 'Tasks given to you', body: `${n} at ${branch} not done yet${more}.`, time: `Latest ${when}` };
     }
     case 'people.new_applicants': {
       const n = item.count ?? 0;

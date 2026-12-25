@@ -363,6 +363,14 @@ describe('notification centre linked to the app', () => {
     expect(notificationCopy(cases, true, NOW)).toMatchObject({ title: 'شكاوى ومقترحات جديدة', body: 'يوجد 4 لم تبدأ متابعتها في فرع الخرطوم، منها 1 عاجلة.' });
     expect(notificationCopy({ ...cases, kind: 'feedback.assigned', urgentCount: undefined }, false, NOW).body).toBe('4 at الخرطوم waiting for your answer.');
     expect(notificationActions(cases, true).map((a) => a.route)).toEqual(['#/feedback']);
+    // TASKS-01: how many, how many are late and how many are urgent; the words of a task stay on its page.
+    const tasks: NotificationItem = { ...leads, key: 'tasks.due:b1:2026-12-17', kind: 'tasks.due', count: 5, lateCount: 2 };
+    expect(notificationCopy(tasks, true, NOW)).toMatchObject({ title: 'مهامك لليوم', body: 'لديك 5 من المهام موعدها اليوم أو قبله في فرع الخرطوم، منها 2 تأخرت.', time: 'اليوم' });
+    // A branch whose own name starts with "فرع" does not get the word twice.
+    expect(notificationCopy({ ...tasks, branchName: 'فرع الرياض' }, true, NOW).body).toBe('لديك 5 من المهام موعدها اليوم أو قبله في فرع الرياض، منها 2 تأخرت.');
+    expect(notificationCopy({ ...tasks, kind: 'tasks.overdue', lateCount: undefined, urgentCount: 1 }, true, NOW).body).toBe('يوجد 5 مضى موعدها في فرع الخرطوم، منها 1 عاجلة.');
+    expect(notificationCopy({ ...tasks, kind: 'tasks.assigned', lateCount: undefined }, false, NOW).body).toBe('5 at الخرطوم not done yet.');
+    expect(notificationActions(tasks, true).map((a) => a.route)).toEqual(['#/hr/tasks']);
     expect(notificationCopy(stock, true, NOW)).toMatchObject({ title: 'مخزون منخفض', body: '3 منتجات في فرع الخرطوم نفد أو وصل إلى حد إعادة الطلب، منها 1 نفد تماماً.' });
     expect(notificationCopy(failed, false, NOW)).toMatchObject({ title: 'WhatsApp messages not sent' });
     expect(notificationActions(followUps, true).map((a) => a.route)).toEqual(['#/club/follow-ups']);

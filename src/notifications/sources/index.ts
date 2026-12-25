@@ -13,6 +13,7 @@ import { incomingTransfersSource } from './stock-transfers';
 import { subscriptionsSource } from './subscriptions';
 import { transferFirstPendingSource, transferPendingSource } from './transfers';
 import { cancelFirstPendingSource, cancelPendingSource } from './cancels';
+import { branchTasksSource, ownTasksSource } from './tasks';
 import type { NotificationSource } from './types';
 import { whatsappDisconnectedSource, whatsappFailedSource } from './whatsapp';
 
@@ -32,6 +33,8 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   memberFollowUpsSource,
   assignedFeedbackSource,
   branchFeedbackSource,
+  ownTasksSource,
+  branchTasksSource,
   subscriptionsSource,
   transferFirstPendingSource,
   transferPendingSource,

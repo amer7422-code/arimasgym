@@ -65,7 +65,7 @@ export function TextField({ id, label, helpText, error, required, className = ''
   const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid min-w-0 content-start gap-1.5">
       <label className="text-sm font-semibold text-text-primary" htmlFor={fieldId}>
         {label}{required && <span aria-hidden="true" className="ms-1 text-danger">*</span>}
       </label>
@@ -98,7 +98,7 @@ export function SelectField({ id, label, helpText, error, required, className = 
   const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid min-w-0 content-start gap-1.5">
       <label className="text-sm font-semibold text-text-primary" htmlFor={fieldId}>
         {label}{required && <span aria-hidden="true" className="ms-1 text-danger">*</span>}
       </label>
@@ -162,7 +162,7 @@ export function TextAreaField({ id, label, helpText, error, required, className 
   const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid min-w-0 content-start gap-1.5">
       <label className="text-sm font-semibold text-text-primary" htmlFor={fieldId}>
         {label}{required && <span aria-hidden="true" className="ms-1 text-danger">*</span>}
       </label>
@@ -194,7 +194,7 @@ export function CheckboxField({ id, label, helpText, error, required, className 
   const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined;
 
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid min-w-0 content-start gap-1.5">
       <div className="flex min-h-11 items-start gap-2">
         <input
           {...props}

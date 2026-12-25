@@ -142,12 +142,16 @@
 | `feedback.create` (record a complaint or suggestion, follow one's own and work on what one was given; CARE-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `feedback.read` (the branch's complaints and suggestions and their figures, never one about oneself; CARE-01) | ✓ | ✓ | — | — | — | — |
 | `feedback.manage` (classify, give, answer and reopen them; CARE-01) | ✓ | ✓ | — | — | — | — |
+| `task.create` (write tasks for oneself or the team, work on one's own and take what nobody has; TASKS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `task.read` (the branch's tasks, their figures and the comparison of the team; TASKS-01) | ✓ | ✓ | — | — | — | — |
+| `task.manage` (give tasks to anybody at the branch, change, cancel and reopen them; TASKS-01) | ✓ | ✓ | — | — | — | — |
 | `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.complete` (mark any booking done or no-show, and record a completed trainer session of any member; SRV-02, TRN-SESS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
 | `service.sell` (sell a freeze-days service on its own: invoice, payment and a raised freeze limit; SRV-03) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.subscriptions` (receive subscription expiring/ended alerts; also needs `subscription.expiring.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.feedback` (receive new and late complaints and suggestions with `feedback.read`, and one's own cases with `feedback.create`; CARE-01) | ✓ | ✓ | ✓ | — | ✓ | — |
+| `notify.tasks` (receive one's own tasks with `task.create`, and the branch's overdue ones with `task.read`; TASKS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
@@ -236,6 +240,10 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `PATCH /feedback/:id`, `POST /feedback/:id/assign` (CARE-01) | `feedback.manage` at the case's branch, while it is open |
 | `POST /feedback/:id/notes`, `/status`, `/rating` (CARE-01) | Staff authentication; in the service whoever recorded it (notes, rating), whoever has it, or `feedback.manage`; reopening only `feedback.manage` |
 | `GET/POST /member/feedback`, `POST /member/feedback/:id/rating` (CARE-01) | Member token, one's own words only; 403 until the owner opens it in the screen's settings; at most 5 in 24 hours |
+| `GET /tasks`, `/tasks/:id`, `/tasks/staff`, `/tasks/figures` (TASKS-01) | Staff authentication; the service returns the branch's tasks with `task.read` or `.manage`, otherwise the ones the caller wrote, was given or may take, and only the caller's own figures |
+| `POST /tasks` (TASKS-01) | `task.create`, branch in scope, idempotent; giving it to somebody else also needs `task.manage` |
+| `POST /tasks/:id/assign` (TASKS-01) | `task.manage` at the task's branch, while it is open |
+| `PATCH /tasks/:id`, `POST /tasks/:id/notes`, `/status`, `/steps/:stepId` (TASKS-01) | Staff authentication; in the service whoever has it, whoever may take it, whoever wrote it until somebody else has it, or `task.manage` |
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |

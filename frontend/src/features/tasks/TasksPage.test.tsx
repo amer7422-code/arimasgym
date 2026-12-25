@@ -321,6 +321,7 @@ describe("TASKS-01: the team tasks page", () => {
     await click(button("حفظ"));
     expect(sent("POST")).toEqual([]);
     expect(page()).toContain("اختر يوماً لم يمضِ.");
+    expect(document.activeElement).toBe(named("dueOn"));
     await fill(named<HTMLInputElement>("dueOn"), today);
     await click(button("حفظ"));
     expect(sent("POST")).toEqual([

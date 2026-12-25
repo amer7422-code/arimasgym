@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../../api/client";
 import { useAuth } from "../../auth/AuthProvider";
 import {
@@ -82,12 +82,22 @@ export default function TaskForm({
     about?.member ?? null,
   );
   const [choosing, setChoosing] = useState(false);
-  const [checked, setChecked] = useState(false);
+  // How many times a save was refused for a missing field: above zero the reasons show under their fields.
+  const [refused, setRefused] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const write = (next: Partial<typeof draft>) =>
     setDraft((d) => ({ ...d, ...next }));
   const today = isoDay(new Date());
+
+  // On a phone the save button is a screen below the first field, so the refusal takes the person to it.
+  useEffect(() => {
+    if (refused > 0)
+      form.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus();
+  }, [refused]);
 
   const missing = {
     title: draft.title.trim().length < 3,
@@ -102,7 +112,7 @@ export default function TaskForm({
       : draft.repeat !== "NONE" || (!task && fieldRequired(layout, "dueOn")),
   };
   const problem = (key: keyof typeof missing, ar: string, en: string) =>
-    checked && missing[key] ? p(ar, en) : undefined;
+    refused > 0 && missing[key] ? p(ar, en) : undefined;
 
   const addStep = () =>
     setSteps((list) =>
@@ -177,8 +187,11 @@ export default function TaskForm({
   }
 
   async function save() {
-    setChecked(true);
-    if (Object.values(missing).some(Boolean) || saving) return;
+    if (saving) return;
+    if (Object.values(missing).some(Boolean)) {
+      setRefused((times) => times + 1);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -223,6 +236,7 @@ export default function TaskForm({
           event.preventDefault();
           void save();
         }}
+        ref={form}
       >
         {error && <InlineAlert message={error} />}
         {about?.feedback && (

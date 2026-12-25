@@ -1,67 +1,514 @@
 [
-  {"name": "01-home", "who": "owner", "hash": "#/", "steps": []},
-  {"name": "02-home-reception", "who": "sara", "hash": "#/", "steps": []},
-  {"name": "03-quick-add", "who": "owner", "hash": "#/", "steps": [["click", "إضافة سريعة"]]},
-  {"name": "05-members", "who": "owner", "hash": "#/members", "steps": []},
-  {"name": "06-member", "who": "owner", "hash": "#/members/MEMBER", "steps": []},
-  {"name": "07-member-pt", "who": "owner", "hash": "#/members/PTMEMBER", "steps": []},
-  {"name": "08-member-new", "who": "owner", "hash": "#/members/new", "steps": []},
-  {"name": "09-follow-ups", "who": "owner", "hash": "#/club/follow-ups", "steps": []},
-  {"name": "10-expiring", "who": "owner", "hash": "#/club/expiring", "steps": []},
-  {"name": "11-subscriptions", "who": "owner", "hash": "#/subscriptions", "steps": []},
-  {"name": "12-packages", "who": "owner", "hash": "#/plans", "steps": []},
-  {"name": "13-package-new", "who": "owner", "hash": "#/plans/new", "steps": []},
-  {"name": "14-cash", "who": "sara", "hash": "#/finance/cash", "steps": []},
-  {"name": "15-expenses", "who": "owner", "hash": "#/finance/expenses", "steps": []},
-  {"name": "16-expense-new", "who": "owner", "hash": "#/finance/expenses", "steps": [["click", "مصروف جديد"]]},
-  {"name": "17-invoices", "who": "owner", "hash": "#/finance/invoices", "steps": []},
-  {"name": "18-reports", "who": "owner", "hash": "#/reports", "steps": []},
-  {"name": "19-report-lists", "who": "owner", "hash": "#/reports/lists", "steps": []},
-  {"name": "20-visits-analysis", "who": "owner", "hash": "#/attendance/analytics", "steps": []},
-  {"name": "21-import", "who": "owner", "hash": "#/club/import", "steps": []},
-  {"name": "22-products", "who": "owner", "hash": "#/store/products", "steps": []},
-  {"name": "23-product-new", "who": "owner", "hash": "#/store/products", "steps": [["click", "إضافة منتج"]]},
-  {"name": "24-categories", "who": "owner", "hash": "#/store/categories", "steps": []},
-  {"name": "25-pos", "who": "sara", "hash": "#/store/pos", "steps": []},
-  {"name": "26-orders", "who": "owner", "hash": "#/store/orders", "steps": []},
-  {"name": "27-inventory", "who": "owner", "hash": "#/store/inventory", "steps": []},
-  {"name": "28-services", "who": "owner", "hash": "#/services", "steps": []},
-  {"name": "29-service-new", "who": "owner", "hash": "#/services", "steps": [["click", "خدمة جديدة"]]},
-  {"name": "30-bookings", "who": "owner", "hash": "#/services/bookings", "steps": [["click", "اليوم التالي"]]},
-  {"name": "31-booking-new", "who": "owner", "hash": "#/services/bookings", "steps": [["click", "حجز جديد"]]},
-  {"name": "32-shift-kinds", "who": "owner", "hash": "#/hr/shifts", "steps": []},
-  {"name": "33-shift-new", "who": "owner", "hash": "#/hr/shifts", "steps": [["click", "وردية جديدة"]]},
-  {"name": "34-shift-plan", "who": "owner", "hash": "#/hr/shifts/planner", "steps": []},
-  {"name": "35-shift-rotation", "who": "owner", "hash": "#/hr/shifts/rotation", "steps": []},
-  {"name": "36-staff-attendance", "who": "owner", "hash": "#/hr/attendance", "steps": []},
-  {"name": "37-leaves", "who": "owner", "hash": "#/hr/leaves", "steps": []},
-  {"name": "38-payroll", "who": "owner", "hash": "#/hr/payroll", "steps": []},
-  {"name": "39-employee", "who": "owner", "hash": "#/hr/employees/EMPLOYEE", "steps": []},
-  {"name": "40-staff-reports", "who": "owner", "hash": "#/hr/reports", "steps": []},
-  {"name": "41-trainers", "who": "owner", "hash": "#/hr/trainers", "steps": []},
-  {"name": "42-trainer-space", "who": "coach", "hash": "#/hr/trainer", "steps": []},
-  {"name": "43-staff", "who": "owner", "hash": "#/system/users", "steps": []},
-  {"name": "44-staff-new", "who": "owner", "hash": "#/system/users/new", "steps": []},
-  {"name": "45-roles", "who": "owner", "hash": "#/system/roles", "steps": []},
-  {"name": "46-approvals", "who": "owner", "hash": "#/system/approvals", "steps": []},
-  {"name": "47-audit", "who": "owner", "hash": "#/system/audit", "steps": []},
-  {"name": "48-policies", "who": "owner", "hash": "#/system/membership-policies", "steps": []},
-  {"name": "49-wa-templates", "who": "owner", "hash": "#/marketing/whatsapp/templates", "steps": []},
-  {"name": "50-wa-settings", "who": "owner", "hash": "#/marketing/whatsapp/settings", "steps": []},
-  {"name": "51-wa-accounts", "who": "owner", "hash": "#/marketing/whatsapp/accounts", "steps": []},
-  {"name": "52-wa-messages", "who": "owner", "hash": "#/marketing/whatsapp/messages", "steps": []},
-  {"name": "53-wa-automations", "who": "owner", "hash": "#/marketing/whatsapp/automations", "steps": []},
-  {"name": "54-settings", "who": "owner", "hash": "#/system/administration", "steps": []},
-  {"name": "55-settings-branches", "who": "owner", "hash": "#/system/administration", "steps": [["click", "الفروع والمواقع"]]},
-  {"name": "56-settings-refresh", "who": "owner", "hash": "#/system/administration", "steps": [["click", "التحديث التلقائي والاتصال"]]},
-  {"name": "57-settings-registration", "who": "owner", "hash": "#/system/administration", "steps": [["click", "العملاء والتسجيل"], ["click", "التسجيل والهوية"]]},
-  {"name": "58-settings-attendance", "who": "owner", "hash": "#/system/administration", "steps": [["click", "الموظفون والصلاحيات"], ["click", "الحضور والورديات"]]},
-  {"name": "59-settings-entry", "who": "owner", "hash": "#/system/administration", "steps": [["click", "الاستقبال والمبيعات"], ["click", "قاعدة دخول المدينين"]]},
-  {"name": "60-settings-expenses", "who": "owner", "hash": "#/system/administration", "steps": [["click", "الإدارة المالية"], ["click", "المصروفات"]]},
-  {"name": "61-settings-services", "who": "owner", "hash": "#/system/administration", "steps": [["click", "الخدمات والحجوزات"], ["click", "تشغيل الخدمات وتخصيصها"]]},
-  {"name": "62-settings-alerts", "who": "owner", "hash": "#/system/administration", "steps": [["click", "التواصل والإشعارات"], ["click", "مركز التنبيهات"]]},
-  {"name": "63-subs-general", "who": "owner", "hash": "#/plans/subscription-settings", "steps": []},
-  {"name": "64-subs-freeze", "who": "owner", "hash": "#/plans/subscription-settings", "steps": [["click", "2. التجميد"]]},
-  {"name": "65-subs-instalments", "who": "owner", "hash": "#/plans/subscription-settings", "steps": [["click", "7. الأقساط والمديونية"]]},
-  {"name": "66-subs-points", "who": "owner", "hash": "#/plans/subscription-settings", "steps": [["click", "12. المكافآت والنقاط"]]}
+ {
+  "name": "01-home",
+  "who": "owner",
+  "hash": "#/",
+  "steps": []
+ },
+ {
+  "name": "02-home-reception",
+  "who": "sara",
+  "hash": "#/",
+  "steps": []
+ },
+ {
+  "name": "03-quick-add",
+  "who": "owner",
+  "hash": "#/",
+  "steps": [
+   [
+    "click",
+    "إضافة سريعة"
+   ]
+  ]
+ },
+ {
+  "name": "05-members",
+  "who": "owner",
+  "hash": "#/members",
+  "steps": []
+ },
+ {
+  "name": "06-member",
+  "who": "owner",
+  "hash": "#/members/MEMBER",
+  "steps": []
+ },
+ {
+  "name": "07-member-pt",
+  "who": "owner",
+  "hash": "#/members/PTMEMBER",
+  "steps": []
+ },
+ {
+  "name": "08-member-new",
+  "who": "owner",
+  "hash": "#/members/new",
+  "steps": []
+ },
+ {
+  "name": "09-follow-ups",
+  "who": "owner",
+  "hash": "#/club/follow-ups",
+  "steps": []
+ },
+ {
+  "name": "10-expiring",
+  "who": "owner",
+  "hash": "#/club/expiring",
+  "steps": []
+ },
+ {
+  "name": "11-subscriptions",
+  "who": "owner",
+  "hash": "#/subscriptions",
+  "steps": []
+ },
+ {
+  "name": "12-packages",
+  "who": "owner",
+  "hash": "#/plans",
+  "steps": []
+ },
+ {
+  "name": "13-package-new",
+  "who": "owner",
+  "hash": "#/plans/new",
+  "steps": []
+ },
+ {
+  "name": "14-cash",
+  "who": "sara",
+  "hash": "#/finance/cash",
+  "steps": []
+ },
+ {
+  "name": "15-expenses",
+  "who": "owner",
+  "hash": "#/finance/expenses",
+  "steps": []
+ },
+ {
+  "name": "16-expense-new",
+  "who": "owner",
+  "hash": "#/finance/expenses",
+  "steps": [
+   [
+    "click",
+    "مصروف جديد"
+   ]
+  ]
+ },
+ {
+  "name": "17-invoices",
+  "who": "owner",
+  "hash": "#/finance/invoices",
+  "steps": []
+ },
+ {
+  "name": "18-reports",
+  "who": "owner",
+  "hash": "#/reports",
+  "steps": []
+ },
+ {
+  "name": "19-report-lists",
+  "who": "owner",
+  "hash": "#/reports/lists",
+  "steps": []
+ },
+ {
+  "name": "20-visits-analysis",
+  "who": "owner",
+  "hash": "#/attendance/analytics",
+  "steps": []
+ },
+ {
+  "name": "21-import",
+  "who": "owner",
+  "hash": "#/club/import",
+  "steps": []
+ },
+ {
+  "name": "22-products",
+  "who": "owner",
+  "hash": "#/store/products",
+  "steps": []
+ },
+ {
+  "name": "23-product-new",
+  "who": "owner",
+  "hash": "#/store/products",
+  "steps": [
+   [
+    "click",
+    "إضافة منتج"
+   ]
+  ]
+ },
+ {
+  "name": "24-categories",
+  "who": "owner",
+  "hash": "#/store/categories",
+  "steps": []
+ },
+ {
+  "name": "25-pos",
+  "who": "sara",
+  "hash": "#/store/pos",
+  "steps": []
+ },
+ {
+  "name": "26-orders",
+  "who": "owner",
+  "hash": "#/store/orders",
+  "steps": []
+ },
+ {
+  "name": "27-inventory",
+  "who": "owner",
+  "hash": "#/store/inventory",
+  "steps": []
+ },
+ {
+  "name": "28-services",
+  "who": "owner",
+  "hash": "#/services",
+  "steps": []
+ },
+ {
+  "name": "29-service-new",
+  "who": "owner",
+  "hash": "#/services",
+  "steps": [
+   [
+    "click",
+    "خدمة جديدة"
+   ]
+  ]
+ },
+ {
+  "name": "30-bookings",
+  "who": "owner",
+  "hash": "#/services/bookings",
+  "steps": [
+   [
+    "click",
+    "اليوم التالي"
+   ]
+  ]
+ },
+ {
+  "name": "31-booking-new",
+  "who": "owner",
+  "hash": "#/services/bookings",
+  "steps": [
+   [
+    "click",
+    "حجز جديد"
+   ]
+  ]
+ },
+ {
+  "name": "32-shift-kinds",
+  "who": "owner",
+  "hash": "#/hr/shifts",
+  "steps": []
+ },
+ {
+  "name": "33-shift-new",
+  "who": "owner",
+  "hash": "#/hr/shifts",
+  "steps": [
+   [
+    "click",
+    "وردية جديدة"
+   ]
+  ]
+ },
+ {
+  "name": "34-shift-plan",
+  "who": "owner",
+  "hash": "#/hr/shifts/planner",
+  "steps": []
+ },
+ {
+  "name": "35-shift-rotation",
+  "who": "owner",
+  "hash": "#/hr/shifts/rotation",
+  "steps": []
+ },
+ {
+  "name": "36-staff-attendance",
+  "who": "owner",
+  "hash": "#/hr/attendance",
+  "steps": []
+ },
+ {
+  "name": "37-leaves",
+  "who": "owner",
+  "hash": "#/hr/leaves",
+  "steps": []
+ },
+ {
+  "name": "38-payroll",
+  "who": "owner",
+  "hash": "#/hr/payroll",
+  "steps": []
+ },
+ {
+  "name": "39-employee",
+  "who": "owner",
+  "hash": "#/hr/employees/EMPLOYEE",
+  "steps": []
+ },
+ {
+  "name": "40-staff-reports",
+  "who": "owner",
+  "hash": "#/hr/reports",
+  "steps": []
+ },
+ {
+  "name": "41-trainers",
+  "who": "owner",
+  "hash": "#/hr/trainers",
+  "steps": []
+ },
+ {
+  "name": "42-trainer-space",
+  "who": "coach",
+  "hash": "#/hr/trainer",
+  "steps": []
+ },
+ {
+  "name": "43-staff",
+  "who": "owner",
+  "hash": "#/system/users",
+  "steps": []
+ },
+ {
+  "name": "44-staff-new",
+  "who": "owner",
+  "hash": "#/system/users/new",
+  "steps": []
+ },
+ {
+  "name": "45-roles",
+  "who": "owner",
+  "hash": "#/system/roles",
+  "steps": []
+ },
+ {
+  "name": "46-approvals",
+  "who": "owner",
+  "hash": "#/system/approvals",
+  "steps": []
+ },
+ {
+  "name": "47-audit",
+  "who": "owner",
+  "hash": "#/system/audit",
+  "steps": []
+ },
+ {
+  "name": "48-policies",
+  "who": "owner",
+  "hash": "#/system/membership-policies",
+  "steps": []
+ },
+ {
+  "name": "49-wa-templates",
+  "who": "owner",
+  "hash": "#/marketing/whatsapp/templates",
+  "steps": []
+ },
+ {
+  "name": "50-wa-settings",
+  "who": "owner",
+  "hash": "#/marketing/whatsapp/settings",
+  "steps": []
+ },
+ {
+  "name": "51-wa-accounts",
+  "who": "owner",
+  "hash": "#/marketing/whatsapp/accounts",
+  "steps": []
+ },
+ {
+  "name": "52-wa-messages",
+  "who": "owner",
+  "hash": "#/marketing/whatsapp/messages",
+  "steps": []
+ },
+ {
+  "name": "53-wa-automations",
+  "who": "owner",
+  "hash": "#/marketing/whatsapp/automations",
+  "steps": []
+ },
+ {
+  "name": "54-settings",
+  "who": "owner",
+  "hash": "#/system/administration",
+  "steps": []
+ },
+ {
+  "name": "55-settings-branches",
+  "who": "owner",
+  "hash": "#/system/administration",
+  "steps": [
+   [
+    "click",
+    "عام"
+   ],
+   [
+    "click",
+    "الفروع والمواقع"
+   ]
+  ]
+ },
+ {
+  "name": "56-settings-refresh",
+  "who": "owner",
+  "hash": "#/system/administration",
+  "steps": [
+   [
+    "click",
+    "عام"
+   ],
+   [
+    "click",
+    "التحديث التلقائي والاتصال"
+   ]
+  ]
+ },
+ {
+  "name": "57-settings-registration",
+  "who": "owner",
+  "hash": "#/system/administration",
+  "steps": [
+   [
+    "click",
+    "العملاء والتسجيل"
+   ],
+   [
+    "click",
+    "التسجيل والهوية"
+   ]
+  ]
+ },
+ {
+  "name": "58-settings-attendance",
+  "who": "owner",
+  "hash": "#/system/administration",
+  "steps": [
+   [
+    "click",
+    "الموظفون والصلاحيات"
+   ],
+   [
+    "click",
+    "الحضور والورديات"
+   ]
+  ]
+ },
+ {
+  "name": "59-settings-entry",
+  "who": "owner",
+  "hash": "#/system/administration",
+  "steps": [
+   [
+    "click",
+    "الاستقبال والمبيعات"
+   ],
+   [
+    "click",
+    "قاعدة دخول المدينين"
+   ]
+  ]
+ },
+ {
+  "name": "60-settings-expenses",
+  "who": "owner",
+  "hash": "#/system/administration",
+  "steps": [
+   [
+    "click",
+    "الإدارة المالية"
+   ],
+   [
+    "click",
+    "المصروفات"
+   ]
+  ]
+ },
+ {
+  "name": "61-settings-services",
+  "who": "owner",
+  "hash": "#/system/administration",
+  "steps": [
+   [
+    "click",
+    "الخدمات والحجوزات"
+   ],
+   [
+    "click",
+    "تشغيل الخدمات وتخصيصها"
+   ]
+  ]
+ },
+ {
+  "name": "62-settings-alerts",
+  "who": "owner",
+  "hash": "#/system/administration",
+  "steps": [
+   [
+    "click",
+    "التواصل والإشعارات"
+   ],
+   [
+    "click",
+    "مركز التنبيهات"
+   ]
+  ]
+ },
+ {
+  "name": "63-subs-general",
+  "who": "owner",
+  "hash": "#/plans/subscription-settings",
+  "steps": []
+ },
+ {
+  "name": "64-subs-freeze",
+  "who": "owner",
+  "hash": "#/plans/subscription-settings",
+  "steps": [
+   [
+    "click",
+    "2. التجميد"
+   ]
+  ]
+ },
+ {
+  "name": "65-subs-instalments",
+  "who": "owner",
+  "hash": "#/plans/subscription-settings",
+  "steps": [
+   [
+    "click",
+    "7. الأقساط والمديونية"
+   ]
+  ]
+ },
+ {
+  "name": "66-subs-points",
+  "who": "owner",
+  "hash": "#/plans/subscription-settings",
+  "steps": [
+   [
+    "click",
+    "12. المكافآت والنقاط"
+   ]
+  ]
+ }
 ]

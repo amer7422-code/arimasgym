@@ -168,6 +168,7 @@ async function shoot(size) {
         // A page opened afresh each time, so a window left open never covers the next picture.
         await page.evaluate(() => {
           location.hash = "#/";
+          for (const key of Object.keys(sessionStorage)) if (key.includes("settings")) sessionStorage.removeItem(key);
         });
         await page.keyboard.press("Escape");
         await settle(page);

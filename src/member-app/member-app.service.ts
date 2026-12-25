@@ -11,6 +11,7 @@ import { fmt } from '../common/money';
 import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { subscriptionState } from '../subscriptions/state';
+import { readActiveVisitDays } from '../entitlements/visit-days.store';
 import { OTP_SENDER, type OtpSender } from './otp-sender';
 import type { MemberAppPackageCard, MemberAppPhotoResponse, MemberAppProfileResponse, MemberQrResponse, MemberVisitResponse } from './member-app.response';
 
@@ -108,7 +109,8 @@ export class MemberAppService {
       },
     });
     const today = todayIn(member.homeBranch.timezone);
-    const [balance, photo, canChangePhoto] = await Promise.all([
+    const [visitDays, balance, photo, canChangePhoto] = await Promise.all([
+      readActiveVisitDays(this.prisma, member.subscriptions, today),
       this.ledger.memberBalance(memberId, member.homeBranch.currency),
       this.prisma.memberPhoto.findUnique({ where: { memberId }, select: { memberId: true } }),
       this.photoSelfService(),
@@ -126,6 +128,7 @@ export class MemberAppService {
         endDate: fromDbDate(s.endDate),
         state: subscriptionState(s, today),
         remainingSessions: s.remainingSessions,
+        visitDays: visitDays.get(s.id) ?? null,
         access: s.access,
       })),
       hasPhoto: photo !== null,

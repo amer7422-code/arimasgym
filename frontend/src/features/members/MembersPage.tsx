@@ -1,4 +1,5 @@
 import { statusTone, StatusBadge } from '../../shared/ui/StatusBadge';
+import type { VisitDays } from '../../shared/visitDays';
 import { PageIcon } from '../../shared/ui/PageIcon';
 import { SettingToggleRow } from '../../shared/ui/SettingToggleRow';
 import { EmptyState } from '../../shared/ui/Primitives';
@@ -49,6 +50,8 @@ type MemberSubscription = {
   remainingSessions: number | null;
   // TRN-SESS-01: null when the package carries no trainer sessions.
   remainingTrainerSessions?: number | null;
+  // PKG-DAYS-01: attendance days used and left in the current period.
+  visitDays?: VisitDays | null;
 };
 
 type MemberDetail = {

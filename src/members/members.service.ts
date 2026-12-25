@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { pageWindow } from '../common/pagination';
 import { subscriptionState } from '../subscriptions/state';
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
+import { readActiveVisitDays } from '../entitlements/visit-days.store';
 import { linkInvitedLead } from './referrals';
 import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
 
@@ -251,6 +252,7 @@ export class MembersService {
     });
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
     const today = todayIn(member.homeBranch.timezone);
+    const visitDays = await readActiveVisitDays(this.prisma, member.subscriptions, today);
     const canReadFinancials = hasPermission(staff, 'member.finance.read', member.homeBranchId);
     const canReadIdentity = hasPermission(staff, 'member.identity.read', member.homeBranchId);
     const canReadContacts = hasPermission(staff, 'member.contact.read', member.homeBranchId);
@@ -316,6 +318,7 @@ export class MembersService {
         access: s.access,
         remainingSessions: s.remainingSessions,
         remainingTrainerSessions: s.remainingTrainerSessions,
+        visitDays: visitDays.get(s.id) ?? null,
         sellerId: s.sellerId,
         trainerId: s.trainerId,
         source: s.source,

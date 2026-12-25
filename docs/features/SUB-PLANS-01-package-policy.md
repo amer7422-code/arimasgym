@@ -10,11 +10,12 @@ are built keep today's behaviour until the owner changes them.
 |---|---|---|
 | `planTypesFirst` | on | "فصل أنواع الباقات عند إضافة سجل جديد": the add-member form shows the package types as cards first, then the packages of the chosen type (as it always did). Off shows one list of every package, grouped by type. |
 | `overlapByType` | off | "منع تداخل اشتراكات نفس النوع": on, a member may hold subscriptions of different package types at the same time (gym and personal training), and a new subscription of the same type starts the day after the current one of that type ends. Off, no two subscriptions of a member overlap, as before. |
+| `visitDaysEnabled` | on | PKG-DAYS-01: "عدد أيام الحضور في الباقات": packages may limit the days a member attends. See `PKG-DAYS-01-attendance-day-limits.md`. |
 
 "تعيين قوالب الباقة تلقائياً" (meal and workout templates on subscribing) shows as a switch that cannot be turned
 on, with a note that it needs meal and workout templates, which the app does not have yet. It stores nothing.
 
-The section saves only its own two fields through `PUT /subscription-settings` (`subscription.settings.manage`).
+The section saves only its own fields through `PUT /subscription-settings` (`subscription.settings.manage`).
 No new permission.
 
 ## 2. What overlapByType changes

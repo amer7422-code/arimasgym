@@ -144,6 +144,8 @@ export interface SubscriptionSettingsResponse {
   // SUB-PLANS-01: the package policy section.
   planTypesFirst: boolean;
   overlapByType: boolean;
+  // PKG-DAYS-01: packages may limit attendance days; false hides the limit and the door counts none.
+  visitDaysEnabled: boolean;
   // SUB-REASONS-01: the reasons for financial changes.
   discountReasonMode: FreezeReasonMode;
   discountReasons: string[];

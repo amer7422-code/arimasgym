@@ -18,6 +18,7 @@ import InstalmentSaleFields from './InstalmentSaleFields';
 import InstalmentSchedule from './InstalmentSchedule';
 import { asMemberPoints, pointsWorth, type MemberPoints } from './MemberPointsPanel';
 import { Stepper } from '../../shared/ui/Stepper';
+import { visitDaysUsedText, type VisitDays } from '../../shared/visitDays';
 import type { InstalmentOffer, InstalmentRow } from './instalmentPlan';
 
 type SubscriptionSummary = {
@@ -31,6 +32,8 @@ type SubscriptionSummary = {
   currency?: string;
   access: string;
   remainingSessions: number | null;
+  // PKG-DAYS-01: attendance days used and left in the current period; null without a limit.
+  visitDays?: VisitDays | null;
   sellerId?: string | null;
   trainerId?: string | null;
   source?: string | null;
@@ -625,6 +628,7 @@ export default function SubscriptionsPanel(props: Props) {
                 <div className="min-w-0">
                   <p className="text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
                   <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
+                  {subscription.visitDays && <p className={`mt-1 text-xs ${subscription.visitDays.left === 0 && !subscription.visitDays.countedToday ? 'font-bold text-amber-800' : 'text-slate-600'}`}>{visitDaysUsedText(subscription.visitDays, isArabic, (day) => formatDate(day, locale, { dateStyle: 'medium' }))}</p>}
                 </div>
               </div>
               {props.canReadFinancials && (subscription.instalmentCount ?? 0) > 0 && <InstalmentSchedule isArabic={isArabic} locale={locale} subscriptionId={subscription.id} />}

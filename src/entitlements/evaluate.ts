@@ -34,15 +34,18 @@ export interface SubscriptionTerms {
   attendanceTimesEnabled?: boolean;
   attendanceTimesEnforced?: boolean;
   accessWindows?: unknown;
+  // PKG-DAYS-01: attendance days used in the current period; absent or null when the subscription has no limit.
+  visitDays?: { left: number; countedToday: boolean } | null;
 }
 
-export type EntitlementDenial = 'NO_VALID_SUBSCRIPTION' | 'SUBSCRIPTION_FROZEN' | 'BRANCH_NOT_ALLOWED' | 'NO_SESSIONS_LEFT' | 'OUTSIDE_ALLOWED_TIME';
+export type EntitlementDenial = 'NO_VALID_SUBSCRIPTION' | 'SUBSCRIPTION_FROZEN' | 'BRANCH_NOT_ALLOWED' | 'NO_SESSIONS_LEFT' | 'OUTSIDE_ALLOWED_TIME' | 'VISIT_DAYS_USED';
 
 export type EntitlementResult =
   | { granted: true; subscriptionId: string; consumesSession: boolean }
   | { granted: false; reason: EntitlementDenial; subscriptionId?: string };
 
-// Checks in this order: valid today -> not frozen -> covers the branch -> has sessions left.
+// Checks in this order: valid today -> not frozen -> covers the branch -> allowed day and time -> has attendance days
+// left (PKG-DAYS-01; a day already counted lets the member in again) -> has sessions left.
 // The first failing check gives the reason. When several subscriptions qualify, the one
 // ending soonest is used, so the member spends the entitlement that expires first.
 export function evaluateEntitlement(subscriptions: SubscriptionTerms[], action: EntitlementAction, context: EntitlementContext): EntitlementResult {
@@ -69,7 +72,10 @@ function enterBranch(subscriptions: SubscriptionTerms[], context: EntitlementCon
   const scheduled = here.filter((s) => allowsAttendanceNow(s, context));
   if (scheduled.length === 0) return { granted: false, reason: 'OUTSIDE_ALLOWED_TIME', subscriptionId: here[0].id };
 
-  const usable = scheduled
+  const withDays = scheduled.filter((s) => !s.visitDays || s.visitDays.countedToday || s.visitDays.left > 0);
+  if (withDays.length === 0) return { granted: false, reason: 'VISIT_DAYS_USED', subscriptionId: scheduled[0].id };
+
+  const usable = withDays
     .filter((s) => s.remainingSessions === null || s.remainingSessions > 0)
     .sort((a, b) => a.endDate.getTime() - b.endDate.getTime());
   if (usable.length === 0) return { granted: false, reason: 'NO_SESSIONS_LEFT', subscriptionId: here[0].id };
@@ -95,8 +101,8 @@ function allowsAttendanceNow(sub: SubscriptionTerms, context: EntitlementContext
 
 // SRV-01 (PKG-02 D8 and D13): may this subscription's included service be used here today? The subscription is
 // fixed (the balance lives on it), so this judges one subscription, in the same order as entering: valid today ->
-// not frozen -> covers the branch -> entry sessions left. Entry windows, the member's outstanding balance and branch
-// hours do not block (D13). A use never consumes an entry session.
+// not frozen -> covers the branch -> entry sessions left. Entry windows, attendance days, the member's outstanding balance
+// and branch hours do not block (D13). A use never consumes an entry session.
 export function evaluateServiceUse(sub: SubscriptionTerms, { today, branchId }: EntitlementContext): { granted: true } | { granted: false; reason: EntitlementDenial } {
   const state = subscriptionState(sub, today);
   if (state === 'FROZEN') return { granted: false, reason: 'SUBSCRIPTION_FROZEN' };

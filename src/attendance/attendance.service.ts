@@ -17,6 +17,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { memberInstalmentStanding, readInstalmentSettings } from '../subscriptions/instalment-rules';
 import { startedDates } from '../subscriptions/start-rules';
 import { AuditService } from '../audit/audit.service';
+import { readActiveVisitDays } from '../entitlements/visit-days.store';
+import type { VisitDaysUsage } from '../entitlements/visit-days';
 import { decideAccess } from './decide';
 import { debtRule, loadEntrySettings } from './entry-settings';
 import { shouldConsumeTrainerSessionOnCheckIn } from './trainer-session-policy';
@@ -53,6 +55,7 @@ const REASON_TEXT: Record<AccessReason, string> = {
   INVITE_USED: 'الدعوة استُخدمت من قبل',
   INVITE_CLOSED: 'صاحب الدعوة أصبح عضواً، يدخل برقم عضويته',
   INSTALMENT_OVERDUE: 'قسط متأخر عن موعده، يدخل العضو بعد سداده',
+  VISIT_DAYS_USED: 'استخدم العضو كل أيام الحضور المسموحة في باقته لهذه الفترة',
 };
 
 @Injectable()
@@ -198,6 +201,8 @@ export class AttendanceService {
       // SET-DEBT-06: the branch decides whether a balance above its allowance blocks the door, only warns, or is
       // ignored. A branch that never saved the page keeps F-37: any amount above zero blocks.
       const debt = debtRule(owedNow, entry);
+      // PKG-DAYS-01: the attendance days used so far on the subscriptions that limit them.
+      const visitDays = await readActiveVisitDays(tx, subscriptions, today);
       const decision = decideAccess({
         branchId: branch.id,
         today,
@@ -207,7 +212,7 @@ export class AttendanceService {
         balanceOwed: debt === 'BLOCK',
         instalmentLate: instalmentSettings.entryStop && standing.mostDaysLate >= instalmentSettings.entryStopDays,
         allowedRecently: recent !== null,
-        subscriptions,
+        subscriptions: subscriptions.map((item) => ({ ...item, visitDays: visitDays.get(item.id) ?? null })),
       });
 
       let reason = decision.reason;
@@ -266,13 +271,15 @@ export class AttendanceService {
         await awardVisitPoints(tx, { memberId: member.id, branchId: branch.id, subscriptionId: subscriptionId ?? null, today });
       }
       const sub = subscriptionId ? await tx.subscription.findUnique({ where: { id: subscriptionId } }) : null;
+      // Read again: this entry may have used a day, and a first attendance moves the dates.
+      const daysNow = sub ? ((await readActiveVisitDays(tx, [sub], today)).get(sub.id) ?? null) : null;
       const mayDiscloseMember = member.homeBranchId === branch.id || result === 'ALLOWED';
       return this.view(d, mayDiscloseMember ? {
         member,
         balance: fmt(balance),
         balanceCurrency: branch.currency,
         debtWarning: result === 'ALLOWED' && debt === 'WARN',
-        subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions, remainingTrainerSessions: sub.remainingTrainerSessions } : null,
+        subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions, remainingTrainerSessions: sub.remainingTrainerSessions, visitDays: daysNow } : null,
       } : null);
     });
   }
@@ -407,7 +414,7 @@ export class AttendanceService {
       balance: string;
       balanceCurrency: string;
       debtWarning?: boolean;
-      subscription: { id: string; endDate: string; remainingSessions: number | null; remainingTrainerSessions: number | null } | null;
+      subscription: { id: string; endDate: string; remainingSessions: number | null; remainingTrainerSessions: number | null; visitDays: VisitDaysUsage | null } | null;
     } | null,
     guest: CheckInGuestSummary | null = null,
   ): CheckInResponse {

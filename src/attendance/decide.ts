@@ -21,7 +21,7 @@ export type Decision =
 // Pure rule set for the door, in this order:
 // member exists and is active -> repeat scan -> outstanding balance (F-37) -> a late instalment (SUB-INST-02)
 // -> the subscriptions, judged by evaluateEntitlement (valid today, not frozen,
-//    covers this branch, sessions left; the one ending soonest is used).
+//    covers this branch, allowed day and time, attendance days left, sessions left; the one ending soonest is used).
 export function decideAccess(input: DecisionInput): Decision {
   if (!input.member) return { result: 'DENIED', reason: 'MEMBER_NOT_FOUND' };
   if (input.member.status !== 'ACTIVE') return { result: 'DENIED', reason: 'MEMBER_INACTIVE' };

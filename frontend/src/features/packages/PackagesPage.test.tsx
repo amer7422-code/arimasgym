@@ -213,6 +213,20 @@ describe('packages page', () => {
     expect(view.textContent).toContain('تم تحديث الباقة.');
   });
 
+  // PKG-DAYS-01: the attendance-day limit is off until chosen, and only then sent.
+  it('limits the attendance days of a package', async () => {
+    const view = await render(<PackagesPage isArabic />);
+    await act(async () => { buttonNamed(view, 'تعديل: شهري')?.click(); });
+    expect(view.querySelector('input[name="visitDaysLimit"]')).toBeNull();
+    const row = Array.from(view.querySelectorAll('.setting-toggle-row')).find((item) => item.textContent?.includes('تحديد عدد أيام الحضور'));
+    await act(async () => { (row?.querySelector('input[role="switch"]') as HTMLInputElement).click(); });
+    await act(async () => { setValue(view.querySelector('input[name="visitDaysLimit"]') as HTMLInputElement, '12'); });
+    await act(async () => { setValue(view.querySelector('select[name="visitDaysPeriod"]') as HTMLSelectElement, 'MONTH'); });
+    await act(async () => { view.querySelector('form')?.requestSubmit(); });
+    const call = mocks.apiRequest.mock.calls.find(([, init]) => init?.method === 'PATCH');
+    expect(call?.[1].body).toMatchObject({ visitDaysLimit: 12, visitDaysPeriod: 'MONTH' });
+  });
+
   it('duplicates a package into the create form, and the duration chips fill the days', async () => {
     const view = await render(<PackagesPage isArabic />);
     await act(async () => { buttonNamed(view, 'تكرار: تدريب شخصي 8 جلسات')?.click(); });

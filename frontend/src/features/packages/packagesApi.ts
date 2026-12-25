@@ -1,4 +1,5 @@
 import { apiRequest } from '../../api/client';
+import type { VisitDaysPeriod } from '../../shared/visitDays';
 
 // Packages are the existing subscription plans (`/plans`), shown under their new name «الباقات».
 // Packages remain the existing subscription plans; PKG-02 extends their typed metadata.
@@ -22,6 +23,9 @@ export type Package = {
   attendanceTimesEnabled?: boolean;
   attendanceTimesEnforced?: boolean;
   accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[];
+  // PKG-DAYS-01: attendance days allowed per week, per month or over the subscription; both null = no limit.
+  visitDaysLimit?: number | null;
+  visitDaysPeriod?: VisitDaysPeriod | null;
   price: string;
   currency: string;
   access: PackageAccess;
@@ -64,6 +68,8 @@ export type PackageInput = {
   attendanceTimesEnabled?: boolean;
   attendanceTimesEnforced?: boolean;
   accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[];
+  visitDaysLimit?: number;
+  visitDaysPeriod?: VisitDaysPeriod;
   price: string;
   currency: string;
   access: PackageAccess;
@@ -85,7 +91,7 @@ export type PackageInput = {
 
 export type FirstVisitPolicy = 'INHERIT' | 'ON' | 'OFF';
 
-export type PackageUpdate = { points?: number; name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null; returningPrice?: string | null; instalmentMinFirstType?: 'FIXED' | 'PERCENT' | null; instalmentMinFirstValue?: string | null; guardianRequired?: boolean; firstVisitPolicy?: FirstVisitPolicy; guestPasses?: number; trainerSessions?: number | null; trainerSessionDeductionMode?: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY'; attendanceDays?: number[]; attendanceDaysEnabled?: boolean; attendanceDaysEnforced?: boolean; attendanceTimesEnabled?: boolean; attendanceTimesEnforced?: boolean; accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[] };
+export type PackageUpdate = { visitDaysLimit?: number | null; visitDaysPeriod?: VisitDaysPeriod | null; points?: number; name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null; returningPrice?: string | null; instalmentMinFirstType?: 'FIXED' | 'PERCENT' | null; instalmentMinFirstValue?: string | null; guardianRequired?: boolean; firstVisitPolicy?: FirstVisitPolicy; guestPasses?: number; trainerSessions?: number | null; trainerSessionDeductionMode?: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY'; attendanceDays?: number[]; attendanceDaysEnabled?: boolean; attendanceDaysEnforced?: boolean; attendanceTimesEnabled?: boolean; attendanceTimesEnforced?: boolean; accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[] };
 export type PackageType = { id: string; name: string; sortOrder: number; isActive: boolean; createdAt: string; updatedAt: string };
 
 const q = encodeURIComponent;
@@ -97,6 +103,9 @@ export const packagesApi = {
   archive: (id: string) => apiRequest<Package>(`/plans/${q(id)}/archive`, { method: 'POST' }),
   unarchive: (id: string) => apiRequest<Package>(`/plans/${q(id)}/unarchive`, { method: 'POST' }),
   types: () => apiRequest<PackageType[]>('/plan-types'),
+  // PKG-DAYS-01: whether packages may limit attendance days (Subscription settings, 9. Package policy). Staff who may
+  // not read the settings see the field.
+  visitDaysEnabled: () => apiRequest<{ visitDaysEnabled?: boolean }>('/subscription-settings').then((s) => s.visitDaysEnabled !== false).catch(() => true),
   // SUB-CHANGE-01: every package the staff member sees, and a package's own days for a change after payment.
   all: () => apiRequest<Package[]>('/plans?includeInactive=true'),
   setChangeDays: (body: { planIds: string[]; upgradeDays: number | null; downgradeDays: number | null }) =>

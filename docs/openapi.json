@@ -42133,6 +42133,35 @@
             "minimum": 0,
             "maximum": 100000,
             "description": "SUB-POINTS-01: points a paid sale of the package earns (0 = none)"
+          },
+          "visitDaysLimit": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3660
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PKG-DAYS-01: attendance days allowed per period, each day counted once; omitted or null = no limit"
+          },
+          "visitDaysPeriod": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "WEEK",
+                  "MONTH",
+                  "SUBSCRIPTION"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set with visitDaysLimit; weeks and months run from the subscription start date"
           }
         }
       },
@@ -42242,6 +42271,35 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100000
+          },
+          "visitDaysLimit": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3660
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PKG-DAYS-01: attendance days allowed per period (new sales only); both null removes the limit"
+          },
+          "visitDaysPeriod": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "WEEK",
+                  "MONTH",
+                  "SUBSCRIPTION"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set with visitDaysLimit; weeks and months run from the subscription start date"
           }
         }
       },
@@ -43715,6 +43773,7 @@
           "access",
           "remainingSessions",
           "remainingTrainerSessions",
+          "visitDays",
           "sellerId",
           "trainerId",
           "source",
@@ -43794,6 +43853,17 @@
               }
             ],
             "description": "TRN-SESS-01: null when the package carries no trainer sessions"
+          },
+          "visitDays": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VisitDaysUsage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PKG-DAYS-01: null when the subscription has no attendance-day limit"
           },
           "sellerId": {
             "oneOf": [
@@ -43967,6 +44037,56 @@
           },
           "firstVisitBy": null
         }
+      },
+      "VisitDaysUsage": {
+        "type": "object",
+        "required": [
+          "limit",
+          "period",
+          "used",
+          "left",
+          "countedToday",
+          "renewsOn"
+        ],
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "WEEK",
+              "MONTH",
+              "SUBSCRIPTION"
+            ]
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "left": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "countedToday": {
+            "type": "boolean",
+            "description": "The member already entered today, so another entry uses no new day"
+          },
+          "renewsOn": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the next week or month of the subscription starts; null when none starts before it ends"
+          }
+        },
+        "additionalProperties": false
       },
       "MemberStatementLine": {
         "type": "object",
@@ -45021,7 +45141,9 @@
           "instalmentMinFirstType",
           "instalmentMinFirstValue",
           "firstVisitPolicy",
-          "points"
+          "points",
+          "visitDaysLimit",
+          "visitDaysPeriod"
         ],
         "properties": {
           "id": {
@@ -45260,6 +45382,35 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 100000
+          },
+          "visitDaysLimit": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3660
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PKG-DAYS-01: attendance days allowed per period, each day counted once; null = no limit"
+          },
+          "visitDaysPeriod": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "WEEK",
+                  "MONTH",
+                  "SUBSCRIPTION"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set with visitDaysLimit; weeks and months run from the subscription start date"
           }
         }
       },
@@ -45279,6 +45430,8 @@
           "access",
           "allowedBranchIds",
           "remainingSessions",
+          "visitDaysLimit",
+          "visitDaysPeriod",
           "frozenDaysUsed",
           "maxFreezeDays",
           "sellerId",
@@ -45365,6 +45518,34 @@
                 "type": "null"
               }
             ]
+          },
+          "visitDaysLimit": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PKG-DAYS-01: the package limit as it was when sold; null = no limit"
+          },
+          "visitDaysPeriod": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "WEEK",
+                  "MONTH",
+                  "SUBSCRIPTION"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set with visitDaysLimit; weeks and months run from the subscription start date"
           },
           "frozenDaysUsed": {
             "type": "integer",
@@ -45918,7 +46099,8 @@
         "required": [
           "id",
           "endDate",
-          "remainingSessions"
+          "remainingSessions",
+          "visitDays"
         ],
         "properties": {
           "id": {
@@ -45939,6 +46121,17 @@
                 "type": "null"
               }
             ]
+          },
+          "visitDays": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VisitDaysUsage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PKG-DAYS-01: counts this entry too; null without an attendance-day limit"
           }
         }
       },
@@ -45991,7 +46184,8 @@
               "INVITE_EXPIRED",
               "INVITE_USED",
               "INVITE_CLOSED",
-              "INSTALMENT_OVERDUE"
+              "INSTALMENT_OVERDUE",
+              "VISIT_DAYS_USED"
             ]
           },
           "reasonText": {
@@ -46126,7 +46320,8 @@
               "INVITE_EXPIRED",
               "INVITE_USED",
               "INVITE_CLOSED",
-              "INSTALMENT_OVERDUE"
+              "INSTALMENT_OVERDUE",
+              "VISIT_DAYS_USED"
             ]
           },
           "reasonText": {
@@ -46729,6 +46924,7 @@
           "endDate",
           "state",
           "remainingSessions",
+          "visitDays",
           "access"
         ],
         "properties": {
@@ -46764,6 +46960,17 @@
                 "type": "null"
               }
             ]
+          },
+          "visitDays": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VisitDaysUsage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PKG-DAYS-01: null when the subscription has no attendance-day limit"
           },
           "access": {
             "type": "string",
@@ -52891,6 +53098,7 @@
           "noShowDays",
           "planTypesFirst",
           "overlapByType",
+          "visitDaysEnabled",
           "discountReasonMode",
           "discountReasons",
           "refundReasons",
@@ -53516,6 +53724,10 @@
           "overlapByType": {
             "type": "boolean",
             "description": "SUB-PLANS-01: only subscriptions of the same package type may not overlap; a new one of that type starts after the current one ends (false: none overlap, as before)"
+          },
+          "visitDaysEnabled": {
+            "type": "boolean",
+            "description": "PKG-DAYS-01: packages may limit attendance days (true); false hides the limit and the door counts no days"
           },
           "discountReasonMode": {
             "type": "string",
@@ -54323,6 +54535,10 @@
           "overlapByType": {
             "type": "boolean",
             "description": "SUB-PLANS-01: only subscriptions of the same package type may not overlap; a new one of that type starts after the current one ends (false: none overlap, as before)"
+          },
+          "visitDaysEnabled": {
+            "type": "boolean",
+            "description": "PKG-DAYS-01: packages may limit attendance days (true); false hides the limit and the door counts no days"
           },
           "discountReasonMode": {
             "type": "string",

@@ -26,6 +26,7 @@ import {
   scheduleProblem, storedInstalments, type ScheduleRow,
 } from './instalment-rules';
 import type { CancelQuoteResponse, CancelRefundSuggestion, ExpiringSubscriptionsResponse, FreezeRulesResponse, InstalmentScheduleResponse, InstalmentsSummaryResponse, PlanResponse, RenewalsSummaryResponse, SaleQuoteResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
+import { visitDaysProblem, type VisitDaysPeriod } from '../entitlements/visit-days';
 import type { CancelDto, CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, RescheduleInstalmentsDto, SaleQuoteQueryDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
 
 // SRV-01: the services a package includes are shown with it.
@@ -80,6 +81,8 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     attendanceTimesEnabled: p.attendanceTimesEnabled,
     attendanceTimesEnforced: p.attendanceTimesEnforced,
     accessWindows: p.accessWindows,
+    visitDaysLimit: p.visitDaysLimit,
+    visitDaysPeriod: p.visitDaysPeriod as PlanResponse['visitDaysPeriod'],
     maxDiscountPercent: p.maxDiscountPercent === null ? null : fmtPercent(p.maxDiscountPercent),
     changeUpgradeDays: p.changeUpgradeDays,
     changeDowngradeDays: p.changeDowngradeDays,
@@ -165,6 +168,7 @@ export class SubscriptionsService {
   async createPlan(staff: StaffContext, dto: CreatePlanDto): Promise<PlanResponse> {
     this.assertCanManagePlan(staff, dto.branchId ?? null);
     this.validateAttendancePolicy(dto);
+    assertVisitDays(dto.visitDaysLimit ?? null, dto.visitDaysPeriod ?? null, dto.durationDays);
     assertReturningPrice(toMoney(dto.price), dto.returningPrice ? toMoney(dto.returningPrice) : null);
     assertPlanMinFirst(dto.instalmentMinFirstType ?? null, dto.instalmentMinFirstValue ?? null);
     if (!staff.roles.includes('OWNER') && dto.access !== 'HOME_BRANCH') {
@@ -200,6 +204,8 @@ export class SubscriptionsService {
             attendanceTimesEnabled: dto.attendanceTimesEnabled ?? false,
             attendanceTimesEnforced: dto.attendanceTimesEnforced ?? false,
             ...(dto.accessWindows ? { accessWindows: dto.accessWindows as Prisma.InputJsonValue } : {}),
+            visitDaysLimit: dto.visitDaysLimit ?? null,
+            visitDaysPeriod: dto.visitDaysPeriod ?? null,
             price: toMoney(dto.price),
             currency: dto.currency ?? 'SDG',
             access: dto.access,
@@ -240,6 +246,13 @@ export class SubscriptionsService {
       this.assertCanManagePlan(staff, before.branchId);
       if (before.archivedAt) throw new ConflictException('Restore the archived package before editing it');
       this.validateAttendancePolicy({ attendanceDays: dto.attendanceDays ?? before.attendanceDays, attendanceDaysEnabled: dto.attendanceDaysEnabled ?? before.attendanceDaysEnabled, attendanceDaysEnforced: dto.attendanceDaysEnforced ?? before.attendanceDaysEnforced, attendanceTimesEnabled: dto.attendanceTimesEnabled ?? before.attendanceTimesEnabled, attendanceTimesEnforced: dto.attendanceTimesEnforced ?? before.attendanceTimesEnforced, accessWindows: dto.accessWindows ?? before.accessWindows });
+      if (dto.visitDaysLimit !== undefined || dto.visitDaysPeriod !== undefined) {
+        assertVisitDays(
+          dto.visitDaysLimit === undefined ? before.visitDaysLimit : dto.visitDaysLimit,
+          dto.visitDaysPeriod === undefined ? (before.visitDaysPeriod as VisitDaysPeriod | null) : dto.visitDaysPeriod,
+          before.durationDays,
+        );
+      }
       assertReturningPrice(
         dto.price ? toMoney(dto.price) : before.price,
         dto.returningPrice === undefined ? before.returningPrice : dto.returningPrice === null ? null : toMoney(dto.returningPrice),
@@ -271,6 +284,8 @@ export class SubscriptionsService {
           attendanceTimesEnabled: dto.attendanceTimesEnabled,
           attendanceTimesEnforced: dto.attendanceTimesEnforced,
           ...(dto.accessWindows !== undefined ? { accessWindows: dto.accessWindows as Prisma.InputJsonValue } : {}),
+          visitDaysLimit: dto.visitDaysLimit,
+          visitDaysPeriod: dto.visitDaysPeriod,
         },
         include: PLAN_INCLUDE,
       });
@@ -283,7 +298,7 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses', 'points', 'returningPrice', 'firstVisitPolicy', 'instalmentMinFirstType', 'instalmentMinFirstValue'] as const)
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'visitDaysLimit', 'visitDaysPeriod', 'guardianRequired', 'guestPasses', 'points', 'returningPrice', 'firstVisitPolicy', 'instalmentMinFirstType', 'instalmentMinFirstValue'] as const)
         .filter((field) => JSON.stringify(beforeView[field]) !== JSON.stringify(afterView[field]));
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
@@ -764,6 +779,8 @@ export class SubscriptionsService {
           attendanceTimesEnabled: plan.attendanceTimesEnabled,
           attendanceTimesEnforced: plan.attendanceTimesEnforced,
           accessWindows: plan.accessWindows ?? undefined,
+          visitDaysLimit: plan.visitDaysLimit,
+          visitDaysPeriod: plan.visitDaysPeriod,
           maxFreezeDays: plan.maxFreezeDays,
           guestPassesTotal: plan.guestPasses,
           createdById: staff.userId,
@@ -1807,6 +1824,8 @@ export class SubscriptionsService {
       attendanceTimesEnabled: sub.attendanceTimesEnabled,
       attendanceTimesEnforced: sub.attendanceTimesEnforced,
       accessWindows: sub.accessWindows,
+      visitDaysLimit: sub.visitDaysLimit,
+      visitDaysPeriod: sub.visitDaysPeriod as SubscriptionResponse['visitDaysPeriod'],
       frozenDaysUsed: sub.frozenDaysUsed,
       sellerId: sub.sellerId,
       trainerId: sub.trainerId,
@@ -1823,6 +1842,12 @@ export class SubscriptionsService {
       firstVisitAt: sub.firstVisitAt?.toISOString() ?? null,
     };
   }
+}
+
+// PKG-DAYS-01: the attendance-day limit and its period go together, and the limit fits the period.
+function assertVisitDays(limit: number | null, period: VisitDaysPeriod | null, durationDays: number): void {
+  const problem = visitDaysProblem(limit, period, durationDays);
+  if (problem) throw new BadRequestException(problem);
 }
 
 // SUB-RENEW-01: a returning-customer price is below the package price, or it would never apply.

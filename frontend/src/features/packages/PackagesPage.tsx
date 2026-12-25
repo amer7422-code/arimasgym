@@ -1,4 +1,5 @@
 import { EmptyState } from '../../shared/ui/Primitives';
+import { visitDaysLimitText, visitDaysPeriodName } from '../../shared/visitDays';
 import { PageIcon } from '../../shared/ui/PageIcon';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
@@ -470,6 +471,8 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
               <li className="flex items-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2"><CalendarDays aria-hidden="true" className="h-4 w-4 text-slate-400" />{pkg.durationDays} {t.days}</li>
               <li className="flex items-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2"><Ticket aria-hidden="true" className="h-4 w-4 text-slate-400" />{t.sessions(pkg.sessions)}</li>
               <li className="col-span-2 flex items-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2"><Snowflake aria-hidden="true" className="h-4 w-4 text-slate-400" />{t.freeze(pkg.maxFreezeDays)} · {accessLabel(pkg.access)}</li>
+              {/* PKG-DAYS-01 */}
+              {pkg.visitDaysLimit && pkg.visitDaysPeriod && <li className="col-span-2 flex items-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2"><CalendarDays aria-hidden="true" className="h-4 w-4 text-slate-400" />{visitDaysLimitText(pkg.visitDaysLimit, pkg.visitDaysPeriod, isArabic)}</li>}
               {/* SRV-01: free services the package includes. */}
               {(pkg.includedServices?.length ?? 0) > 0 && (
                 <li className="col-span-2 rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800">
@@ -531,6 +534,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.owner}</dt><dd className="font-bold">{preview.branchId ? (auth.branches.find((item) => item.id === preview.branchId)?.name ?? t.branchOwned) : t.orgOwned}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.duration}</dt><dd className="font-bold">{preview.durationDays} {t.days}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{isArabic ? 'الجلسات' : 'Sessions'}</dt><dd className="font-bold">{t.sessions(preview.sessions)}</dd></div>
+            {preview.visitDaysLimit && preview.visitDaysPeriod && <div className="flex justify-between gap-3"><dt className="text-slate-500">{isArabic ? 'أيام الحضور' : 'Attendance days'}</dt><dd className="font-bold">{preview.visitDaysLimit} {visitDaysPeriodName(preview.visitDaysPeriod, isArabic)}</dd></div>}
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{isArabic ? 'التجميد' : 'Freeze'}</dt><dd className="font-bold">{t.freeze(preview.maxFreezeDays)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.access}</dt><dd className="font-bold">{accessLabel(preview.access)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.basePrice}</dt><dd className="font-bold" dir="ltr">{preview.price} {preview.currency}</dd></div>

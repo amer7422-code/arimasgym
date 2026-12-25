@@ -1,4 +1,5 @@
 import type { BranchAccess } from '@prisma/client';
+import type { VisitDaysUsage } from '../entitlements/visit-days';
 import type { SubscriptionState } from '../subscriptions/state';
 
 export interface MemberAppSubscriptionSummary {
@@ -7,6 +8,8 @@ export interface MemberAppSubscriptionSummary {
   endDate: string;
   state: SubscriptionState;
   remainingSessions: number | null;
+  // PKG-DAYS-01: attendance days used and left in the current period; null when the subscription has no limit.
+  visitDays: VisitDaysUsage | null;
   access: BranchAccess;
 }
 

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LayoutPanelTop, PanelsTopLeft, RefreshCw, Repeat, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
-import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, TimerOff, TrendingUp, Boxes, ClipboardList, Award, Briefcase } from './solidGlyphs';
+import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, TimerOff, TrendingUp, Boxes, ClipboardList, Award, Briefcase, HeartPulse } from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the
@@ -65,6 +65,8 @@ const ENTRIES = {
   staffReports: { icon: Activity, tone: '#9e7115' },
   // HR-PEOPLE-09: hiring, staff documents, warnings, training and announcements.
   people: { icon: Briefcase, tone: '#5d73cc' },
+  // FIT-PLANS-01: workout and meal plans.
+  fitness: { icon: HeartPulse, tone: '#bd5167' },
   trainerWorkspace: { icon: Dumbbell, tone: '#be5836' },
   myAttendance: { icon: QrCode, tone: '#1886ac' },
   audit: { icon: ScrollText, tone: 'var(--acc-audit)' },

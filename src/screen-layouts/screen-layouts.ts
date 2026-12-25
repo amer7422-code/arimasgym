@@ -242,6 +242,34 @@ export const SCREENS = {
       announcements: { default: 'SHOWN' },
     },
   },
+  // FIT-PLANS-01: workouts and nutrition (#/fitness). The fields belong to a member's plan and are enforced by
+  // FitnessPlansService. The rest is display only: each part keeps its own permission.
+  fitness: {
+    manage: 'role.manage',
+    fields: {
+      goal: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      note: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      endsOn: { modes: FIELD_MODES, default: 'OPTIONAL' },
+    },
+    buttons: {
+      assign: { default: 'SHOWN' },
+      addTemplate: { default: 'SHOWN' },
+      addToLibrary: { default: 'SHOWN' },
+      print: { default: 'SHOWN' },
+      copy: { default: 'SHOWN' },
+    },
+    columns: {
+      workouts: { default: 'SHOWN' },
+      meals: { default: 'SHOWN' },
+      plans: { default: 'SHOWN' },
+      without: { default: 'SHOWN' },
+      templates: { default: 'SHOWN' },
+      library: { default: 'SHOWN' },
+      weight: { default: 'SHOWN' },
+      rest: { default: 'SHOWN' },
+      lineNote: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

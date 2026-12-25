@@ -1,8 +1,8 @@
 # SUB-PLANS-01: subscription settings, section 9 "سياسة الباقات"
 
 Owner's task "إعدادات الاشتراكات" (Dec 24). The owner said «سياسة الباقات» and sent the reference screen: an
-info line ("تحكم في عرض الباقات وترتيب الاشتراكات التابعة لنوع الباقة نفسه") and three switches. Both settings that
-are built keep today's behaviour until the owner changes them.
+info line ("تحكم في عرض الباقات وترتيب الاشتراكات التابعة لنوع الباقة نفسه") and three switches. Every setting keeps
+today's behaviour until the owner changes it.
 
 ## 1. The settings (Settings → Subscription settings → 9)
 
@@ -11,9 +11,8 @@ are built keep today's behaviour until the owner changes them.
 | `planTypesFirst` | on | "فصل أنواع الباقات عند إضافة سجل جديد": the add-member form shows the package types as cards first, then the packages of the chosen type (as it always did). Off shows one list of every package, grouped by type. |
 | `overlapByType` | off | "منع تداخل اشتراكات نفس النوع": on, a member may hold subscriptions of different package types at the same time (gym and personal training), and a new subscription of the same type starts the day after the current one of that type ends. Off, no two subscriptions of a member overlap, as before. |
 | `visitDaysEnabled` | on | PKG-DAYS-01: "عدد أيام الحضور في الباقات": packages may limit the days a member attends. See `PKG-DAYS-01-attendance-day-limits.md`. |
-
-"تعيين قوالب الباقة تلقائياً" (meal and workout templates on subscribing) shows as a switch that cannot be turned
-on, with a note that it needs meal and workout templates, which the app does not have yet. It stores nothing.
+| `assignPlanTemplates` | off | FIT-PLANS-01: "تعيين قوالب الباقة تلقائياً": a sale copies the package's workout and meal template to the member. See `FIT-PLANS-01-workouts-and-nutrition.md`. |
+| `memberAppFitnessPlans` | off | FIT-PLANS-01: "إظهار الخطط في تطبيق الأعضاء": members see their own running plans in the member app, once there is one. |
 
 The section saves only its own fields through `PUT /subscription-settings` (`subscription.settings.manage`).
 No new permission.
@@ -39,5 +38,4 @@ rollback is written at the top of the migration.
 
 ## 4. Not built
 
-- Meal and workout templates (and assigning them on subscribing): a feature of its own.
 - The sell form on the member profile keeps one list of packages; the type cards are on the add-member form.

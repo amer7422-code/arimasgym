@@ -367,12 +367,12 @@ select:focus-visible {
     visibility: hidden !important;
   }
 
-  #invoice-print-view,
-  #invoice-print-view * {
+  :is(#invoice-print-view, #fitness-print-view),
+  :is(#invoice-print-view, #fitness-print-view) * {
     visibility: visible !important;
   }
 
-  #invoice-print-view {
+  :is(#invoice-print-view, #fitness-print-view) {
     position: absolute !important;
     inset: 0 auto auto 0 !important;
     display: block !important;
@@ -383,12 +383,12 @@ select:focus-visible {
     box-shadow: none !important;
   }
 
-  #invoice-print-view table {
+  :is(#invoice-print-view, #fitness-print-view) table {
     border-collapse: collapse !important;
   }
 
-  #invoice-print-view th,
-  #invoice-print-view td {
+  :is(#invoice-print-view, #fitness-print-view) th,
+  :is(#invoice-print-view, #fitness-print-view) td {
     border: 1px solid #999 !important;
     padding: 6px !important;
   }

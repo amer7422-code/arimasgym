@@ -307,6 +307,17 @@ describe("workout and meal plans (e2e)", () => {
       state: "CURRENT",
     });
 
+    // What the club made required in Settings is asked for.
+    await as(tok.owner!)
+      .put("/screen-layouts/fitness", { fields: { goal: "REQUIRED" } })
+      .expect(200);
+    await as(tok.coach!)
+      .put(`/fitness/plans/${second.body.id}`, change)
+      .expect(400);
+    await as(tok.owner!)
+      .put("/screen-layouts/fitness", { fields: { goal: "OPTIONAL" } })
+      .expect(200);
+
     // A switched-off exercise stays where it is and cannot be added to another plan.
     await as(tok.manager!)
       .patch(`/fitness/exercises/${ids.press}`, {

@@ -22,6 +22,7 @@ import {
 } from "../common/dates";
 import { pageResult, pageWindow } from "../common/pagination";
 import { PrismaService } from "../prisma/prisma.service";
+import { loadScreenLayout } from "../screen-layouts/screen-layouts";
 import {
   checkLines,
   LINES,
@@ -301,6 +302,7 @@ export class FitnessPlansService {
     const { startsOn, endsOn } = this.dates(dto);
     return this.prisma.$transaction(async (tx) => {
       const reach = await this.manage(tx, actor, dto.memberId, now);
+      await this.assertFilled(tx, dto);
       const template = dto.templateId
         ? await tx.fitnessTemplate.findUnique({
             where: { id: dto.templateId },
@@ -378,6 +380,7 @@ export class FitnessPlansService {
     const { startsOn, endsOn } = this.dates(dto);
     return this.prisma.$transaction(async (tx) => {
       const { plan, reach } = await this.open(tx, actor, id, now);
+      await this.assertFilled(tx, dto);
       const { rows, name } = await checkLines(
         tx,
         plan.kind as FitnessKind,
@@ -493,6 +496,17 @@ export class FitnessPlansService {
       startsOn: toDbDate(dto.startsOn),
       endsOn: dto.endsOn ? toDbDate(dto.endsOn) : null,
     };
+  }
+
+  // What the club made required in Settings. A plan that a sale gives comes from its template and is not asked.
+  private async assertFilled(tx: Tx, dto: UpdateFitnessPlanDto): Promise<void> {
+    const { fields } = await loadScreenLayout(tx, "fitness");
+    if (fields.goal === "REQUIRED" && !dto.goal)
+      throw new BadRequestException("Write the plan's goal");
+    if (fields.note === "REQUIRED" && !dto.note)
+      throw new BadRequestException("Write a note for the member");
+    if (fields.endsOn === "REQUIRED" && !dto.endsOn)
+      throw new BadRequestException("Write the plan's last day");
   }
 
   // The members whose plans the caller may see at a branch.

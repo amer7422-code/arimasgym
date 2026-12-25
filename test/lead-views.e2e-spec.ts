@@ -41,9 +41,9 @@ describe('lead views (e2e)', () => {
   });
 
   it('opens with lead.manage in the branch, and the import also needs import.run', async () => {
-    for (const url of ['board?x=1', `calendar?month=${today.slice(0, 7)}`, `funnel?from=${today}&to=${today}`, 'sources?x=1']) {
-      await as(tok.accountant!).get(`/leads/${url}&branchId=${ids.a}`).expect(403);
-      await as(tok.reception!).get(`/leads/${url}&branchId=${ids.b}`).expect(403);
+    for (const [name, query] of [['board', ''], ['calendar', `&month=${today.slice(0, 7)}`], ['funnel', `&from=${today}&to=${today}`], ['sources', '']]) {
+      await as(tok.accountant!).get(`/leads/${name}?branchId=${ids.a}${query}`).expect(403);
+      await as(tok.reception!).get(`/leads/${name}?branchId=${ids.b}${query}`).expect(403);
     }
     await importFile(tok.reception!, ['علي حسن,+249913000001,,,']).expect(403);
     await as(tok.reception!).get(`/leads/calendar?branchId=${ids.a}&month=2026-13`).expect(400);

@@ -13,6 +13,8 @@ export type Destination =
   | 'invoices'
   | 'audit'
   | 'reports'
+  // REP-LISTS-01: opened from the overdue instalments bar, not from a card.
+  | 'reportLists'
   | 'import'
   | 'administration'
   | 'services'
@@ -20,7 +22,7 @@ export type Destination =
   | 'expiring';
 
 export type QuickActionId =
-  | Exclude<Destination, 'memberCreate'>
+  | Exclude<Destination, 'memberCreate' | 'reportLists'>
   | 'endedSubscriptions'
   | 'frozenSubscriptions';
 

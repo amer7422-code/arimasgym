@@ -19,6 +19,7 @@ import { useServiceQuickActions } from '../services/useServiceQuickActions';
 import { useRenewalsQuickAction } from './useRenewalsQuickAction';
 import DashboardGlobalSearch, { type DashboardSearchRequest } from './DashboardGlobalSearch';
 import InstalmentsOverdueBanner from './InstalmentsOverdueBanner';
+import { rememberReportList } from '../reports/reportListChoice';
 import DashboardActionCard from './DashboardActionCard';
 import { useDragReorder, type ReorderHandleProps } from './useDragReorder';
 import RevenueGlanceCard from './RevenueGlanceCard';
@@ -133,14 +134,14 @@ export default function DashboardPage({ isArabic, onNavigate, onAddExpense }: Pr
     else setSearchRequest((current) => ({ intent: id === 'checkIn' ? 'checkIn' : 'sell', count: (current?.count ?? 0) + 1 }));
   }
 
-  // The bar's button opens the late instalments: the panel beside the cards when it holds them, else the debts in Reports.
+  // The bar's button opens the late instalments: the panel beside the cards when it holds them, else the instalments list.
   const lateInPanel = widgetShown('alerts') && alertItems.some((item) => item.kind === 'subscriptions.instalment_overdue');
   const reviewOverdue = lateInPanel
     ? () => {
       setAlertsTab('instalments');
       document.getElementById('dashboard-alerts')?.scrollIntoView({ behavior: visualEffects.reducedMotion ? 'auto' : 'smooth', block: 'start' });
     }
-    : canViewReports ? () => onNavigate('reports') : undefined;
+    : canViewReports ? () => { rememberReportList('instalments'); onNavigate('reportLists'); } : undefined;
 
   function openAction(id: QuickActionId) {
     const day = today(branchTimeZone);

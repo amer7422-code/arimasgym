@@ -212,6 +212,36 @@ export const SCREENS = {
       profit: { default: 'SHOWN' },
     },
   },
+  // HR-PEOPLE-09: the staff affairs page (#/hr/people). The fields are enforced by the hiring, documents and warnings
+  // services. The rest is display only: each part keeps its own permission.
+  people: {
+    manage: 'hr.screens.manage',
+    fields: {
+      applicantEmail: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      applicantSource: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      applicantCv: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      documentFile: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      warningAction: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      warningEndsOn: { modes: FIELD_MODES, default: 'OPTIONAL' },
+    },
+    buttons: {
+      addOpening: { default: 'SHOWN' },
+      addApplicant: { default: 'SHOWN' },
+      hire: { default: 'SHOWN' },
+      addDocument: { default: 'SHOWN' },
+      issueWarning: { default: 'SHOWN' },
+      assignTraining: { default: 'SHOWN' },
+      publish: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      hiring: { default: 'SHOWN' },
+      documents: { default: 'SHOWN' },
+      warnings: { default: 'SHOWN' },
+      training: { default: 'SHOWN' },
+      announcements: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

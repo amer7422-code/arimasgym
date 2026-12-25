@@ -161,7 +161,7 @@ describe('notification centre (e2e)', () => {
     expect(body.receiving).toEqual(['leads', 'cash', 'followups', 'stock', 'bookings']);
 
     const before = (await prefs(tok.managerA, ids.receptionistA as string).expect(200)).body.items as Pref[];
-    expect(before.map((i) => i.kind)).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock', 'payroll', 'contracts', 'bookings', 'expenses']);
+    expect(before.map((i) => i.kind)).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock', 'payroll', 'contracts', 'bookings', 'expenses', 'people']);
     expect(pref(before, 'subscriptions')).toEqual({ kind: 'subscriptions', label: 'الاشتراكات والتجديد', mode: 'ROLE', hasScreen: true, fromRole: false, clubOff: false, receives: false });
     expect(pref(before, 'whatsapp')).toEqual({ kind: 'whatsapp', label: 'أعطال واتساب', mode: 'ROLE', hasScreen: false, fromRole: false, clubOff: false, receives: false });
 

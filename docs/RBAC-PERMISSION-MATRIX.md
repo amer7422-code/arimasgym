@@ -34,6 +34,15 @@
 | `hr.payroll.disburse` (pay approved payslips by cash, bank transfer or wallet, once each; never one's own; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
 | `hr.payroll.manage` (payroll settings; organization-level; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
 | `hr.screens.manage` (show or hide employee-file tabs, staff reports and the trainer workspace for everyone; organization-level; HR-SCREENS-06) | ✓ | — | — | — | — | — |
+| `hr.hiring.read` (vacancies, applicants and their CVs; HR-PEOPLE-09) | ✓ | ✓ | — | — | — | — |
+| `hr.hiring.manage` (add and close vacancies, add, move and hire applicants; HR-PEOPLE-09) | ✓ | ✓ | — | — | — | — |
+| `hr.documents.read` (staff papers and their files; every opened file is logged; HR-PEOPLE-09) | ✓ | — | — | — | — | — |
+| `hr.documents.manage` (add and remove staff papers, and the club's kinds of document; HR-PEOPLE-09) | ✓ | — | — | — | — | — |
+| `hr.warnings.read` (warnings of a branch's staff; HR-PEOPLE-09) | ✓ | ✓ | — | — | — | — |
+| `hr.warnings.manage` (issue and withdraw warnings, never one's own; HR-PEOPLE-09) | ✓ | ✓ | — | — | — | — |
+| `hr.training.read` (courses and who takes them; HR-PEOPLE-09) | ✓ | ✓ | — | — | — | — |
+| `hr.training.manage` (courses, giving them to staff and confirming, never one's own; HR-PEOPLE-09) | ✓ | ✓ | — | — | — | — |
+| `hr.announcements.manage` (announcements for the staff and who read them; every branch at once needs it organization-wide; HR-PEOPLE-09) | ✓ | ✓ | — | — | — | — |
 | `expense.read` (expenses of a branch, their totals and the form's choices; EXP-01) | ✓ | ✓ | — | ✓ | — | — |
 | `expense.record` (record an expense; withdraw one's own while it waits; EXP-01) | ✓ | ✓ | — | ✓ | — | — |
 | `expense.approve` (approve or reject an expense above the branch's limit, never one's own; one's own is posted at once; EXP-01) | ✓ | — | — | — | — | — |
@@ -140,6 +149,7 @@
 | `notify.leaves` (receive leave-requests-waiting alerts; also needs `hr.leaves.read`; HR-LEAVES-04) | ✓ | ✓ | — | — | — | — |
 | `notify.payroll` (receive payroll months waiting for review, approval or payment; also needs `hr.payroll.read`; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
 | `notify.contracts` (receive contract versions waiting for approval; organization-level; also needs `hr.contracts.approve` at organization level; HR-SCREENS-06) | ✓ | — | — | — | — | — |
+| `notify.people` (receive new applicants, staff papers running out and training that is late or waits for a decision; each also needs its own read permission; HR-PEOPLE-09) | ✓ | ✓ | — | — | — | — |
 
 `OWNER` receives every permission in every branch. **Permissions are held per branch** (owner decision 2026-12-07): a role assigned in one branch grants its permissions in that branch only. A branch-null assignment grants its role's permissions in every branch. A user who is `BRANCH_MANAGER` in KRT1 and `RECEPTIONIST` in OMD1 can refund, apply discounts, view reports and manage staff in KRT1 only, and has receptionist permissions in OMD1.
 
@@ -223,6 +233,17 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /hr/placements/transfer` (HR-SCREENS-06) | `hr.employment.manage` in both the old and the new branch; closes the current main workplace and opens the new one in one transaction |
 | `GET /hr/reports/headcount`, `/attendance`, `/leaves`, `/payroll-cost` (HR-SCREENS-06) | `report.view` and, respectively, `hr.employee.read`, `hr.attendance.read`, `hr.leaves.read`, `hr.payroll.read`, branch in scope; refused while the report's switch is off |
 | `GET /hr/trainer/me` (HR-SCREENS-06) | Staff authentication with the TRAINER role or the trainer classification; own members only (no phone numbers or payments); refused while the switch is off |
+| `GET /hr/openings`, `GET /hr/applicants`, `/:id`, `/:id/cv` (HR-PEOPLE-09) | `hr.hiring.read`, branch in scope |
+| `POST /hr/openings`, `PATCH /hr/openings/:id`, `POST /hr/applicants`, `PATCH /hr/applicants/:id`, `PUT /:id/cv`, `POST /:id/stage` (HR-PEOPLE-09) | `hr.hiring.manage`, branch in scope; adding needs an Idempotency-Key |
+| `POST /hr/applicants/:id/hire` (HR-PEOPLE-09) | `hr.hiring.manage`, branch in scope; making an employee file without a login also needs `hr.employee.manage` there; Idempotency-Key |
+| `GET /hr/document-types`, `GET /hr/documents`, `GET /hr/documents/:id/file` (HR-PEOPLE-09) | `hr.documents.read`; the employee is or was placed at a branch in scope (else 404); opening a file is logged |
+| `POST /hr/document-types`, `PATCH /hr/document-types/:id`, `POST /hr/documents`, `POST /hr/documents/:id/remove` (HR-PEOPLE-09) | `hr.documents.manage`; same scope; the kinds are one list for the club |
+| `GET /hr/warnings` (HR-PEOPLE-09) | `hr.warnings.read`, branch in scope |
+| `GET /hr/warnings/staff`, `POST /hr/warnings`, `POST /hr/warnings/:id/withdraw` (HR-PEOPLE-09) | `hr.warnings.manage`, branch in scope; never to or for oneself; the employee works at the branch today |
+| `GET /hr/courses`, `GET /hr/training` (HR-PEOPLE-09) | `hr.training.read`, branch in scope |
+| `POST /hr/courses`, `PATCH /hr/courses/:id`, `GET /hr/training/staff`, `POST /hr/training`, `/:id/complete`, `/:id/cancel` (HR-PEOPLE-09) | `hr.training.manage`, branch in scope; never one's own training |
+| `GET /hr/announcements`, `/:id/readers`, `POST /hr/announcements`, `/:id/archive` (HR-PEOPLE-09) | `hr.announcements.manage`, branch in scope; an announcement for every branch needs it at organization level |
+| `GET /hr/my-records`, `POST /hr/my-records/announcements/:id/read`, `/warnings/:id/acknowledge`, `/training/:id/report` (HR-PEOPLE-09) | Staff authentication, one's own records only; refused for kiosk-only accounts |
 | `POST /hr/leaves/:id/cancel` (HR-LEAVES-04) | Own waiting request: staff authentication. Someone else's request or any approved leave: `hr.leaves.approve`, never one's own |
 | `GET /dashboard-customization/access` | Staff authentication; effective access resolved from role settings and optional employee override |
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |

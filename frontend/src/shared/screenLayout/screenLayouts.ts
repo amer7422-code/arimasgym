@@ -201,6 +201,36 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       profit: { ar: 'ربح المنتجات', en: 'Product profit' },
     },
   },
+  people: {
+    title: { ar: 'تخصيص شؤون الموظفين', en: 'Customise staff affairs' },
+    description: { ar: 'يسري على كل من يفتح الصفحة، ولكل جزء صلاحيته أيضاً. الحقول هي حقول المتقدم والمستند والإنذار.', en: 'Applies to everyone who opens the page, and each part keeps its own permission. The fields belong to an applicant, a document and a warning.' },
+    fields: {
+      applicantEmail: { ar: 'بريد المتقدم', en: "Applicant's e-mail" },
+      applicantSource: { ar: 'كيف عرف المتقدم بالوظيفة', en: 'How the applicant heard of it' },
+      applicantCv: { ar: 'السيرة الذاتية', en: 'CV' },
+      documentFile: { ar: 'ملف المستند', en: "The document's file" },
+      warningAction: { ar: 'المطلوب من الموظف في الإنذار', en: 'What a warning asks the employee to do' },
+      warningEndsOn: { ar: 'آخر يوم يسري فيه الإنذار', en: 'The last day a warning counts' },
+    },
+    buttons: {
+      addOpening: { ar: 'وظيفة شاغرة جديدة', en: 'New vacancy' },
+      addApplicant: { ar: 'متقدم جديد', en: 'New applicant' },
+      hire: { ar: 'التعيين', en: 'Hire' },
+      addDocument: { ar: 'مستند جديد', en: 'New document' },
+      issueWarning: { ar: 'إنذار جديد', en: 'New warning' },
+      assignTraining: { ar: 'تكليف بدورة', en: 'Give a course' },
+      publish: { ar: 'إعلان جديد', en: 'New announcement' },
+      export: { ar: 'زر التنزيل', en: 'Download button' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      hiring: { ar: 'التوظيف', en: 'Hiring' },
+      documents: { ar: 'المستندات', en: 'Documents' },
+      warnings: { ar: 'الإنذارات', en: 'Warnings' },
+      training: { ar: 'التدريب', en: 'Training' },
+      announcements: { ar: 'الإعلانات', en: 'Announcements' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

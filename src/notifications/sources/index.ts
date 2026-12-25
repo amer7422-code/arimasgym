@@ -6,6 +6,7 @@ import { expensesPendingSource } from './expenses';
 import { leaveRequestsSource } from './leaves';
 import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
 import { payrollSource } from './payroll';
+import { newApplicantsSource, staffDocumentsSource, staffTrainingSource } from './people';
 import { lowStockSource } from './stock';
 import { incomingTransfersSource } from './stock-transfers';
 import { subscriptionsSource } from './subscriptions';
@@ -36,6 +37,9 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   bookingsSource,
   staffAttendanceSource,
   leaveRequestsSource,
+  newApplicantsSource,
+  staffDocumentsSource,
+  staffTrainingSource,
   payrollSource,
   contractsSource,
   lowStockSource,

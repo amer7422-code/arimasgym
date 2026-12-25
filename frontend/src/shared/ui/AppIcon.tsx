@@ -63,6 +63,8 @@ const ENTRIES = {
   staffLeaves: { icon: CalendarPlus, tone: '#1a8f6b' },
   payroll: { icon: Banknote, tone: '#398f43' },
   staffReports: { icon: Activity, tone: '#9e7115' },
+  // HR-PEOPLE-09: hiring, staff documents, warnings, training and announcements.
+  people: { icon: Briefcase, tone: '#5d73cc' },
   trainerWorkspace: { icon: Dumbbell, tone: '#be5836' },
   myAttendance: { icon: QrCode, tone: '#1886ac' },
   audit: { icon: ScrollText, tone: 'var(--acc-audit)' },

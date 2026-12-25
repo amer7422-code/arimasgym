@@ -15,11 +15,12 @@ import {
   CLASSIFICATION_LABELS, CONTRACT_VERSION_LABELS, words,
   type EmployeeFile, type FileContract,
 } from './staffScreensShared';
+import { FileDocuments, FileTraining, FileWarnings } from '../people/EmployeeFileRecords';
 
 // HR-SCREENS-06: one page per employee. The overview, then each tab the club shows (Settings > staff screens) and the
 // reader may read in the employee's branches; the server decides both, so a tab missing here is missing there too.
 // Moves between branches, ending employment and contract steps call the existing HR routes, which check again.
-type TabId = 'overview' | 'employment' | 'contracts' | 'attendance' | 'shifts' | 'leaves' | 'payslips' | 'changeLog';
+type TabId = 'overview' | 'employment' | 'contracts' | 'attendance' | 'shifts' | 'leaves' | 'payslips' | 'documents' | 'warnings' | 'training' | 'changeLog';
 type Props = { employeeId: string; isArabic: boolean };
 
 const TAB_LABELS: Record<TabId, { ar: string; en: string }> = {
@@ -30,6 +31,9 @@ const TAB_LABELS: Record<TabId, { ar: string; en: string }> = {
   shifts: { ar: 'الورديات', en: 'Shifts' },
   leaves: { ar: 'الإجازات', en: 'Leave' },
   payslips: { ar: 'قسائم الراتب', en: 'Payslips' },
+  documents: { ar: 'المستندات', en: 'Documents' },
+  warnings: { ar: 'الإنذارات', en: 'Warnings' },
+  training: { ar: 'التدريب', en: 'Training' },
   changeLog: { ar: 'سجل التعديلات', en: 'Change log' },
 };
 
@@ -65,8 +69,8 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
 
   const tabs = useMemo<TabId[]>(() => {
     if (!file) return ['overview'];
-    const sections: TabId[] = ['employment', 'contracts', 'attendance', 'shifts', 'leaves', 'payslips', 'changeLog'];
-    return ['overview', ...sections.filter((id) => file[id as Exclude<TabId, 'overview'>].data !== null)];
+    const sections: TabId[] = ['employment', 'contracts', 'attendance', 'shifts', 'leaves', 'payslips', 'documents', 'warnings', 'training', 'changeLog'];
+    return ['overview', ...sections.filter((id) => (file[id as Exclude<TabId, 'overview'>]?.data ?? null) !== null)];
   }, [file]);
 
   async function act(run: () => Promise<unknown>, done: string) {
@@ -182,6 +186,10 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
             <span className="font-black" dir="ltr">{moneyText(s.net, s.currency)}</span>
           </li>)}
         </ul>}
+
+        {tab === 'documents' && file.documents.data && <FileDocuments documents={file.documents.data.documents} employeeProfileId={e.id} isArabic={isArabic} onChanged={() => void load()} />}
+        {tab === 'warnings' && file.warnings.data && <FileWarnings isArabic={isArabic} onChanged={() => void load()} warnings={file.warnings.data.warnings} />}
+        {tab === 'training' && file.training.data && <FileTraining isArabic={isArabic} training={file.training.data.training} />}
 
         {tab === 'changeLog' && file.changeLog.data && <ul className="divide-y divide-slate-100 text-sm">
           {file.changeLog.data.entries.length === 0 && <li className="py-3 text-slate-500">{pick('لا تعديلات مسجلة.', 'No changes recorded.')}</li>}

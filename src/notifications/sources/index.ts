@@ -2,6 +2,7 @@ import { staffAttendanceSource } from './attendance';
 import { bookingsSource } from './bookings';
 import { cashLeftOpenSource } from './cash';
 import { contractsSource } from './contracts';
+import { expensesPendingSource } from './expenses';
 import { leaveRequestsSource } from './leaves';
 import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
 import { payrollSource } from './payroll';
@@ -21,6 +22,7 @@ import { whatsappDisconnectedSource, whatsappFailedSource } from './whatsapp';
 // that clashes with another source's.
 export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   cashLeftOpenSource,
+  expensesPendingSource,
   whatsappDisconnectedSource,
   whatsappFailedSource,
   leadFollowUpsSource,

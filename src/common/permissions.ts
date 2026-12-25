@@ -204,6 +204,15 @@ export const PERMISSIONS = [
   'service.booking.refund',
   // SRV-03 (owner decision 4): sell a paid service on its own, such as extra freeze days. Reception and managers.
   'service.sell',
+  // EXP-01 (owner approval 2026-12-25): expenses. The manager and the accountant see and record them; approving one
+  // above the branch's limit, returning an approved one, and the settings stay with the owner by default.
+  'expense.read',
+  'expense.record',
+  'expense.approve',
+  'expense.reverse',
+  'expense.settings.manage',
+  // EXP-01: expenses waiting for approval; defaults follow expense.approve.
+  'notify.expenses',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -355,6 +364,12 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'service.booking.complete': 'BRANCH',
   'service.booking.refund': 'BRANCH',
   'service.sell': 'BRANCH',
+  'expense.read': 'BRANCH',
+  'expense.record': 'BRANCH',
+  'expense.approve': 'BRANCH',
+  'expense.reverse': 'BRANCH',
+  'expense.settings.manage': 'ORG',
+  'notify.expenses': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -443,6 +458,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'service.booking.complete',
     'service.booking.refund',
     'service.sell',
+    'expense.read',
+    'expense.record',
   ],
   RECEPTIONIST: [
     'member.read',
@@ -477,7 +494,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'service.booking.complete',
     'service.sell',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record'],
   TRAINER: ['member.read', 'service.booking.own'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };

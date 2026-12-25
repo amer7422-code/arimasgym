@@ -14,6 +14,7 @@ export type NotificationKind =
   | 'subscriptions.cancel_pending'
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
+  | 'expenses.approval_pending'
   | 'whatsapp.account_disconnected'
   | 'attendance.late_today'
   | 'attendance.correction_pending'

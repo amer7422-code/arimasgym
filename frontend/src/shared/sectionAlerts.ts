@@ -19,6 +19,7 @@ export const ALERT_SECTIONS: Readonly<Record<KnownNotificationKind, string>> = {
   "subscriptions.cancel_pending": "approvals",
   "leads.follow_up_due": "leads",
   "cash.session_left_open": "cash",
+  "expenses.approval_pending": "expenses",
   "whatsapp.account_disconnected": "whatsappAccounts",
   "whatsapp.messages_failed": "whatsappMessages",
   "attendance.late_today": "staffAttendance",

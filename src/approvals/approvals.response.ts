@@ -9,6 +9,8 @@ export const APPROVAL_TYPES = [
   'PAYROLL',
   // SUB-INVITES-02: an invitation a limit stopped, waiting for a holder of lead.invite.override.
   'INVITE_OVERRIDE',
+  // EXP-01: an expense above its branch's limit, waiting for a holder of expense.approve.
+  'EXPENSE',
 ] as const;
 export type ApprovalType = (typeof APPROVAL_TYPES)[number];
 
@@ -27,7 +29,8 @@ export type ApprovalLink =
   | { kind: 'leaves' }
   | { kind: 'attendance' }
   | { kind: 'payroll' }
-  | { kind: 'leads' };
+  | { kind: 'leads' }
+  | { kind: 'expenses' };
 
 export interface ApprovalItem {
   /** The request's own id; the actions go to that type's own routes. */

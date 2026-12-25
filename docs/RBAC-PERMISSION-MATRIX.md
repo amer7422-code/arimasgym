@@ -34,6 +34,12 @@
 | `hr.payroll.disburse` (pay approved payslips by cash, bank transfer or wallet, once each; never one's own; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
 | `hr.payroll.manage` (payroll settings; organization-level; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
 | `hr.screens.manage` (show or hide employee-file tabs, staff reports and the trainer workspace for everyone; organization-level; HR-SCREENS-06) | ✓ | — | — | — | — | — |
+| `expense.read` (expenses of a branch, their totals and the form's choices; EXP-01) | ✓ | ✓ | — | ✓ | — | — |
+| `expense.record` (record an expense; withdraw one's own while it waits; EXP-01) | ✓ | ✓ | — | ✓ | — | — |
+| `expense.approve` (approve or reject an expense above the branch's limit, never one's own; one's own is posted at once; EXP-01) | ✓ | — | — | — | — | — |
+| `expense.reverse` (take back an approved expense with a reason; EXP-01) | ✓ | — | — | — | — | — |
+| `expense.settings.manage` (each branch's expense rules and the club's categories; organization-level; EXP-01) | ✓ | — | — | — | — | — |
+| `notify.expenses` (bell card for expenses waiting for approval; needs `expense.approve` too; EXP-01) | ✓ | — | — | — | — | — |
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
@@ -238,6 +244,12 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | All `/leads/*` operations except conversion | `lead.manage` |
 | `POST /leads/:id/convert` | `lead.manage` and `member.write` |
 | All `/cash-sessions/*` operations | `cash.session` |
+| `GET /expenses`, `GET /expenses/options`, `GET /expenses/categories` | `expense.read` + branch scope |
+| `POST /expenses` | `expense.read` and `expense.record` + branch scope; Idempotency-Key; above the branch's limit it waits unless the caller holds `expense.approve` there |
+| `POST /expenses/:id/approve`, `reject` | `expense.approve` + branch scope; never the caller's own; Idempotency-Key to approve |
+| `POST /expenses/:id/withdraw` | `expense.record` + branch scope; only the person who recorded it, while it waits |
+| `POST /expenses/:id/reverse` | `expense.reverse` + branch scope; Idempotency-Key |
+| `GET/PUT /expenses/settings`, `POST /expenses/categories`, `PATCH /expenses/categories/:id`, `GET /expenses/accounts` | `expense.settings.manage` (organization-level) |
 | `POST /payments`, `GET /payments`, `GET /payments/:id` | `payment.collect` |
 | `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | `payment.allocate` |
 | `POST /payments/:id/refund` | `payment.refund` |

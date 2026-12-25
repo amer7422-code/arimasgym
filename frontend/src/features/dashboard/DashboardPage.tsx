@@ -54,13 +54,13 @@ type SummaryTotal = {
   newSubscriptions: number;
 };
 type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; total: SummaryTotal | null };
-type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
+type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void; onAddExpense?: () => void };
 
 const shiftDay = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 const today = (timeZone?: string) => new Intl.DateTimeFormat('en-CA', timeZone ? { timeZone } : undefined).format(new Date());
 
-export default function DashboardPage({ isArabic, onNavigate }: Props) {
+export default function DashboardPage({ isArabic, onNavigate, onAddExpense }: Props) {
   const auth = useAuth();
   const visualEffects = useVisualEffects(auth.user?.id);
   const effectOn = (effect: VisualEffectId) => isEffectActive(visualEffects.preference, effect, visualEffects.reducedMotion);
@@ -71,6 +71,8 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const canReadAttendance = auth.hasPermission('checkin.history.read');
   // REF-001: saving the friend needs lead.manage; finding the inviting member needs member.read.
   const canInvite = auth.hasPermission('lead.manage') && auth.hasPermission('member.read') && Boolean(auth.branchId);
+  // EXP-01: recording an expense needs both permissions, as its route does.
+  const canAddExpense = auth.hasPermission('expense.read') && auth.hasPermission('expense.record') && Boolean(auth.branchId) && Boolean(onAddExpense);
   const [inviteOpen, setInviteOpen] = useState(false);
   const requestVersion = useRef(0);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -313,12 +315,14 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         <DashboardGlobalSearch branchId={branchId} isArabic={isArabic} onCheckInRecorded={() => setAttendanceRefreshKey((current) => current + 1)} request={searchRequest} />
       )}
 
-      {/* DASH-QA-001: the "+" button opens the quick actions (add member today; expense and invite later). */}
-      {(auth.hasPermission('member.write') || canInvite) && (
+      {/* DASH-QA-001: the "+" button opens the quick actions (add a member, record an expense, invite a friend). */}
+      {(auth.hasPermission('member.write') || canInvite || canAddExpense) && (
         <QuickAddMenu
+          canAddExpense={canAddExpense}
           canAddMember={auth.hasPermission('member.write')}
           canInvite={canInvite}
           isArabic={isArabic}
+          onAddExpense={onAddExpense}
           onAddMember={() => onNavigate('memberCreate')}
           onInvite={() => setInviteOpen(true)}
         />

@@ -127,6 +127,8 @@ The following contracts describe approved event shapes. The following producer c
 | finance.credit_note.issued | InvoicesService credit note + reversing journal + audit | credit_note | creditNoteId, invoiceId, total, currency | Invoice delivery, reconciliation | eventId; per-credit-note sequence (enabled) |
 | operations.access_decision.recorded | AttendanceService persisted AccessDecision | access_decision | decisionId, branchId, memberId, subscriptionId, result, reason, method | Occupancy/device projection, access analytics | eventId; per-decision sequence (enabled); do not retry an access decision itself |
 | operations.members.imported | ImportsService atomic member import + audit | branch | importId, branchId, importedCount, withSubscription, openingBalanceTotal, currency | Import reporting, branch member projection | eventId; per-branch sequence (enabled) |
+| finance.expense.posted | ExpensesService record or approve + journal + audit (EXP-01) | expense | expenseId, branchId, categoryId, amount, currency, method | Reporting, reconciliation | eventId; per-expense sequence (enabled) |
+| finance.expense.reversed | ExpensesService reverse + opposite journal entry + audit (EXP-01) | expense | expenseId, branchId, amount, currency | Reporting, reconciliation | eventId; per-expense sequence (enabled) |
 | finance.cash_session.closed | FinanceService close session + reconciliation effects + audit | cash_session | cashSessionId, branchId, countedCash, expectedCash, difference, currency | Daily reconciliation, manager alert | eventId; per-session sequence (enabled) |
 
 ### Delivery and retry contract (for EVT-002)

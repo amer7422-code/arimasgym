@@ -1,6 +1,6 @@
 // APPROVALS-01: what the approvals center lists, as the server sends it (GET /approvals).
 
-export type ApprovalType = 'SUBSCRIPTION_TRANSFER' | 'SUBSCRIPTION_CANCEL' | 'LEAVE' | 'ATTENDANCE_CORRECTION' | 'CONTRACT' | 'PAYROLL' | 'INVITE_OVERRIDE';
+export type ApprovalType = 'SUBSCRIPTION_TRANSFER' | 'SUBSCRIPTION_CANCEL' | 'LEAVE' | 'ATTENDANCE_CORRECTION' | 'CONTRACT' | 'PAYROLL' | 'INVITE_OVERRIDE' | 'EXPENSE';
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export type ApprovalLink =
@@ -9,7 +9,8 @@ export type ApprovalLink =
   | { kind: 'leaves' }
   | { kind: 'attendance' }
   | { kind: 'payroll' }
-  | { kind: 'leads' };
+  | { kind: 'leads' }
+  | { kind: 'expenses' };
 
 export type ApprovalItem = {
   id: string;
@@ -39,7 +40,7 @@ export type ApprovalsResponse = {
   truncated: boolean;
 };
 
-export const APPROVAL_TYPE_ORDER: ApprovalType[] = ['SUBSCRIPTION_TRANSFER', 'SUBSCRIPTION_CANCEL', 'INVITE_OVERRIDE', 'LEAVE', 'ATTENDANCE_CORRECTION', 'CONTRACT', 'PAYROLL'];
+export const APPROVAL_TYPE_ORDER: ApprovalType[] = ['SUBSCRIPTION_TRANSFER', 'SUBSCRIPTION_CANCEL', 'INVITE_OVERRIDE', 'EXPENSE', 'LEAVE', 'ATTENDANCE_CORRECTION', 'CONTRACT', 'PAYROLL'];
 
 // Anyone holding one of these may open the center; the server shows each request only to those who may decide it.
 export const APPROVAL_PERMISSIONS = [
@@ -48,6 +49,8 @@ export const APPROVAL_PERMISSIONS = [
   'hr.leaves.approve', 'hr.attendance.correct', 'hr.contracts.approve', 'hr.payroll.review', 'hr.payroll.approve',
   // SUB-INVITES-02: invitation override requests.
   'lead.invite.override',
+  // EXP-01: expenses above their branch's limit.
+  'expense.approve', 'expense.record',
 ] as const;
 
 // The route each type's buttons call. Contracts and payroll are decided on their own screens.
@@ -59,6 +62,7 @@ export function actionPath(item: Pick<ApprovalItem, 'type' | 'id'>, action: 'app
     case 'LEAVE': return action === 'withdraw' ? null : `/hr/leaves/${id}/${action}`;
     case 'ATTENDANCE_CORRECTION': return action === 'withdraw' ? null : `/hr/attendance/corrections/${id}/${action}`;
     case 'INVITE_OVERRIDE': return `/leads/invite-override-requests/${id}/${action}`;
+    case 'EXPENSE': return `/expenses/${id}/${action}`;
     default: return null;
   }
 }
@@ -72,10 +76,11 @@ export function linkRoute(link: ApprovalLink): string {
     case 'attendance': return '#/hr/attendance';
     case 'payroll': return '#/hr/payroll';
     case 'leads': return '#/leads';
+    case 'expenses': return '#/finance/expenses';
   }
 }
 
-// Approving a transfer or a cancel needs an Idempotency-Key: a retry must not move or cancel twice.
+// Approving a transfer, a cancel or an expense needs an Idempotency-Key: a retry must not move, cancel or pay twice.
 export function needsIdempotencyKey(item: Pick<ApprovalItem, 'type'>, action: 'approve' | 'reject' | 'withdraw'): boolean {
-  return action === 'approve' && (item.type === 'SUBSCRIPTION_TRANSFER' || item.type === 'SUBSCRIPTION_CANCEL');
+  return action === 'approve' && (item.type === 'SUBSCRIPTION_TRANSFER' || item.type === 'SUBSCRIPTION_CANCEL' || item.type === 'EXPENSE');
 }

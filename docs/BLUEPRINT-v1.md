@@ -248,7 +248,7 @@
 | Pricing & Promotions | PARTIAL | خصم يدوي بصلاحية `discount.apply` | لا كوبونات ولا عروض ولا قوائم أسعار | P2 |
 | Cash Management | IMPLEMENTED | جلسة صندوق واحدة مفتوحة لكل فرع، عجز/زيادة يُرحَّل إلى 5900 | لا ورديات متعددة في الفرع | — |
 | POS / Inventory / Procurement | MISSING | — | F-19، F-49 | P2 |
-| المصروفات | MISSING | — | F-33 | P2 |
+| المصروفات | BUILT (EXP-01) | `/expenses` | F-33 | P2 |
 
 ### د. الموظفون والمدربون
 

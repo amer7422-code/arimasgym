@@ -30,6 +30,7 @@ import { MemberBookingsController } from '../services/member-bookings.controller
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
+import { ExpensesController } from '../finance/expenses.controller';
 import { ImportsController } from '../imports/imports.controller';
 import { OutboxWorkersController } from '../events/outbox-workers.controller';
 import { OutboxDeadLettersController } from '../events/outbox.controller';
@@ -56,7 +57,7 @@ import {
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
-  CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
+  CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, ExpensesController,
   AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
@@ -283,6 +284,20 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'InvoicesController.list': { kind: 'permission', permissions: ['invoice.read'] },
   'InvoicesController.get': { kind: 'permission', permissions: ['invoice.read'] },
   'PaymentAllocationsController.reverse': { kind: 'permission', permissions: ['payment.allocate'] },
+  // EXP-01.
+  'ExpensesController.options': { kind: 'permission', permissions: ['expense.read'] },
+  'ExpensesController.settings': { kind: 'permission', permissions: ['expense.settings.manage'] },
+  'ExpensesController.updateSettings': { kind: 'permission', permissions: ['expense.settings.manage'] },
+  'ExpensesController.categories': { kind: 'permission', permissions: ['expense.read'] },
+  'ExpensesController.createCategory': { kind: 'permission', permissions: ['expense.settings.manage'] },
+  'ExpensesController.updateCategory': { kind: 'permission', permissions: ['expense.settings.manage'] },
+  'ExpensesController.accounts': { kind: 'permission', permissions: ['expense.settings.manage'] },
+  'ExpensesController.list': { kind: 'permission', permissions: ['expense.read'] },
+  'ExpensesController.record': { kind: 'permission', permissions: ['expense.read', 'expense.record'] },
+  'ExpensesController.approve': { kind: 'permission', permissions: ['expense.approve'] },
+  'ExpensesController.reject': { kind: 'permission', permissions: ['expense.approve'] },
+  'ExpensesController.withdraw': { kind: 'permission', permissions: ['expense.record'] },
+  'ExpensesController.reverse': { kind: 'permission', permissions: ['expense.reverse'] },
   // TRN-SESS-01: the desk completes with service.booking.complete, a trainer their own with service.booking.own (in the service).
   'TrainerSessionsController.forMember': { kind: 'permission', permissions: ['member.read'] },
   'TrainerSessionsController.complete': { kind: 'staff' },
@@ -443,6 +458,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete', 'service.booking.refund',
+    'expense.read', 'expense.record',
   ],
   RECEPTIONIST: [
     'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',
@@ -453,7 +469,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
   ],
   ACCOUNTANT: [
     'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
-    'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock',
+    'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record',
   ],
   TRAINER: ['member.read', 'service.booking.own'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],

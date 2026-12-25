@@ -1,0 +1,64 @@
+name: section-pictures
+
+# Temporary: takes pictures of the four waiting sections with made-up data, for the owner to look at.
+# It runs on this branch only, and this branch is never merged.
+on:
+  push:
+    branches: [trial/section-pictures]
+
+permissions:
+  contents: write
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: gym_pictures
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci -d gym_pictures"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/gym_pictures
+      OUT_DIR: ${{ github.workspace }}/pictures-run
+      IDS_FILE: ${{ github.workspace }}/pictures-run/ids.json
+      PICTURES_DIR: ${{ github.workspace }}/pictures
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci
+      # The same production build that Render ships.
+      - run: npm run build
+        env:
+          NODE_ENV: production
+          npm_config_include: dev
+      - name: Install Chromium and Arabic letters
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-inter
+      - name: Start the app with made-up data
+        run: |
+          mkdir -p "$OUT_DIR"
+          bash scripts/trial-pictures/start.sh
+      - name: Take the pictures
+        run: node scripts/trial-pictures/shoot.cjs
+      - name: Show the server's errors
+        if: always()
+        run: grep -iE 'error|exception' "$OUT_DIR/server.log" | tail -40 || true
+      # Kept on this branch, so they can be read with git.
+      - name: Keep the pictures on this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f pictures
+          git commit -m "chore: pictures of the four waiting sections"
+          git push origin HEAD:trial/section-pictures

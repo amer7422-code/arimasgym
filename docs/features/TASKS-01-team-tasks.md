@@ -10,6 +10,7 @@ Pushing, merging and applying the migration to production each need their own ye
 - **List**: mine, waiting to be taken, open, closed or all, under the headings overdue, today, next seven days, later and
   no day. The tick beside a task finishes it. Search by number, words or steps; filters by staff member, day, priority and
   repeating; download as CSV.
+  On a phone the tasks come first: the extra filters open with a button and the figures sit under the list.
 - **One task**: its steps, who has it, what it is about, notes, and everything that happened to it.
 - **Figures**: open, due today, overdue, waiting to be taken and done in 7 days. Whoever does not see the branch's list
   reads their own.

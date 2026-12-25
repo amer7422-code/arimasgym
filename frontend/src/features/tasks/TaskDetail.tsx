@@ -265,7 +265,9 @@ export default function TaskDetail({
             {say(STATUSES[task.status], isArabic)}
           </StatusBadge>
           {task.priority === "URGENT" && (
-            <StatusBadge tone="danger">{p("عاجلة", "Urgent")}</StatusBadge>
+            <StatusBadge status="URGENT" tone="danger">
+              {p("عاجلة", "Urgent")}
+            </StatusBadge>
           )}
           {task.overdue && (
             <StatusBadge status="OVERDUE" tone="danger">

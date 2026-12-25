@@ -122,16 +122,26 @@ export default function TasksPage({ isArabic, onOpenSettings }: Props) {
     branch.current = branchId;
   }, [branchId]);
 
+  const addsHere = Boolean(branchId) && !open && canAdd;
+  const actions = (onOpenSettings || addsHere) && (
+    <>
+      {onOpenSettings && (
+        <Button onClick={onOpenSettings} variant="secondary">
+          {p("تخصيص الصفحة", "Customise the page")}
+        </Button>
+      )}
+      {addsHere && (
+        <Button onClick={() => setAdding({})}>
+          {p("مهمة جديدة", "New task")}
+        </Button>
+      )}
+    </>
+  );
+
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-5">
       <PageHeader
-        actions={
-          onOpenSettings && (
-            <Button onClick={onOpenSettings} variant="secondary">
-              {p("تخصيص الصفحة", "Customise the page")}
-            </Button>
-          )
-        }
+        actions={actions}
         description={p(
           "ما على كل موظف أن ينجزه، ومتى، وما أُنجز منه.",
           "What each staff member has to do, by when, and what is done.",
@@ -184,7 +194,10 @@ export default function TasksPage({ isArabic, onOpenSettings }: Props) {
             </div>
           )}
           {cardsShown && figures && (
-            <TaskCards figures={figures} isArabic={isArabic} />
+            // On a phone the figures come after the tasks: they are read, the tasks are done.
+            <div className="order-last md:order-none">
+              <TaskCards figures={figures} isArabic={isArabic} />
+            </div>
           )}
           {view === "team" ? (
             error ? (

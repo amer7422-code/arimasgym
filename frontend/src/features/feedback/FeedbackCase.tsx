@@ -215,7 +215,7 @@ export default function FeedbackCase({
             {say(STATUSES[row.status], isArabic)}
           </StatusBadge>
           {row.priority === "URGENT" && (
-            <StatusBadge tone="danger">{p("عاجلة", "Urgent")}</StatusBadge>
+            <StatusBadge status="URGENT" tone="danger">{p("عاجلة", "Urgent")}</StatusBadge>
           )}
           {row.overdue && (
             <StatusBadge tone="danger">

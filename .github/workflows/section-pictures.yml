@@ -45,6 +45,8 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-inter
+      - name: Windows cover the screen
+        run: npx playwright test test/ui/windows-over-page.spec.cjs
       - name: Start the app with made-up data
         run: |
           mkdir -p "$OUT_DIR"

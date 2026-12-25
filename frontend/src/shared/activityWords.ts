@@ -21,6 +21,10 @@ export const ACTIVITY_WORDS: Record<string, Words> = {
   POINT_RATE_DELETED: ["حذف سعر خصم النقاط", "Points discount rate deleted"],
   MEMBER_TRANSFERRED: ["نقل عضو إلى فرع آخر", "Member moved to another branch"],
   MEMBERS_IMPORTED: ["استيراد أعضاء من ملف", "Members imported from a file"],
+  LEADS_IMPORTED: [
+    "استيراد عملاء محتملين من ملف",
+    "Leads imported from a file",
+  ],
   MEMBER_PHOTO_UPDATED: ["تغيير صورة عضو", "Member photo changed"],
   MEMBER_PHOTO_REMOVED: ["إزالة صورة عضو", "Member photo removed"],
   MEMBER_HEALTH_PROFILE_UPDATED: [
@@ -463,6 +467,7 @@ const SECTIONS: [start: string, section: AppIconName][] = [
   ["MEMBER_FOLLOW_UP", "followUps"],
   ["MEMBERSHIP_POLICY", "policies"],
   ["MEMBERS_IMPORTED", "import"],
+  ["LEADS_IMPORTED", "import"],
   ["MEMBER_CREATED", "memberCreate"],
   ["MEMBER_ENROLLED", "memberCreate"],
   ["MEMBER_POINTS", "pointsSettings"],

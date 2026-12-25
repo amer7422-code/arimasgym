@@ -269,6 +269,12 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PointRatesController.remove': { kind: 'permission', permissions: ['subscription.settings.manage'] },
   'LeadsController.list': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.create': { kind: 'permission', permissions: ['lead.manage'] },
+  // LEADS-01.
+  'LeadsController.board': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.calendar': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.funnel': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.sources': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.importLeads': { kind: 'permission', permissions: ['lead.manage', 'import.run'] },
   'LeadsController.update': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.followUp': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.convert': { kind: 'permission', permissions: ['lead.manage', 'member.write'] },

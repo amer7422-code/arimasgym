@@ -288,6 +288,8 @@ export class LeadsService {
       ...(dto.branchId ? { branchId: dto.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
       ...(dto.status ? { status: dto.status } : {}),
       ...(dto.due === 'true' ? { nextFollowUpAt: { lte: new Date() }, status: { in: ['NEW', 'CONTACTED', 'TRIAL'] } } : {}),
+      // LEADS-01.
+      ...(dto.search?.trim() ? { OR: [{ fullName: { contains: dto.search.trim(), mode: 'insensitive' } }, { phone: { contains: dto.search.trim() } }] } : {}),
     };
     const [total, items] = await Promise.all([
       this.prisma.lead.count({ where }),

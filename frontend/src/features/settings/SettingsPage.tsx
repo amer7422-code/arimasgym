@@ -1,6 +1,7 @@
-import { useState, type ComponentProps } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { AppIcon, type AppIconName } from '../../shared/ui/AppIcon';
+import { PhoneBackButton, showFromTop } from '../../shared/ui/PhoneBackButton';
 import AdministrationPage from '../administration/AdministrationPage';
 import AddMemberLayoutPanel from './AddMemberLayoutPanel';
 import ScreenLayoutPanel from './ScreenLayoutPanel';
@@ -202,6 +203,9 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
     const allowed = groups.some((item) => item.items.some((entry) => entry.view === saved));
     return allowed ? (saved as SettingsView) : 'branding';
   });
+  // SET-PHONE-01: what a narrow screen shows; a page asked for by a link elsewhere opens straight away.
+  const [level, setLevel] = useState<'groups' | 'items' | 'page'>(() => (sessionStorage.getItem(VIEW_KEY) ? 'page' : 'groups'));
+  const top = useRef<HTMLDivElement>(null);
   const group = groups.find((item) => item.id === groupId) ?? groups[0];
   const text = (pair: [string, string], en: [string, string]) => (isArabic ? pair : en);
 
@@ -210,9 +214,18 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
     sessionStorage.setItem(VIEW_KEY, next);
   }
 
+  function goTo(next: 'groups' | 'items' | 'page') {
+    setLevel(next);
+    if (next !== 'page') sessionStorage.removeItem(VIEW_KEY);
+    showFromTop(top.current, 'xl');
+  }
+
   function openItem(item: SettingsItem) {
     if (item.link) onNavigate(item.link);
-    else if (item.view) showView(item.view);
+    else if (item.view) {
+      goTo('page');
+      showView(item.view);
+    }
   }
 
   function openGroup(next: SettingsGroup) {
@@ -220,6 +233,8 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
     sessionStorage.setItem(GROUP_KEY, next.id);
     const firstView = next.items.find((item) => item.view);
     if (firstView?.view) showView(firstView.view);
+    setLevel('items');
+    showFromTop(top.current, 'xl');
   }
 
   return (
@@ -232,8 +247,15 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
         </div>
       </header>
 
-      <div className="grid gap-4 xl:grid-cols-[17rem_17rem_minmax(0,1fr)]">
-        <nav aria-label={isArabic ? 'مجموعات الإعدادات' : 'Settings groups'} className="space-y-1 self-start rounded-3xl border border-slate-200 bg-white p-2 shadow-sm">
+      <div className="scroll-mt-24 grid gap-4 xl:grid-cols-[17rem_17rem_minmax(0,1fr)]" ref={top}>
+        {level !== 'groups' && (
+          <div className="xl:hidden">
+            {level === 'items'
+              ? <PhoneBackButton label={isArabic ? 'كل الإعدادات' : 'All settings'} onClick={() => goTo('groups')} wideFrom="xl" />
+              : <PhoneBackButton label={group ? text(group.ar, group.en)[0] : ''} onClick={() => goTo('items')} wideFrom="xl" />}
+          </div>
+        )}
+        <nav aria-label={isArabic ? 'مجموعات الإعدادات' : 'Settings groups'} className={`space-y-1 self-start rounded-3xl border border-slate-200 bg-white p-2 shadow-sm ${level === 'groups' ? '' : 'max-xl:hidden'}`}>
           {groups.map((item) => {
             const [label, hint] = text(item.ar, item.en);
             return <NavButton hint={hint} iconName={item.icon} isArabic={isArabic} key={item.id} label={label} onClick={() => openGroup(item)} selected={item.id === group?.id} />;
@@ -241,7 +263,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
         </nav>
 
         {group && (
-          <nav aria-label={isArabic ? 'عناصر الإعدادات' : 'Settings items'} className="space-y-1 self-start rounded-3xl border border-slate-200 bg-slate-50/70 p-2">
+          <nav aria-label={isArabic ? 'عناصر الإعدادات' : 'Settings items'} className={`space-y-1 self-start rounded-3xl border border-slate-200 bg-slate-50/70 p-2 ${level === 'items' ? '' : 'max-xl:hidden'}`}>
             {group.items.map((item) => {
               const [label, hint] = text(item.ar, item.en);
               return <NavButton external={Boolean(item.link)} hint={hint} iconName={item.icon} isArabic={isArabic} key={item.id} label={label} onClick={() => openItem(item)} selected={item.view === view && !item.link} />;
@@ -249,7 +271,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           </nav>
         )}
 
-        <div className="min-w-0">
+        <div className={`min-w-0 ${level === 'page' ? '' : 'max-xl:hidden'}`}>
           {view === 'branding' && <BrandIdentityPanel isArabic={isArabic} {...branding} />}
           {view === 'branches' && access.branches && <AdministrationPage isArabic={isArabic} view="branches" />}
           {view === 'dashboard' && access.dashboard && <AdministrationPage isArabic={isArabic} view="dashboard" />}

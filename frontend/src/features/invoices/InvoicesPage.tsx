@@ -6,6 +6,7 @@ import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
+import { formatDate } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 
@@ -28,7 +29,7 @@ type InvoiceDetail = {
 type Props = { isArabic: boolean };
 const amount = (value: string, currency: string) => `${value} ${currency}`;
 const dateText = (value: string) => value;
-const timeText = (value: string, isArabic: boolean) => new Date(value).toLocaleString(isArabic ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
+const timeText = (value: string, isArabic: boolean) => formatDate(value, isArabic ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
 
 export default function InvoicesPage({ isArabic }: Props) {
@@ -131,13 +132,13 @@ export default function InvoicesPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon="invoices" eyebrow="BILLING" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
+      <PageHeader icon="invoices" eyebrow={isArabic ? 'المالية' : 'BILLING'} title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
       {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => invoice ? void showInvoice(invoice.id) : void load(page)} type="button">{t.retry}</button>} />}
       {loading && <LoadingState label={isArabic ? 'جارٍ التحميل…' : 'Loading…'} />}
 
       {!invoice ? <Panel className="space-y-4">
         <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{t.invoiceNo}</th>{show('member') && <th className="p-2">{t.member}</th>}{show('date') && <th className="p-2">{t.date}</th>}<th className="p-2">{t.total}</th>{show('outstanding') && <th className="p-2">{t.outstanding}</th>}{show('currency') && <th className="p-2">{t.currency}</th>}<th className="p-2">{t.actions}</th></tr></thead>
-          <tbody>{data?.items.map((item) => <tr className="border-t border-slate-100" key={item.id}><td className="p-2 font-semibold" dir="ltr">{item.invoiceNo}</td>{show('member') && <td className="p-2">{item.member ? `${item.member.memberNo} — ${item.member.fullName}` : t.walkIn}</td>}{show('date') && <td className="p-2">{dateText(item.issueDate)}</td>}<td className="p-2" dir="ltr">{amount(item.total, item.currency)}</td>{show('outstanding') && <td className="p-2" dir="ltr">{amount(item.outstanding, item.currency)}</td>}{show('currency') && <td className="p-2">{item.currency}</td>}<td className="p-2"><button className="secondary-button" disabled={detailLoading} onClick={() => void showInvoice(item.id)} type="button">{t.detail}</button></td></tr>)}</tbody></table></div>
+          <tbody>{data?.items.map((item) => <tr className="border-t border-slate-100" key={item.id}><td className="p-2 font-semibold" dir="ltr">{item.invoiceNo}</td>{show('member') && <td className="p-2">{item.member ? `${item.member.memberNo} — ${item.member.fullName}` : t.walkIn}</td>}{show('date') && <td className="whitespace-nowrap p-2">{dateText(item.issueDate)}</td>}<td className="p-2" dir="ltr">{amount(item.total, item.currency)}</td>{show('outstanding') && <td className="p-2" dir="ltr">{amount(item.outstanding, item.currency)}</td>}{show('currency') && <td className="p-2">{item.currency}</td>}<td className="p-2"><button className="secondary-button" disabled={detailLoading} onClick={() => void showInvoice(item.id)} type="button">{t.detail}</button></td></tr>)}</tbody></table></div>
         {!data?.items.length && !loading && <EmptyState icon={<ReceiptText className="h-6 w-6" />}>{t.empty}</EmptyState>}
         {data && <div className="flex items-center justify-between gap-3 text-xs text-slate-500"><span>{isArabic ? `صفحة ${data.page} من ${pages} · ${data.total} فاتورة` : `Page ${data.page} of ${pages} · ${data.total} invoices`}</span><div className="flex gap-2"><button className="secondary-button" disabled={page <= 1 || loading} onClick={() => void load(page - 1)} type="button"><BackChevron />{t.previous}</button><button className="secondary-button" disabled={page >= pages || loading} onClick={() => void load(page + 1)} type="button">{t.next}<ForwardChevron /></button></div></div>}
       </Panel> : <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

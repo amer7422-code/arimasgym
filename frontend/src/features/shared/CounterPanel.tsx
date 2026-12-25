@@ -125,17 +125,17 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
           ? `النطاق: ${dataScope === 'accessibleBranches' ? 'كل الفروع المسموح بها' : 'الفرع المحدد'} · الفترة: ${period === 'all' ? 'كل الفترات' : period === 'today' ? 'اليوم' : period === 'custom' ? `${periodFrom} — ${periodTo}` : period}`
           : `Scope: ${dataScope === 'accessibleBranches' ? 'all accessible branches' : 'selected branch'} · Period: ${period === 'all' ? 'all time' : period === 'today' ? 'today' : period === 'custom' ? `${periodFrom} — ${periodTo}` : period}`}
       </p>
-      <div className="flex items-center justify-between gap-3">
-        <div className="cascade-list grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 flex-1" ref={cardsRef}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="cascade-list grid min-w-0 flex-1 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" ref={cardsRef}>
           {visible.map(({ setting, counter }) => (
-            <article key={setting.key} className={`${shapes[setting.shape ?? 'rounded-2xl'] ?? shapes['rounded-2xl']} border p-4 ${colors[setting.color] ?? colors.slate} ${setting.size === 'lg' ? 'min-h-32' : setting.size === 'sm' ? 'min-h-20' : 'min-h-24'}`}>
+            <article key={setting.key} className={`${shapes[setting.shape ?? 'rounded-2xl'] ?? shapes['rounded-2xl']} min-w-0 border p-4 ${colors[setting.color] ?? colors.slate} ${setting.size === 'lg' ? 'min-h-32' : setting.size === 'sm' ? 'min-h-20' : 'min-h-24'}`}>
               <p className="text-xs font-bold opacity-70">{setting.label || counter.label}</p>
-              <p className="mt-2 text-2xl font-black tabular-nums"><AnimatedValue value={counter.value} /></p>
+              <p className="mt-2 text-xl font-black tabular-nums wrap-anywhere sm:text-2xl"><AnimatedValue value={counter.value} /></p>
               {counter.help && <p className="mt-1 text-[11px] opacity-70">{counter.help}</p>}
             </article>
           ))}
         </div>
-        {canCustomize && <button type="button" onClick={() => setEditing((value) => !value)} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+        {canCustomize && <button type="button" onClick={() => setEditing((value) => !value)} className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:self-auto font-bold text-slate-700 hover:bg-slate-50">
           {editing ? <X className="h-4 w-4" /> : <Settings2 className="h-4 w-4" />}{isArabic ? (editing ? 'إغلاق' : 'تخصيص العدادات') : (editing ? 'Close' : 'Customize counters')}
         </button>}
       </div>

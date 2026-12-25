@@ -113,7 +113,7 @@ export default function ImportPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <header><p className="text-xs font-bold uppercase tracking-wider text-slate-400">DATA IMPORT</p><h1 className="mt-2 text-2xl font-black"><PageIcon name="import" />{t.title}</h1><p className="mt-1 text-sm text-slate-500">{branch?.name} · {t.description}</p></header>
+      <header><p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'إدارة النادي' : 'CLUB MANAGEMENT'}</p><h1 className="mt-2 text-2xl font-black"><PageIcon name="import" />{t.title}</h1><p className="mt-1 text-sm text-slate-500">{branch?.name} · {t.description}</p></header>
       <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /><span>{isArabic ? 'لا يُحفظ أي صف إذا احتوى الملف على خطأ واحد. يجب نجاح الفحص التجريبي أولاً، ثم يعيد الخادم التحقق الكامل عند الاستيراد.' : 'No rows are written if any row is invalid. A successful dry run is required first, and the server validates the complete file again during commit.'}</span></div>
       <Steps current={currentStep} label={isArabic ? 'خطوات الاستيراد' : 'Import steps'} steps={isArabic ? ['ملف الأعضاء', 'الفحص التجريبي', 'الحفظ'] : ['Member file', 'Dry run', 'Save']} />
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -296,7 +296,7 @@ export default function StaffCreatePage({ isArabic }: Props) {
 
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="staff-photo">
             <h2 className="flex items-center gap-2 font-extrabold"><Camera className="h-5 w-5 text-indigo-500" />{pick('صورة الملف الشخصي', 'Profile photo')}</h2>
-            <MemberPhotoPicker busy={busy} isArabic={isArabic} note={pick('اختيارية. تظهر في قائمة الموظفين وملف الموظف.', 'Optional. It shows in the staff list and the employee file.')} onChange={setPhoto} value={photo} />
+            <MemberPhotoPicker busy={busy} isArabic={isArabic} title={pick('صورة الموظف', 'Staff photo')} note={pick('اختيارية. تظهر في قائمة الموظفين وملف الموظف.', 'Optional. It shows in the staff list and the employee file.')} onChange={setPhoto} value={photo} />
           </section>
 
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

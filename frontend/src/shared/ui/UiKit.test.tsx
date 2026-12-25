@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfirmHost, askConfirm, askText } from './ConfirmDialog';
 import { DataTable, type DataTableColumn } from './DataTable';
+import { EmptyState } from './Primitives';
 import { SettingToggleRow } from './SettingToggleRow';
 import { StatusBadge, statusTone } from './StatusBadge';
 
@@ -174,6 +175,12 @@ describe('UI-KIT-01 shared components', () => {
 
     act(() => root.render(<DataTable columns={columns} empty="لا يوجد أعضاء" label="الأعضاء" rowKey={(m) => m.id} rows={[]} />));
     expect(container.textContent).toContain('لا يوجد أعضاء');
+
+    // A screen that brings its own empty state gets that one, not a second one drawn around it.
+    act(() => root.render(<DataTable columns={columns} empty={<EmptyState title="لا شيء هنا" />} label="الأعضاء" rowKey={(m) => m.id} rows={[]} />));
+    const alone = container.innerHTML;
+    act(() => root.render(<EmptyState title="لا شيء هنا" />));
+    expect(container.innerHTML).toBe(alone);
   });
 
   it('hands server paging back to the screen', () => {

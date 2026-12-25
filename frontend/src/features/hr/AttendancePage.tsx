@@ -196,7 +196,7 @@ export default function AttendancePage({ isArabic }: Props) {
                   <tr className="border-t border-slate-100">
                     <td className="p-3 font-semibold"><EmployeeFileLink employeeProfileId={r.employee.employeeProfileId} name={r.employee.fullName} note={`#${r.employee.employeeNo}`} /></td>
                     <td className="p-3"><span dir="ltr">{r.workDate}</span><span className="block text-xs text-slate-500">{weekdayName(weekdayOfIso(r.workDate), isArabic)}</span></td>
-                    <td className="p-3">{r.shift ? <><span className="font-semibold">{r.shift.name}</span><span className="block text-xs text-slate-500" dir="ltr">{time(r.shift.startsAt)}–{time(r.shift.endsAt)}</span></> : <span className="text-xs text-slate-400">{pick('بلا وردية', 'No shift')}</span>}</td>
+                    <td className="p-3">{r.shift ? <><span className="font-semibold">{r.shift.name}</span><span className="block whitespace-nowrap text-xs text-slate-500"><bdi>{time(r.shift.startsAt)}</bdi> – <bdi>{time(r.shift.endsAt)}</bdi></span></> : <span className="text-xs text-slate-400">{pick('بلا وردية', 'No shift')}</span>}</td>
                     <td className="p-3"><span dir="ltr">{time(r.firstIn)}</span>{r.firstIn && r.shift?.kind === 'STRICT' && <StatusBadge className="ms-1" tone={r.lateMinutes > 0 ? 'warning' : 'success'}>{r.lateMinutes > 0 ? pick('متأخر', 'Late') : pick('في الموعد', 'On time')}</StatusBadge>}</td>
                     <td className="p-3" dir="ltr">{time(r.lastOut)}</td>
                     <td className="p-3 text-xs">{r.shift && r.shift.breakMinutes > 0 ? durationText(r.shift.breakMinutes, isArabic) : '—'}</td>

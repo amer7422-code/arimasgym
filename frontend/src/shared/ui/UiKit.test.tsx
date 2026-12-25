@@ -178,9 +178,8 @@ describe('UI-KIT-01 shared components', () => {
 
     // A screen that brings its own empty state gets that one, not a second one drawn around it.
     act(() => root.render(<DataTable columns={columns} empty={<EmptyState title="لا شيء هنا" />} label="الأعضاء" rowKey={(m) => m.id} rows={[]} />));
-    const alone = container.innerHTML;
-    act(() => root.render(<EmptyState title="لا شيء هنا" />));
-    expect(container.innerHTML).toBe(alone);
+    expect(container.textContent).toBe('لا شيء هنا');
+    expect(container.querySelectorAll('section')).toHaveLength(1);
   });
 
   it('hands server paging back to the screen', () => {

@@ -87,7 +87,7 @@ export default function LeadsPage({ isArabic }: Props) {
     board: isArabic ? 'المراحل' : 'Stages',
     calendar: isArabic ? 'التقويم' : 'Calendar',
     funnel: isArabic ? 'التقرير' : 'Report',
-    search: isArabic ? 'ابحث بالاسم أو الهاتف' : 'Search by name or phone',
+    search: isArabic ? 'ابحث باسم العميل أو رقمه' : 'Search by name or phone',
     clearSearch: isArabic ? 'مسح البحث' : 'Clear search',
     importLeads: isArabic ? 'استيراد من ملف' : 'Import a file',
     nextDate: isArabic ? 'موعد المتابعة القادمة (اختياري)' : 'Next follow-up (optional)',
@@ -169,8 +169,8 @@ export default function LeadsPage({ isArabic }: Props) {
   useEffect(() => {
     if (!branchId) return;
     let active = true;
-    apiRequest<{ sources: string[] }>(`/leads/sources?branchId=${encodeURIComponent(branchId)}`)
-      .then((answer) => { if (active) setSources(answer.sources); })
+    apiRequest<{ sources?: string[] }>(`/leads/sources?branchId=${encodeURIComponent(branchId)}`)
+      .then((answer) => { if (active) setSources(answer.sources ?? []); })
       .catch(() => undefined); // The field still takes any text.
     return () => { active = false; };
   }, [branchId, version]);

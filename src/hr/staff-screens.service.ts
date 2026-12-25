@@ -8,6 +8,10 @@ import type { Permission } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmployeesService } from './employees.service';
 import { LeavesService, type LeaveBalancesResponse } from './leaves.service';
+import type { AssignmentResponse, DocumentResponse, WarningResponse } from './people/people.response';
+import { StaffDocumentsService } from './people/staff-documents.service';
+import { TrainingService } from './people/training.service';
+import { WarningsService } from './people/warnings.service';
 import { PayrollService, monthRange, type MyPayrollResponse } from './payroll.service';
 import { employeesAt, toShiftResponse, type PlanEmployee, type PlannedShiftResponse } from './shifts.service';
 import { StaffAttendanceService, type MyAttendanceResponse } from './staff-attendance.service';
@@ -26,6 +30,9 @@ export interface StaffScreenSettingsResponse {
   tabLeaves: boolean;
   tabPayslips: boolean;
   tabChangeLog: boolean;
+  tabDocuments: boolean;
+  tabWarnings: boolean;
+  tabTraining: boolean;
   reportHeadcount: boolean;
   reportAttendance: boolean;
   reportLeaves: boolean;
@@ -35,6 +42,7 @@ export interface StaffScreenSettingsResponse {
 
 const SETTING_KEYS = [
   'tabEmployment', 'tabContracts', 'tabAttendance', 'tabShifts', 'tabLeaves', 'tabPayslips', 'tabChangeLog',
+  'tabDocuments', 'tabWarnings', 'tabTraining',
   'reportHeadcount', 'reportAttendance', 'reportLeaves', 'reportPayrollCost', 'trainerWorkspace',
 ] as const satisfies readonly (keyof StaffScreenSettingsResponse)[];
 
@@ -62,6 +70,10 @@ export interface EmployeeFileResponse {
   shifts: FileSection<{ from: string; to: string; shifts: (PlannedShiftResponse & { branchId: string })[] }>;
   leaves: FileSection<Awaited<ReturnType<LeavesService['fileFor']>>>;
   payslips: FileSection<{ slips: MyPayrollResponse['slips'] }>;
+  // HR-PEOPLE-09.
+  documents: FileSection<{ documents: DocumentResponse[] }>;
+  warnings: FileSection<{ warnings: WarningResponse[] }>;
+  training: FileSection<{ training: AssignmentResponse[] }>;
   changeLog: FileSection<{ entries: { id: string; action: string; entity: string; actorName: string | null; branchId: string | null; at: string }[] }>;
 }
 
@@ -138,6 +150,9 @@ export class StaffScreensService {
     private readonly attendance: StaffAttendanceService,
     private readonly leaves: LeavesService,
     private readonly payroll: PayrollService,
+    private readonly documents: StaffDocumentsService,
+    private readonly warnings: WarningsService,
+    private readonly training: TrainingService,
   ) {}
 
   async settings(): Promise<StaffScreenSettingsResponse> {
@@ -267,6 +282,12 @@ export class StaffScreensService {
     const payrollBranches = this.sectionBranches(actor, employeeBranchIds, 'hr.payroll.read');
     const payslips = await section(settings.tabPayslips, payrollBranches !== null, async () => ({ slips: await this.payroll.slipsFor(id, payrollBranches ?? []) }));
 
+    const documents = await section(settings.tabDocuments, this.sectionBranches(actor, employeeBranchIds, 'hr.documents.read') !== null, async () => ({ documents: await this.documents.forEmployee(id, today) }));
+    const warningBranches = this.sectionBranches(actor, employeeBranchIds, 'hr.warnings.read');
+    const warnings = await section(settings.tabWarnings, warningBranches !== null, async () => ({ warnings: await this.warnings.forEmployee(actor, id, warningBranches ?? [], today) }));
+    const trainingBranches = this.sectionBranches(actor, employeeBranchIds, 'hr.training.read');
+    const training = await section(settings.tabTraining, trainingBranches !== null, async () => ({ training: await this.training.forEmployee(actor, id, trainingBranches ?? [], today) }));
+
     const auditBranches = this.sectionBranches(actor, employeeBranchIds, 'audit.read');
     const changeLog = await section(settings.tabChangeLog, auditBranches !== null, async () => {
       const contractIds = holdsAtOrganizationLevel(actor, 'hr.contracts.read')
@@ -295,7 +316,7 @@ export class StaffScreensService {
         current,
         startedOn: firstPeriod ? fromDbDate(firstPeriod.startsOn) : null,
       },
-      can, employment, contracts, attendance, shifts, leaves, payslips, changeLog,
+      can, employment, contracts, attendance, shifts, leaves, payslips, documents, warnings, training, changeLog,
     };
   }
 

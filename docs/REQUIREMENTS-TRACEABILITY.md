@@ -68,7 +68,7 @@
 | F-47 | Exercise library in Arabic | No exercise content API | Content permission not defined | No exercise library model | No exercise library screen | No content tests | PLANNED |
 | F-48 | Equipment maintenance | No maintenance API | Maintenance permission not defined | No equipment/work-order model | No maintenance screen | No maintenance tests | PLANNED |
 | F-49 | Suppliers and purchase orders | `/suppliers`, `/purchases`, `/stock-transfers`, `/inventory/stock`, `/inventory/profit`, `/inventory/counts` (INV-01) | `purchase.*`, `supplier.manage`, `stock.transfer`, `stock.cost.read` | `Supplier`, `Purchase`, `PurchaseLine`, `StockTransfer`, `StockTransferLine` | Store > Inventory and purchases | `src/purchasing/purchasing.spec.ts`, `test/purchasing.e2e-spec.ts`, `InventoryPage.test.tsx` | PARTIAL (INV-01); purchase orders before delivery absent |
-| F-50 | Internal messages and announcements | No internal messaging API | Message targeting/consent permissions not defined | No message/announcement model | No staff/member inbox | No delivery tests | PLANNED |
+| F-50 | Internal messages and announcements | `/hr/announcements`, `/hr/my-records` (HR-PEOPLE-09) | `hr.announcements.manage`; reading one's own needs none | `StaffAnnouncement`, `StaffAnnouncementRead` | HR > Staff affairs; My attendance | `test/people.e2e-spec.ts`, `PeoplePage.test.tsx` | PARTIAL (HR-PEOPLE-09); direct messages and member announcements absent |
 
 ## 3. Orphan and gap rules
 

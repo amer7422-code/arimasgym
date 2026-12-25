@@ -1,5 +1,6 @@
 import type { AttendanceEvent, AttendanceLeave, DayStatus, LeaveBalance, LeaveRequest, LeaveType, PlanEmployee, PlannedShift } from './hrShared';
 import type { MyPayslip } from './payrollShared';
+import type { Assignment, StaffDocument, Warning } from '../people/peopleShared';
 
 // HR-SCREENS-06: types and helpers for the employee file, the staff reports, the trainer workspace and their
 // switches. Shapes follow docs/openapi.json and src/hr/staff-screens.service.ts.
@@ -12,6 +13,9 @@ export type StaffScreenSettings = {
   tabLeaves: boolean;
   tabPayslips: boolean;
   tabChangeLog: boolean;
+  tabDocuments: boolean;
+  tabWarnings: boolean;
+  tabTraining: boolean;
   reportHeadcount: boolean;
   reportAttendance: boolean;
   reportLeaves: boolean;
@@ -44,6 +48,10 @@ export type EmployeeFile = {
   shifts: FileSection<{ from: string; to: string; shifts: PlannedShift[] }>;
   leaves: FileSection<{ year: number; types: LeaveType[]; balances: LeaveBalance[]; requests: LeaveRequest[] }>;
   payslips: FileSection<{ slips: MyPayslip[] }>;
+  // HR-PEOPLE-09.
+  documents: FileSection<{ documents: StaffDocument[] }>;
+  warnings: FileSection<{ warnings: Warning[] }>;
+  training: FileSection<{ training: Assignment[] }>;
   changeLog: FileSection<{ entries: { id: string; action: string; entity: string; actorName: string | null; branchId: string | null; at: string }[] }>;
 };
 
@@ -76,6 +84,9 @@ export const FILE_TAB_SETTINGS: { key: keyof StaffScreenSettings; label: Words }
   { key: 'tabShifts', label: { ar: 'الورديات', en: 'Shifts' } },
   { key: 'tabLeaves', label: { ar: 'الإجازات', en: 'Leave' } },
   { key: 'tabPayslips', label: { ar: 'قسائم الراتب', en: 'Payslips' } },
+  { key: 'tabDocuments', label: { ar: 'المستندات', en: 'Documents' } },
+  { key: 'tabWarnings', label: { ar: 'الإنذارات', en: 'Warnings' } },
+  { key: 'tabTraining', label: { ar: 'التدريب', en: 'Training' } },
   { key: 'tabChangeLog', label: { ar: 'سجل التعديلات', en: 'Change log' } },
 ];
 

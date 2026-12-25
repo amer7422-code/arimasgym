@@ -221,6 +221,18 @@ export const PERMISSIONS = [
   'supplier.manage',
   // EXP-01: expenses waiting for approval; defaults follow expense.approve.
   'notify.expenses',
+  // HR-PEOPLE-09: hiring, staff documents, warnings, training and announcements. Documents are the owner's until
+  // granted, like employee files; the rest defaults to OWNER and BRANCH_MANAGER.
+  'hr.hiring.read',
+  'hr.hiring.manage',
+  'hr.documents.read',
+  'hr.documents.manage',
+  'hr.warnings.read',
+  'hr.warnings.manage',
+  'hr.training.read',
+  'hr.training.manage',
+  'hr.announcements.manage',
+  'notify.people',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -384,6 +396,16 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'purchase.cancel': 'BRANCH',
   'supplier.manage': 'BRANCH',
   'notify.expenses': 'BRANCH',
+  'hr.hiring.read': 'BRANCH',
+  'hr.hiring.manage': 'BRANCH',
+  'hr.documents.read': 'BRANCH',
+  'hr.documents.manage': 'BRANCH',
+  'hr.warnings.read': 'BRANCH',
+  'hr.warnings.manage': 'BRANCH',
+  'hr.training.read': 'BRANCH',
+  'hr.training.manage': 'BRANCH',
+  'hr.announcements.manage': 'BRANCH',
+  'notify.people': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -417,6 +439,13 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'hr.attendance.scan',
     'hr.leaves.read',
     'hr.leaves.approve',
+    'hr.hiring.read',
+    'hr.hiring.manage',
+    'hr.warnings.read',
+    'hr.warnings.manage',
+    'hr.training.read',
+    'hr.training.manage',
+    'hr.announcements.manage',
     'member.read',
     'member.contact.read',
     'member.finance.read',
@@ -462,6 +491,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.followups',
     'notify.stock',
     'notify.leaves',
+    'notify.people',
     'notify.bookings',
     'service.read',
     'service.manage',

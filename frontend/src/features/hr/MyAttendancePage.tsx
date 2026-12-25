@@ -11,6 +11,7 @@ import { formatTime } from '../../shared/formatters';
 import { AttendanceCorrectionForm } from './AttendanceCorrections';
 import { LeaveRequestForm } from './LeaveRequestForm';
 import { MyPayslips } from './MyPayslips';
+import MyRecordsSection from '../people/MyRecordsSection';
 import { addDaysIso, durationText, errorText, isoDay, LEAVE_STATUS_LABELS, query, STATUS_LABELS, weekdayName, weekdayOfIso, type LeaveRequest, type MyAttendance, type MyLeaves, type StaffCode } from './hrShared';
 
 // HR-SHIFTS-03: the signed-in staff member's own attendance. The code changes every minute and is scanned at the
@@ -162,6 +163,8 @@ export default function MyAttendancePage({ isArabic }: Props) {
           })}
         </ul>}
       </section>}
+
+      <MyRecordsSection isArabic={isArabic} />
 
       <MyPayslips isArabic={isArabic} />
 

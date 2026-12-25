@@ -23,6 +23,10 @@ export type NotificationKind =
   | 'stock.low'
   | 'stock.transfer_incoming'
   | 'leaves.request_pending'
+  | 'people.new_applicants'
+  | 'people.documents_expiring'
+  | 'people.training_overdue'
+  | 'people.training_reported'
   | 'payroll.review_pending'
   | 'payroll.approval_pending'
   | 'payroll.payment_pending'
@@ -47,6 +51,7 @@ export interface NotificationItem {
   // For grouped alerts (lead follow-ups): how many records.
   count?: number;
   // stock.low: how many of count are out of stock (the rest are at or under their low-stock level).
+  // people.documents_expiring: how many of count already ran out (the rest have 30 days or less).
   outCount?: number;
   // Who or what the alert is about. Only what the screen it opens already shows to the same reader.
   memberId?: string;

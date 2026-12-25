@@ -329,6 +329,10 @@ model Branch {
   purchases                          Purchase[]
   stockTransfersOut                  StockTransfer[]                     @relation("StockTransferFrom")
   stockTransfersIn                   StockTransfer[]                     @relation("StockTransferTo")
+  jobOpenings                        JobOpening[]
+  employeeWarnings                   EmployeeWarning[]
+  trainingAssignments                TrainingAssignment[]
+  staffAnnouncements                 StaffAnnouncement[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -434,6 +438,7 @@ model User {
   notificationReads                           StaffNotificationRead[]
   notificationPreferences                     StaffNotificationPreference[]              @relation("StaffNotificationPreferenceUser")
   notificationPreferencesSet                  StaffNotificationPreference[]              @relation("StaffNotificationPreferenceUpdatedBy")
+  announcementReads                           StaffAnnouncementRead[]
 
   @@map("users")
 }
@@ -456,6 +461,10 @@ model EmployeeProfile {
   leaveRequests         LeaveRequest[]
   leaveAllowances       LeaveAllowance[]
   payrollSlips          PayrollSlip[]
+  documents             EmployeeDocument[]
+  warnings              EmployeeWarning[]
+  trainingAssignments   TrainingAssignment[]
+  jobApplications       JobApplicant[]
 
   @@map("employee_profiles")
 }
@@ -841,6 +850,9 @@ model StaffScreenSettings {
   tabLeaves         Boolean  @default(true) @map("tab_leaves")
   tabPayslips       Boolean  @default(true) @map("tab_payslips")
   tabChangeLog      Boolean  @default(true) @map("tab_change_log")
+  tabDocuments      Boolean  @default(true) @map("tab_documents")
+  tabWarnings       Boolean  @default(true) @map("tab_warnings")
+  tabTraining       Boolean  @default(true) @map("tab_training")
   reportHeadcount   Boolean  @default(true) @map("report_headcount")
   reportAttendance  Boolean  @default(true) @map("report_attendance")
   reportLeaves      Boolean  @default(true) @map("report_leaves")
@@ -3791,4 +3803,239 @@ model StockTransferLine {
   @@index([productId])
   @@index([toProductId])
   @@map("stock_transfer_lines")
+}
+
+// ---------- HR-PEOPLE-09: hiring, staff documents, warnings, training and announcements ----------
+// The bytes of a CV or a staff document (PDF, JPEG, PNG or WebP, at most 3 MB; database CHECK), kept apart so no list
+// loads them. Deleted when its applicant or document no longer needs it.
+model HrFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  fileName     String   @map("file_name") @db.VarChar(160)
+  contentType  String   @map("content_type") @db.VarChar(60)
+  byteSize     Int      @map("byte_size")
+  data         Bytes
+  uploadedById String   @map("uploaded_by_id") @db.Uuid
+  uploadedAt   DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+
+  applicant JobApplicant?
+  document  EmployeeDocument?
+
+  @@map("hr_files")
+}
+
+// A vacancy at a branch. OPEN or CLOSED (database CHECK).
+model JobOpening {
+  id             String               @id @default(uuid()) @db.Uuid
+  branchId       String               @map("branch_id") @db.Uuid
+  title          String               @db.VarChar(120)
+  classification StaffClassification?
+  positions      Int                  @default(1) @db.SmallInt
+  description    String?              @db.VarChar(2000)
+  closesOn       DateTime?            @map("closes_on") @db.Date
+  status         String               @default("OPEN") @db.VarChar(10)
+  createdById    String               @map("created_by_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedAt       DateTime?            @map("closed_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch     Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  applicants JobApplicant[]
+
+  @@index([branchId, status])
+  @@map("job_openings")
+}
+
+// Somebody who applied. NEW, INTERVIEW, OFFER, HIRED, REJECTED or WITHDRAWN (database CHECK). A hired applicant points
+// to their employee file.
+model JobApplicant {
+  id                String    @id @default(uuid()) @db.Uuid
+  openingId         String    @map("opening_id") @db.Uuid
+  fullName          String    @map("full_name") @db.VarChar(120)
+  phone             String    @db.VarChar(40)
+  email             String?   @db.VarChar(160)
+  source            String?   @db.VarChar(80)
+  note              String?   @db.VarChar(1000)
+  stage             String    @default("NEW") @db.VarChar(10)
+  interviewAt       DateTime? @map("interview_at") @db.Timestamptz(6)
+  rating            Int?      @db.SmallInt
+  cvFileId          String?   @unique @map("cv_file_id") @db.Uuid
+  employeeProfileId String?   @map("employee_profile_id") @db.Uuid
+  createdById       String    @map("created_by_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  stageChangedAt    DateTime  @default(now()) @map("stage_changed_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  opening         JobOpening          @relation(fields: [openingId], references: [id], onDelete: Restrict)
+  cvFile          HrFile?             @relation(fields: [cvFileId], references: [id], onDelete: SetNull)
+  employeeProfile EmployeeProfile?    @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  events          JobApplicantEvent[]
+
+  @@index([openingId, stage])
+  @@index([employeeProfileId])
+  @@map("job_applicants")
+}
+
+model JobApplicantEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  applicantId String   @map("applicant_id") @db.Uuid
+  fromStage   String?  @map("from_stage") @db.VarChar(10)
+  toStage     String   @map("to_stage") @db.VarChar(10)
+  note        String?  @db.VarChar(500)
+  byId        String   @map("by_id") @db.Uuid
+  at          DateTime @default(now()) @db.Timestamptz(6)
+
+  applicant JobApplicant @relation(fields: [applicantId], references: [id], onDelete: Restrict)
+
+  @@index([applicantId, at])
+  @@map("job_applicant_events")
+}
+
+// The kinds of document the club keeps, one list for the club. A required one shows as missing until it is there.
+model EmployeeDocumentType {
+  id         String   @id @default(uuid()) @db.Uuid
+  nameAr     String   @map("name_ar") @db.VarChar(80)
+  nameEn     String   @map("name_en") @db.VarChar(80)
+  isRequired Boolean  @default(false) @map("is_required")
+  hasExpiry  Boolean  @default(false) @map("has_expiry")
+  isActive   Boolean  @default(true) @map("is_active")
+  sortOrder  Int      @default(100) @map("sort_order") @db.SmallInt
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  documents EmployeeDocument[]
+
+  @@map("employee_document_types")
+}
+
+// One document of an employee. The file is optional, for a paper kept in the office. Removing it deletes the file.
+model EmployeeDocument {
+  id                String    @id @default(uuid()) @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  typeId            String    @map("type_id") @db.Uuid
+  issuedOn          DateTime? @map("issued_on") @db.Date
+  expiresOn         DateTime? @map("expires_on") @db.Date
+  note              String?   @db.VarChar(500)
+  fileId            String?   @unique @map("file_id") @db.Uuid
+  createdById       String    @map("created_by_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  removedById       String?   @map("removed_by_id") @db.Uuid
+  removedAt         DateTime? @map("removed_at") @db.Timestamptz(6)
+  removedReason     String?   @map("removed_reason") @db.VarChar(300)
+
+  employeeProfile EmployeeProfile      @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  type            EmployeeDocumentType @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  file            HrFile?              @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([employeeProfileId, typeId])
+  @@index([typeId])
+  @@index([expiresOn])
+  @@map("employee_documents")
+}
+
+// A warning: VERBAL, WRITTEN or FINAL; ISSUED or WITHDRAWN (database CHECKs). Never deleted, and changes no pay.
+model EmployeeWarning {
+  id                String    @id @default(uuid()) @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  level             String    @db.VarChar(10)
+  happenedOn        DateTime  @map("happened_on") @db.Date
+  reason            String    @db.VarChar(1000)
+  requiredAction    String?   @map("required_action") @db.VarChar(1000)
+  endsOn            DateTime? @map("ends_on") @db.Date
+  status            String    @default("ISSUED") @db.VarChar(10)
+  issuedById        String    @map("issued_by_id") @db.Uuid
+  issuedAt          DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  acknowledgedAt    DateTime? @map("acknowledged_at") @db.Timestamptz(6)
+  employeeReply     String?   @map("employee_reply") @db.VarChar(1000)
+  withdrawnById     String?   @map("withdrawn_by_id") @db.Uuid
+  withdrawnAt       DateTime? @map("withdrawn_at") @db.Timestamptz(6)
+  withdrawnReason   String?   @map("withdrawn_reason") @db.VarChar(500)
+
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([employeeProfileId, happenedOn])
+  @@index([branchId, happenedOn])
+  @@map("employee_warnings")
+}
+
+// A course for the staff, one list for the club. validMonths says how long its certificate lasts.
+model TrainingCourse {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(120)
+  description String?  @db.VarChar(1000)
+  link        String?  @db.VarChar(500)
+  validMonths Int?     @map("valid_months") @db.SmallInt
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assignments TrainingAssignment[]
+
+  @@map("training_courses")
+}
+
+// One employee taking one course. ASSIGNED, COMPLETED or CANCELLED (database CHECK). reportedAt is the employee saying
+// they finished; a manager confirms it.
+model TrainingAssignment {
+  id                String    @id @default(uuid()) @db.Uuid
+  courseId          String    @map("course_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  dueOn             DateTime? @map("due_on") @db.Date
+  status            String    @default("ASSIGNED") @db.VarChar(10)
+  assignedById      String    @map("assigned_by_id") @db.Uuid
+  assignedAt        DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  reportedAt        DateTime? @map("reported_at") @db.Timestamptz(6)
+  completedOn       DateTime? @map("completed_on") @db.Date
+  score             Int?      @db.SmallInt
+  note              String?   @db.VarChar(500)
+  validUntil        DateTime? @map("valid_until") @db.Date
+  decidedById       String?   @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime? @map("decided_at") @db.Timestamptz(6)
+
+  course          TrainingCourse  @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([employeeProfileId, status])
+  @@index([branchId, status])
+  @@index([courseId])
+  @@map("training_assignments")
+}
+
+// News for the staff: one branch, or every branch when branchId is null. An empty audience means everybody.
+model StaffAnnouncement {
+  id           String                @id @default(uuid()) @db.Uuid
+  branchId     String?               @map("branch_id") @db.Uuid
+  title        String                @db.VarChar(160)
+  body         String                @db.VarChar(4000)
+  audience     StaffClassification[] @default([])
+  mustRead     Boolean               @default(false) @map("must_read")
+  endsOn       DateTime?             @map("ends_on") @db.Date
+  status       String                @default("PUBLISHED") @db.VarChar(10)
+  createdById  String                @map("created_by_id") @db.Uuid
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  archivedById String?               @map("archived_by_id") @db.Uuid
+  archivedAt   DateTime?             @map("archived_at") @db.Timestamptz(6)
+
+  branch Branch?                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  reads  StaffAnnouncementRead[]
+
+  @@index([status, createdAt])
+  @@index([branchId])
+  @@map("staff_announcements")
+}
+
+model StaffAnnouncementRead {
+  announcementId String   @map("announcement_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  readAt         DateTime @default(now()) @map("read_at") @db.Timestamptz(6)
+
+  announcement StaffAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Restrict)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([announcementId, userId])
+  @@index([userId])
+  @@map("staff_announcement_reads")
 }

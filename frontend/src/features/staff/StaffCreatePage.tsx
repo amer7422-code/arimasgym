@@ -18,6 +18,8 @@ import {
   todayIso,
   type Classification,
 } from './staffMeta';
+import { newIdempotencyKey } from '../hr/hrShared';
+import { takeHire } from '../people/peopleShared';
 
 // HR-STAFF-02: the add-staff screen. One save creates the login account, its role and branch, its classifications,
 // photo and home page, and, when the HR switch is on, the employee profile and team, or nothing at all.
@@ -40,19 +42,21 @@ export default function StaffCreatePage({ isArabic }: Props) {
   const canCustomRoles = auth.hasPermission('role.manage');
   const roleOptions = auth.isOwner ? rolesForOwner : rolesForManager;
 
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  // HR-PEOPLE-09: opened from an applicant, the page starts with their details and saving marks them as hired.
+  const [hiring] = useState(takeHire);
+  const [fullName, setFullName] = useState(hiring?.fullName ?? '');
+  const [phone, setPhone] = useState(hiring?.phone ?? '');
+  const [email, setEmail] = useState(hiring?.email ?? '');
   const [gender, setGender] = useState<'' | 'MALE' | 'FEMALE'>('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [roleValue, setRoleValue] = useState(roleOptions[0] ?? 'RECEPTIONIST');
-  const [branchValue, setBranchValue] = useState(auth.branchId ?? auth.branches[0]?.id ?? '');
+  const [branchValue, setBranchValue] = useState(hiring?.branchId ?? auth.branchId ?? auth.branches[0]?.id ?? '');
   const [homePage, setHomePage] = useState('home');
   const [classifications, setClassifications] = useState<Classification[]>(classificationsForRole(roleOptions[0] ?? 'RECEPTIONIST'));
   const [photo, setPhoto] = useState('');
   const [inHr, setInHr] = useState(canHr);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState(hiring?.title ?? '');
   const [startsOn, setStartsOn] = useState(todayIso());
   const [teamId, setTeamId] = useState('');
 
@@ -63,6 +67,7 @@ export default function StaffCreatePage({ isArabic }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
 
   const chosen = fromRoleChoice(roleValue, customRoles);
   const isKiosk = chosen.role === 'KIOSK';
@@ -145,9 +150,19 @@ export default function StaffCreatePage({ isArabic }: Props) {
     };
     setBusy(true);
     try {
-      await apiRequest('/staff', { method: 'POST', body });
+      const created = await apiRequest<{ id: string }>('/staff', { method: 'POST', body });
+      if (hiring) {
+        try {
+          await apiRequest(`/hr/applicants/${encodeURIComponent(hiring.applicantId)}/hire`, { method: 'POST', body: hrOn ? { userId: created.id } : {}, headers: { 'Idempotency-Key': newIdempotencyKey() } });
+        } catch {
+          // The account is saved; only the applicant's stage is not, so say that and stay on this page.
+          setError(pick('أُضيف الموظف، لكن تعذر تسجيل تعيين المتقدم. سجّله من صفحة شؤون الموظفين.', 'The staff member was added, but the applicant could not be marked as hired. Do it on the staff affairs page.'));
+          setSaved(true);
+          return;
+        }
+      }
       setNotice(pick('تمت إضافة الموظف. يغيّر كلمة المرور المؤقتة عند أول دخول.', 'Staff member added. They change the temporary password at first sign-in.'));
-      window.location.hash = STAFF_LIST_HASH;
+      window.location.hash = hiring ? '#/hr/people' : STAFF_LIST_HASH;
     } catch (e) {
       setError(errorText(e, pick('تعذر حفظ الموظف.', 'Could not save the staff member.')));
     } finally {
@@ -177,6 +192,8 @@ export default function StaffCreatePage({ isArabic }: Props) {
 
       {error && <p className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="alert"><AlertCircle className="me-2 inline h-4 w-4" />{error}</p>}
       {notice && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{notice}</p>}
+
+      {hiring && !error && <p className="rounded-xl bg-sky-50 p-4 text-sm text-sky-900" role="status">{pick(`تعيين ${hiring.fullName} من المتقدمين. راجع البيانات واختر الدور، ثم احفظ.`, `Hiring ${hiring.fullName} from the applicants. Check the details, choose the role, then save.`)}</p>}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
@@ -297,7 +314,7 @@ export default function StaffCreatePage({ isArabic }: Props) {
 
       <div className="flex flex-wrap justify-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <a className="secondary-button" href={STAFF_LIST_HASH}>{pick('إلغاء', 'Cancel')}</a>
-        <button className="primary-button" disabled={busy || !auth.branches.length} type="submit">
+        <button className="primary-button" disabled={busy || saved || !auth.branches.length} type="submit">
           {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{pick('حفظ الموظف', 'Save staff member')}
         </button>
       </div>

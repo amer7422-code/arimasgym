@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
@@ -31,6 +31,10 @@ export type KnownNotificationKind =
   | 'members.follow_up_due'
   | 'stock.low'
   | 'stock.transfer_incoming'
+  | 'people.new_applicants'
+  | 'people.documents_expiring'
+  | 'people.training_overdue'
+  | 'people.training_reported'
   | 'leaves.request_pending'
   | 'payroll.review_pending'
   | 'payroll.approval_pending'
@@ -135,6 +139,10 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'members.follow_up_due': PhoneCall,
   'stock.low': Package,
   'stock.transfer_incoming': Boxes,
+  'people.new_applicants': Briefcase,
+  'people.documents_expiring': IdCard,
+  'people.training_overdue': Award,
+  'people.training_reported': Award,
   'bookings.waiting_confirmation': CalendarCheck,
   'bookings.not_marked': CalendarClock,
 };
@@ -203,6 +211,12 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
       return [{ id: 'bookings', label: isArabic ? 'فتح الحجوزات' : 'Open bookings', route: '#/services/bookings', icon: CalendarCheck }];
     case 'stock.low':
       return [{ id: 'products', label: isArabic ? 'فتح المنتجات' : 'Open products', route: '#/store/products', icon: Package }];
+    // HR-PEOPLE-09.
+    case 'people.new_applicants':
+    case 'people.documents_expiring':
+    case 'people.training_overdue':
+    case 'people.training_reported':
+      return [{ id: 'people', label: isArabic ? 'فتح شؤون الموظفين' : 'Open staff affairs', route: '#/hr/people', icon: Briefcase }];
     // INV-01: the receiving branch takes the goods into its stock on the inventory page.
     case 'stock.transfer_incoming':
       return [{ id: 'inventory', label: isArabic ? 'فتح المخزون' : 'Open inventory', route: '#/store/inventory', icon: Boxes }];
@@ -405,6 +419,31 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'حجوزات اليوم لم يُسجَّل حضورها', body: `انتهى وقت ${n === 1 ? 'حجز واحد' : `${n} حجوزات`} اليوم في فرع ${branch} دون تسجيل «حضر» أو «لم يحضر».`, time: relativeTime(item.at, now, isArabic) }
         : { title: "Today's bookings not marked", body: `${n === 1 ? 'One booking' : `${n} bookings`} at ${branch} ended today without being marked done or no-show.`, time: relativeTime(item.at, now, isArabic) };
+    }
+    case 'people.new_applicants': {
+      const n = item.count ?? 0;
+      return isArabic
+        ? { title: 'متقدمون جدد', body: `${n === 1 ? 'متقدم واحد لوظيفة' : `${n} متقدمين لوظائف`} في فرع ${branch} لم يُنظر في ${n === 1 ? 'طلبه' : 'طلباتهم'} بعد.`, time: `أحدثهم ${relativeTime(item.at, now, isArabic)}` }
+        : { title: 'New applicants', body: `${n === 1 ? 'One applicant' : `${n} applicants`} for a job at ${branch} ${n === 1 ? 'has' : 'have'} not been looked at yet.`, time: `Newest ${relativeTime(item.at, now, isArabic)}` };
+    }
+    case 'people.documents_expiring': {
+      const n = item.count ?? 0;
+      const out = item.outCount ?? 0;
+      return isArabic
+        ? { title: 'مستندات موظفين تنتهي', body: `${n === 1 ? 'مستند واحد' : `${n} مستندات`} لموظفي فرع ${branch} انتهى أو ينتهي خلال 30 يوماً${out > 0 ? `، منها ${out} انتهى` : ''}.`, time: relativeTime(item.at, now, isArabic) }
+        : { title: 'Staff documents ending', body: `${n === 1 ? 'One staff document' : `${n} staff documents`} at ${branch} ended or ${n === 1 ? 'ends' : 'end'} within 30 days${out > 0 ? `, ${out} already ended` : ''}.`, time: relativeTime(item.at, now, isArabic) };
+    }
+    case 'people.training_overdue': {
+      const n = item.count ?? 0;
+      return isArabic
+        ? { title: 'تدريب متأخر', body: `${n === 1 ? 'تدريب واحد مضى موعد إنهائه' : `${n} تدريبات مضى موعد إنهائها`} في فرع ${branch}.`, time: relativeTime(item.at, now, isArabic) }
+        : { title: 'Late training', body: `${n === 1 ? 'One course' : `${n} courses`} at ${branch} ${n === 1 ? 'is' : 'are'} past the date to finish.`, time: relativeTime(item.at, now, isArabic) };
+    }
+    case 'people.training_reported': {
+      const n = item.count ?? 0;
+      return isArabic
+        ? { title: 'تدريب ينتظر التأكيد', body: `${n === 1 ? 'موظف واحد أبلغ أنه أنهى تدريبه' : `${n} موظفين أبلغوا أنهم أنهوا تدريبهم`} في فرع ${branch}.`, time: relativeTime(item.at, now, isArabic) }
+        : { title: 'Training to confirm', body: `${n === 1 ? 'One employee' : `${n} employees`} at ${branch} said they finished their training.`, time: relativeTime(item.at, now, isArabic) };
     }
     case 'stock.transfer_incoming': {
       const n = item.count ?? 0;

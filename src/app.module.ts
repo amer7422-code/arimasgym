@@ -33,6 +33,7 @@ import { StaffTeamsModule } from './hr/teams.module';
 import { StaffShiftsModule } from './hr/shifts.module';
 import { LeavesModule } from './hr/leaves.module';
 import { PeopleModule } from './hr/people/people.module';
+import { FitnessModule } from './fitness/fitness.module';
 import { PayrollModule } from './hr/payroll.module';
 import { ExpensesModule } from './finance/expenses.module';
 import { PurchasingModule } from './purchasing/purchasing.module';
@@ -79,6 +80,7 @@ import { ServicesModule } from './services/services.module';
     StaffScreensModule,
     ScreenLayoutsModule,
     ServicesModule,
+    FitnessModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

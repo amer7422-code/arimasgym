@@ -4175,7 +4175,7 @@ model MemberFitnessPlan {
   items MemberFitnessPlanItem[]
 
   @@index([memberId, kind, status])
-  @@index([branchId, kind, status])
+  @@index([branchId])
   @@index([templateId])
   @@index([subscriptionId])
   @@map("member_fitness_plans")

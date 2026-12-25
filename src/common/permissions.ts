@@ -233,6 +233,13 @@ export const PERMISSIONS = [
   'hr.training.manage',
   'hr.announcements.manage',
   'notify.people',
+  // FIT-PLANS-01 (owner asked for the section on 2026-12-25): one library of exercises, meals and ready templates for
+  // the club, and the members' workout and meal plans. Owner and branch manager do everything; a trainer writes plans
+  // for their own members only (fitness.plan.own).
+  'fitness.library.manage',
+  'fitness.plan.read',
+  'fitness.plan.manage',
+  'fitness.plan.own',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -406,6 +413,10 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'hr.training.manage': 'BRANCH',
   'hr.announcements.manage': 'BRANCH',
   'notify.people': 'BRANCH',
+  'fitness.library.manage': 'BRANCH',
+  'fitness.plan.read': 'BRANCH',
+  'fitness.plan.manage': 'BRANCH',
+  'fitness.plan.own': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -446,6 +457,9 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'hr.training.read',
     'hr.training.manage',
     'hr.announcements.manage',
+    'fitness.library.manage',
+    'fitness.plan.read',
+    'fitness.plan.manage',
     'member.read',
     'member.contact.read',
     'member.finance.read',
@@ -545,7 +559,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'service.sell',
   ],
   ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage'],
-  TRAINER: ['member.read', 'service.booking.own'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 

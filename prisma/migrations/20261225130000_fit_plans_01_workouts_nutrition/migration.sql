@@ -192,7 +192,7 @@ CREATE INDEX "fitness_template_items_exercise_id_idx" ON "fitness_template_items
 CREATE INDEX "fitness_template_items_meal_id_idx" ON "fitness_template_items"("meal_id");
 CREATE UNIQUE INDEX "fitness_template_items_template_id_position_key" ON "fitness_template_items"("template_id", "position");
 CREATE INDEX "member_fitness_plans_member_id_kind_status_idx" ON "member_fitness_plans"("member_id", "kind", "status");
-CREATE INDEX "member_fitness_plans_branch_id_kind_status_idx" ON "member_fitness_plans"("branch_id", "kind", "status");
+CREATE INDEX "member_fitness_plans_branch_id_idx" ON "member_fitness_plans"("branch_id");
 CREATE INDEX "member_fitness_plans_template_id_idx" ON "member_fitness_plans"("template_id");
 CREATE INDEX "member_fitness_plans_subscription_id_idx" ON "member_fitness_plans"("subscription_id");
 CREATE INDEX "member_fitness_plan_items_exercise_id_idx" ON "member_fitness_plan_items"("exercise_id");

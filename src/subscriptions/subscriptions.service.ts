@@ -16,6 +16,7 @@ import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrol
 import { activeRate, awardInvitePoints, awardSalePoints, expireMemberPoints, lockMemberPoints, pointsValue, readPointsSettings, returnDiscountPoints, reverseSalePoints, spendPoints } from '../members/points';
 import { grantReferralReward } from '../members/referrals';
 import { copyServiceBalances } from '../services/balances';
+import { assignPackageTemplates } from '../fitness/package-templates';
 import { assessCancel, readCancelSettings } from './cancel-rules';
 import { daysSinceLastEnd, isRenewalSale, isReturningMember, pastSubscriptions, readRenewSettings, returningPriceFor } from './renew-rules';
 import { readPlanPolicy, sameTypeWhere } from './plan-policy';
@@ -806,6 +807,10 @@ export class SubscriptionsService {
       });
       // SRV-01: the services the package includes become this subscription's own balances.
       await copyServiceBalances(tx, plan.id, sub.id);
+      // FIT-PLANS-01: the package's workout and meal templates become the member's plans, when the owner turned it on.
+      await assignPackageTemplates(tx, {
+        packageId: plan.id, subscriptionId: sub.id, memberId: member.id, branchId: member.homeBranchId, startsOn: startDate, today, staffId: staff.userId,
+      });
       if (pointsUsed > 0) {
         await spendPoints(tx, {
           memberId: member.id, branchId: member.homeBranchId, kind: 'DISCOUNT', points: pointsUsed, today, subscriptionId: sub.id,

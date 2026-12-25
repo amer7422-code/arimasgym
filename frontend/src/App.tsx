@@ -35,6 +35,7 @@ const ProductsPage = lazyScreen(() => import('./features/store/ProductsPage'));
 const CategoriesPage = lazyScreen(() => import('./features/store/CategoriesPage'));
 const PosPage = lazyScreen(() => import('./features/store/PosPage'));
 const OrdersPage = lazyScreen(() => import('./features/store/OrdersPage'));
+const InventoryPage = lazyScreen(() => import('./features/inventory/InventoryPage'));
 const AttendanceAnalyticsPage = lazyScreen(() => import('./features/attendance/AttendanceAnalyticsPage'));
 const WhatsappTemplatesPage = lazyScreen(() => import('./features/whatsapp/WhatsappTemplatesPage'));
 const WhatsappSettingsPage = lazyScreen(() => import('./features/whatsapp/WhatsappSettingsPage'));
@@ -90,7 +91,7 @@ import { paintBrowserBar } from './shared/appearance';
 import { APP_NAME, windowTitle } from './shared/windowTitle';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 // UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
@@ -129,6 +130,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   categories: '#/store/categories',
   pos: '#/store/pos',
   orders: '#/store/orders',
+  // INV-01.
+  inventory: '#/store/inventory',
   whatsappTemplates: '#/marketing/whatsapp/templates',
   whatsappSettings: '#/marketing/whatsapp/settings',
   whatsappAccounts: '#/marketing/whatsapp/accounts',
@@ -554,6 +557,8 @@ function DashboardShell() {
   const canOpenStore = auth.hasPermission('product.read');
   const canOpenPos = auth.hasPermission('pos.sell') && auth.hasPermission('product.read');
   const canOpenOrders = auth.hasPermission('order.read');
+  // INV-01: each part of the inventory page has its own permission; one of them is enough to open it.
+  const canOpenInventory = auth.hasPermission('stock.read') || auth.hasPermission('purchase.read') || auth.hasPermission('stock.transfer');
   const canOpenWhatsappTemplates = auth.hasPermission('whatsapp.template.manage');
   const canOpenWhatsappSettings = auth.hasPermission('whatsapp.settings.manage');
   const canOpenWhatsappAccounts = auth.hasPermission('whatsapp.account.manage');
@@ -580,6 +585,7 @@ function DashboardShell() {
   const showingCategories = activeSection === 'categories' && canOpenStore;
   const showingPos = activeSection === 'pos' && canOpenPos;
   const showingOrders = activeSection === 'orders' && canOpenOrders;
+  const showingInventory = activeSection === 'inventory' && canOpenInventory;
   const showingWhatsappTemplates = activeSection === 'whatsappTemplates' && canOpenWhatsappTemplates;
   const showingWhatsappSettings = activeSection === 'whatsappSettings' && canOpenWhatsappSettings;
   const showingWhatsappAccounts = activeSection === 'whatsappAccounts' && canOpenWhatsappAccounts;
@@ -633,6 +639,7 @@ function DashboardShell() {
         { id: 'categories', label: isArabic ? 'الفئات' : 'Categories', icon: 'categories', allowed: canOpenStore },
         { id: 'pos', label: isArabic ? 'نقطة البيع' : 'Point of sale', icon: 'pos', allowed: canOpenPos },
         { id: 'orders', label: isArabic ? 'الطلبات' : 'Orders', icon: 'orders', allowed: canOpenOrders },
+        { id: 'inventory', label: isArabic ? 'المخزون والمشتريات' : 'Inventory and purchases', icon: 'inventory', allowed: canOpenInventory },
       ],
     },
     {
@@ -814,6 +821,7 @@ function DashboardShell() {
         categories: canOpenStore,
         pos: canOpenPos,
         orders: canOpenOrders,
+        inventory: canOpenInventory,
         whatsappTemplates: canOpenWhatsappTemplates,
         whatsappSettings: canOpenWhatsappSettings,
         whatsappAccounts: canOpenWhatsappAccounts,
@@ -854,7 +862,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
 
   // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
   // when their role may open it. A link to any other screen is left alone.
@@ -927,6 +935,12 @@ function DashboardShell() {
     navigate('administration');
   }
 
+  // INV-01: the same, for the inventory page.
+  function openInventorySettings() {
+    rememberSettingsView('receptionSales', 'inventoryLayout');
+    navigate('administration');
+  }
+
   function openSettingsLink(link: SettingsLink) {
     navigate(link);
   }
@@ -974,6 +988,7 @@ function DashboardShell() {
       policies: 'system',
       products: 'store',
       categories: 'store',
+      inventory: 'store',
       whatsappTemplates: 'marketing',
       whatsappSettings: 'marketing',
       whatsappAccounts: 'marketing',
@@ -1198,6 +1213,14 @@ function DashboardShell() {
             <Suspense fallback={<PageSkeleton />}><PosPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenCash={canOpenCash ? () => navigate('cash') : undefined} onOpenOrders={canOpenOrders ? () => navigate('orders') : undefined} onOpenProducts={canOpenStore ? () => navigate('products') : undefined} /></Suspense>
           ) : showingOrders ? (
             <Suspense fallback={<PageSkeleton />}><OrdersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenPos={canOpenPos ? () => navigate('pos') : undefined} /></Suspense>
+          ) : showingInventory ? (
+            <Suspense fallback={<PageSkeleton />}>
+              <InventoryPage
+                key={auth.branchId ?? 'no-branch'}
+                isArabic={isArabic}
+                onOpenSettings={auth.hasPermission('role.manage') && canOpenAdministration ? openInventorySettings : undefined}
+              />
+            </Suspense>
           ) : showingWhatsappTemplates ? (
             <Suspense fallback={<PageSkeleton />}><WhatsappTemplatesPage isArabic={isArabic} /></Suspense>
           ) : showingWhatsappSettings ? (

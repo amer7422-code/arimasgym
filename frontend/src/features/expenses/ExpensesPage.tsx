@@ -291,6 +291,14 @@ export default function ExpensesPage({
             </span>
             {row.payee && ` · ${row.payee}`}
           </p>
+          {row.purchase && (
+            <p className="text-xs text-slate-500">
+              {p("دفعة عن الشراء ", "Pays for purchase ")}
+              <span className="tabular-nums" dir="ltr">
+                {row.purchase.purchaseNo}
+              </span>
+            </p>
+          )}
           {row.note && <p className="text-xs text-slate-500">{row.note}</p>}
           {row.decisionNote && (
             <p className="text-xs text-rose-700">{row.decisionNote}</p>

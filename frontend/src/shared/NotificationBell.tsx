@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
@@ -30,6 +30,7 @@ export type KnownNotificationKind =
   | 'whatsapp.messages_failed'
   | 'members.follow_up_due'
   | 'stock.low'
+  | 'stock.transfer_incoming'
   | 'leaves.request_pending'
   | 'payroll.review_pending'
   | 'payroll.approval_pending'
@@ -133,6 +134,7 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'whatsapp.messages_failed': MessageSquareWarning,
   'members.follow_up_due': PhoneCall,
   'stock.low': Package,
+  'stock.transfer_incoming': Boxes,
   'bookings.waiting_confirmation': CalendarCheck,
   'bookings.not_marked': CalendarClock,
 };
@@ -201,6 +203,9 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
       return [{ id: 'bookings', label: isArabic ? 'فتح الحجوزات' : 'Open bookings', route: '#/services/bookings', icon: CalendarCheck }];
     case 'stock.low':
       return [{ id: 'products', label: isArabic ? 'فتح المنتجات' : 'Open products', route: '#/store/products', icon: Package }];
+    // INV-01: the receiving branch takes the goods into its stock on the inventory page.
+    case 'stock.transfer_incoming':
+      return [{ id: 'inventory', label: isArabic ? 'فتح المخزون' : 'Open inventory', route: '#/store/inventory', icon: Boxes }];
     default:
       return [];
   }
@@ -400,6 +405,13 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'حجوزات اليوم لم يُسجَّل حضورها', body: `انتهى وقت ${n === 1 ? 'حجز واحد' : `${n} حجوزات`} اليوم في فرع ${branch} دون تسجيل «حضر» أو «لم يحضر».`, time: relativeTime(item.at, now, isArabic) }
         : { title: "Today's bookings not marked", body: `${n === 1 ? 'One booking' : `${n} bookings`} at ${branch} ended today without being marked done or no-show.`, time: relativeTime(item.at, now, isArabic) };
+    }
+    case 'stock.transfer_incoming': {
+      const n = item.count ?? 0;
+      const newest = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'بضاعة في الطريق', body: `${n === 1 ? 'نقل واحد' : `${n} عمليات نقل`} إلى فرع ${branch} من فرع آخر ${n === 1 ? 'ينتظر' : 'تنتظر'} الاستلام.`, time: `أحدثها ${newest}` }
+        : { title: 'Goods on their way', body: `${n === 1 ? 'One transfer' : `${n} transfers`} from another branch ${n === 1 ? 'waits' : 'wait'} to be received at ${branch}.`, time: `Newest ${newest}` };
     }
     case 'stock.low': {
       const n = item.count ?? 0;

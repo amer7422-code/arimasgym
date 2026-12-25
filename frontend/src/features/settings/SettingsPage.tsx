@@ -22,7 +22,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'invoicesLayout' | 'reportListsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -134,6 +134,8 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'receptionLayout', view: 'receptionLayout', icon: 'checkins', allowed: access.receptionLayout, ar: ['تخصيص شاشة الاستقبال', 'إظهار وإخفاء سطور النتيجة وعمود السبب'], en: ['Customise reception', 'Show or hide result lines and the reason column'] },
         { id: 'memberEntry', view: 'memberEntry', icon: 'cash', allowed: access.memberEntry ?? false, ar: ['قاعدة دخول المدينين', 'منع العضو المدين أو السماح له مع تنبيه، ومن أي مبلغ'], en: ['Entry rule for members who owe money', 'Block or allow with a warning, and from what amount'] },
         { id: 'posLayout', view: 'posLayout', icon: 'pos', allowed: access.salesLayout, ar: ['تخصيص نقطة البيع', 'إظهار وإخفاء أزرار السلة وقسمي العميل والخصم'], en: ['Customise point of sale', 'Show or hide cart buttons and the customer and discount sections'] },
+        // INV-01: role.manage, as for the point of sale.
+        { id: 'inventoryLayout', view: 'inventoryLayout', icon: 'inventory', allowed: access.salesLayout, ar: ['تخصيص صفحة المخزون', 'إظهار وإخفاء المشتريات والموردين والنقل والربح، وما يُطلب عند الشراء'], en: ['Customise the inventory page', 'Show or hide purchases, suppliers, transfers and profit, and what a purchase asks for'] },
         { id: 'invoicesLayout', view: 'invoicesLayout', icon: 'invoices', allowed: access.salesLayout, ar: ['تخصيص شاشة الفواتير', 'إظهار وإخفاء أعمدة الجدول وزر الطباعة'], en: ['Customise invoices', 'Show or hide table columns and the print button'] },
       ],
     },
@@ -257,6 +259,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'receptionLayout' && access.receptionLayout && <ScreenLayoutPanel icon="checkins" isArabic={isArabic} screen="reception" />}
           {view === 'trainersLayout' && access.salesLayout && <ScreenLayoutPanel icon="trainerWorkspace" isArabic={isArabic} screen="trainers" />}
           {view === 'posLayout' && access.salesLayout && <ScreenLayoutPanel icon="pos" isArabic={isArabic} screen="pos" />}
+          {view === 'inventoryLayout' && access.salesLayout && <ScreenLayoutPanel icon="inventory" isArabic={isArabic} screen="inventory" />}
           {view === 'invoicesLayout' && access.salesLayout && <ScreenLayoutPanel icon="invoices" isArabic={isArabic} screen="invoices" />}
           {view === 'reportListsLayout' && access.salesLayout && <ScreenLayoutPanel icon="reports" isArabic={isArabic} screen="reportLists" />}
           {view === 'memberEntry' && access.memberEntry && <MemberEntrySettingsPanel canOpenPolicies={access.policies} canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}

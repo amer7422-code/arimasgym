@@ -58,6 +58,8 @@ export type Expense = {
   reversedBy: Person | null;
   reversedAt: string | null;
   reversalReason: string | null;
+  /** INV-01: the stock purchase this expense pays for. */
+  purchase: { id: string; purchaseNo: string } | null;
   actions: {
     approve: boolean;
     reject: boolean;

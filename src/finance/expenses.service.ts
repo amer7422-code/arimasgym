@@ -26,6 +26,7 @@ import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from './ledger.service';
 //     (FinanceService.closeSession).
 //   * Taking back an approved expense posts the opposite entry and returns the cash to the drawer open that day.
 //     Nothing is deleted.
+//   * A payment to a supplier (INV-01) is an expense that names its purchase; everything above holds for it too.
 
 type Tx = Prisma.TransactionClient;
 type Db = Tx | PrismaService;
@@ -40,6 +41,7 @@ const RESERVED_ACCOUNTS: string[] = [ACCOUNTS.SALARIES_EXPENSE, ACCOUNTS.CASH_OV
 const EXPENSE_INCLUDE = {
   branch: { select: { name: true } },
   category: { select: { id: true, nameAr: true, nameEn: true, accountCode: true } },
+  purchase: { select: { id: true, purchaseNo: true } },
 } satisfies Prisma.ExpenseInclude;
 type ExpenseRow = Prisma.ExpenseGetPayload<{ include: typeof EXPENSE_INCLUDE }>;
 
@@ -191,11 +193,14 @@ export class ExpensesService {
 
   // ---------- Recording and deciding ----------
 
-  async record(actor: StaffContext, dto: RecordExpenseDto, now = new Date()): Promise<ExpenseResponse> {
+  // `purchase` runs first, inside the transaction: it locks the purchase being paid, checks what is still owed and
+  // returns its id.
+  async record(actor: StaffContext, dto: RecordExpenseDto, now = new Date(), purchase?: (tx: Tx) => Promise<string>): Promise<ExpenseResponse> {
     assertBranch(actor, dto.branchId);
     const amount = toMoney(dto.amount);
     if (amount.isZero()) throw new BadRequestException('amount must be greater than zero');
     return this.prisma.$transaction(async (tx) => {
+      const purchaseId = purchase ? await purchase(tx) : null;
       const branch = await this.branch(tx, dto.branchId);
       if (!branch.isActive) throw new BadRequestException('Unknown or inactive branch');
       const settings = await this.loadSettings(tx, branch.id);
@@ -216,7 +221,7 @@ export class ExpensesService {
       const row = {
         id, branchId: branch.id, expenseNo, categoryId: category.id, amount, currency: branch.currency, method: dto.method,
         payee: dto.payee || null, reference: dto.reference || null, note: dto.note || null, spentOn: toDbDate(dto.spentOn),
-        approvalRequired: waits, requestedById: actor.userId, requestedAt: now,
+        approvalRequired: waits, requestedById: actor.userId, requestedAt: now, purchaseId,
       };
       // The entry comes first, so the row is written once in its final state and the CHECK constraints hold throughout.
       const posted = waits ? null : await this.post(tx, actor, { ...row, accountCode: category.accountCode });
@@ -225,7 +230,7 @@ export class ExpensesService {
         action: 'EXPENSE_RECORDED', entity: 'expense', entityId: id, branchId: branch.id,
         data: {
           expenseNo, categoryId: category.id, amount: fmt(amount), currency: branch.currency, method: dto.method, spentOn: dto.spentOn,
-          status: waits ? 'PENDING' : 'APPROVED', approvalLimit: fmt(settings.approvalLimit), journalEntryId: posted?.entryId ?? null,
+          purchaseId, status: waits ? 'PENDING' : 'APPROVED', approvalLimit: fmt(settings.approvalLimit), journalEntryId: posted?.entryId ?? null,
         },
       }, tx);
       return this.one(tx, actor, id);
@@ -382,7 +387,7 @@ export class ExpensesService {
         id: r.id, expenseNo: r.expenseNo, branchId: r.branchId, branchName: r.branch.name,
         category: { id: r.category.id, nameAr: r.category.nameAr, nameEn: r.category.nameEn },
         amount: fmt(r.amount), currency: r.currency, method: r.method as ExpenseMethod, payee: r.payee, reference: r.reference, note: r.note,
-        spentOn: fromDbDate(r.spentOn), status: r.status as ExpenseStatus, requestedBy: person(r.requestedById), requestedAt: r.requestedAt.toISOString(),
+        purchase: r.purchase, spentOn: fromDbDate(r.spentOn), status: r.status as ExpenseStatus, requestedBy: person(r.requestedById), requestedAt: r.requestedAt.toISOString(),
         decidedBy: r.decidedById ? person(r.decidedById) : null, decidedAt: r.decidedAt?.toISOString() ?? null, decisionNote: r.decisionNote,
         reversedBy: r.reversedById ? person(r.reversedById) : null, reversedAt: r.reversedAt?.toISOString() ?? null, reversalReason: r.reversalReason,
         actions: {

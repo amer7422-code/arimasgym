@@ -42,6 +42,7 @@ import { PointRatesController } from '../members/point-rates.controller';
 import { BranchesController, StaffController } from '../org/org.controller';
 import { AuditLogsController, DashboardCardsController, ReasonsReportController, ReportListsController, ReportsController } from '../reports/reports.controller';
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
+import { PurchasesController, StockTransfersController, SuppliersController } from '../purchasing/purchasing.controller';
 import { TrainersDeskController } from '../subscriptions/trainers-desk.controller';
 import { EnrollmentsController, SubscriptionSettingsController } from '../enrollment/enrollment.controller';
 import { FinancialReasonsController } from '../subscriptions/financial-reasons.controller';
@@ -59,6 +60,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, TrainersDeskController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, ExpensesController,
+  SuppliersController, PurchasesController, StockTransfersController,
   AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, ReportListsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
@@ -191,6 +193,25 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'InventoryController.open': { kind: 'permission', permissions: ['stock.adjust'] },
   'InventoryController.adjust': { kind: 'permission', permissions: ['stock.adjust'] },
   'InventoryController.setThreshold': { kind: 'permission', permissions: ['stock.adjust'] },
+  'InventoryController.overview': { kind: 'permission', permissions: ['stock.read'] },
+  'InventoryController.profit': { kind: 'permission', permissions: ['stock.cost.read'] },
+  'InventoryController.count': { kind: 'permission', permissions: ['stock.adjust'] },
+  'InventoryController.cost': { kind: 'permission', permissions: ['stock.cost.read'] },
+  'InventoryController.setCost': { kind: 'permission', permissions: ['stock.adjust', 'stock.cost.read'] },
+  'SuppliersController.list': { kind: 'permission', permissions: ['purchase.read'] },
+  'SuppliersController.create': { kind: 'permission', permissions: ['supplier.manage'] },
+  'SuppliersController.update': { kind: 'permission', permissions: ['supplier.manage'] },
+  'PurchasesController.list': { kind: 'permission', permissions: ['purchase.read'] },
+  'PurchasesController.get': { kind: 'permission', permissions: ['purchase.read'] },
+  'PurchasesController.record': { kind: 'permission', permissions: ['purchase.read', 'purchase.record'] },
+  'PurchasesController.pay': { kind: 'permission', permissions: ['purchase.read', 'expense.read', 'expense.record'] },
+  'PurchasesController.cancel': { kind: 'permission', permissions: ['purchase.read', 'purchase.cancel'] },
+  'StockTransfersController.branches': { kind: 'permission', permissions: ['stock.transfer'] },
+  'StockTransfersController.list': { kind: 'permission', permissions: ['stock.transfer'] },
+  'StockTransfersController.get': { kind: 'permission', permissions: ['stock.transfer'] },
+  'StockTransfersController.send': { kind: 'permission', permissions: ['stock.transfer'] },
+  'StockTransfersController.receive': { kind: 'permission', permissions: ['stock.transfer'] },
+  'StockTransfersController.cancel': { kind: 'permission', permissions: ['stock.transfer'] },
   'PosSalesController.create': { kind: 'permission', permissions: ['pos.sell'] },
   'PosSalesController.list': { kind: 'permission', permissions: ['order.read'] },
   'PosSalesController.get': { kind: 'permission', permissions: ['order.read'] },
@@ -478,6 +499,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete', 'service.booking.refund',
     'expense.read', 'expense.record',
+    'stock.cost.read', 'stock.transfer', 'purchase.read', 'purchase.record', 'purchase.cancel', 'supplier.manage',
   ],
   RECEPTIONIST: [
     'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',
@@ -489,6 +511,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
   ACCOUNTANT: [
     'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
     'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record',
+    'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage',
   ],
   TRAINER: ['member.read', 'service.booking.own'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],

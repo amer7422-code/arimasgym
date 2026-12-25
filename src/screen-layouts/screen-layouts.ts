@@ -186,6 +186,32 @@ export const SCREENS = {
       compare: { default: 'SHOWN' },
     },
   },
+  // INV-01: the inventory page (#/store/inventory). The three fields belong to the purchase form, and PurchasesService
+  // enforces what is required. The rest is display only: each part keeps its own permission.
+  inventory: {
+    manage: 'role.manage',
+    fields: {
+      supplier: { modes: FIELD_MODES, default: 'REQUIRED' },
+      supplierInvoiceNo: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      note: { modes: FIELD_MODES, default: 'OPTIONAL' },
+    },
+    buttons: {
+      buy: { default: 'SHOWN' },
+      pay: { default: 'SHOWN' },
+      send: { default: 'SHOWN' },
+      count: { default: 'SHOWN' },
+      setCost: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      stock: { default: 'SHOWN' },
+      value: { default: 'SHOWN' },
+      purchases: { default: 'SHOWN' },
+      suppliers: { default: 'SHOWN' },
+      transfers: { default: 'SHOWN' },
+      profit: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

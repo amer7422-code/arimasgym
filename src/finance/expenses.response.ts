@@ -54,6 +54,8 @@ export interface ExpenseResponse {
   payee: string | null;
   reference: string | null;
   note: string | null;
+  /** The purchase it pays, when it is a payment to a supplier. */
+  purchase: { id: string; purchaseNo: string } | null;
   spentOn: string;
   status: ExpenseStatus;
   requestedBy: ExpensePerson;

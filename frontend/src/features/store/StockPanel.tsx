@@ -52,10 +52,12 @@ export function reasonLabel(reason: StockReason, isArabic: boolean): string {
   const ar: Record<StockReason, string> = {
     OPENING: 'رصيد افتتاحي', RECEIVED: 'استلام بضاعة', COUNT_CORRECTION: 'تصحيح جرد', DAMAGED: 'تالف',
     EXPIRED: 'منتهي الصلاحية', LOST: 'مفقود', RETURNED: 'مرتجع', OTHER: 'سبب آخر',
+    SALE: 'بيع', SALE_CANCELLED: 'إلغاء بيع', PURCHASE_CANCELLED: 'إلغاء شراء', TRANSFER_OUT: 'نقل إلى فرع آخر', TRANSFER_IN: 'استلام من فرع آخر',
   };
   const en: Record<StockReason, string> = {
     OPENING: 'Opening balance', RECEIVED: 'Goods received', COUNT_CORRECTION: 'Count correction', DAMAGED: 'Damaged',
     EXPIRED: 'Expired', LOST: 'Lost', RETURNED: 'Returned', OTHER: 'Other reason',
+    SALE: 'Sale', SALE_CANCELLED: 'Sale cancelled', PURCHASE_CANCELLED: 'Purchase cancelled', TRANSFER_OUT: 'Sent to another branch', TRANSFER_IN: 'Received from another branch',
   };
   return (isArabic ? ar : en)[reason];
 }

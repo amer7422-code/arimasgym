@@ -67,7 +67,7 @@ describe('expenses (e2e)', () => {
 
   it('keeps salaries and cash differences out of the categories', async () => {
     const accounts = (await as(tok.owner).get('/expenses/accounts').expect(200)).body as { code: string }[];
-    expect(accounts.map((a) => a.code)).toEqual(['5200', '5210', '5220', '5230', '5240', '5250', '5260', '5290']);
+    expect(accounts.map((a) => a.code)).toEqual(['5200', '5210', '5220', '5230', '5240', '5250', '5260', '5270', '5290']);
     await as(tok.owner).post('/expenses/categories', { nameAr: 'نقد', accountCode: '1000' }).expect(400);
   });
 

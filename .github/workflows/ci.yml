@@ -8,8 +8,46 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels the run still testing its previous commit; only the latest
+# commit can be merged. Each push to main has a group of its own, so main runs are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
+  # After a merge, main often holds exactly the files its pull request already passed with. This job
+  # looks for the marker that run left. No marker, or any error here, means the full run below happens.
+  already-tested:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.marker.outputs.tested }}
+    steps:
+      - name: Look for a green pull request run on exactly these files
+        id: marker
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.commit.tree.sha')"
+          # Markers from forks are ignored: only runs of this repository's own branches count.
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ci-passed-$tree&per_page=100" \
+            --jq '[.artifacts[] | select(.expired | not) | .workflow_run
+                   | select(.head_repository_id == .repository_id) | .id][0] // empty')"
+          if [ -n "$run" ]; then
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+            echo "Run $run already passed on tree $tree; the full run is skipped." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No green run on tree $tree; the full run follows." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
   build-test:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -78,6 +116,22 @@ jobs:
         run: for file in admin-v2/assets/*.js; do node --check "$file"; done
       - name: Run dashboard browser tests
         run: npm run test:ui
+      # Reached only when every step above passed. The name carries the hash of the exact files tested
+      # (pull request merged into main), which the already-tested job compares after the merge.
+      - name: Name the files that passed
+        if: github.event_name == 'pull_request'
+        id: passed
+        run: |
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "$GITHUB_RUN_ID" > "$RUNNER_TEMP/ci-passed.txt"
+      - name: Leave a marker for the merge
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-passed-${{ steps.passed.outputs.tree }}
+          path: ${{ runner.temp }}/ci-passed.txt
+          retention-days: 14
       # The page as it stood when a browser test failed (mocked test data only), readable in the log itself.
       - name: Show failed browser test pages
         if: failure()

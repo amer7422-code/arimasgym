@@ -249,6 +249,12 @@ export const PERMISSIONS = [
   'feedback.read',
   'feedback.manage',
   'notify.feedback',
+  // TASKS-01 (owner asked for the section on 2026-12-25): team tasks. Everybody on the staff writes their own and works
+  // on what they are given; the branch's list, giving tasks and the comparison of the team belong to the manager.
+  'task.create',
+  'task.read',
+  'task.manage',
+  'notify.tasks',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -431,6 +437,10 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'feedback.read': 'BRANCH',
   'feedback.manage': 'BRANCH',
   'notify.feedback': 'BRANCH',
+  'task.create': 'BRANCH',
+  'task.read': 'BRANCH',
+  'task.manage': 'BRANCH',
+  'notify.tasks': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -478,6 +488,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'feedback.read',
     'feedback.manage',
     'notify.feedback',
+    'task.create',
+    'task.read',
+    'task.manage',
+    'notify.tasks',
     'lead.assign',
     'member.read',
     'member.contact.read',
@@ -578,9 +592,11 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'service.sell',
     'feedback.create',
     'notify.feedback',
+    'task.create',
+    'notify.tasks',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage'],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 

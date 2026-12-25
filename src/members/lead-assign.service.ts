@@ -6,17 +6,10 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
-import {
-  ASSIGNMENT_RESOLUTION_SELECT,
-  settingsFor,
-  toAssignmentLike,
-} from "../auth/staff-loader";
+import { branchStaff } from "../auth/branch-staff";
 import {
   assertBranch,
   hasPermission,
-  needsAllBranchIds,
-  resolveStaffContext,
-  type AssignmentLike,
   type StaffContext,
 } from "../auth/staff-scope";
 import { localMidnightUtc, todayIn } from "../common/dates";
@@ -79,56 +72,9 @@ export async function leadStaff(
   db: Db,
   branchId: string,
 ): Promise<LeadPerson[]> {
-  const rows = await db.staffAssignment.findMany({
-    where: {
-      OR: [{ branchId: null }, { branchId }],
-      role: { not: "KIOSK" },
-      user: { status: "ACTIVE" },
-    },
-    select: {
-      ...ASSIGNMENT_RESOLUTION_SELECT,
-      user: { select: { id: true, fullName: true, phone: true } },
-    },
-  });
-  const people = new Map<
-    string,
-    { user: PersonRow; assignments: AssignmentLike[] }
-  >();
-  for (const row of rows) {
-    const found = people.get(row.user.id) ?? {
-      user: row.user,
-      assignments: [],
-    };
-    found.assignments.push(toAssignmentLike(row));
-    people.set(row.user.id, found);
-  }
-  const all = [...people.values()];
-  const assignments = all.flatMap((one) => one.assignments);
-  const settings = await settingsFor(
-    db as Prisma.TransactionClient,
-    assignments,
-  );
-  const allBranchIds = needsAllBranchIds(assignments, settings)
-    ? (await db.branch.findMany({ select: { id: true } })).map(
-        (branch) => branch.id,
-      )
-    : undefined;
-  return all
-    .filter((one) =>
-      hasPermission(
-        resolveStaffContext(one.user.id, one.assignments, {
-          settings,
-          allBranchIds,
-        }),
-        "lead.manage",
-        branchId,
-      ),
-    )
-    .map((one) => ({
-      id: one.user.id,
-      name: one.user.fullName ?? one.user.phone,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  return (await branchStaff(db, branchId))
+    .filter(({ context }) => hasPermission(context, "lead.manage", branchId))
+    .map(({ id, name }) => ({ id, name }));
 }
 
 /** Refuses a staff member the caller may not choose, or who does not work on the leads of the branch. */

@@ -307,6 +307,34 @@ export const SCREENS = {
       memberApp: { default: 'HIDDEN' },
     },
   },
+  // TASKS-01: team tasks (#/hr/tasks). TasksService enforces the fields when a task is written, and stepsFirst (off until
+  // the owner turns it on): a task is then finished only after its steps. The rest is display only.
+  tasks: {
+    manage: 'role.manage',
+    fields: {
+      details: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      assignee: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      dueOn: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      repeat: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      steps: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      member: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      add: { default: 'SHOWN' },
+      addFromMember: { default: 'SHOWN' },
+      addFromFeedback: { default: 'SHOWN' },
+      reopen: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      figures: { default: 'SHOWN' },
+      team: { default: 'SHOWN' },
+      moreFilters: { default: 'SHOWN' },
+      memberFile: { default: 'SHOWN' },
+      feedbackCase: { default: 'SHOWN' },
+      stepsFirst: { default: 'HIDDEN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

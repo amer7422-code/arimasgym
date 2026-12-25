@@ -62,6 +62,7 @@ export const HOME_PAGES: HomePage[] = [
   { key: 'pos', name: ['نقطة البيع', 'Point of sale'], allowed: (has) => has('pos.sell') && has('product.read') },
   { key: 'reports', name: ['التقارير', 'Reports'], allowed: (has) => has('report.view') },
   { key: 'staffUsers', name: ['الموظفون', 'Staff'], allowed: (has) => has('staff.read') },
+  { key: 'tasks', name: ['مهام الفريق', 'Team tasks'], allowed: (has) => has('task.create') || has('task.read') || has('task.manage') },
 ];
 
 export function homePageName(key: string | null, isArabic: boolean): string {

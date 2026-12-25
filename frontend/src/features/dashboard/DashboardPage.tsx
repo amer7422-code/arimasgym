@@ -21,6 +21,7 @@ import { useRenewalsQuickAction } from './useRenewalsQuickAction';
 import DashboardGlobalSearch, { type DashboardSearchRequest } from './DashboardGlobalSearch';
 import InstalmentsOverdueBanner from './InstalmentsOverdueBanner';
 import { rememberReportList } from '../reports/reportListChoice';
+import { goToTasks } from '../tasks/tasksShared';
 import DashboardActionCard from './DashboardActionCard';
 import { useDragReorder, type ReorderHandleProps } from './useDragReorder';
 import RevenueGlanceCard from './RevenueGlanceCard';
@@ -75,6 +76,8 @@ export default function DashboardPage({ isArabic, onNavigate, onAddExpense }: Pr
   const canInvite = auth.hasPermission('lead.manage') && auth.hasPermission('member.read') && Boolean(auth.branchId);
   // EXP-01: recording an expense needs both permissions, as its route does.
   const canAddExpense = auth.hasPermission('expense.read') && auth.hasPermission('expense.record') && Boolean(auth.branchId) && Boolean(onAddExpense);
+  const tasksLayout = useScreenLayout('tasks');
+  const canAddTask = auth.hasPermission('task.create') && Boolean(auth.branchId) && isShown(tasksLayout, 'buttons', 'add');
   const [inviteOpen, setInviteOpen] = useState(false);
   const requestVersion = useRef(0);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -317,15 +320,17 @@ export default function DashboardPage({ isArabic, onNavigate, onAddExpense }: Pr
         <DashboardGlobalSearch branchId={branchId} isArabic={isArabic} onCheckInRecorded={() => setAttendanceRefreshKey((current) => current + 1)} request={searchRequest} />
       )}
 
-      {/* DASH-QA-001: the "+" button opens the quick actions (add a member, record an expense, invite a friend). */}
-      {(auth.hasPermission('member.write') || canInvite || canAddExpense) && (
+      {/* DASH-QA-001: the "+" button opens the quick actions (add a member, record an expense, invite a friend, write a task). */}
+      {(auth.hasPermission('member.write') || canInvite || canAddExpense || canAddTask) && (
         <QuickAddMenu
           canAddExpense={canAddExpense}
           canAddMember={auth.hasPermission('member.write')}
+          canAddTask={canAddTask}
           canInvite={canInvite}
           isArabic={isArabic}
           onAddExpense={onAddExpense}
           onAddMember={() => onNavigate('memberCreate')}
+          onAddTask={() => goToTasks({ add: {} })}
           onInvite={() => setInviteOpen(true)}
         />
       )}

@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+/* global document */
 
 // A window opened inside a long page covers the screen, not the length of the page, once the page's entrance
 // motion has ended. The shipped stylesheet is what is tested; the page itself is a stand-in.

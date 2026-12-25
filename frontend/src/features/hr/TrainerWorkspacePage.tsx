@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
+import { goToFitness } from '../fitness/fitnessShared';
 import { completeTrainerSession, trainerSessionError } from '../members/trainerSessions';
 import { errorText, STATUS_LABELS } from './hrShared';
 import type { TrainerWorkspace } from './staffScreensShared';
@@ -26,6 +28,9 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [stepError, setStepError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // FIT-PLANS-01: a new workout plan for one of the trainer's members, as far as the club shows it.
+  const fitness = useScreenLayout('fitness');
+  const canWritePlan = (auth.hasPermission('fitness.plan.own') || auth.hasPermission('fitness.plan.manage')) && isShown(fitness, 'buttons', 'assign') && isShown(fitness, 'columns', 'workouts');
   const canRecord = Boolean(auth.branchId) && (auth.hasPermission('service.booking.own') || auth.hasPermission('service.booking.complete'));
 
   async function recordSession(member: TrainerWorkspace['members'][number]) {
@@ -106,6 +111,9 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
             <button className="secondary-button mt-2" disabled={busy !== null} onClick={() => void recordSession(m)} type="button">
               {busy === m.subscriptionId ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 aria-hidden="true" className="h-4 w-4" />}{pick('اكتملت الجلسة', 'Session completed')}
             </button>
+          )}
+          {canWritePlan && (
+            <button className="secondary-button mt-2" onClick={() => goToFitness({ kind: 'WORKOUT', member: { id: m.memberId, fullName: m.memberName } })} type="button">{pick('خطة تمارين', 'Workout plan')}</button>
           )}
         </li>)}
       </ul>

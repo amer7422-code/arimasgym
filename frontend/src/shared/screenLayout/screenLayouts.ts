@@ -231,6 +231,38 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       announcements: { ar: 'الإعلانات', en: 'Announcements' },
     },
   },
+  fitness: {
+    title: { ar: 'تخصيص التمارين والتغذية', en: 'Customise workouts and nutrition' },
+    description: { ar: 'يسري على كل من يفتح الصفحة وعلى بطاقة الخطط في ملف العضو، ولكل جزء صلاحيته أيضاً. الحقول هي حقول خطة العضو.', en: "Applies to everyone who opens the page and to the plans card in the member's file, and each part keeps its own permission. The fields belong to a member's plan." },
+    fields: {
+      goal: { ar: 'هدف الخطة', en: "The plan's goal" },
+      note: { ar: 'ملاحظة للعضو', en: 'Note for the member' },
+      endsOn: { ar: 'آخر يوم في الخطة', en: "The plan's last day" },
+    },
+    buttons: {
+      assign: { ar: 'خطة جديدة', en: 'New plan' },
+      addTemplate: { ar: 'قالب جديد', en: 'New template' },
+      addToLibrary: { ar: 'تمرين جديد ووجبة جديدة', en: 'New exercise and new meal' },
+      importLibrary: { ar: 'استيراد المكتبة من ملف', en: 'Import the library from a file' },
+      print: { ar: 'طباعة الخطة', en: 'Print the plan' },
+      copy: { ar: 'نسخ الخطة كنص', en: 'Copy the plan as text' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      workouts: { ar: 'التمارين', en: 'Workouts' },
+      meals: { ar: 'التغذية', en: 'Nutrition' },
+      plans: { ar: 'خطط الأعضاء', en: "Members' plans" },
+      without: { ar: 'أعضاء بلا خطة', en: 'Members with no plan' },
+      templates: { ar: 'القوالب', en: 'Templates' },
+      library: { ar: 'المكتبة', en: 'Library' },
+      figures: { ar: 'الأرقام فوق خطط الأعضاء', en: "Figures above the members' plans" },
+      analytics: { ar: 'التحليلات', en: 'Analytics' },
+      moreFilters: { ar: 'التصفية بالتاريخ والسعرات والفيديو', en: 'Filters by date, calories and video' },
+      weight: { ar: 'الوزن في سطر التمرين', en: 'Weight on an exercise line' },
+      rest: { ar: 'الراحة في سطر التمرين', en: 'Rest on an exercise line' },
+      lineNote: { ar: 'ملاحظة على كل سطر', en: 'A note on each line' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

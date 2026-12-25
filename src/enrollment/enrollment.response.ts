@@ -146,6 +146,9 @@ export interface SubscriptionSettingsResponse {
   overlapByType: boolean;
   // PKG-DAYS-01: packages may limit attendance days; false hides the limit and the door counts none.
   visitDaysEnabled: boolean;
+  // FIT-PLANS-01: a sale gives the member the package's workout and meal templates; the member app shows a member's plans.
+  assignPlanTemplates: boolean;
+  memberAppFitnessPlans: boolean;
   // SUB-REASONS-01: the reasons for financial changes.
   discountReasonMode: FreezeReasonMode;
   discountReasons: string[];

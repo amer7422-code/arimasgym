@@ -50,6 +50,7 @@ const MyAttendancePage = lazyScreen(() => import('./features/hr/MyAttendancePage
 const LeavesPage = lazyScreen(() => import('./features/hr/LeavesPage'));
 const PayrollPage = lazyScreen(() => import('./features/hr/PayrollPage'));
 const PeoplePage = lazyScreen(() => import('./features/people/PeoplePage'));
+const FitnessPage = lazyScreen(() => import('./features/fitness/FitnessPage'));
 const ExpensesPage = lazyScreen(() => import('./features/expenses/ExpensesPage'));
 const ReportListsPage = lazyScreen(() => import('./features/reports/ReportListsPage'));
 const EmployeeFilePage = lazyScreen(() => import('./features/hr/EmployeeFilePage'));
@@ -93,7 +94,7 @@ import { paintBrowserBar } from './shared/appearance';
 import { APP_NAME, windowTitle } from './shared/windowTitle';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'people' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'people' | 'fitness' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 // UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
@@ -148,6 +149,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   payroll: '#/hr/payroll',
   // HR-PEOPLE-09.
   people: '#/hr/people',
+  // FIT-PLANS-01.
+  fitness: '#/fitness',
   // HR-SCREENS-06. The employee file opens only with an employee id after this prefix (employeeIdFromHash).
   employeeFile: '#/hr/employees/',
   staffReports: '#/hr/reports',
@@ -511,6 +514,8 @@ function DashboardShell() {
   const canOpenPayroll = auth.hasPermission('hr.payroll.read');
   // HR-PEOPLE-09: hiring, staff documents, warnings, training and announcements; each part checks its own permission.
   const canOpenPeople = ['hr.hiring.read', 'hr.documents.read', 'hr.warnings.read', 'hr.training.read', 'hr.announcements.manage'].some((p) => auth.hasPermission(p));
+  // FIT-PLANS-01: members' workout and meal plans, templates and the library; each part checks its own permission.
+  const canOpenFitness = ['fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'fitness.plan.own'].some((p) => auth.hasPermission(p));
   // HR-SCREENS-06: the employee file, staff reports and the trainer workspace; the server also checks the switches.
   const canOpenEmployeeFile = auth.hasPermission('hr.employee.read');
   const canOpenStaffReports = auth.hasPermission('report.view') && ['hr.employee.read', 'hr.attendance.read', 'hr.leaves.read', 'hr.payroll.read'].some((p) => auth.hasPermission(p));
@@ -605,6 +610,7 @@ function DashboardShell() {
   const showingStaffLeaves = activeSection === 'staffLeaves' && canOpenStaffLeaves;
   const showingPayroll = activeSection === 'payroll' && canOpenPayroll;
   const showingPeople = activeSection === 'people' && canOpenPeople;
+  const showingFitness = activeSection === 'fitness' && canOpenFitness;
   const showingEmployeeFile = activeSection === 'employeeFile' && canOpenEmployeeFile;
   const showingStaffReports = activeSection === 'staffReports' && canOpenStaffReports;
   const showingTrainers = activeSection === 'trainers' && canOpenTrainers;
@@ -625,6 +631,7 @@ function DashboardShell() {
         { id: 'followUps', label: isArabic ? 'متابعات الأعضاء' : 'Member follow-ups', icon: 'followUps', allowed: canOpenFollowUps },
         { id: 'expiring', label: isArabic ? 'اشتراكات تنتهي قريباً' : 'Expiring subscriptions', icon: 'expiring', allowed: canOpenExpiring },
         { id: 'subscriptions', label: isArabic ? 'سجل الاشتراكات' : 'Subscription register', icon: 'subscriptions', allowed: canOpenSubscriptions },
+        { id: 'fitness', label: isArabic ? 'التمارين والتغذية' : 'Workouts and nutrition', icon: 'fitness', allowed: canOpenFitness },
         { id: 'leads', label: isArabic ? 'العملاء المحتملون' : 'Leads', icon: 'leads', allowed: canOpenLeads },
         { id: 'import', label: isArabic ? 'استيراد الأعضاء' : 'Import members', icon: 'import', allowed: canOpenImport },
       ],
@@ -843,6 +850,7 @@ function DashboardShell() {
         staffLeaves: canOpenStaffLeaves,
         payroll: canOpenPayroll,
         people: canOpenPeople,
+        fitness: canOpenFitness,
         employeeFile: canOpenEmployeeFile,
         staffReports: canOpenStaffReports,
         trainers: canOpenTrainers,
@@ -871,7 +879,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenPeople, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenPeople, canOpenFitness, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
 
   // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
   // when their role may open it. A link to any other screen is left alone.
@@ -950,6 +958,12 @@ function DashboardShell() {
     navigate('administration');
   }
 
+  // FIT-PLANS-01: the same, for workouts and nutrition.
+  function openFitnessSettings() {
+    rememberSettingsView('staff', 'fitnessLayout');
+    navigate('administration');
+  }
+
   // INV-01: the same, for the inventory page.
   function openInventorySettings() {
     rememberSettingsView('receptionSales', 'inventoryLayout');
@@ -1017,6 +1031,7 @@ function DashboardShell() {
       staffLeaves: 'hr',
       payroll: 'hr',
       people: 'hr',
+      fitness: 'club',
       employeeFile: 'hr',
       staffReports: 'hr',
       trainers: 'hr',
@@ -1266,6 +1281,10 @@ function DashboardShell() {
           ) : showingPeople ? (
             <Suspense fallback={<PageSkeleton />}>
               <PeoplePage isArabic={isArabic} onOpenSettings={auth.hasPermission('hr.screens.manage') && canOpenAdministration ? openPeopleSettings : undefined} />
+            </Suspense>
+          ) : showingFitness ? (
+            <Suspense fallback={<PageSkeleton />}>
+              <FitnessPage isArabic={isArabic} onOpenSettings={auth.hasPermission('role.manage') && canOpenAdministration ? openFitnessSettings : undefined} />
             </Suspense>
           ) : showingEmployeeFile && employeeIdFromHash(currentHash) ? (
             <Suspense fallback={<PageSkeleton />}><EmployeeFilePage key={employeeIdFromHash(currentHash) ?? ''} employeeId={employeeIdFromHash(currentHash) ?? ''} isArabic={isArabic} /></Suspense>

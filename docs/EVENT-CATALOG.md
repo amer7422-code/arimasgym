@@ -42,6 +42,7 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Finance | `PAYMENT_ALLOCATED`, `PAYMENT_ALLOCATION_REVERSED`, `INVOICE_ISSUED`, `CREDIT_NOTE_ISSUED` | payment/invoice/credit_note | Allocation and financial documents |
 | Imports | `MEMBERS_IMPORTED` | branch | Successful CSV import |
 | Leads | `LEADS_IMPORTED` | branch | Successful CSV import of leads (LEADS-01) |
+| Fitness | `FITNESS_LIBRARY_IMPORTED` | meal or exercise | Successful CSV import into the library (FIT-PLANS-02) |
 
 ## 4. Current event-delivery architecture
 

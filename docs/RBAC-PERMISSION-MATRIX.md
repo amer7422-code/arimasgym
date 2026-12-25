@@ -134,6 +134,10 @@
 | `service.settings.manage` (turn services on or off and set the service form layout; organization-level; SRV-01) | ✓ | — | — | — | — | — |
 | `service.booking.read` (see every booking at the branch and a member's bookings; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.own` (see and complete only the bookings where the caller is the specialist, and record completed trainer sessions of the caller's own members; SRV-02, TRN-SESS-01) | ✓ | — | — | — | ✓ | — |
+| `fitness.library.manage` (the club's exercises, meals and ready plans; FIT-PLANS-01) | ✓ | ✓ | — | — | — | — |
+| `fitness.plan.read` (the workout and meal plans of a branch's members; FIT-PLANS-01) | ✓ | ✓ | — | — | — | — |
+| `fitness.plan.manage` (write and end the plans of a branch's members; FIT-PLANS-01) | ✓ | ✓ | — | — | — | — |
+| `fitness.plan.own` (read, write and end the plans of the caller's own members: a running subscription names the caller as trainer; FIT-PLANS-01) | ✓ | — | — | — | ✓ | — |
 | `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.complete` (mark any booking done or no-show, and record a completed trainer session of any member; SRV-02, TRN-SESS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
@@ -214,6 +218,13 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `PUT`, `DELETE /services/:id/branch-prices/:branchId` (SRV-01) | `service.manage`, OWNER only, services for every branch only |
 | `GET /plans/:id/services` (SRV-01) | Any staff account, package visible in scope |
 | `PUT /plans/:id/services` (SRV-01) | `plan.manage` with the package rules (OWNER for packages of every branch); a package for every branch includes only services for every branch |
+| `GET /fitness/exercises`, `GET /fitness/meals`, `GET /fitness/templates`, `/:id` (FIT-PLANS-01) | Staff authentication; in the service any of the four `fitness.*` permissions in some branch, anyone else 403 |
+| `POST /fitness/exercises`, `/meals`, `/templates`, `PATCH /fitness/exercises/:id`, `/meals/:id`, `PUT /fitness/templates/:id` (FIT-PLANS-01) | `fitness.library.manage` in some branch; one library for the club; adding needs an Idempotency-Key |
+| `POST /fitness/library/import` (FIT-PLANS-02) | `fitness.library.manage` and `import.run` in the same branch; one library for the club |
+| `GET /fitness/plans`, `/members-without`, `/figures`, `/:id`, `GET /members/:id/fitness-plans` (FIT-PLANS-01) | Staff authentication; in the service `fitness.plan.read` or `.manage` at the member's home branch, or `fitness.plan.own` for the caller's own members; a member out of scope is 404 |
+| `POST /fitness/plans`, `PUT /fitness/plans/:id`, `POST /fitness/plans/:id/end` (FIT-PLANS-01) | Staff authentication; in the service `fitness.plan.manage` at the member's home branch, or `fitness.plan.own` for the caller's own members; adding needs an Idempotency-Key |
+| `GET/PUT /plans/:id/fitness-templates` (FIT-PLANS-01) | Reading: any staff account. Writing: `plan.manage` with the package rules |
+| `GET /member/fitness-plans` (FIT-PLANS-01) | Member token, one's own plans only; 403 while the owner keeps `memberAppFitnessPlans` off |
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |

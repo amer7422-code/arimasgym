@@ -38,6 +38,10 @@ import {
 import { ServiceBookingsController, ServiceSpecialistsController } from '../services/bookings.controller';
 import { ServiceSalesController } from '../services/service-sales.controller';
 import { MemberBookingsController } from '../services/member-bookings.controller';
+import {
+  ExercisesController, FitnessLibraryImportController, FitnessPlansController, FitnessTemplatesController, MealsController, MemberAppFitnessController, MemberFitnessPlansController,
+  PackageTemplatesController,
+} from '../fitness/fitness.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -86,6 +90,7 @@ const CONTROLLERS = [
   JobOpeningsController, JobApplicantsController, DocumentTypesController, StaffDocumentsController, WarningsController, TrainingCoursesController, TrainingController, AnnouncementsController, MyRecordsController,
   ServiceSettingsController, ServiceCategoriesController, ServicesController, PlanServicesController, ServiceUsesController,
   ServiceBookingsController, ServiceSpecialistsController, ServiceSalesController, MemberBookingsController,
+  ExercisesController, MealsController, FitnessLibraryImportController, FitnessTemplatesController, FitnessPlansController, MemberFitnessPlansController, PackageTemplatesController, MemberAppFitnessController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -509,6 +514,30 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'MemberBookingsController.list': { kind: 'member' },
   'MemberBookingsController.create': { kind: 'member' },
   'MemberBookingsController.cancel': { kind: 'member' },
+  // FIT-PLANS-01: any of the four fitness permissions reads the library, and a member's own trainer writes their plans; the
+  // services check both.
+  'ExercisesController.list': { kind: 'staff' },
+  'ExercisesController.create': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'ExercisesController.update': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'MealsController.list': { kind: 'staff' },
+  'MealsController.create': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'MealsController.update': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'FitnessLibraryImportController.importLibrary': { kind: 'permission', permissions: ['fitness.library.manage', 'import.run'] },
+  'FitnessTemplatesController.list': { kind: 'staff' },
+  'FitnessTemplatesController.get': { kind: 'staff' },
+  'FitnessTemplatesController.create': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'FitnessTemplatesController.update': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'FitnessPlansController.list': { kind: 'staff' },
+  'FitnessPlansController.without': { kind: 'staff' },
+  'FitnessPlansController.figures': { kind: 'staff' },
+  'FitnessPlansController.get': { kind: 'staff' },
+  'FitnessPlansController.create': { kind: 'staff' },
+  'FitnessPlansController.update': { kind: 'staff' },
+  'FitnessPlansController.end': { kind: 'staff' },
+  'MemberFitnessPlansController.list': { kind: 'staff' },
+  'PackageTemplatesController.get': { kind: 'staff' },
+  'PackageTemplatesController.set': { kind: 'permission', permissions: ['plan.manage'] },
+  'MemberAppFitnessController.list': { kind: 'member' },
   'ServiceSalesController.sellFreezeDays': { kind: 'permission', permissions: ['service.sell'] },
   'ServiceBookingsController.availability': { kind: 'permission', permissions: ['service.booking.manage'] },
   'ServiceBookingsController.create': { kind: 'permission', permissions: ['service.booking.manage'] },
@@ -547,6 +576,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
     'hr.hiring.read', 'hr.hiring.manage', 'hr.warnings.read', 'hr.warnings.manage', 'hr.training.read', 'hr.training.manage', 'hr.announcements.manage', 'notify.people',
+    'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage',
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete', 'service.booking.refund',
@@ -565,7 +595,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record',
     'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage',
   ],
-  TRAINER: ['member.read', 'service.booking.own'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
@@ -583,7 +613,7 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
-    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own']);
+    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
       expect(permissionsFor([role]).has('member.finance.read')).toBe(true);

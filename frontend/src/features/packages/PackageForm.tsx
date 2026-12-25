@@ -8,6 +8,7 @@ import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SECONDARY_BUTTON } from '../store/ProductEditor';
 import PlanServicesEditor from '../services/PlanServicesEditor';
+import PackageTemplatesEditor from '../fitness/PackageTemplatesEditor';
 import { SettingToggleRow } from '../../shared/ui/SettingToggleRow';
 import { mostVisitDays, visitDaysPeriodName, type VisitDaysPeriod } from '../../shared/visitDays';
 import { DURATION_CHIPS, packagesApi, type FirstVisitPolicy, type Package, type PackageAccess, type PackageType } from './packagesApi';
@@ -546,6 +547,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
 
       {/* SRV-01: free services in the package; hidden while services are off in Settings. */}
       {editing && auth.hasPermission('service.read') && <PlanServicesEditor isArabic={isArabic} planBranchId={editing.branchId} planId={editing.id} />}
+      {/* FIT-PLANS-01: the workout and meal template that come with the package. */}
+      {editing && <PackageTemplatesEditor isArabic={isArabic} planId={editing.id} />}
 
       {editing && !editing.branchId && auth.isOwner && (
         <Card icon={<Wallet aria-hidden="true" className="h-5 w-5 text-slate-500" />} title={t.branchPrices}>

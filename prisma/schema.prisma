@@ -333,6 +333,7 @@ model Branch {
   employeeWarnings                   EmployeeWarning[]
   trainingAssignments                TrainingAssignment[]
   staffAnnouncements                 StaffAnnouncement[]
+  memberFitnessPlans                 MemberFitnessPlan[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -1276,6 +1277,7 @@ model Member {
   // SUB-POINTS-01: the member's points now, never below 0, and every change to them.
   pointsBalance       Int                 @default(0) @map("points_balance")
   pointEntries        MemberPointEntry[]
+  fitnessPlans        MemberFitnessPlan[]
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -1434,6 +1436,7 @@ model Plan {
   branchPrices      PlanBranchPrice[]
   subscriptions     Subscription[]
   serviceInclusions PlanServiceInclusion[]
+  fitnessTemplates  PackageFitnessTemplate[]
 
   @@unique([branchId, name])
   @@index([typeId])
@@ -1544,6 +1547,7 @@ model Subscription {
   serviceUses     ServiceUse[]
   serviceBookings ServiceBooking[]
   trainerSessionConsumptions TrainerSessionConsumption[]
+  fitnessPlans               MemberFitnessPlan[]
   serviceSales    ServiceSale[]
   // SUB-TRANSFER-01: the transfer that closed this subscription, and the one that created it.
   transferredOut  SubscriptionTransfer?         @relation("SubscriptionTransferFrom")
@@ -3147,6 +3151,10 @@ model SubscriptionSettings {
   overlapByType                Boolean  @default(false) @map("overlap_by_type")
   // PKG-DAYS-01: packages may limit attendance days. Off, the package form hides the limit and the door counts none.
   visitDaysEnabled             Boolean  @default(true) @map("visit_days_enabled")
+  // FIT-PLANS-01: a sale gives the member the package's workout and meal templates as plans (off until the owner turns
+  // it on); and the member app shows a member their own plans (on, the owner's choice).
+  assignPlanTemplates          Boolean  @default(false) @map("assign_plan_templates")
+  memberAppFitnessPlans        Boolean  @default(true) @map("member_app_fitness_plans")
   // SUB-REASONS-01: 10. Reasons for financial changes. Ready-made reasons per money step (they only suggest), and
   // HIDDEN, OPTIONAL or REQUIRED for the discount and instalment-reschedule reasons.
   discountReasonMode           String   @default("HIDDEN") @map("discount_reason_mode") @db.VarChar(10)
@@ -4038,4 +4046,178 @@ model StaffAnnouncementRead {
   @@id([announcementId, userId])
   @@index([userId])
   @@map("staff_announcement_reads")
+}
+
+// ---------- FIT-PLANS-01: workout and nutrition library, templates and member plans ----------
+// One library for the club. An exercise belongs to a muscle group (database CHECK). A plan keeps its own copy of the
+// name, so renaming or switching off an exercise never rewrites a plan already given.
+model Exercise {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(120)
+  muscleGroup  String   @map("muscle_group") @db.VarChar(12)
+  equipment    String?  @db.VarChar(80)
+  instructions String?  @db.VarChar(2000)
+  videoUrl     String?  @map("video_url") @db.VarChar(500)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdById  String?  @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  templateItems FitnessTemplateItem[]
+  planItems     MemberFitnessPlanItem[]
+
+  @@index([muscleGroup])
+  @@map("exercises")
+}
+
+// A meal the club suggests. The figures are for one portion and optional.
+model Meal {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(120)
+  slot        String   @default("ANY") @db.VarChar(10)
+  ingredients String?  @db.VarChar(2000)
+  preparation String?  @db.VarChar(2000)
+  allergens   String?  @db.VarChar(200)
+  calories    Int?     @db.SmallInt
+  proteinG    Int?     @map("protein_g") @db.SmallInt
+  carbsG      Int?     @map("carbs_g") @db.SmallInt
+  fatG        Int?     @map("fat_g") @db.SmallInt
+  isActive    Boolean  @default(true) @map("is_active")
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  templateItems FitnessTemplateItem[]
+  planItems     MemberFitnessPlanItem[]
+
+  @@index([slot])
+  @@map("meals")
+}
+
+// A ready plan, WORKOUT or MEAL (database CHECK), of 1 to 7 days that repeat. weeks is how long a plan made from it
+// lasts; null = until somebody ends it.
+model FitnessTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  kind        String   @db.VarChar(10)
+  name        String   @db.VarChar(120)
+  goal        String?  @db.VarChar(160)
+  note        String?  @db.VarChar(2000)
+  days        Int      @db.SmallInt
+  weeks       Int?     @db.SmallInt
+  isActive    Boolean  @default(true) @map("is_active")
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  items    FitnessTemplateItem[]
+  plans    MemberFitnessPlan[]
+  packages PackageFitnessTemplate[]
+
+  @@index([kind, isActive])
+  @@map("fitness_templates")
+}
+
+// One line of a template: an exercise or a meal, never both (database CHECK).
+model FitnessTemplateItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  templateId  String  @map("template_id") @db.Uuid
+  dayNo       Int     @map("day_no") @db.SmallInt
+  position    Int     @db.SmallInt
+  exerciseId  String? @map("exercise_id") @db.Uuid
+  mealId      String? @map("meal_id") @db.Uuid
+  slot        String? @db.VarChar(10)
+  sets        Int?    @db.SmallInt
+  reps        String? @db.VarChar(20)
+  weight      String? @db.VarChar(30)
+  minutes     Int?    @db.SmallInt
+  restSeconds Int?    @map("rest_seconds") @db.SmallInt
+  amount      String? @db.VarChar(60)
+  note        String? @db.VarChar(300)
+
+  template FitnessTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  exercise Exercise?       @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  meal     Meal?           @relation(fields: [mealId], references: [id], onDelete: Restrict)
+
+  @@unique([templateId, position])
+  @@index([exerciseId])
+  @@index([mealId])
+  @@map("fitness_template_items")
+}
+
+// A member's own plan. ACTIVE or ENDED (database CHECK), and at most one ACTIVE of each kind (partial unique index in
+// the migration). subscriptionId is set when a sale gave it. branchId is the member's branch when it was given.
+model MemberFitnessPlan {
+  id             String    @id @default(uuid()) @db.Uuid
+  memberId       String    @map("member_id") @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  kind           String    @db.VarChar(10)
+  name           String    @db.VarChar(120)
+  goal           String?   @db.VarChar(160)
+  note           String?   @db.VarChar(2000)
+  days           Int       @db.SmallInt
+  startsOn       DateTime  @map("starts_on") @db.Date
+  endsOn         DateTime? @map("ends_on") @db.Date
+  status         String    @default("ACTIVE") @db.VarChar(10)
+  templateId     String?   @map("template_id") @db.Uuid
+  subscriptionId String?   @map("subscription_id") @db.Uuid
+  createdById    String    @map("created_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedById    String?   @map("updated_by_id") @db.Uuid
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  endedById      String?   @map("ended_by_id") @db.Uuid
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz(6)
+
+  member       Member           @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  branch       Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  template     FitnessTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  subscription Subscription?    @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  items MemberFitnessPlanItem[]
+
+  @@index([memberId, kind, status])
+  @@index([branchId])
+  @@index([templateId])
+  @@index([subscriptionId])
+  @@map("member_fitness_plans")
+}
+
+model MemberFitnessPlanItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  planId      String  @map("plan_id") @db.Uuid
+  dayNo       Int     @map("day_no") @db.SmallInt
+  position    Int     @db.SmallInt
+  exerciseId  String? @map("exercise_id") @db.Uuid
+  mealId      String? @map("meal_id") @db.Uuid
+  name        String  @db.VarChar(120)
+  slot        String? @db.VarChar(10)
+  sets        Int?    @db.SmallInt
+  reps        String? @db.VarChar(20)
+  weight      String? @db.VarChar(30)
+  minutes     Int?    @db.SmallInt
+  restSeconds Int?    @map("rest_seconds") @db.SmallInt
+  amount      String? @db.VarChar(60)
+  note        String? @db.VarChar(300)
+
+  plan     MemberFitnessPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exercise Exercise?         @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  meal     Meal?             @relation(fields: [mealId], references: [id], onDelete: Restrict)
+
+  @@unique([planId, position])
+  @@index([exerciseId])
+  @@index([mealId])
+  @@map("member_fitness_plan_items")
+}
+
+// The template of each kind that comes with a package.
+model PackageFitnessTemplate {
+  planId     String @map("plan_id") @db.Uuid
+  kind       String @db.VarChar(10)
+  templateId String @map("template_id") @db.Uuid
+
+  plan     Plan            @relation(fields: [planId], references: [id], onDelete: Cascade)
+  template FitnessTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@id([planId, kind])
+  @@index([templateId])
+  @@map("package_fitness_templates")
 }

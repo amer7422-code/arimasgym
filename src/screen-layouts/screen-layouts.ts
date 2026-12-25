@@ -38,6 +38,8 @@ export const SCREENS = {
     fields: {
       source: { modes: FIELD_MODES, default: 'OPTIONAL' },
       nextFollowUpAt: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      // LEADS-02: who looks after the lead.
+      assignedTo: { modes: FIELD_MODES, default: 'OPTIONAL' },
     },
     buttons: {
       followUp: { default: 'SHOWN' },
@@ -45,6 +47,8 @@ export const SCREENS = {
       markLost: { default: 'SHOWN' },
       // LEADS-01: leads from a file; the button also needs import.run.
       importLeads: { default: 'SHOWN' },
+      // LEADS-02: take a lead, or give several to a staff member (that needs lead.assign).
+      assign: { default: 'SHOWN' },
     },
     columns: {
       // LEADS-01: the other ways to look at the list.
@@ -55,6 +59,9 @@ export const SCREENS = {
       followDate: { default: 'SHOWN' },
       // SUB-INVITES-01: who invited the friend, and the pass's state.
       invite: { default: 'SHOWN' },
+      // LEADS-02: the staff member's column with its filter, and the comparison of staff in the report.
+      assignedTo: { default: 'SHOWN' },
+      staffReport: { default: 'SHOWN' },
     },
   },
   // SET-LAYOUT-02: members (#/members). Name and member number always show; the profile's other cards keep their

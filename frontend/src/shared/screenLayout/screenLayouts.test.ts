@@ -4,7 +4,7 @@ import { defaultLayout, fieldRequired, fieldShown, isShown, SCREEN_CATALOG, type
 describe('screen layouts', () => {
   it('shows every item of a screen until its layout loads', () => {
     const layout = defaultLayout('leads');
-    expect(layout.fields).toEqual({ source: 'OPTIONAL', nextFollowUpAt: 'OPTIONAL' });
+    expect(layout.fields).toEqual({ source: 'OPTIONAL', nextFollowUpAt: 'OPTIONAL', assignedTo: 'OPTIONAL' });
     expect(Object.values(layout.buttons).every((mode) => mode === 'SHOWN')).toBe(true);
     expect(Object.keys(layout.columns)).toEqual(Object.keys(SCREEN_CATALOG.leads!.columns));
     expect(layout.canManage).toBe(false);

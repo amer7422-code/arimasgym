@@ -18,12 +18,15 @@ type Props = {
   refresh: boolean;
   /** The source follows the list's own column in Settings. */
   showSource: boolean;
+  /** LEADS-02: a staff member, "none", or empty for everyone; and whether a day names who has the lead. */
+  assignee: string;
+  showAssignee: boolean;
   actions: (lead: Lead) => ReactNode;
   onShowDue: () => void;
 };
 
 /** LEADS-01: the follow-ups of a month by day. A day opens its people under the month, with the same buttons as the list. */
-export default function LeadCalendar({ branchId, isArabic, version, refresh, showSource, actions, onShowDue }: Props) {
+export default function LeadCalendar({ branchId, isArabic, version, refresh, showSource, assignee, showAssignee, actions, onShowDue }: Props) {
   const p = (ar: string, en: string) => (isArabic ? ar : en);
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const labels = leadStatusLabels(isArabic);
@@ -36,7 +39,7 @@ export default function LeadCalendar({ branchId, isArabic, version, refresh, sho
   const load = useCallback(async (quiet = false) => {
     const mine = quiet ? asked.current : ++asked.current;
     try {
-      const answer = await apiRequest<Month>(`/leads/calendar?branchId=${encodeURIComponent(branchId)}&month=${month}`);
+      const answer = await apiRequest<Month>(`/leads/calendar?branchId=${encodeURIComponent(branchId)}&month=${month}${assignee ? `&assignedTo=${encodeURIComponent(assignee)}` : ''}`);
       if (mine !== asked.current) return;
       setData(answer);
       setError(null);
@@ -44,7 +47,7 @@ export default function LeadCalendar({ branchId, isArabic, version, refresh, sho
       if (quiet) throw reason;
       if (mine === asked.current) setError(messageFor(reason, isArabic ? 'تعذر تحميل التقويم.' : 'Could not load the calendar.'));
     }
-  }, [branchId, month, isArabic]);
+  }, [branchId, month, assignee, isArabic]);
 
   useEffect(() => { void load(); }, [load, version]);
   useAutoRefresh(() => load(true), { enabled: refresh && data !== null });
@@ -106,7 +109,7 @@ export default function LeadCalendar({ branchId, isArabic, version, refresh, sho
               <li className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 text-sm" key={lead.id}>
                 <div>
                   <p className="person-name font-bold text-slate-900"><Monogram name={lead.fullName} />{lead.fullName}</p>
-                  <p className="mt-1 text-xs text-slate-500"><bdi dir="ltr">{lead.phone}</bdi>{showSource && lead.source ? ` · ${lead.source}` : ''}</p>
+                  <p className="mt-1 text-xs text-slate-500"><bdi dir="ltr">{lead.phone}</bdi>{showSource && lead.source ? ` · ${lead.source}` : ''}{showAssignee && lead.assignedTo ? ` · ${p('يتابعه', 'Looked after by')} ${lead.assignedTo.name}` : ''}</p>
                 </div>
                 <StatusBadge status={lead.status} tone={LEAD_TONES[lead.status]}>{labels[lead.status]}</StatusBadge>
                 <div className="w-full">{actions(lead)}</div>

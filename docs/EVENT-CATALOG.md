@@ -42,6 +42,7 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Finance | `PAYMENT_ALLOCATED`, `PAYMENT_ALLOCATION_REVERSED`, `INVOICE_ISSUED`, `CREDIT_NOTE_ISSUED` | payment/invoice/credit_note | Allocation and financial documents |
 | Imports | `MEMBERS_IMPORTED` | branch | Successful CSV import |
 | Leads | `LEADS_IMPORTED` | branch | Successful CSV import of leads (LEADS-01) |
+| Leads | `LEAD_ASSIGNED` | lead, or branch for several | Open leads given to a staff member or taken back (LEADS-02) |
 | Fitness | `FITNESS_LIBRARY_IMPORTED` | meal or exercise | Successful CSV import into the library (FIT-PLANS-02) |
 
 ## 4. Current event-delivery architecture
@@ -73,7 +74,7 @@ The outbox schema and append service implement the versioned envelope below:
 
 ## 6. Versioned domain-event contracts — DEFINED; LISTED TRANSACTIONAL PRODUCERS ENABLED
 
-The following contracts describe approved event shapes. The following producer contracts are appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, `identity.staff.profile_updated`, `organization.branch.created`, `organization.branch.updated`, `organization.branch.hours_updated`, `organization.branch.closure_created`, `organization.branch.closure_deleted`, all three member lifecycle events, `crm.lead.created`, `crm.lead.updated`, `crm.lead.follow_up_recorded`, `crm.lead.converted`, plan create/update/branch-price events, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, automatic payment allocation release during credit-note processing, invoice issued, credit note issued, cash session closed, access decision recorded and batch member import committed. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
+The following contracts describe approved event shapes. The following producer contracts are appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, `identity.staff.profile_updated`, `organization.branch.created`, `organization.branch.updated`, `organization.branch.hours_updated`, `organization.branch.closure_created`, `organization.branch.closure_deleted`, all three member lifecycle events, `crm.lead.created`, `crm.lead.updated`, `crm.lead.follow_up_recorded`, `crm.lead.assigned`, `crm.lead.converted`, plan create/update/branch-price events, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, automatic payment allocation release during credit-note processing, invoice issued, credit note issued, cash session closed, access decision recorded and batch member import committed. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
 
 ### Common envelope (schema version 1)
 
@@ -113,6 +114,7 @@ The following contracts describe approved event shapes. The following producer c
 | crm.lead.created | LeadsService create + audit; one per row of a leads file (LeadViewsService import) | lead | leadId, branchId, status | CRM pipeline projection | eventId; per-lead sequence (enabled) |
 | crm.lead.updated | LeadsService update + audit | lead | leadId, branchId, previousStatus, status, changedFieldNames | CRM pipeline projection | eventId; per-lead sequence (enabled) |
 | crm.lead.follow_up_recorded | LeadsService follow-up + audit | lead | leadId, followUpId, branchId, status transition, nextFollowUpAt | CRM follow-up automation | eventId; per-lead sequence (enabled) |
+| crm.lead.assigned | LeadAssignService.assign + audit (LEADS-02) | lead | leadId, branchId, previousAssignedToId, assignedToId | CRM pipeline projection, staff app | eventId; per-lead sequence (enabled) |
 | crm.lead.converted | LeadsService.convert transaction; also MembersService.create when a new member's phone matches an open invited lead (REF-001) | lead | leadId, memberId, branchId | CRM reporting, follow-up automation | eventId; per-lead sequence (enabled) |
 | membership.referral_reward.granted | SubscriptionsService sale (REF-001: the invited friend's first paid subscription) + audit | subscription | subscriptionId, memberId (inviter), leadId, friendMemberId, days, previousEndDate, endDate | Member app, access projection | eventId; per-subscription sequence |
 | membership.subscription.sold | SubscriptionsService sale + invoice/ledger effects + audit | subscription | subscriptionId, memberId, branchId, invoiceId, amount, currency | Member app, receipt/reminder workflow | eventId; per-subscription sequence (enabled) |

@@ -56,6 +56,8 @@ export const PERMISSIONS = [
   'subscription.cancel.approve',
   'subscription.start.override',
   'lead.invite.override',
+  // LEADS-02: give a lead to another staff member.
+  'lead.assign',
   // SUB-INST-01: sell a package on instalments, and change the dates and amounts of the unpaid instalments.
   'subscription.instalment.sell',
   'subscription.instalment.reschedule',
@@ -289,6 +291,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'subscription.cancel.approve': 'BRANCH',
   'subscription.start.override': 'BRANCH',
   'lead.invite.override': 'BRANCH',
+  'lead.assign': 'BRANCH',
   'subscription.instalment.sell': 'BRANCH',
   'subscription.instalment.reschedule': 'BRANCH',
   'subscription.instalment.override': 'BRANCH',
@@ -460,6 +463,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'fitness.library.manage',
     'fitness.plan.read',
     'fitness.plan.manage',
+    'lead.assign',
     'member.read',
     'member.contact.read',
     'member.finance.read',

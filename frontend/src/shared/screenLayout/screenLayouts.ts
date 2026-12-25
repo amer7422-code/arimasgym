@@ -35,12 +35,14 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
     fields: {
       source: { ar: 'حقل المصدر', en: 'Source field' },
       nextFollowUpAt: { ar: 'حقل موعد المتابعة', en: 'Follow-up date field' },
+      assignedTo: { ar: 'حقل موظف المتابعة', en: 'Staff member field' },
     },
     buttons: {
       followUp: { ar: 'زر تسجيل متابعة', en: 'Record follow-up button' },
       convert: { ar: 'زر التحويل إلى عضو', en: 'Convert to member button' },
       markLost: { ar: 'زر «غير مهتم»', en: 'Mark lost button' },
       importLeads: { ar: 'زر الاستيراد من ملف (يحتاج صلاحية الاستيراد)', en: 'Import a file button (needs the import permission)' },
+      assign: { ar: 'أزرار إسناد العميل إلى موظف (الإسناد إلى غيره يحتاج صلاحية التوزيع)', en: 'Give a lead to staff (giving it to others needs the assign permission)' },
     },
     columns: {
       board: { ar: 'عرض المراحل', en: 'Stages view' },
@@ -49,6 +51,8 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       source: { ar: 'عمود المصدر', en: 'Source column' },
       followDate: { ar: 'عمود موعد المتابعة', en: 'Follow-up date column' },
       invite: { ar: 'عمود الدعوة (من دعا وحالة التذكرة)', en: 'Invitation column (who invited, pass state)' },
+      assignedTo: { ar: 'عمود موظف المتابعة والتصفية به', en: 'Staff member column and filter' },
+      staffReport: { ar: 'مقارنة الموظفين في التقرير', en: 'Staff comparison in the report' },
     },
   },
   members: {

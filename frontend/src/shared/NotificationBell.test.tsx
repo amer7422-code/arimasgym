@@ -355,6 +355,9 @@ describe('notification centre linked to the app', () => {
 
   it('words the new cards and opens the screens behind them', () => {
     expect(notificationCopy(followUps, true, NOW)).toMatchObject({ title: 'متابعات أعضاء مستحقة', body: 'يوجد 2 متابعات لأعضاء موعدها اليوم أو فات في فرع الخرطوم.' });
+    // LEADS-02: how many of the late leads are the reader's own.
+    expect(notificationCopy({ ...leads, mineCount: 2 }, true, NOW).body).toBe('يوجد 3 متابعات لعملاء محتملين موعدها اليوم أو فات في فرع الخرطوم، منها 2 لك.');
+    expect(notificationCopy(leads, true, NOW).body).toBe('يوجد 3 متابعات لعملاء محتملين موعدها اليوم أو فات في فرع الخرطوم.');
     expect(notificationCopy(stock, true, NOW)).toMatchObject({ title: 'مخزون منخفض', body: '3 منتجات في فرع الخرطوم نفد أو وصل إلى حد إعادة الطلب، منها 1 نفد تماماً.' });
     expect(notificationCopy(failed, false, NOW)).toMatchObject({ title: 'WhatsApp messages not sent' });
     expect(notificationActions(followUps, true).map((a) => a.route)).toEqual(['#/club/follow-ups']);

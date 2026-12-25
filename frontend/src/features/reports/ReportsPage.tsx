@@ -30,7 +30,8 @@ type MonthlyCurrency = { revenue: string; expenses: string; net: string; sales?:
 type MonthlySeller = { sellerId: string | null; sellerName: string | null; currency: string; sales: string; salesCount: number; transferFees?: string };
 type Monthly = { month: string; branches: { branch: { id: string; code: string; name: string; currency: string }; byCurrency: Record<string, MonthlyCurrency>; salesView?: 'own' | 'all'; salesBySeller?: MonthlySeller[] }[]; totalByCurrency: Record<string, MonthlyCurrency>; salesViewOptions?: Array<'own' | 'all'> };
 type ReportData = { summary: Summary; monthly: Monthly; expiring: Expiring[]; debtors: Debtor[]; trialBalance: TrialBalance[] };
-type Props = { isArabic: boolean };
+// REP-LISTS-01: the lists behind these figures open on their own page.
+type Props = { isArabic: boolean; onOpenLists?: () => void };
 const initialDate = new Date().toLocaleDateString('en-CA');
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
 const currencyValues = (values: Record<string, string> | undefined) => Object.entries(values ?? {});
@@ -59,7 +60,7 @@ function CollectionsByMethod({ methods, isArabic }: { methods: Record<string, st
   );
 }
 
-export default function ReportsPage({ isArabic }: Props) {
+export default function ReportsPage({ isArabic, onOpenLists }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
   const activeBranch = useRef(branchId);
@@ -168,7 +169,13 @@ export default function ReportsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon="reports" eyebrow="ANALYTICS" title={t.title} description={`${everyBranch ? t.everyBranch : branch?.name ?? ''} · ${t.description}`} />
+      <PageHeader
+        actions={onOpenLists && <button className="secondary-button" onClick={onOpenLists} type="button">{isArabic ? 'قوائم التقارير' : 'Report lists'}</button>}
+        description={`${everyBranch ? t.everyBranch : branch?.name ?? ''} · ${t.description}`}
+        eyebrow="ANALYTICS"
+        icon="reports"
+        title={t.title}
+      />
       {auth.branches.length > 1 && (
         <div className="view-switch flex w-fit rounded-lg border border-slate-200 p-1" role="group" aria-label={t.scope}>
           {[false, true].map((every) => (

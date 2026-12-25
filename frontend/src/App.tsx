@@ -49,6 +49,7 @@ const MyAttendancePage = lazyScreen(() => import('./features/hr/MyAttendancePage
 const LeavesPage = lazyScreen(() => import('./features/hr/LeavesPage'));
 const PayrollPage = lazyScreen(() => import('./features/hr/PayrollPage'));
 const ExpensesPage = lazyScreen(() => import('./features/expenses/ExpensesPage'));
+const ReportListsPage = lazyScreen(() => import('./features/reports/ReportListsPage'));
 const EmployeeFilePage = lazyScreen(() => import('./features/hr/EmployeeFilePage'));
 const StaffReportsPage = lazyScreen(() => import('./features/hr/StaffReportsPage'));
 const TrainerWorkspacePage = lazyScreen(() => import('./features/hr/TrainerWorkspacePage'));
@@ -88,7 +89,7 @@ import { paintBrowserBar } from './shared/appearance';
 import { APP_NAME, windowTitle } from './shared/windowTitle';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 // UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
@@ -114,6 +115,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   // APPROVALS-01.
   approvals: '#/system/approvals',
   reports: '#/reports',
+  // REP-LISTS-01.
+  reportLists: '#/reports/lists',
   attendanceAnalytics: '#/attendance/analytics',
   import: '#/club/import',
   administration: '#/system/administration',
@@ -560,6 +563,7 @@ function DashboardShell() {
   const showingAudit = activeSection === 'audit' && canOpenAudit;
   const showingApprovals = activeSection === 'approvals' && canOpenApprovals;
   const showingReports = activeSection === 'reports' && canOpenReports;
+  const showingReportLists = activeSection === 'reportLists' && canOpenReports;
   const showingAttendanceAnalytics = activeSection === 'attendanceAnalytics' && canOpenAttendanceAnalytics;
   const showingImport = activeSection === 'import' && canOpenImport;
   const showingAdministration = activeSection === 'administration' && canOpenAdministration;
@@ -649,6 +653,7 @@ function DashboardShell() {
       label: isArabic ? 'التقارير والتحليلات' : 'Reports & analytics',
       items: [
         { id: 'reports', label: isArabic ? 'التقارير' : 'Reports', icon: 'reports', allowed: canOpenReports },
+        { id: 'reportLists', label: isArabic ? 'قوائم التقارير' : 'Report lists', icon: 'reports', allowed: canOpenReports },
         { id: 'attendanceAnalytics', label: isArabic ? 'تحليلات الحضور' : 'Attendance analytics', icon: 'reports', allowed: canOpenAttendanceAnalytics },
       ],
     },
@@ -790,6 +795,7 @@ function DashboardShell() {
         audit: canOpenAudit,
         approvals: canOpenApprovals,
         reports: canOpenReports,
+        reportLists: canOpenReports,
         attendanceAnalytics: canOpenAttendanceAnalytics,
         import: canOpenImport,
         administration: canOpenAdministration,
@@ -901,6 +907,12 @@ function DashboardShell() {
     navigate('administration');
   }
 
+  // REP-LISTS-01: the same, for the report lists.
+  function openReportListSettings() {
+    rememberSettingsView('finance', 'reportListsLayout');
+    navigate('administration');
+  }
+
   function openSettingsLink(link: SettingsLink) {
     navigate(link);
   }
@@ -938,6 +950,7 @@ function DashboardShell() {
       expenses: 'finance',
       invoices: 'finance',
       reports: 'insights',
+      reportLists: 'insights',
       audit: 'system',
       approvals: 'system',
       administration: 'system',
@@ -1148,7 +1161,16 @@ function DashboardShell() {
           ) : showingAudit ? (
             <AuditPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingReports ? (
-            <ReportsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+            <ReportsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenLists={() => navigate('reportLists')} />
+          ) : showingReportLists ? (
+            <Suspense fallback={<PageSkeleton />}>
+              <ReportListsPage
+                key={auth.branchId ?? 'no-branch'}
+                isArabic={isArabic}
+                onOpenReports={() => navigate('reports')}
+                onOpenSettings={auth.hasPermission('role.manage') && canOpenAdministration ? openReportListSettings : undefined}
+              />
+            </Suspense>
           ) : showingAttendanceAnalytics ? (
             <Suspense fallback={<PageSkeleton />}><AttendanceAnalyticsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
           ) : showingImport ? (

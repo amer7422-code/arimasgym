@@ -37,8 +37,9 @@ import { MembersService } from './members/members.service';
 import { BranchesController, StaffController } from './org/org.controller';
 import { OrgService } from './org/org.service';
 import { BranchScheduleService } from './org/branch-schedule.service';
-import { AuditLogsController, DashboardCardsController, ReasonsReportController, ReportsController } from './reports/reports.controller';
+import { AuditLogsController, DashboardCardsController, ReasonsReportController, ReportListsController, ReportsController } from './reports/reports.controller';
 import { ReasonsReportService } from './reports/reasons-report.service';
+import { ReportListsService } from './reports/report-lists.service';
 import { DashboardLookService } from './reports/dashboard-look.service';
 import { ReportsService } from './reports/reports.service';
 import { PlanTypesController, PlansController, SubscriptionsController } from './subscriptions/subscriptions.controller';
@@ -141,8 +142,8 @@ export class AttendanceModule {}
 export class MemberAppModule {}
 
 @Module({
-  controllers: [ReportsController, ReasonsReportController, DashboardCardsController, AuditLogsController],
-  providers: [ReportsService, ReasonsReportService, DashboardLookService],
+  controllers: [ReportsController, ReasonsReportController, ReportListsController, DashboardCardsController, AuditLogsController],
+  providers: [ReportsService, ReasonsReportService, ReportListsService, DashboardLookService],
 })
 export class ReportsModule {}
 

@@ -138,6 +138,23 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       brightColours: { ar: 'الألوان الزاهية (مع نمط الزجاج السائل)', en: 'Bright colours (with the liquid glass style)' },
     },
   },
+  reportLists: {
+    title: { ar: 'تخصيص قوائم التقارير', en: 'Customise the report lists' },
+    description: { ar: 'يسري على كل من يفتح التقارير. مقارنة البائعين تحتاج صلاحية عرض المبيعات أيضاً.', en: 'Applies to everyone who opens the reports. The sellers list also needs a sales permission.' },
+    fields: {},
+    buttons: {
+      export: { ar: 'زر تنزيل القائمة', en: 'Download button' },
+    },
+    columnsTitle: { ar: 'القوائم وما يظهر فيها', en: 'Lists and what they show' },
+    columns: {
+      instalments: { ar: 'قائمة الأقساط', en: 'Instalments list' },
+      absent: { ar: 'قائمة الأعضاء الغائبين', en: 'Members who stopped coming' },
+      refunds: { ar: 'قائمة الاستردادات', en: 'Refunds list' },
+      sellers: { ar: 'مقارنة البائعين', en: 'Sellers compared' },
+      subscriptions: { ar: 'قائمة الاشتراكات المباعة', en: 'Subscriptions sold' },
+      phone: { ar: 'رقم هاتف العضو في القوائم والملف', en: 'Member phone in the lists and the file' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

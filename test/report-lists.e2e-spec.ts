@@ -122,7 +122,7 @@ describe('report lists (e2e)', () => {
     const shopSale = () => as(tok.manager!).post('/pos/sales', { branchId: ids.a, items: [{ productId: towel, quantity: '2' }], method: 'CASH' }).expect(201);
     await shopSale();
     const cancelled = (await shopSale()).body.id;
-    await as(tok.manager!).post(`/pos/sales/${cancelled}/cancel`, { reason: 'خطأ في الطلب', refundConfirmed: true }).expect(201);
+    await as(tok.manager!).post(`/pos/sales/${cancelled}/cancel`, { reason: 'خطأ في الطلب', refundConfirmed: true }).expect(200);
     await sell(tok.manager!, await newMember('عضو باعه المدير'));
 
     const all = await list(tok.owner!, 'sellers', `${period()}&branchId=${ids.a}`);

@@ -24,7 +24,7 @@ MEASURE phone 08-new-refused {"sideways":0,"out":[],"small":[],"smallCount":0,"t
 MEASURE computer 09-new-member {"sideways":0,"out":[],"small":["button \"المهام\" 74x36","button \"الفريق\" 72x36"],"smallCount":2,"tallest":1597}
 MEASURE phone 09-new-member {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2275}
 MEASURE computer 10-closed {"sideways":0,"out":[],"small":["button \"المهام\" 74x36","button \"الفريق\" 72x36"],"smallCount":2,"tallest":918}
-MEASURE phone 10-closed {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1484}
+MEASURE phone 10-closed {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1500}
 MEASURE computer 11-closed-task {"sideways":0,"out":[],"small":["button \"#12 · السبت، 02‏/01‏/2027\" 158x20"],"smallCount":1,"tallest":1314}
 MEASURE phone 11-closed-task {"sideways":0,"out":[],"small":["button \"#12 · السبت، 02‏/01‏/2027\" 158x20"],"smallCount":1,"tallest":1522}
 MEASURE computer 12-free {"sideways":0,"out":[],"small":["button \"المهام\" 74x36","button \"الفريق\" 72x36"],"smallCount":2,"tallest":912}

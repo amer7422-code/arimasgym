@@ -44,6 +44,8 @@ import { DashboardLookService } from './reports/dashboard-look.service';
 import { ReportsService } from './reports/reports.service';
 import { PlanTypesController, PlansController, SubscriptionsController } from './subscriptions/subscriptions.controller';
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
+import { TrainersDeskController } from './subscriptions/trainers-desk.controller';
+import { TrainersDeskService } from './subscriptions/trainers-desk.service';
 import { InstalmentFollowUpsService } from './subscriptions/instalment-follow-ups.service';
 import { SubscriptionStartService } from './subscriptions/subscription-start.service';
 import { SubscriptionTransferService } from './subscriptions/transfer.service';
@@ -89,8 +91,8 @@ export class MembersModule {}
 
 @Module({
   imports: [FinanceModule],
-  controllers: [PlansController, PlanTypesController, SubscriptionsController],
-  providers: [SubscriptionsService, SubscriptionTransferService, SubscriptionCancelRequestsService, SubscriptionChangeService, InstalmentFollowUpsService, SubscriptionStartService],
+  controllers: [PlansController, PlanTypesController, SubscriptionsController, TrainersDeskController],
+  providers: [SubscriptionsService, SubscriptionTransferService, SubscriptionCancelRequestsService, SubscriptionChangeService, InstalmentFollowUpsService, SubscriptionStartService, TrainersDeskService],
   exports: [SubscriptionsService],
 })
 export class SubscriptionsModule {}

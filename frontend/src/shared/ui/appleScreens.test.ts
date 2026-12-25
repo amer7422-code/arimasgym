@@ -81,6 +81,7 @@ const TICKS_THAT_CHOOSE: Readonly<Record<string, number>> = {
   "features/staff/StaffDirectoryPage.tsx": 1,
   "features/staff/StaffTeamsPanel.tsx": 2,
   "features/store/OrdersPage.tsx": 1,
+  "features/trainers/TrainerMembersPanel.tsx": 1,
   "features/whatsapp/WhatsappDailySummaryCard.tsx": 1,
   "features/whatsapp/WhatsappTemplatesPage.tsx": 1,
 };

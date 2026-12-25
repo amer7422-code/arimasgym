@@ -61,6 +61,8 @@ export const SCREENS = {
       edit: { default: 'SHOWN' },
       branchTransfer: { default: 'SHOWN' },
       statement: { default: 'SHOWN' },
+      // TRN-SESS-01: record a completed trainer session from the member's file.
+      trainerSession: { default: 'SHOWN' },
     },
     columns: {
       phone: { default: 'SHOWN' },

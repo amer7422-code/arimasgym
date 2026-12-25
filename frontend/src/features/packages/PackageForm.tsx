@@ -83,6 +83,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     trainerSessions: isArabic ? 'رصيد جلسات المدرب' : 'Trainer-session balance',
     trainerSessionsHelp: isArabic ? 'رصيد مستقل عن مرات الحضور. اتركه فارغًا إذا لم تتضمن الباقة جلسات مدرب.' : 'Separate from attendance. Leave empty when no trainer sessions are included.',
     trainerDeduction: isArabic ? 'متى تخصم جلسة المدرب؟' : 'When should a trainer session be deducted?',
+    completionHelp: isArabic ? 'تُخصم الجلسة عندما يضغط المدرب أو الاستقبال «اكتملت الجلسة». تسجيل الحضور وحده لا يخصمها.' : 'A session is deducted when the trainer or reception presses “Session completed”. A check-in alone does not deduct it.',
     eachCheckIn: isArabic ? 'عند كل تسجيل حضور' : 'On every check-in',
     onCompletion: isArabic ? 'عند اكتمال جلسة التدريب' : 'When training is completed',
     onceDaily: isArabic ? 'عند الحضور مرة واحدة يومياً' : 'Once per day on attendance',
@@ -411,6 +412,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
             <select className="form-control" name="trainerSessionDeductionMode" onChange={(event) => setTrainerSessionDeductionMode(event.target.value as typeof trainerSessionDeductionMode)} value={trainerSessionDeductionMode}>
               <option value="ON_EACH_CHECK_IN">{t.eachCheckIn}</option><option value="ON_TRAINING_COMPLETION">{t.onCompletion}</option><option value="ONCE_PER_DAY">{t.onceDaily}</option>
             </select>
+            {trainerSessionDeductionMode === 'ON_TRAINING_COMPLETION' && <span className="text-xs font-normal text-slate-500">{t.completionHelp}</span>}
           </label>
           <div className="grid gap-3 rounded-xl border border-slate-200 p-3">
             <h3 className="text-sm font-extrabold text-slate-800">{t.attendanceDays}</h3>

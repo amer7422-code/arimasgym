@@ -33072,6 +33072,96 @@
         }
       }
     },
+    "/members/{id}/trainer-sessions": {
+      "get": {
+        "operationId": "memberTrainerSessions",
+        "summary": "A member's trainer sessions: what is left, who may record one, and the last sessions taken (TRN-SESS-01)",
+        "tags": [
+          "Access"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberTrainerSessionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/subscriptions/{id}/service-uses": {
       "post": {
         "operationId": "recordServiceUse",
@@ -33183,6 +33273,115 @@
         "x-idempotency": "required"
       }
     },
+    "/subscriptions/{id}/trainer-sessions": {
+      "post": {
+        "operationId": "completeTrainerSession",
+        "summary": "Record a completed trainer session (service.booking.complete, or the subscription's own trainer with service.booking.own); a second one on the same day needs again: true",
+        "tags": [
+          "Access"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainerSessionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The session cannot be recorded now, or one was already recorded today",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteTrainerSessionDto"
+              }
+            }
+          }
+        },
+        "x-idempotency": "required"
+      }
+    },
     "/service-uses/{id}/reverse": {
       "post": {
         "operationId": "reverseServiceUse",
@@ -33278,6 +33477,107 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReverseServiceUseDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trainer-sessions/{id}/reverse": {
+      "post": {
+        "operationId": "reverseTrainerSession",
+        "summary": "Take a wrongly recorded trainer session back, once, with a reason",
+        "tags": [
+          "Access"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "service.reverse"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainerSessionResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already taken back, taken by the door, or the subscription is closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseTrainerSessionDto"
               }
             }
           }
@@ -43409,6 +43709,7 @@
           "state",
           "access",
           "remainingSessions",
+          "remainingTrainerSessions",
           "sellerId",
           "trainerId",
           "source",
@@ -43476,6 +43777,18 @@
                 "type": "null"
               }
             ]
+          },
+          "remainingTrainerSessions": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "TRN-SESS-01: null when the package carries no trainer sessions"
           },
           "sellerId": {
             "oneOf": [
@@ -59238,6 +59551,75 @@
           },
           "remaining": {
             "type": "integer"
+          }
+        }
+      },
+      "CompleteTrainerSessionDto": {
+        "type": "object",
+        "required": [
+          "branchId"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "again": {
+            "type": "boolean",
+            "description": "True records one more session on a day that already has one"
+          }
+        }
+      },
+      "ReverseTrainerSessionDto": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        }
+      },
+      "TrainerSessionResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "subscriptionId": {
+            "type": "string"
+          },
+          "remaining": {
+            "type": "integer"
+          }
+        }
+      },
+      "MemberTrainerSessionsResponse": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "canReverse": {
+            "type": "boolean"
+          },
+          "subscriptions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
           }
         }
       },

@@ -1,17 +1,20 @@
 import { Monogram } from '../../shared/ui/Shapes';
 import { PageIcon } from '../../shared/ui/PageIcon';
-import { Users } from '../../shared/ui/solidGlyphs';
+import { CheckCircle2, Users } from '../../shared/ui/solidGlyphs';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { apiRequest } from '../../api/client';
+import { useAuth } from '../../auth/AuthProvider';
+import { completeTrainerSession, trainerSessionError } from '../members/trainerSessions';
 import { errorText, STATUS_LABELS } from './hrShared';
 import type { TrainerWorkspace } from './staffScreensShared';
 
 // HR-SCREENS-06: the trainer's own members (subscriptions where they are the trainer) and their own day. The same
 // data the trainer can already open elsewhere, gathered on one page; no phone numbers or payments. Trainers only,
 // while the club shows it (Settings > staff screens).
+// TRN-SESS-01: a trainer records here that a member's session took place, which takes one trainer session.
 type Props = { isArabic: boolean };
 
 export default function TrainerWorkspacePage({ isArabic }: Props) {
@@ -19,6 +22,28 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
   const [data, setData] = useState<TrainerWorkspace | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'soon'>('all');
+  const auth = useAuth();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [stepError, setStepError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const canRecord = Boolean(auth.branchId) && (auth.hasPermission('service.booking.own') || auth.hasPermission('service.booking.complete'));
+
+  async function recordSession(member: TrainerWorkspace['members'][number]) {
+    if (!auth.branchId || !member.trainerSessions) return;
+    setBusy(member.subscriptionId);
+    setStepError(null);
+    setNotice(null);
+    try {
+      const result = await completeTrainerSession({ subscriptionId: member.subscriptionId, branchId: auth.branchId, memberName: member.memberName, remaining: member.trainerSessions, isArabic });
+      if (!result) return;
+      setData((current) => current && { ...current, members: current.members.map((m) => (m.subscriptionId === result.subscriptionId ? { ...m, trainerSessions: result.remaining } : m)) });
+      setNotice(pick(`سُجّلت جلسة ${member.memberName}. المتبقي ${result.remaining}.`, `${member.memberName}'s session is recorded. ${result.remaining} left.`));
+    } catch (err) {
+      setStepError(trainerSessionError(err, isArabic, pick('تعذر تسجيل الجلسة.', 'Could not record the session.')));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -59,6 +84,9 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
         <button aria-pressed={filter === 'soon'} className={`rounded-lg px-4 py-2 text-sm font-bold ${filter === 'soon' ? 'bg-slate-900 text-white' : 'text-slate-600'}`} onClick={() => setFilter('soon')} type="button">{pick('ينتهي قريباً', 'Ending soon')}</button>
       </div>
 
+      {stepError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{stepError}</p>}
+      {notice && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
+
       <ul className="space-y-2">
         {members.length === 0 && <li><EmptyState icon={<Users className="h-6 w-6" />}>{pick('لا أعضاء مسجلون باسمك الآن.', 'No members are assigned to you right now.')}</EmptyState></li>}
         {members.map((m) => <li className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm" key={m.subscriptionId}>
@@ -70,9 +98,15 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
             #{m.memberNo} · {m.planName} · {m.branchName}
             {m.status === 'FROZEN' && pick(' · مجمّد', ' · frozen')}
             {m.remainingSessions !== null && pick(` · ${m.remainingSessions} جلسة متبقية`, ` · ${m.remainingSessions} sessions left`)}
+            {m.trainerSessions !== null && pick(` · جلسات المدرب المتبقية ${m.trainerSessions}`, ` · ${m.trainerSessions} trainer sessions left`)}
             {m.preferredTime && ` · ${m.preferredTime}`}
           </p>
           {m.trainerNote && <p className="mt-1 text-sm">{m.trainerNote}</p>}
+          {canRecord && m.sessionsByCompletion && m.trainerSessions !== null && m.trainerSessions > 0 && m.status === 'ACTIVE' && (
+            <button className="secondary-button mt-2" disabled={busy !== null} onClick={() => void recordSession(m)} type="button">
+              {busy === m.subscriptionId ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 aria-hidden="true" className="h-4 w-4" />}{pick('اكتملت الجلسة', 'Session completed')}
+            </button>
+          )}
         </li>)}
       </ul>
     </div>

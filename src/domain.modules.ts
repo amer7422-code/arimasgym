@@ -3,6 +3,8 @@ import { AttendanceCalendarController, AttendanceController } from './attendance
 import { EntrySettingsController } from './attendance/entry-settings.controller';
 import { EntrySettingsService } from './attendance/entry-settings.service';
 import { AttendanceService } from './attendance/attendance.service';
+import { TrainerSessionsController } from './attendance/trainer-sessions.controller';
+import { TrainerSessionsService } from './attendance/trainer-sessions.service';
 import { AttendanceAnalyticsController } from './attendance/attendance-analytics.controller';
 import { AttendanceAnalyticsService } from './attendance/attendance-analytics.service';
 import { AuthModule } from './auth/auth.module';
@@ -117,8 +119,8 @@ export class MembershipPoliciesModule {}
 
 @Module({
   imports: [FinanceModule, OrgModule],
-  controllers: [AttendanceController, AttendanceCalendarController, AttendanceAnalyticsController, EntrySettingsController],
-  providers: [AttendanceService, AttendanceAnalyticsService, EntrySettingsService],
+  controllers: [AttendanceController, AttendanceCalendarController, AttendanceAnalyticsController, EntrySettingsController, TrainerSessionsController],
+  providers: [AttendanceService, AttendanceAnalyticsService, EntrySettingsService, TrainerSessionsService],
   exports: [AttendanceService],
 })
 export class AttendanceModule {}

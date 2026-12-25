@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
+import { TrainerSessionsController } from '../attendance/trainer-sessions.controller';
 import { EntrySettingsController } from '../attendance/entry-settings.controller';
 import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
 import { BrandingController } from '../branding/branding.controller';
@@ -56,7 +57,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, EntrySettingsController, ReportsController, ReasonsReportController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
+  AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
@@ -282,6 +283,10 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'InvoicesController.list': { kind: 'permission', permissions: ['invoice.read'] },
   'InvoicesController.get': { kind: 'permission', permissions: ['invoice.read'] },
   'PaymentAllocationsController.reverse': { kind: 'permission', permissions: ['payment.allocate'] },
+  // TRN-SESS-01: the desk completes with service.booking.complete, a trainer their own with service.booking.own (in the service).
+  'TrainerSessionsController.forMember': { kind: 'permission', permissions: ['member.read'] },
+  'TrainerSessionsController.complete': { kind: 'staff' },
+  'TrainerSessionsController.reverse': { kind: 'permission', permissions: ['service.reverse'] },
   'AttendanceController.checkIn': { kind: 'permission', permissions: ['checkin.record'] },
   'AttendanceController.list': { kind: 'permission', permissions: ['checkin.history.read'] },
   // SET-DEBT-06.

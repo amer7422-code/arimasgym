@@ -155,6 +155,9 @@ The checked-in OpenAPI inventory currently contains **78 operations and zero JSO
 | `GET` | `/invoices/{id}` | staff | invoice.read | — | 200 |
 | `POST` | `/check-ins` | staff | checkin.record | CheckInDto | 201 |
 | `GET` | `/check-ins` | staff | checkin.history.read | optional branchId/date/memberId; omitting branchId additionally requires organization-level `checkin.history.all_branches` and organization-wide `checkin.history.read` | 200 |
+| `GET` | `/members/{id}/trainer-sessions` | staff | member.read | required branchId | 200 |
+| `POST` | `/subscriptions/{id}/trainer-sessions` | staff | in the service: service.booking.complete, or service.booking.own for the subscription's trainer; `Idempotency-Key` | CompleteTrainerSessionDto | 201 |
+| `POST` | `/trainer-sessions/{id}/reverse` | staff | service.reverse | ReverseTrainerSessionDto | 200 |
 | `GET` | `/members/{id}/attendance-calendar` | staff | checkin.history.read | required branchId/from/to; max 93 branch-local days | 200 |
 | `GET` | `/attendance/analytics/summary` | staff | attendance.analytics.read | required branchId/from/to; optional gender/method/result; filtered gender cohorts below five are suppressed | 200 |
 | `GET` | `/attendance/analytics/by-gender` | staff | attendance.analytics.read | required branchId/from/to; current Member.gender; groups below five and complementary groups suppressed | 200 |
@@ -226,6 +229,7 @@ The following operations have `@Idempotent()` and require the `Idempotency-Key` 
 - `POST /payments/{id}/allocations`
 - `POST /payments/{id}/refund`
 - `POST /payment-allocations/{id}/reverse`
+- `POST /subscriptions/{id}/trainer-sessions` (TRN-SESS-01)
 
 Key format: 8–100 characters from `A-Z a-z 0-9 _ -`.
 

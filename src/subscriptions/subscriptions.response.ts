@@ -1,4 +1,5 @@
 import type { BranchAccess } from '@prisma/client';
+import type { VisitDaysPeriod } from '../entitlements/visit-days';
 import type { SubscriptionState } from './state';
 
 export interface PlanResponse {
@@ -19,6 +20,9 @@ export interface PlanResponse {
   attendanceTimesEnabled: boolean;
   attendanceTimesEnforced: boolean;
   accessWindows: unknown;
+  // PKG-DAYS-01: attendance days allowed per week, per month or over the subscription; both null = no limit.
+  visitDaysLimit: number | null;
+  visitDaysPeriod: VisitDaysPeriod | null;
   price: string;
   currency: string;
   access: BranchAccess;
@@ -73,6 +77,9 @@ export interface SubscriptionResponse {
   attendanceTimesEnabled: boolean;
   attendanceTimesEnforced: boolean;
   accessWindows: unknown;
+  // PKG-DAYS-01: the package's attendance-day limit as it was when sold.
+  visitDaysLimit: number | null;
+  visitDaysPeriod: VisitDaysPeriod | null;
   frozenDaysUsed: number;
   maxFreezeDays: number;
   // MEM-ADD-001.

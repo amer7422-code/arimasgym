@@ -12,9 +12,11 @@ import { ApiError, apiRequest } from '../../api/client';
 export type PlanPolicySettings = {
   planTypesFirst: boolean;
   overlapByType: boolean;
+  // PKG-DAYS-01: packages may limit attendance days.
+  visitDaysEnabled: boolean;
 };
 
-const KEYS: (keyof PlanPolicySettings)[] = ['planTypesFirst', 'overlapByType'];
+const KEYS: (keyof PlanPolicySettings)[] = ['planTypesFirst', 'overlapByType', 'visitDaysEnabled'];
 
 export function pickPlanPolicySettings(s: PlanPolicySettings): PlanPolicySettings {
   return Object.fromEntries(KEYS.map((key) => [key, s[key]])) as PlanPolicySettings;
@@ -79,6 +81,7 @@ export default function PlanPolicySettingsPanel({ isArabic }: { isArabic: boolea
             <SettingToggleRow checked={settings.planTypesFirst} description={t.typesFirstHint} isArabic={isArabic} label={t.typesFirst} onChange={(on) => patch({ planTypesFirst: on })} />
             <SettingToggleRow checked={false} description={t.templatesHint} disabled isArabic={isArabic} label={t.templates} onChange={() => undefined} />
             <SettingToggleRow checked={settings.overlapByType} description={t.overlapHint} isArabic={isArabic} label={t.overlap} onChange={(on) => patch({ overlapByType: on })} />
+            <SettingToggleRow checked={settings.visitDaysEnabled} description={t.visitDaysHint} isArabic={isArabic} label={t.visitDays} onChange={(on) => patch({ visitDaysEnabled: on })} />
           </div>
 
           <ul className="space-y-1 rounded-2xl bg-slate-50 p-3 text-xs leading-6 text-slate-600">
@@ -110,6 +113,8 @@ function text(ar: boolean) {
     templatesHint: p('تعيين قوالب الوجبات والتمارين تلقائياً للعملاء عند الاشتراك في الباقة. يحتاج ميزة قوالب الوجبات والتمارين، ولم تُبنَ بعد.', 'Assigns meal and workout templates to members when they subscribe to the package. It needs meal and workout templates, which are not built yet.'),
     overlap: p('منع تداخل اشتراكات نفس النوع', 'Prevent overlap within the same type'),
     overlapHint: p('عند التفعيل، يمكن للعضو أن يجمع اشتراكات من أنواع باقات مختلفة في الوقت نفسه، مثل الجيم والتدريب الشخصي، ويبدأ الاشتراك الجديد من نفس نوع الباقة بعد انتهاء الاشتراك النشط الحالي. عند الإيقاف لا يتداخل أي اشتراكين للعضو، كما هو الآن.', 'On, a member may hold subscriptions of different package types at once, such as gym and personal training, and a new subscription of the same type starts after the current one ends. Off, no two subscriptions of a member overlap, as now.'),
+    visitDays: p('عدد أيام الحضور في الباقات', 'Attendance-day limits on packages'),
+    visitDaysHint: p('عند التفعيل، يمكن أن تحدد لكل باقة عدد أيام الحضور في الأسبوع أو الشهر أو طوال الاشتراك، ويمنع الباب الدخول بعد استخدامها. الباقات التي لم تحدد لها عدداً تبقى بلا حد. عند الإيقاف يختفي الحقل من الباقة ولا تُحسب الأيام.', 'On, each package may set how many days the member attends per week, per month or over the subscription, and the door refuses entry once they are used. Packages without a number stay unlimited. Off, the package form hides the field and no days are counted.'),
     notePrice: p('تغيير سعر الباقة يطبَّق على المبيعات الجديدة فقط، والاشتراكات القائمة تبقى بسعرها.', 'A package price change applies to new sales only; existing subscriptions keep their price.'),
     noteTypes: p('أنواع الباقات وتحديد باقات التدريب الشخصي تُضبط من صفحة الباقات.', 'Package types, and which of them are personal training, are set on the packages page.'),
     openPlans: p('فتح الباقات', 'Open packages'),

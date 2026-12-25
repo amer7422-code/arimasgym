@@ -1,5 +1,6 @@
 import type { BranchAccess, Gender, IdentityDocumentType, MemberStatus } from '@prisma/client';
 import type { SubscriptionState } from '../subscriptions/state';
+import type { VisitDaysUsage } from '../entitlements/visit-days';
 
 export interface MemberListItem {
   id: string;
@@ -33,6 +34,8 @@ export interface MemberSubscriptionSummary {
   remainingSessions: number | null;
   // TRN-SESS-01: null when the package carries no trainer sessions.
   remainingTrainerSessions: number | null;
+  // PKG-DAYS-01: attendance days used and left in the current period; null when the subscription has no limit.
+  visitDays: VisitDaysUsage | null;
   // MEM-ADD-003: what the edit and seller screens show; nothing here is financial.
   sellerId: string | null;
   trainerId: string | null;

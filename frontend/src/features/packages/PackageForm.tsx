@@ -8,6 +8,8 @@ import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SECONDARY_BUTTON } from '../store/ProductEditor';
 import PlanServicesEditor from '../services/PlanServicesEditor';
+import { SettingToggleRow } from '../../shared/ui/SettingToggleRow';
+import { mostVisitDays, visitDaysPeriodName, type VisitDaysPeriod } from '../../shared/visitDays';
 import { DURATION_CHIPS, packagesApi, type FirstVisitPolicy, type Package, type PackageAccess, type PackageType } from './packagesApi';
 
 export type PackageFormMode = { kind: 'create'; from?: Package } | { kind: 'edit'; pkg: Package };
@@ -88,6 +90,10 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     onCompletion: isArabic ? 'عند اكتمال جلسة التدريب' : 'When training is completed',
     onceDaily: isArabic ? 'عند الحضور مرة واحدة يومياً' : 'Once per day on attendance',
     attendanceDays: isArabic ? 'أيام الحضور الأسبوعية' : 'Weekly attendance days',
+    visitDays: isArabic ? 'تحديد عدد أيام الحضور' : 'Limit attendance days',
+    visitDaysHint: isArabic ? 'يُحسب اليوم مرة واحدة مهما تكرر الدخول فيه. يبدأ الأسبوع والشهر من تاريخ بداية الاشتراك، ويسري الحد على الاشتراكات الجديدة.' : 'A day counts once, however many entries it has. Weeks and months run from the subscription start date, and the limit applies to new subscriptions.',
+    visitDaysCount: isArabic ? 'عدد أيام الحضور' : 'Attendance days',
+    visitDaysPeriod: isArabic ? 'الفترة' : 'Period',
     daysEnabled: isArabic ? 'تفعيل جدول أيام الحضور' : 'Enable attendance-day schedule',
     daysEnforced: isArabic ? 'السماح بالحضور فقط في الأيام المجدولة' : 'Allow check-in only on scheduled days',
     timesEnabled: isArabic ? 'تفعيل أوقات الجدول' : 'Enable attendance time schedule',
@@ -163,6 +169,14 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [attendanceTimesEnabled, setAttendanceTimesEnabled] = useState(editing?.attendanceTimesEnabled ?? from?.attendanceTimesEnabled ?? false);
   const [attendanceTimesEnforced, setAttendanceTimesEnforced] = useState(editing?.attendanceTimesEnforced ?? from?.attendanceTimesEnforced ?? false);
   const [accessWindows, setAccessWindows] = useState<{ weekday: number; openMinute: number; closeMinute: number }[]>(editing?.accessWindows ?? from?.accessWindows ?? []);
+  // PKG-DAYS-01: how many days the member may attend; the field shows while the package policy allows it, or while this
+  // package already has a limit.
+  const startingVisitLimit = editing?.visitDaysLimit ?? from?.visitDaysLimit ?? null;
+  const startingVisitPeriod = editing?.visitDaysPeriod ?? from?.visitDaysPeriod ?? null;
+  const [visitDaysOffered, setVisitDaysOffered] = useState(startingVisitLimit !== null);
+  const [visitDaysOn, setVisitDaysOn] = useState(startingVisitLimit !== null);
+  const [visitDaysLimit, setVisitDaysLimit] = useState(String(startingVisitLimit ?? 3));
+  const [visitDaysPeriod, setVisitDaysPeriod] = useState<VisitDaysPeriod>(startingVisitPeriod ?? 'WEEK');
   // SUB-FREEZE-01: a new package left empty starts with the freeze days of the subscription settings.
   const [freeze, setFreeze] = useState(editing ? String(editing.maxFreezeDays) : from ? String(from.maxFreezeDays) : '');
   const [guestPasses, setGuestPasses] = useState(String(editing?.guestPasses ?? from?.guestPasses ?? 0));
@@ -201,6 +215,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     void packagesApi.types().then((result) => { if (active) setTypes(result); }).catch((cause) => {
       if (active) setError(messageOf(cause, t.failed));
     }).finally(() => { if (active) setTypesLoading(false); });
+    void packagesApi.visitDaysEnabled().then((enabled) => { if (active && enabled) setVisitDaysOffered(true); });
     return () => { active = false; };
   }, []);
 
@@ -220,7 +235,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
         const capChanged = discountCap.trim() !== (editing.maxDiscountPercent ?? '');
         const returningChanged = returningPrice.trim() !== (editing.returningPrice ?? '');
         const minFirstChanged = minFirstType !== (editing.instalmentMinFirstType ?? '') || (minFirstType !== '' && minFirstValue.trim() !== (editing.instalmentMinFirstValue ?? ''));
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, firstVisitPolicy, guestPasses: Number(guestPasses || 0), points: Number(points || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}), ...(returningChanged ? { returningPrice: returningPrice.trim() || null } : {}), ...(minFirstChanged ? (minFirstType ? { instalmentMinFirstType: minFirstType, instalmentMinFirstValue: minFirstValue.trim() || '0' } : { instalmentMinFirstType: null, instalmentMinFirstValue: null }) : {}) });
+        const visitChanged = (visitDaysOn ? Number(visitDaysLimit) : null) !== startingVisitLimit || (visitDaysOn ? visitDaysPeriod : null) !== startingVisitPeriod;
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, firstVisitPolicy, guestPasses: Number(guestPasses || 0), points: Number(points || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(visitChanged ? { visitDaysLimit: visitDaysOn ? Number(visitDaysLimit) : null, visitDaysPeriod: visitDaysOn ? visitDaysPeriod : null } : {}), ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}), ...(returningChanged ? { returningPrice: returningPrice.trim() || null } : {}), ...(minFirstChanged ? (minFirstType ? { instalmentMinFirstType: minFirstType, instalmentMinFirstValue: minFirstValue.trim() || '0' } : { instalmentMinFirstType: null, instalmentMinFirstValue: null }) : {}) });
         onSaved(t.updated);
       } else {
         await packagesApi.create({
@@ -235,6 +251,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           attendanceTimesEnabled,
           attendanceTimesEnforced,
           accessWindows,
+          ...(visitDaysOn ? { visitDaysLimit: Number(visitDaysLimit), visitDaysPeriod } : {}),
           price: price.trim(),
           currency: currency.trim().toUpperCase(),
           access,
@@ -403,6 +420,22 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
                 <span className="text-xs font-normal text-slate-500">{t.sessionsHelp}</span>
               </label>}
             </>
+          )}
+          {visitDaysOffered && (
+            <div className="rounded-xl border border-slate-200 px-3">
+              <SettingToggleRow checked={visitDaysOn} description={t.visitDaysHint} isArabic={isArabic} label={t.visitDays} onChange={setVisitDaysOn}>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1 text-sm font-bold text-slate-700">{t.visitDaysCount}
+                    <Stepper><input className="form-control" inputMode="numeric" max={mostVisitDays(visitDaysPeriod, editing?.durationDays ?? (Number(duration) || 1))} min={1} name="visitDaysLimit" onChange={(event) => setVisitDaysLimit(event.target.value)} required type="number" value={visitDaysLimit} /></Stepper>
+                  </label>
+                  <label className="grid gap-1 text-sm font-bold text-slate-700">{t.visitDaysPeriod}
+                    <select className="form-control" name="visitDaysPeriod" onChange={(event) => setVisitDaysPeriod(event.target.value as VisitDaysPeriod)} value={visitDaysPeriod}>
+                      {(['WEEK', 'MONTH', 'SUBSCRIPTION'] as const).map((period) => <option key={period} value={period}>{visitDaysPeriodName(period, isArabic)}</option>)}
+                    </select>
+                  </label>
+                </div>
+              </SettingToggleRow>
+            </div>
           )}
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.trainerSessions}
             <Stepper><input className="form-control" inputMode="numeric" max={10000} min={1} name="trainerSessions" onChange={(event) => setTrainerSessions(event.target.value)} type="number" value={trainerSessions} /></Stepper>

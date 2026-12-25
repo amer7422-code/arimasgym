@@ -140,6 +140,9 @@ export class ImportsService {
                       ? v.plan.allowedBranches.map((b) => b.branchId)
                       : [],
                 remainingSessions: v.remainingSessions,
+                // PKG-DAYS-01: entries before the import are not known, so the count starts with the import.
+                visitDaysLimit: v.plan.visitDaysLimit,
+                visitDaysPeriod: v.plan.visitDaysPeriod,
                 maxFreezeDays: v.plan.maxFreezeDays,
                 createdById: staff.userId,
               },

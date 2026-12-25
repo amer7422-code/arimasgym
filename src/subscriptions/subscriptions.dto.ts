@@ -19,6 +19,7 @@ import {
 import type { BranchAccess } from '@prisma/client';
 import { MONEY_PATTERN } from '../common/money';
 import { PaginationDto } from '../common/pagination';
+import { VISIT_DAYS_PERIODS, type VisitDaysPeriod } from '../entitlements/visit-days';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // 0 to 100 with up to two decimals, as a string like the money fields.
@@ -39,6 +40,9 @@ export class CreatePlanDto {
   @IsOptional() @IsBoolean() attendanceTimesEnabled?: boolean;
   @IsOptional() @IsBoolean() attendanceTimesEnforced?: boolean;
   @IsOptional() @IsArray() @ArrayMaxSize(42) accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[];
+  // PKG-DAYS-01: attendance days allowed per week, per month or over the subscription; both omitted or null = no limit.
+  @IsOptional() @Transform(({ value }) => value === null || value === '' ? null : Number(value)) @IsInt() @Min(1) @Max(3660) visitDaysLimit?: number | null;
+  @IsOptional() @IsIn([...VISIT_DAYS_PERIODS]) visitDaysPeriod?: VisitDaysPeriod | null;
   @Matches(MONEY_PATTERN, { message: 'price must be a decimal string like "15000.00"' }) price!: string;
   @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
   @IsIn(['HOME_BRANCH', 'SELECTED_BRANCHES', 'ALL_BRANCHES']) access!: BranchAccess;
@@ -77,6 +81,9 @@ export class UpdatePlanDto {
   @IsOptional() @IsBoolean() attendanceTimesEnabled?: boolean;
   @IsOptional() @IsBoolean() attendanceTimesEnforced?: boolean;
   @IsOptional() @IsArray() @ArrayMaxSize(42) accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[];
+  // PKG-DAYS-01: attendance days allowed (new sales only); both null removes the limit.
+  @IsOptional() @Transform(({ value }) => value === null || value === '' ? null : Number(value)) @IsInt() @Min(1) @Max(3660) visitDaysLimit?: number | null;
+  @IsOptional() @IsIn([...VISIT_DAYS_PERIODS]) visitDaysPeriod?: VisitDaysPeriod | null;
   // null removes the cap.
   @IsOptional() @Matches(PERCENT_PATTERN, { message: 'maxDiscountPercent must be between 0 and 100 with up to two decimals' }) maxDiscountPercent?: string | null;
   // MEM-ADD-004: the package needs a guardian's name and phone, whatever the member's age.

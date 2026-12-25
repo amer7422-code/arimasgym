@@ -1,4 +1,5 @@
 import { Monogram } from '../../shared/ui/Shapes';
+import { visitDaysUsedText, type VisitDays } from '../../shared/visitDays';
 import { PageIcon } from '../../shared/ui/PageIcon';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -42,7 +43,8 @@ type CheckInResponse = {
   balanceCurrency: string | null;
   // SET-DEBT-06: let in while owing more than the branch allows (entry rule: allow with a warning).
   debtWarning?: boolean;
-  subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
+  // PKG-DAYS-01: visitDays counts this entry too; null when the package has no attendance-day limit.
+  subscription: { id: string; endDate: string; remainingSessions: number | null; visitDays?: VisitDays | null } | null;
   // REF-001: an invited friend's one-visit pass.
   guest?: { leadId: string; fullName: string; invitedBy: string | null } | null;
 };
@@ -305,6 +307,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                   <p className="mt-2 text-xs text-slate-700">
                     {text.expires}: {result.subscription.endDate}
                     {result.subscription.remainingSessions !== null ? ` · ${text.remaining}: ${formatNumber(result.subscription.remainingSessions, isArabic ? 'ar-EG' : 'en-GB')}` : ''}
+                    {result.subscription.visitDays && <span className="mt-1 block">{visitDaysUsedText(result.subscription.visitDays, isArabic)}</span>}
                   </p>
                 )}
                 {result.debtWarning && result.balance !== null && result.balanceCurrency && (

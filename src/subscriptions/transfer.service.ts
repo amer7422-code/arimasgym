@@ -8,6 +8,7 @@ import { addDays, daysBetween, fromDbDate, todayIn, toDbDate } from '../common/d
 import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { readVisitDays } from '../entitlements/visit-days.store';
 import { WAITING_FOR_FIRST_VISIT } from './start-rules';
 import { readPlanPolicy, sameTypeWhere } from './plan-policy';
 import { subscriptionState } from './state';
@@ -455,6 +456,11 @@ export class SubscriptionTransferService {
     const guestPasses = rules.moveGuestPasses ? Math.max(0, current.guestPassesTotal - guestUsed) : 0;
     const freezeLeft = rules.moveFreeze ? Math.max(0, current.maxFreezeDays - current.frozenDaysUsed) : 0;
     const trainerSessions = current.remainingTrainerSessions === null ? null : (rules.moveTrainerSessions ? current.remainingTrainerSessions : 0);
+    // PKG-DAYS-01: a weekly or monthly limit goes over as it is, counted from the receiver's own start; of a limit over
+    // the whole subscription only the days not yet used go over.
+    const visitDaysLimit = current.visitDaysPeriod === 'SUBSCRIPTION'
+      ? ((await readVisitDays(tx, [current], dates.startDate)).get(current.id)?.left ?? current.visitDaysLimit)
+      : current.visitDaysLimit;
     const allowedBranchIds = current.access === 'HOME_BRANCH' ? [receiver.homeBranchId] : current.access === 'SELECTED_BRANCHES' ? current.allowedBranchIds : [];
 
     const closed = await tx.subscription.updateMany({ where: { id, status: 'ACTIVE' }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
@@ -482,6 +488,8 @@ export class SubscriptionTransferService {
         attendanceTimesEnabled: current.attendanceTimesEnabled,
         attendanceTimesEnforced: current.attendanceTimesEnforced,
         accessWindows: current.accessWindows ?? undefined,
+        visitDaysLimit,
+        visitDaysPeriod: current.visitDaysPeriod,
         maxFreezeDays: freezeLeft,
         minFreezeDays: current.minFreezeDays,
         freezeMinimumExtends: current.freezeMinimumExtends,

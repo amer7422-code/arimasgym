@@ -60,6 +60,16 @@ describe('evaluateEntitlement: ENTER_BRANCH', () => {
     expect(evaluateEntitlement(subs, 'ENTER_BRANCH', ctx)).toMatchObject({ granted: false, reason });
   });
 
+  // PKG-DAYS-01: attendance days used in the current week, month or subscription.
+  it('refuses a new day once the attendance days are used, and lets the same day in again', () => {
+    const used = terms({ visitDays: { left: 0, countedToday: false } });
+    expect(evaluateEntitlement([used], 'ENTER_BRANCH', ctx)).toEqual({ granted: false, reason: 'VISIT_DAYS_USED', subscriptionId: 's1' });
+    const again = terms({ visitDays: { left: 0, countedToday: true } });
+    expect(evaluateEntitlement([again], 'ENTER_BRANCH', ctx)).toMatchObject({ granted: true, subscriptionId: 's1' });
+    const other = terms({ id: 'other', endDate: toDbDate('2027-01-31') });
+    expect(evaluateEntitlement([used, other], 'ENTER_BRANCH', ctx)).toMatchObject({ granted: true, subscriptionId: 'other' });
+  });
+
   it('uses the qualifying subscription that ends soonest', () => {
     const later = terms({ id: 'later', endDate: toDbDate('2027-01-31') });
     const sooner = terms({ id: 'sooner', endDate: toDbDate('2026-12-20'), remainingSessions: 2 });

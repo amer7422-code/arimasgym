@@ -371,6 +371,7 @@ export default function HiringTab({ branchId, isArabic, layout }: Props) {
       {shownId && (
         <ApplicantModal
           canHire={isShown(layout, "buttons", "hire")}
+          openings={openings ?? []}
           id={shownId}
           isArabic={isArabic}
           onChanged={() => void load()}

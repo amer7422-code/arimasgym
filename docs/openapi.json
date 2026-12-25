@@ -52476,6 +52476,1459 @@
         },
         "x-branch-scope": "branchId must be within staff branch scope"
       }
+    },
+    "/feedback": {
+      "get": {
+        "operationId": "get_feedback",
+        "summary": "CARE-01: the cases of a branch the caller may see: all of them with feedback.read or .manage, otherwise the ones they recorded or were given; never one about themselves",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "mine",
+                "closed",
+                "all"
+              ],
+              "default": "open"
+            },
+            "description": "mine: open and given to the caller"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "COMPLAINT",
+                "SUGGESTION"
+              ]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CLEANLINESS",
+                "EQUIPMENT",
+                "CROWDING",
+                "TRAINING",
+                "STAFF",
+                "SUBSCRIPTION",
+                "PAYMENT",
+                "SERVICES",
+                "OTHER"
+              ]
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NORMAL",
+                "URGENT"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "NEW",
+                "IN_PROGRESS",
+                "RESOLVED",
+                "DECLINED"
+              ]
+            }
+          },
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            },
+            "description": "A staff member, or none for the cases nobody has"
+          },
+          {
+            "name": "overdue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Only the open ones past their day"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "description": "Its number, part of the text, or the person's name, phone or member number"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Recorded on this day or later, in the branch's time"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Recorded on this day or earlier"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_feedback",
+        "summary": "CARE-01: record a complaint or a suggestion from a member, a visitor or nobody named",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "feedback.create"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFeedbackDto"
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key was used with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/figures": {
+      "get": {
+        "operationId": "get_feedback_figures",
+        "summary": "CARE-01: the figures of the cases recorded in up to 366 days (feedback.read or .manage at the branch)",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackFiguresResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/staff": {
+      "get": {
+        "operationId": "get_feedback_staff",
+        "summary": "CARE-01: active staff of a branch: whom a case can be about or given to",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackStaffMember"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/{id}": {
+      "get": {
+        "operationId": "get_feedback_by_id",
+        "summary": "CARE-01: one case with everything that happened to it; 404 for whom it is about",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patch_feedback_by_id",
+        "summary": "CARE-01: classify an open case; the member's own words are never changed",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "feedback.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFeedbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/{id}/assign": {
+      "post": {
+        "operationId": "post_feedback_by_id_assign",
+        "summary": "CARE-01: give an open case to a staff member, or take it back",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "feedback.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignFeedbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/{id}/notes": {
+      "post": {
+        "operationId": "post_feedback_by_id_notes",
+        "summary": "CARE-01: a note only the staff see, from whoever recorded, has or manages the case",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackNoteDto"
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key was used with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/{id}/status": {
+      "post": {
+        "operationId": "post_feedback_by_id_status",
+        "summary": "CARE-01: start a case or close it with its answer (whoever has it, or feedback.manage), or reopen it (feedback.manage)",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedback/{id}/rating": {
+      "post": {
+        "operationId": "post_feedback_by_id_rating",
+        "summary": "CARE-01: what the person said about the answer, once",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateFeedbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/members/{id}/feedback": {
+      "get": {
+        "operationId": "get_members_by_id_feedback",
+        "summary": "CARE-01: a member's cases that the caller may see",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberFeedbackResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/member/feedback": {
+      "get": {
+        "operationId": "get_member_feedback",
+        "summary": "CARE-01: what the member wrote in the member app, with the answers; 403 while the club keeps it off",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberAppFeedback"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_member_feedback",
+        "summary": "CARE-01: a complaint or suggestion from the member app, at most 5 in 24 hours",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberFeedbackDto"
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberAppFeedback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key was used with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/member/feedback/{id}/rating": {
+      "post": {
+        "operationId": "post_member_feedback_by_id_rating",
+        "summary": "CARE-01: the member's rating of the answer to what they wrote, once",
+        "tags": [
+          "Complaints and suggestions"
+        ],
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateFeedbackDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberAppFeedback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -68567,7 +70020,10 @@
               "people.new_applicants",
               "people.documents_expiring",
               "people.training_overdue",
-              "people.training_reported"
+              "people.training_reported",
+              "feedback.new",
+              "feedback.overdue",
+              "feedback.assigned"
             ]
           },
           "category": {
@@ -68634,6 +70090,11 @@
             "type": "integer",
             "minimum": 1,
             "description": "leads.follow_up_due: how many of count are the reader's own leads (LEADS-02); absent when none is"
+          },
+          "urgentCount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "feedback.*: how many of count are urgent (CARE-01); absent when none is"
           }
         }
       },
@@ -68678,7 +70139,8 @@
                 "contracts",
                 "bookings",
                 "expenses",
-                "people"
+                "people",
+                "feedback"
               ]
             },
             "description": "Alert kinds the reader receives somewhere; empty means no bell."
@@ -68903,7 +70365,8 @@
               "contracts",
               "bookings",
               "expenses",
-              "people"
+              "people",
+              "feedback"
             ]
           },
           "mode": {
@@ -68960,7 +70423,8 @@
               "contracts",
               "bookings",
               "expenses",
-              "people"
+              "people",
+              "feedback"
             ]
           },
           "mode": {
@@ -69028,7 +70492,8 @@
                     "contracts",
                     "bookings",
                     "expenses",
-                    "people"
+                    "people",
+                    "feedback"
                   ]
                 },
                 "enabled": {
@@ -69075,7 +70540,8 @@
                 "contracts",
                 "bookings",
                 "expenses",
-                "people"
+                "people",
+                "feedback"
               ]
             }
           },
@@ -83848,6 +85314,1134 @@
             "type": "integer",
             "minimum": 0,
             "description": "Closed, already with this staff member, or not the caller's to change"
+          }
+        }
+      },
+      "FeedbackPerson": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "FeedbackSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "feedbackNo",
+          "branchId",
+          "branchName",
+          "kind",
+          "source",
+          "category",
+          "priority",
+          "status",
+          "details",
+          "member",
+          "contactName",
+          "aboutStaff",
+          "assignedTo",
+          "dueOn",
+          "overdue",
+          "rating",
+          "createdBy",
+          "createdAt",
+          "closedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "feedbackNo": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "COMPLAINT",
+              "SUGGESTION"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "STAFF",
+              "MEMBER_APP"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "CLEANLINESS",
+              "EQUIPMENT",
+              "CROWDING",
+              "TRAINING",
+              "STAFF",
+              "SUBSCRIPTION",
+              "PAYMENT",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_PROGRESS",
+              "RESOLVED",
+              "DECLINED"
+            ]
+          },
+          "details": {
+            "type": "string"
+          },
+          "member": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "memberNo",
+              "fullName"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "memberNo": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fullName": {
+                "type": "string"
+              }
+            }
+          },
+          "contactName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A visitor's name; null with a null member when nobody is named"
+          },
+          "aboutStaff": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The staff member it is about; that person never gets the case in any answer"
+          },
+          "assignedTo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dueOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5
+          },
+          "createdBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the member wrote it in the member app"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "FeedbackPageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "FeedbackResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "feedbackNo",
+          "branchId",
+          "branchName",
+          "kind",
+          "source",
+          "category",
+          "priority",
+          "status",
+          "details",
+          "member",
+          "contactName",
+          "aboutStaff",
+          "assignedTo",
+          "dueOn",
+          "overdue",
+          "rating",
+          "createdBy",
+          "createdAt",
+          "closedAt",
+          "contactPhone",
+          "resolution",
+          "closedBy",
+          "ratingNote",
+          "ratedAt",
+          "can",
+          "events"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "feedbackNo": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "COMPLAINT",
+              "SUGGESTION"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "STAFF",
+              "MEMBER_APP"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "CLEANLINESS",
+              "EQUIPMENT",
+              "CROWDING",
+              "TRAINING",
+              "STAFF",
+              "SUBSCRIPTION",
+              "PAYMENT",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_PROGRESS",
+              "RESOLVED",
+              "DECLINED"
+            ]
+          },
+          "details": {
+            "type": "string"
+          },
+          "member": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "memberNo",
+              "fullName"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "memberNo": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fullName": {
+                "type": "string"
+              }
+            }
+          },
+          "contactName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A visitor's name; null with a null member when nobody is named"
+          },
+          "aboutStaff": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The staff member it is about; that person never gets the case in any answer"
+          },
+          "assignedTo": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dueOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5
+          },
+          "createdBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackPerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the member wrote it in the member app"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "contactPhone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resolution": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The answer, once closed"
+          },
+          "closedBy": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FeedbackPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ratingNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ratedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "can": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "manage",
+              "work",
+              "reopen",
+              "note",
+              "rate"
+            ],
+            "properties": {
+              "manage": {
+                "type": "boolean"
+              },
+              "work": {
+                "type": "boolean"
+              },
+              "reopen": {
+                "type": "boolean"
+              },
+              "note": {
+                "type": "boolean"
+              },
+              "rate": {
+                "type": "boolean"
+              }
+            },
+            "description": "What the caller may do with it now"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "type",
+                "body",
+                "status",
+                "person",
+                "rating",
+                "author",
+                "createdAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "CREATED",
+                    "EDITED",
+                    "NOTE",
+                    "STATUS",
+                    "ASSIGNED",
+                    "RATED"
+                  ]
+                },
+                "body": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "NOTE, STATUS and RATED: the words written with it. EDITED: the changed fields, separated by commas"
+                },
+                "status": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "NEW",
+                        "IN_PROGRESS",
+                        "RESOLVED",
+                        "DECLINED"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "person": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FeedbackPerson"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "ASSIGNED: who got it; null when it was taken back"
+                },
+                "rating": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "author": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/FeedbackPerson"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Null when the member did it in the member app"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
+      "FeedbackStaffMember": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "canHandle"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "canHandle": {
+            "type": "boolean",
+            "description": "Holds a permission of this section at the branch"
+          }
+        }
+      },
+      "FeedbackFiguresResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "total",
+          "unread",
+          "open",
+          "overdue",
+          "complaints",
+          "suggestions",
+          "ratings",
+          "averageRating",
+          "visitRatings",
+          "averageVisitRating",
+          "averageDaysToClose",
+          "categories",
+          "handlers"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unread": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Nobody has started them yet"
+          },
+          "open": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "overdue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "complaints": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "suggestions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ratings": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Answers that were rated"
+          },
+          "averageRating": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "visitRatings": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Guests who rated their visit in the same days (SUB-INVITES-02)"
+          },
+          "averageVisitRating": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "averageDaysToClose": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "category",
+                "complaints",
+                "suggestions",
+                "open"
+              ],
+              "properties": {
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "CLEANLINESS",
+                    "EQUIPMENT",
+                    "CROWDING",
+                    "TRAINING",
+                    "STAFF",
+                    "SUBSCRIPTION",
+                    "PAYMENT",
+                    "SERVICES",
+                    "OTHER"
+                  ]
+                },
+                "complaints": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "suggestions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "open": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "handlers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "open",
+                "closed"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "open": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "closed": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "MemberFeedbackResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "memberId",
+          "canCreate",
+          "items"
+        ],
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "canCreate": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackSummary"
+            }
+          }
+        }
+      },
+      "MemberAppFeedback": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "feedbackNo",
+          "kind",
+          "category",
+          "details",
+          "status",
+          "answer",
+          "rating",
+          "createdAt",
+          "closedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "feedbackNo": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "COMPLAINT",
+              "SUGGESTION"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "CLEANLINESS",
+              "EQUIPMENT",
+              "CROWDING",
+              "TRAINING",
+              "STAFF",
+              "SUBSCRIPTION",
+              "PAYMENT",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "details": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_PROGRESS",
+              "RESOLVED",
+              "DECLINED"
+            ]
+          },
+          "answer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The club's answer, once closed"
+          },
+          "rating": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "CreateFeedbackDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "kind",
+          "category",
+          "details"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "COMPLAINT",
+              "SUGGESTION"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "CLEANLINESS",
+              "EQUIPMENT",
+              "CROWDING",
+              "TRAINING",
+              "STAFF",
+              "SUBSCRIPTION",
+              "PAYMENT",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ],
+            "default": "NORMAL"
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 5
+          },
+          "memberId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "contactName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120,
+            "minLength": 2,
+            "description": "A visitor; never together with memberId"
+          },
+          "contactPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 30,
+            "description": "International format; needs contactName"
+          },
+          "aboutUserId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "assignedToId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Anybody but the caller needs feedback.manage"
+          },
+          "dueOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The day to answer by, today or later"
+          }
+        }
+      },
+      "UpdateFeedbackDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "COMPLAINT",
+              "SUGGESTION"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "CLEANLINESS",
+              "EQUIPMENT",
+              "CROWDING",
+              "TRAINING",
+              "STAFF",
+              "SUBSCRIPTION",
+              "PAYMENT",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "URGENT"
+            ]
+          },
+          "aboutUserId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "dueOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "AssignFeedbackDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assignedToId"
+        ],
+        "properties": {
+          "assignedToId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Null takes the case back"
+          }
+        }
+      },
+      "FeedbackNoteDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 2
+          }
+        }
+      },
+      "FeedbackStatusDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "IN_PROGRESS",
+              "RESOLVED",
+              "DECLINED"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000,
+            "description": "How it was answered when closing, why when reopening; required for both"
+          }
+        }
+      },
+      "RateFeedbackDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rating"
+        ],
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          }
+        }
+      },
+      "MemberFeedbackDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "category",
+          "details"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "COMPLAINT",
+              "SUGGESTION"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "CLEANLINESS",
+              "EQUIPMENT",
+              "CROWDING",
+              "TRAINING",
+              "STAFF",
+              "SUBSCRIPTION",
+              "PAYMENT",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 5
           }
         }
       }

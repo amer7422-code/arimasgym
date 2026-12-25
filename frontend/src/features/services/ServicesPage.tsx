@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { Users, Tags, Pencil, FolderTree, ConciergeBell } from '../../shared/ui/solidGlyphs';
 import { SearchField } from '../../shared/ui/SearchField';
 import { apiRequest } from '../../api/client';
+import { formatCurrency } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
@@ -133,7 +134,7 @@ export default function ServicesPage({ isArabic, layout }: Props) {
                         {s.kind === 'SESSION' ? ` · ${s.effectiveSessionMinutes} ${pick('دقيقة', 'min')}` : ` · ${s.freezeDays ?? 0} ${pick('يوم', 'days')}`}
                         {s.category ? ` · ${s.category.name}` : ''}
                       </p>
-                      <p className="mt-1 text-sm font-bold tabular-nums" dir="ltr">{(s.priceAtBranch?.price ?? s.price)} {s.priceAtBranch?.currency ?? s.currency}</p>
+                      <p className="mt-1 text-sm font-bold tabular-nums" dir="ltr">{formatCurrency(s.priceAtBranch?.price ?? s.price, s.priceAtBranch?.currency ?? s.currency)}</p>
                       {s.includedInPlans > 0 && <p className="mt-1 text-xs text-emerald-700">{pick(`مشمولة في ${s.includedInPlans} باقة`, `Included in ${s.includedInPlans} package(s)`)}</p>}
                       <div className="mt-2 flex flex-wrap gap-2">
                         {canManage && (auth.isOwner || s.branchId) && <button className="secondary-button" onClick={() => setEditing(s)} type="button"><Pencil className="h-4 w-4" />{pick('تعديل', 'Edit')}</button>}
@@ -258,7 +259,7 @@ function BranchPricesModal({ isArabic, service, onClose }: { isArabic: boolean; 
 
   return (
     <Modal asksBeforeLosing={false} closeLabel={pick('إغلاق', 'Close')} onClose={onClose} title={pick(`أسعار ${service.name} في الفروع`, `${service.name} prices by branch`)}>
-      <p className="mb-3 text-sm text-slate-600">{pick(`السعر العام ${service.price} ${service.currency}. اترك الخانة فارغة ليعود الفرع للسعر العام.`, `The standard price is ${service.price} ${service.currency}. Leave a box empty to use it.`)}</p>
+      <p className="mb-3 text-sm text-slate-600">{pick(`السعر العام ${formatCurrency(service.price, service.currency)}. اترك الخانة فارغة ليعود الفرع للسعر العام.`, `The standard price is ${formatCurrency(service.price, service.currency)}. Leave a box empty to use it.`)}</p>
       {error && <p className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
       <ul className="grid gap-2">
         {auth.branches.map((b) => (

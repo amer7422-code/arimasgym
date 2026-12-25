@@ -23,14 +23,19 @@ export function formatTime(value: string, locale: string, timeZone?: string): st
   }
 }
 
-export function formatCurrency(value: string, code: string, displayLocale: string): string {
-  const locale = latinDigitLocale(displayLocale);
+/** UI-MONEY-01: money is written one way on every screen, 10,000.00: a comma between thousands and two decimals.
+ *  Amounts arrive as strings and stay strings, so a large one is never rounded. More than two decimals (a cost price)
+ *  are kept. Text that is not a plain number is left as it is. */
+export function formatAmount(value: string, displayLocale = 'en'): string {
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
-  if (!match) return `${value} ${code}`;
-  const sign = match[1] ?? '';
-  const integer = match[2] ?? '0';
-  const fraction = match[3] ?? '';
-  const integerText = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(BigInt(integer));
+  if (!match) return value;
+  const locale = latinDigitLocale(displayLocale);
+  const whole = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(BigInt(match[2] ?? '0'));
   const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
-  return `${sign}${integerText}${fraction ? decimal + fraction : ''} ${code}`;
+  const fraction = (match[3] ?? '').replace(/0+$/, '').padEnd(2, '0');
+  return `${match[1] ?? ''}${whole}${decimal}${fraction}`;
+}
+
+export function formatCurrency(value: string, code: string, displayLocale = 'en'): string {
+  return `${formatAmount(value, displayLocale)} ${code}`.trim();
 }

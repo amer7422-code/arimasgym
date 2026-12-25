@@ -7,6 +7,8 @@ import { DataTable, type DataTableColumn } from '../../shared/ui/DataTable';
 import { InlineAlert, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import { formatDate } from '../../shared/formatters';
+import { systemRoleName } from '../roles/roleNames';
 
 type AuditRow = {
   id: string; createdAt: string; action: string; entity: string; entityId: string | null;
@@ -15,7 +17,7 @@ type AuditRow = {
 type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
 type Props = { isArabic: boolean };
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
-const dateText = (value: string, isArabic: boolean) => new Date(value).toLocaleString(isArabic ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
+const dateText = (value: string, isArabic: boolean) => formatDate(value, isArabic ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
 
 /** What happened in words, with its section's drawing. The code stays under it for support. */
 function ActivityName({ action, isArabic }: { action: string; isArabic: boolean }) {
@@ -113,17 +115,17 @@ export default function AuditPage({ isArabic }: Props) {
     { key: 'date', header: t.date, cell: (row) => dateText(row.createdAt, isArabic), sortValue: (row) => row.createdAt },
     { key: 'action', header: t.action, cell: (row) => <ActivityName action={row.action} isArabic={isArabic} />, sortValue: (row) => activityText(row.action, isArabic) },
     { key: 'entity', header: t.entity, cell: (row) => recordKindText(row.entity, isArabic), sortValue: (row) => recordKindText(row.entity, isArabic) },
-    { key: 'entityId', header: t.entityId, cell: (row) => <bdi dir="ltr">{row.entityId || '—'}</bdi> },
-    { key: 'actor', header: t.actor, cell: (row) => <bdi dir="ltr">{row.actorUserId || '—'}</bdi>, sortValue: (row) => row.actorUserId },
-    { key: 'roles', header: t.roles, cell: (row) => row.actorRoles?.join('، ') || '—' },
-    { key: 'request', header: t.request, cell: (row) => <bdi dir="ltr">{row.requestId || '—'}</bdi> },
-    { key: 'payload', header: t.payload, cell: (row) => <button className="secondary-button" onClick={() => setSelected(row)} type="button">{t.view}</button> },
+    { key: 'entityId', header: t.entityId, cell: (row) => <bdi className="wrap-anywhere" dir="ltr">{row.entityId || '—'}</bdi> },
+    { key: 'actor', header: t.actor, cell: (row) => <bdi className="wrap-anywhere" dir="ltr">{row.actorUserId || '—'}</bdi>, sortValue: (row) => row.actorUserId },
+    { key: 'roles', header: t.roles, cell: (row) => row.actorRoles?.map((role) => systemRoleName(role, isArabic)).join(isArabic ? '، ' : ', ') || '—' },
+    { key: 'request', header: t.request, cell: (row) => <bdi className="wrap-anywhere" dir="ltr">{row.requestId || '—'}</bdi> },
+    { key: 'payload', header: t.payload, cell: (row) => <button className="secondary-button whitespace-nowrap" onClick={() => setSelected(row)} type="button">{t.view}</button> },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader icon="audit"
-        eyebrow="SECURITY"
+        eyebrow={isArabic ? 'الأمان' : 'SECURITY'}
         title={t.title}
         description={(branch?.name ?? '') + ' · ' + t.description}
       />

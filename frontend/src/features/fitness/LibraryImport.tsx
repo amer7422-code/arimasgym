@@ -7,7 +7,7 @@ import Modal from "../../shared/ui/Modal";
 import { InlineAlert } from "../../shared/ui/Primitives";
 import { Steps } from "../../shared/ui/Steps";
 import { downloadText } from "../hr/attendanceCsv";
-import { fitnessError, type Kind } from "./fitnessShared";
+import { fitnessError, importProblem, type Kind } from "./fitnessShared";
 
 // FIT-PLANS-02: exercises or meals from a CSV file. The file is checked as soon as it is chosen and saved only on the
 // second button. What the library has already stays as it is.
@@ -201,7 +201,9 @@ export default function LibraryImport({
               {
                 key: "issue",
                 header: p("المشكلة", "Problem"),
-                cell: (item) => <bdi dir="ltr">{item.message}</bdi>,
+                cell: (item) => (
+                  <bdi>{importProblem(item.message, isArabic)}</bdi>
+                ),
               },
             ]}
             isArabic={isArabic}

@@ -238,6 +238,7 @@ describe("HR-PEOPLE-09: the staff affairs page", () => {
       applicantId: "a1",
       fullName: "سارة",
       title: "مدرب",
+      classification: "TRAINER",
       branchId: "b1",
     });
     await click(button("تعيين بلا حساب دخول"));
@@ -300,6 +301,7 @@ describe("HR-PEOPLE-09: helpers", () => {
       phone: "0912",
       email: null,
       title: "مدرب",
+      classification: "TRAINER",
       branchId: "b1",
     });
     expect(takeHire()?.applicantId).toBe("a1");

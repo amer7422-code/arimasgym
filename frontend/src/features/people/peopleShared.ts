@@ -457,6 +457,8 @@ export type HireHandoff = {
   phone: string;
   email: string | null;
   title: string;
+  /** The vacancy's; a trainer's vacancy starts the page on the trainer role. */
+  classification: Classification | null;
   branchId: string;
 };
 let handoff: HireHandoff | null = null;

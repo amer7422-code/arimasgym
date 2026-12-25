@@ -55,6 +55,7 @@ describe('notification sources and the Roles alert switches', () => {
       `stock.transfer_incoming:${uuid}:1765980000000`,
       `people.new_applicants:${uuid}:1765980000000`, `people.documents_expiring:${uuid}:2026-12-20`,
       `people.training_overdue:${uuid}:2026-12-17`, `people.training_reported:${uuid}:1765980000000`,
+      `feedback.new:${uuid}:1765980000000`, `feedback.overdue:${uuid}:2026-12-17`, `feedback.assigned:${uuid}:1765980000000`,
     ]) expect(re.test(key)).toBe(true);
     for (const key of ['stock.low', `stock.low:${uuid}`, `members.follow_up_due:${uuid}:2026-12-17' OR 1=1`, 'whatsapp.messages_failed:abc']) {
       expect(re.test(key)).toBe(false);

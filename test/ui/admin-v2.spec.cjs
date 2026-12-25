@@ -1783,7 +1783,7 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير', exact: true }).click();
   await expect(page.getByText('تختلف عملات الفروع')).toBeVisible();
-  await expect(page.getByText('1000.00 SDG')).toBeVisible();
+  await expect(page.getByText('1,000.00 SDG')).toBeVisible();
   await expect(page.getByText('5.00 EUR').first()).toBeVisible();
   await expect(page.getByText('30.00 USD')).toBeVisible();
   await expect(page.getByText('EUR', { exact: true }).last()).toBeVisible();

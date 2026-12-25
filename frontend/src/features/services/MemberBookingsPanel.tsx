@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarCheck } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
+import { formatAmount } from '../../shared/formatters';
 import { fetchServiceSettings, query, STATUS_LABELS, type Booking } from './servicesShared';
 
 // SRV-02: the member file's bookings (upcoming first, then the latest past ones). Read only; bookings are made and
@@ -30,7 +31,7 @@ export default function MemberBookingsPanel({ isArabic, memberId, branchId }: { 
   const row = (b: Booking) => (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm" key={b.id}>
       <span><strong>{b.service.name}</strong> · <span dir="ltr">{b.date} {b.start}</span>{b.freeUnit ? pick(' · من الباقة', ' · from the package') : ''}</span>
-      <span className="text-xs font-bold text-slate-600">{isArabic ? STATUS_LABELS[b.status].ar : STATUS_LABELS[b.status].en}{Number(b.due) > 0 ? ` · ${pick('متبقٍ', 'due')} ${b.due}` : ''}</span>
+      <span className="text-xs font-bold text-slate-600">{isArabic ? STATUS_LABELS[b.status].ar : STATUS_LABELS[b.status].en}{Number(b.due) > 0 ? ` · ${pick('متبقٍ', 'due')} ${formatAmount(b.due)}` : ''}</span>
     </li>
   );
 

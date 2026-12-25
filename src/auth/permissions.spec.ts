@@ -42,6 +42,7 @@ import {
   ExercisesController, FitnessLibraryImportController, FitnessPlansController, FitnessTemplatesController, MealsController, MemberAppFitnessController, MemberFitnessPlansController,
   PackageTemplatesController,
 } from '../fitness/fitness.controller';
+import { FeedbackController, MemberAppFeedbackController, MemberFileFeedbackController } from '../feedback/feedback.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -91,6 +92,7 @@ const CONTROLLERS = [
   ServiceSettingsController, ServiceCategoriesController, ServicesController, PlanServicesController, ServiceUsesController,
   ServiceBookingsController, ServiceSpecialistsController, ServiceSalesController, MemberBookingsController,
   ExercisesController, MealsController, FitnessLibraryImportController, FitnessTemplatesController, FitnessPlansController, MemberFitnessPlansController, PackageTemplatesController, MemberAppFitnessController,
+  FeedbackController, MemberFileFeedbackController, MemberAppFeedbackController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -541,6 +543,21 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PackageTemplatesController.get': { kind: 'staff' },
   'PackageTemplatesController.set': { kind: 'permission', permissions: ['plan.manage'] },
   'MemberAppFitnessController.list': { kind: 'member' },
+  // CARE-01: who sees a case depends on who recorded it, who has it and whom it is about, so the service decides.
+  'FeedbackController.list': { kind: 'staff' },
+  'FeedbackController.figures': { kind: 'staff' },
+  'FeedbackController.staff': { kind: 'staff' },
+  'FeedbackController.get': { kind: 'staff' },
+  'FeedbackController.create': { kind: 'permission', permissions: ['feedback.create'] },
+  'FeedbackController.update': { kind: 'permission', permissions: ['feedback.manage'] },
+  'FeedbackController.assign': { kind: 'permission', permissions: ['feedback.manage'] },
+  'FeedbackController.note': { kind: 'staff' },
+  'FeedbackController.setStatus': { kind: 'staff' },
+  'FeedbackController.rate': { kind: 'staff' },
+  'MemberFileFeedbackController.list': { kind: 'staff' },
+  'MemberAppFeedbackController.list': { kind: 'member' },
+  'MemberAppFeedbackController.create': { kind: 'member' },
+  'MemberAppFeedbackController.rate': { kind: 'member' },
   'ServiceSalesController.sellFreezeDays': { kind: 'permission', permissions: ['service.sell'] },
   'ServiceBookingsController.availability': { kind: 'permission', permissions: ['service.booking.manage'] },
   'ServiceBookingsController.create': { kind: 'permission', permissions: ['service.booking.manage'] },
@@ -580,6 +597,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
     'hr.hiring.read', 'hr.hiring.manage', 'hr.warnings.read', 'hr.warnings.manage', 'hr.training.read', 'hr.training.manage', 'hr.announcements.manage', 'notify.people',
     'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'lead.assign',
+    'feedback.create', 'feedback.read', 'feedback.manage', 'notify.feedback',
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete', 'service.booking.refund',
@@ -592,13 +610,14 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.followups', 'notify.stock', 'notify.bookings',
     'service.read', 'service.redeem', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete',
+    'feedback.create', 'notify.feedback',
   ],
   ACCOUNTANT: [
     'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
     'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record',
     'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage',
   ],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
@@ -616,7 +635,7 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
-    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own']);
+    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
       expect(permissionsFor([role]).has('member.finance.read')).toBe(true);

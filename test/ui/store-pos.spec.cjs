@@ -116,10 +116,10 @@ test('the cashier sells from the point of sale with a discount and one idempoten
   await main.getByRole('button', { name: 'إضافة مياه إلى السلة' }).click();
   await main.getByRole('button', { name: 'زيادة: مياه' }).click();
   const cart = main.getByRole('complementary', { name: 'السلة' });
-  await expect(cart.getByText('5000.00 SDG').first()).toBeVisible();
+  await expect(cart.getByText('5,000.00 SDG').first()).toBeVisible();
   await cart.getByRole('textbox', { name: 'مبلغ' }).fill('500');
   await cart.getByRole('button', { name: 'بطاقة' }).click();
-  await expect(cart.getByText('4500.00 SDG')).toBeVisible();
+  await expect(cart.getByText('4,500.00 SDG')).toBeVisible();
   await cart.getByRole('button', { name: 'إتمام البيع' }).click();
 
   await expect(cart.getByRole('status')).toContainText('INV-KRT1-000001');
@@ -197,12 +197,12 @@ test('a held cart remains on the branch server across reload and is resumed from
   const held = page.getByRole('dialog', { name: 'الطلبات المعلقة' });
   await expect(held.getByText('مياه × 1')).toBeVisible();
   await held.getByRole('button', { name: 'استئناف' }).click();
-  await expect(page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByText('2500.00 SDG').first()).toBeVisible();
+  await expect(page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByText('2,500.00 SDG').first()).toBeVisible();
   expect(posts).toHaveLength(0);
 
   // The consumed tombstone remains recoverable until the cashier sells or discards this cart.
   await page.reload();
-  await expect(page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByText('2500.00 SDG').first()).toBeVisible();
+  await expect(page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByText('2,500.00 SDG').first()).toBeVisible();
   await page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByRole('button', { name: 'تفريغ السلة' }).click();
   await expect(page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByText('السلة فارغة. اختر منتجًا لإضافته.')).toBeVisible();
   expect(posts).toHaveLength(0);
@@ -224,7 +224,7 @@ test('UI-DS-08 point of sale stays usable without page overflow across phone, ta
   await expect(main.getByRole('heading', { name: 'نقطة البيع', level: 1 })).toBeVisible();
   await main.getByRole('button', { name: 'إضافة مياه إلى السلة' }).click();
   const cart = main.getByRole('complementary', { name: 'السلة' });
-  await expect(cart.getByText('2500.00 SDG').first()).toBeVisible();
+  await expect(cart.getByText('2,500.00 SDG').first()).toBeVisible();
 
   const direction = () => page.evaluate(() => globalThis.getComputedStyle(globalThis.document.documentElement).direction);
   expect(await direction()).toBe('rtl');

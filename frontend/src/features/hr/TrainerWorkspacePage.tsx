@@ -107,14 +107,16 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
             {m.preferredTime && ` · ${m.preferredTime}`}
           </p>
           {m.trainerNote && <p className="mt-1 text-sm">{m.trainerNote}</p>}
+          <div className="flex flex-wrap gap-2 [&:not(:empty)]:mt-2">
           {canRecord && m.sessionsByCompletion && m.trainerSessions !== null && m.trainerSessions > 0 && m.status === 'ACTIVE' && (
-            <button className="secondary-button mt-2" disabled={busy !== null} onClick={() => void recordSession(m)} type="button">
+            <button className="secondary-button" disabled={busy !== null} onClick={() => void recordSession(m)} type="button">
               {busy === m.subscriptionId ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CheckCircle2 aria-hidden="true" className="h-4 w-4" />}{pick('اكتملت الجلسة', 'Session completed')}
             </button>
           )}
           {canWritePlan && (
-            <button className="secondary-button mt-2" onClick={() => goToFitness({ kind: 'WORKOUT', member: { id: m.memberId, fullName: m.memberName } })} type="button">{pick('خطة تمارين', 'Workout plan')}</button>
+            <button className="secondary-button" onClick={() => goToFitness({ kind: 'WORKOUT', member: { id: m.memberId, fullName: m.memberName } })} type="button">{pick('خطة تمارين', 'Workout plan')}</button>
           )}
+          </div>
         </li>)}
       </ul>
     </div>

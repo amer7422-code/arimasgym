@@ -1,4 +1,5 @@
 import { type BadgeTone } from '../../shared/ui/StatusBadge';
+import { formatCurrency } from '../../shared/formatters';
 
 // HR-PAYROLL-05: monthly payroll types and words, shared by the payroll page, the payroll settings and "حضوري".
 
@@ -85,8 +86,7 @@ export function monthName(month: number, isArabic: boolean): string {
 }
 
 export function moneyText(amount: string, currency: string): string {
-  const value = Number(amount);
-  return `${value.toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+  return formatCurrency(amount, currency);
 }
 
 export const AMOUNT_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;

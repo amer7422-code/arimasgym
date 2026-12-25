@@ -334,6 +334,7 @@ model Branch {
   trainingAssignments                TrainingAssignment[]
   staffAnnouncements                 StaffAnnouncement[]
   memberFitnessPlans                 MemberFitnessPlan[]
+  memberFeedback                     MemberFeedback[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -441,6 +442,8 @@ model User {
   notificationPreferences                     StaffNotificationPreference[]              @relation("StaffNotificationPreferenceUser")
   notificationPreferencesSet                  StaffNotificationPreference[]              @relation("StaffNotificationPreferenceUpdatedBy")
   announcementReads                           StaffAnnouncementRead[]
+  feedbackAbout                               MemberFeedback[]                           @relation("FeedbackAbout")
+  feedbackAssigned                            MemberFeedback[]                           @relation("FeedbackAssignee")
 
   @@map("users")
 }
@@ -1279,6 +1282,7 @@ model Member {
   pointsBalance       Int                 @default(0) @map("points_balance")
   pointEntries        MemberPointEntry[]
   fitnessPlans        MemberFitnessPlan[]
+  feedback            MemberFeedback[]
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -4225,4 +4229,68 @@ model PackageFitnessTemplate {
   @@id([planId, kind])
   @@index([templateId])
   @@map("package_fitness_templates")
+}
+
+// ---------- CARE-01: complaints and suggestions ----------
+// One complaint or suggestion at one branch: from a member, a visitor (name and phone) or nobody named. kind, category,
+// priority, source and status are held by CHECK constraints, and a closed one always has its answer. aboutUser is the
+// staff member it is about: they never see it and never handle it.
+model MemberFeedback {
+  id           String    @id @default(uuid()) @db.Uuid
+  feedbackNo   Int       @unique @default(autoincrement()) @map("feedback_no")
+  branchId     String    @map("branch_id") @db.Uuid
+  kind         String    @db.VarChar(10)
+  source       String    @db.VarChar(10)
+  category     String    @db.VarChar(12)
+  priority     String    @default("NORMAL") @db.VarChar(6)
+  details      String    @db.VarChar(2000)
+  memberId     String?   @map("member_id") @db.Uuid
+  contactName  String?   @map("contact_name") @db.VarChar(120)
+  contactPhone String?   @map("contact_phone") @db.VarChar(20)
+  aboutUserId  String?   @map("about_user_id") @db.Uuid
+  status       String    @default("NEW") @db.VarChar(11)
+  assignedToId String?   @map("assigned_to_id") @db.Uuid
+  assignedAt   DateTime? @map("assigned_at") @db.Timestamptz(6)
+  dueOn        DateTime? @map("due_on") @db.Date
+  resolution   String?   @db.VarChar(2000)
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedById   String?   @map("closed_by_id") @db.Uuid
+  rating       Int?      @db.SmallInt
+  ratingNote   String?   @map("rating_note") @db.VarChar(500)
+  ratedAt      DateTime? @map("rated_at") @db.Timestamptz(6)
+  createdById  String?   @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch     Branch  @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  member     Member? @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  aboutUser  User?   @relation("FeedbackAbout", fields: [aboutUserId], references: [id], onDelete: Restrict)
+  assignedTo User?   @relation("FeedbackAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+
+  events MemberFeedbackEvent[]
+
+  @@index([branchId, status, createdAt])
+  @@index([branchId, createdAt])
+  @@index([memberId, createdAt])
+  @@index([assignedToId, status])
+  @@index([aboutUserId])
+  @@map("member_feedback")
+}
+
+// What happened to it, in order; never changed or deleted. No author means the member, in their app.
+model MemberFeedbackEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  feedbackId String   @map("feedback_id") @db.Uuid
+  type       String   @db.VarChar(10)
+  body       String?  @db.VarChar(2000)
+  status     String?  @db.VarChar(11)
+  personId   String?  @map("person_id") @db.Uuid
+  rating     Int?     @db.SmallInt
+  authorId   String?  @map("author_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  feedback MemberFeedback @relation(fields: [feedbackId], references: [id], onDelete: Restrict)
+
+  @@index([feedbackId, createdAt])
+  @@map("member_feedback_events")
 }

@@ -38,6 +38,9 @@ export const ALERT_SECTIONS: Readonly<Record<KnownNotificationKind, string>> = {
   "contracts.approval_pending": "approvals",
   "bookings.waiting_confirmation": "serviceBookings",
   "bookings.not_marked": "serviceBookings",
+  "feedback.new": "feedback",
+  "feedback.overdue": "feedback",
+  "feedback.assigned": "feedback",
 };
 
 /** Unread alerts for each page. A page with none is left out, so no icon ever shows a zero. */

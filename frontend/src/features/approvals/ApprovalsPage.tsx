@@ -26,6 +26,9 @@ type Props = { isArabic: boolean };
 type Filters = { type: ApprovalType | ''; q: string; from: string; to: string };
 const EMPTY: Filters = { type: '', q: '', from: '', to: '' };
 
+// Dates and amounts inside an Arabic line keep their own left-to-right order.
+const keepOrder = (text: string) => text.replace(/\d{4}-\d{2}-\d{2}(?: → \d{4}-\d{2}-\d{2})?|-?[\d,.]+ [A-Z]{3}\b/g, '\u2066$&\u2069');
+
 export default function ApprovalsPage({ isArabic }: Props) {
   const w = words(isArabic);
   const locale = isArabic ? 'ar-EG' : 'en-GB';
@@ -102,7 +105,7 @@ export default function ApprovalsPage({ isArabic }: Props) {
             <span className="font-bold text-slate-900">{row.subject}</span>
             <span className="text-xs tabular-nums text-slate-400">#{row.id.slice(0, 8)}</span>
           </p>
-          {row.detail && <p className="text-xs text-slate-600">{row.detail}</p>}
+          {row.detail && <p className="text-xs text-slate-600">{keepOrder(row.detail)}</p>}
           {row.amounts && <p className="text-xs tabular-nums text-slate-600">{w.estimate(money(row.amounts.credit, row.amounts.currency), money(row.amounts.fee, row.amounts.currency))}</p>}
           {row.reason && <p className="text-xs text-slate-500">{row.reason}</p>}
           {row.decisionNote && <p className="text-xs text-rose-700">{row.decisionNote}</p>}

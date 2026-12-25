@@ -242,6 +242,13 @@ export const PERMISSIONS = [
   'fitness.plan.read',
   'fitness.plan.manage',
   'fitness.plan.own',
+  // CARE-01 (owner asked for the section on 2026-12-25): complaints and suggestions. Everybody who meets members records
+  // one and follows what they recorded or were given; the branch's list and its answers belong to the manager. Nobody
+  // sees a case that is about themselves, whatever they hold.
+  'feedback.create',
+  'feedback.read',
+  'feedback.manage',
+  'notify.feedback',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -420,6 +427,10 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'fitness.plan.read': 'BRANCH',
   'fitness.plan.manage': 'BRANCH',
   'fitness.plan.own': 'BRANCH',
+  'feedback.create': 'BRANCH',
+  'feedback.read': 'BRANCH',
+  'feedback.manage': 'BRANCH',
+  'notify.feedback': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -463,6 +474,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'fitness.library.manage',
     'fitness.plan.read',
     'fitness.plan.manage',
+    'feedback.create',
+    'feedback.read',
+    'feedback.manage',
+    'notify.feedback',
     'lead.assign',
     'member.read',
     'member.contact.read',
@@ -561,9 +576,11 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'service.booking.manage',
     'service.booking.complete',
     'service.sell',
+    'feedback.create',
+    'notify.feedback',
   ],
   ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage'],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 

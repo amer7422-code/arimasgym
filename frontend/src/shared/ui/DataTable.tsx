@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { isValidElement, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { BackChevron, ForwardChevron } from './DirectionIcons';
 import { Button } from './Controls';
@@ -103,7 +103,10 @@ export function DataTable<Row>({
   };
 
   if (loading && rows.length === 0) return <LoadingState label={loadingLabel ?? pick('جارٍ التحميل…', 'Loading…')} />;
-  if (rows.length === 0) return empty ? <EmptyState>{empty}</EmptyState> : null;
+  if (rows.length === 0) {
+    if (isValidElement(empty) && empty.type === EmptyState) return empty;
+    return empty ? <EmptyState>{empty}</EmptyState> : null;
+  }
 
   const textOf = (column: DataTableColumn<Row>) => column.label ?? (typeof column.header === 'string' ? column.header : undefined);
 

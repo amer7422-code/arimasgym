@@ -53,7 +53,8 @@ export default function MyAttendancePage({ isArabic }: Props) {
     try {
       setMine(await apiRequest<MyAttendance>(`/hr/attendance/me${query({ from: addDaysIso(today, -13), to: today })}`));
     } catch (e) {
-      setError(errorText(e, pick('تعذر تحميل سجلك.', 'Could not load your record.')));
+      if (e instanceof ApiError && e.status === 404) setError(pick('يظهر سجل حضورك هنا بعد إكمال ملفك.', 'Your attendance shows here once your file is complete.'));
+      else setError(errorText(e, pick('تعذر تحميل سجلك.', 'Could not load your record.')));
     } finally {
       setLoading(false);
     }

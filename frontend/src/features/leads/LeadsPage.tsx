@@ -106,6 +106,7 @@ export default function LeadsPage({ isArabic }: Props) {
     importLeads: isArabic ? 'استيراد من ملف' : 'Import a file',
     nextDate: isArabic ? 'موعد المتابعة القادمة (اختياري)' : 'Next follow-up (optional)',
     noMatch: isArabic ? 'لا نتائج لهذا البحث.' : 'Nothing matches this search.',
+    noneWithEmployee: isArabic ? 'لا عملاء مع هذا الاختيار.' : 'No leads with this choice.',
     due: isArabic ? 'مستحقة المتابعة' : 'Follow-ups due',
     add: isArabic ? 'استفسار جديد' : 'New enquiry',
     name: isArabic ? 'الاسم' : 'Name',
@@ -472,7 +473,7 @@ export default function LeadsPage({ isArabic }: Props) {
             <button className="mt-3 font-bold underline" onClick={() => void load(page, dueOnly)} type="button">{text.retry}</button>
           </div>
         ) : !data?.items.length ? (
-          <div className="py-12 text-center text-sm text-slate-500"><p>{search ? text.noMatch : text.empty}</p>{dueOnly && <button className="secondary-button mt-3" onClick={() => setDueOnly(false)} type="button">{isArabic ? 'عرض كل العملاء' : 'Show every lead'}</button>}</div>
+          <div className="py-12 text-center text-sm text-slate-500"><p>{search ? text.noMatch : assignee && !dueOnly ? text.noneWithEmployee : text.empty}</p>{dueOnly && <button className="secondary-button mt-3" onClick={() => setDueOnly(false)} type="button">{isArabic ? 'عرض كل العملاء' : 'Show every lead'}</button>}</div>
         ) : (
           <DataTable
             columns={leadColumns}

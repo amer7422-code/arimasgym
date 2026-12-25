@@ -50,10 +50,11 @@ export default function StaffCreatePage({ isArabic }: Props) {
   const [gender, setGender] = useState<'' | 'MALE' | 'FEMALE'>('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [roleValue, setRoleValue] = useState(roleOptions[0] ?? 'RECEPTIONIST');
+  const firstRole = hiring?.classification === 'TRAINER' ? 'TRAINER' : roleOptions[0] ?? 'RECEPTIONIST';
+  const [roleValue, setRoleValue] = useState(firstRole);
   const [branchValue, setBranchValue] = useState(hiring?.branchId ?? auth.branchId ?? auth.branches[0]?.id ?? '');
   const [homePage, setHomePage] = useState('home');
-  const [classifications, setClassifications] = useState<Classification[]>(classificationsForRole(roleOptions[0] ?? 'RECEPTIONIST'));
+  const [classifications, setClassifications] = useState<Classification[]>(hiring?.classification ? [hiring.classification] : classificationsForRole(firstRole));
   const [photo, setPhoto] = useState('');
   const [inHr, setInHr] = useState(canHr);
   const [title, setTitle] = useState(hiring?.title ?? '');
@@ -132,6 +133,7 @@ export default function StaffCreatePage({ isArabic }: Props) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null); setNotice(null);
+    if (!/^\+[1-9]\d{7,14}$/.test(phone.replace(/[\s\-()]/g, ''))) { setError(pick('اكتب الهاتف مع رمز الدولة، مثل +249912345678.', 'Write the phone with its country code, like +249912345678.')); return; }
     if (password.length < 12) { setError(pick('كلمة المرور يجب أن تكون 12 حرفاً على الأقل.', 'The password must be at least 12 characters.')); return; }
     if (inHr && !isKiosk && title.trim().length < 2) { setError(pick('اكتب المسمى الوظيفي في قسم الموارد البشرية.', 'Write the job title in the HR section.')); return; }
     const hrOn = inHr && !isKiosk && canHr;
@@ -294,7 +296,7 @@ export default function StaffCreatePage({ isArabic }: Props) {
 
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="staff-photo">
             <h2 className="flex items-center gap-2 font-extrabold"><Camera className="h-5 w-5 text-indigo-500" />{pick('صورة الملف الشخصي', 'Profile photo')}</h2>
-            <MemberPhotoPicker busy={busy} isArabic={isArabic} note={pick('اختيارية. تظهر في قائمة الموظفين وملف الموظف.', 'Optional. It shows in the staff list and the employee file.')} onChange={setPhoto} value={photo} />
+            <MemberPhotoPicker busy={busy} isArabic={isArabic} title={pick('صورة الموظف', 'Staff photo')} note={pick('اختيارية. تظهر في قائمة الموظفين وملف الموظف.', 'Optional. It shows in the staff list and the employee file.')} onChange={setPhoto} value={photo} />
           </section>
 
           <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -1,15 +1,20 @@
-/* UI-KPI-01: KPI stat cards (KpiStatCards.tsx). Clean SaaS look, right-to-left, 3 / 2 / 1 columns. */
+/* UI-KPI-01: KPI stat cards (KpiStatCards.tsx). Clean SaaS look, right-to-left, 3 / 2 columns (4 where there are four). */
 
 .kpi-stat-grid {
   display: grid;
-  grid-template-columns: repeat(1, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 @media (min-width: 640px) {
-  .kpi-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-stat-grid { gap: 16px; }
 }
 @media (min-width: 1024px) {
   .kpi-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Four cards: two by two, then one row, so the fourth is never left alone. */
+  .kpi-stat-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .kpi-stat-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* In right-to-left the first child (the icon tile) sits on the right and the numbers on the left. */
@@ -65,6 +70,16 @@
   white-space: nowrap;
 }
 .kpi-stat-extra { margin-top: 6px; }
+
+/* On a phone the cards stand two in a row, the drawing above the number, so the list under them stays near. */
+@media (max-width: 639px) {
+  .kpi-stat-card { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 10px; padding: 14px; }
+  .kpi-stat-icon { width: 40px; height: 40px; border-radius: 12px; }
+  .kpi-stat-text { text-align: start; }
+  .kpi-stat-value { font-size: 24px; }
+  .kpi-stat-label { white-space: normal; }
+  .kpi-stat-grid > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 
 .kpi-rating-stars { display: inline-flex; gap: 2px; }
 /* Star colours come from text-amber-500 / text-slate-300 on the drawing, which also keeps the liquid glass job

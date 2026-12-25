@@ -4,7 +4,7 @@ import type { Permission } from './permissions';
 // short label and a plain explanation in Arabic. The Record type makes a new permission without an entry
 // fail to compile, so a future function cannot be added without becoming customizable and explained.
 
-export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS' | 'HR' | 'SERVICES' | 'FITNESS' | 'NOTIFICATIONS';
+export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS' | 'HR' | 'SERVICES' | 'FITNESS' | 'FEEDBACK' | 'NOTIFICATIONS';
 
 export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; description: string }[] = [
   { key: 'ORGANIZATION', name: 'المؤسسة والفروع', description: 'إعدادات الفروع وما يخص المؤسسة كلها.' },
@@ -19,6 +19,7 @@ export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; d
   { key: 'HR', name: 'الموارد البشرية', description: 'ملفات الموظفين وفترات التوظيف والعقود وبيانات التعويضات التعاقدية.' },
   { key: 'SERVICES', name: 'الخدمات والحجوزات', description: 'خدمات النادي وفئاتها وأسعارها، والجلسات المجانية المشمولة في الباقات واستخدامها.' },
   { key: 'FITNESS', name: 'التمارين والتغذية', description: 'مكتبة التمارين والوجبات والقوالب الجاهزة، وخطط الأعضاء.' },
+  { key: 'FEEDBACK', name: 'الشكاوى والمقترحات', description: 'تسجيل شكاوى الأعضاء والزوار ومقترحاتهم ومتابعتها والرد عليها. لا يرى أي موظف شكوى عنه، مهما كانت صلاحياته.' },
   { key: 'NOTIFICATIONS', name: 'الإشعارات والتنبيهات', description: 'صلاحيات الاستقبال تتحكم في أنواع الإشعارات في لوحة التحكم وتطبيق الموظفين ولا تمنح صلاحية استخدام الميزة أو الموافقة على الطلبات. يمكنك إدارة استثناءات كل مستخدم من صفحة تعديل حساب الموظف.' },
 ];
 
@@ -171,6 +172,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'notify.subscriptions': { group: 'NOTIFICATIONS', label: 'الاشتراكات والتجديد', description: 'استقبال تنبيهات الاشتراكات القريبة من الانتهاء والمنتهية دون تجديد. يظهر التنبيه فقط لمن يملك أيضا إدارة الاشتراكات المنتهية في الفرع.' },
   'notify.leads': { group: 'NOTIFICATIONS', label: 'العملاء المحتملون ومتابعة المبيعات', description: 'استقبال تنبيه متابعات العملاء المحتملين المستحقة اليوم أو المتأخرة. يظهر فقط لمن يملك أيضا صلاحية العملاء المحتملين في الفرع.' },
   'notify.cash': { group: 'NOTIFICATIONS', label: 'الخزينة', description: 'استقبال تنبيه وردية خزينة فُتحت في يوم سابق ولم تُغلق. يظهر فقط لمن يملك أيضا صلاحية الخزينة في الفرع.' },
+  'notify.feedback': { group: 'NOTIFICATIONS', label: 'الشكاوى والمقترحات', description: 'استقبال تنبيه الشكاوى والمقترحات الجديدة والمتأخرة لمن يرى كل ملاحظات الفرع، وتنبيه ما أُسند إلى الموظف نفسه.' },
   'notify.people': { group: 'NOTIFICATIONS', label: 'شؤون الموظفين', description: 'استقبال تنبيه المتقدمين الجدد والمستندات التي تنتهي والتدريب المتأخر أو الذي ينتظر التأكيد. يظهر كل تنبيه فقط لمن يملك أيضا صلاحية عرض قسمه في الفرع.' },
   'notify.payroll': { group: 'NOTIFICATIONS', label: 'الرواتب', description: 'استقبال تنبيه الرواتب الشهرية التي تنتظر المراجعة أو الاعتماد أو الصرف. يظهر فقط لمن يملك أيضا صلاحية عرض الرواتب في الفرع.' },
   'notify.expenses': { group: 'NOTIFICATIONS', label: 'المصروفات بانتظار الموافقة', description: 'استقبال تنبيه المصروفات التي تنتظر الموافقة. يظهر فقط لمن يملك أيضا صلاحية الموافقة على المصروفات في الفرع.' },
@@ -187,6 +189,9 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'service.reverse': { group: 'SERVICES', label: 'التراجع عن استخدام خدمة', description: 'إرجاع جلسة خدمة أو جلسة مدرب سُجلت خطأً إلى رصيد العضو، مرة واحدة ومع ذكر السبب.' },
   'service.settings.manage': { group: 'SERVICES', label: 'إعدادات الخدمات', description: 'تشغيل الخدمات وإيقافها لكل الفروع، وتحديد حقول وأزرار شاشة الخدمة الظاهرة والإلزامية. على مستوى المؤسسة.' },
   // SRV-02: bookings.
+  'feedback.create': { group: 'FEEDBACK', label: 'تسجيل شكوى أو مقترح', description: 'تسجيل ملاحظة عضو أو زائر في الفرع، ومتابعة ما سجّله الموظف نفسه وما أُسند إليه، وحل المسند إليه.' },
+  'feedback.read': { group: 'FEEDBACK', label: 'عرض كل الشكاوى والمقترحات', description: 'رؤية كل شكاوى الفرع ومقترحاته وأرقامها، ما عدا ما كان عن الموظف نفسه.' },
+  'feedback.manage': { group: 'FEEDBACK', label: 'إدارة الشكاوى والمقترحات', description: 'تصنيف الشكاوى وتحديد المسؤول والموعد، والرد عليها وإغلاقها أو إعادة فتحها.' },
   'fitness.library.manage': { group: 'FITNESS', label: 'إدارة مكتبة التمارين والوجبات', description: 'إضافة التمارين والوجبات والقوالب الجاهزة وتعديلها وإيقافها. المكتبة واحدة لكل الفروع.' },
   'fitness.plan.read': { group: 'FITNESS', label: 'عرض خطط الأعضاء', description: 'رؤية خطط التمارين والتغذية لأعضاء الفرع دون تعديلها.' },
   'fitness.plan.manage': { group: 'FITNESS', label: 'إدارة خطط الأعضاء', description: 'كتابة خطة تمارين أو تغذية لأي عضو في الفرع وتعديلها وإنهاؤها.' },

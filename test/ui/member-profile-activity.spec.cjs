@@ -240,3 +240,22 @@ test('member profile deep link rejects non-UUID identifiers before any profile r
   await page.waitForTimeout(150);
   expect(detailRequests).toEqual([]);
 });
+
+test('on a phone the member file takes the place of the list, and a button leads back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setup(page, ['member.read']);
+  await page.goto('/admin/#/members');
+  await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
+  await page.getByLabel('كلمة المرور').fill('test-password');
+  await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
+
+  const inList = page.getByRole('table').getByRole('button', { name: 'عضو تجريبي' });
+  await inList.click();
+  await expect(page.getByRole('heading', { name: 'عضو تجريبي' })).toBeInViewport();
+  await expect(inList).toBeHidden();
+
+  await page.getByRole('button', { name: 'كل الأعضاء' }).click();
+  await expect(page).toHaveURL(/#\/members$/);
+  await expect(inList).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'عضو تجريبي' })).toBeHidden();
+});

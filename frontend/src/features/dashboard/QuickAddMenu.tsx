@@ -37,12 +37,12 @@ export default function QuickAddMenu({ isArabic, canAddMember, onAddMember, canI
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={t.open}
-        className="primary-button grid h-12 w-12 place-items-center rounded-2xl p-0"
+        className="primary-button grid h-12 w-12 place-items-center rounded-2xl p-0!"
         onClick={() => setOpen((v) => !v)}
         title={t.open}
         type="button"
       >
-        <Plus aria-hidden="true" className={`h-6 w-6 transition ${open ? 'rotate-45' : ''}`} />
+        <Plus aria-hidden="true" className={`h-6 w-6 shrink-0 transition ${open ? 'rotate-45' : ''}`} />
       </button>
       {open && (
         <div className="absolute start-0 z-30 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg" role="menu">

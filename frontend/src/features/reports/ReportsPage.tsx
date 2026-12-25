@@ -172,7 +172,7 @@ export default function ReportsPage({ isArabic, onOpenLists }: Props) {
       <PageHeader
         actions={onOpenLists && <button className="secondary-button" onClick={onOpenLists} type="button">{isArabic ? 'قوائم التقارير' : 'Report lists'}</button>}
         description={`${everyBranch ? t.everyBranch : branch?.name ?? ''} · ${t.description}`}
-        eyebrow="ANALYTICS"
+        eyebrow={isArabic ? 'التقارير والتحليلات' : 'ANALYTICS'}
         icon="reports"
         title={t.title}
       />
@@ -240,9 +240,9 @@ export default function ReportsPage({ isArabic, onOpenLists }: Props) {
         </article>)}</div>
       </section>}
 
-        {data.summary.total && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {data.summary.total && <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {[[t.allowed,String(data.summary.total.checkInsAllowed)],[t.denied,String(data.summary.total.checkInsDenied)],[t.members,String(data.summary.total.newMembers)],[t.subscriptions,String(data.summary.total.newSubscriptions)]].map(([label,value]) => <div className="rounded-2xl border border-slate-200 bg-white p-5" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-black">{value}</p></div>)}
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:col-span-2"><p className="text-xs text-slate-500">{t.revenue}</p>{currencyValues(data.summary.total.revenueByCurrency).map(([currency,value]) => <p className="mt-2 font-extrabold" dir="ltr" key={currency}>{value} {currency}</p>)}<p className="mt-3 text-xs text-slate-500">{t.collections}</p>{collectionValues(data.summary.total.collectionsByCurrency).map(([currency,value]) => <div key={currency}><p className="mt-1 font-bold" dir="ltr">{value.net} {currency}</p><CollectionsByMethod isArabic={isArabic} methods={value.byMethod} /></div>)}</div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 col-span-2"><p className="text-xs text-slate-500">{t.revenue}</p>{currencyValues(data.summary.total.revenueByCurrency).map(([currency,value]) => <p className="mt-2 font-extrabold" dir="ltr" key={currency}>{value} {currency}</p>)}<p className="mt-3 text-xs text-slate-500">{t.collections}</p>{collectionValues(data.summary.total.collectionsByCurrency).map(([currency,value]) => <div key={currency}><p className="mt-1 font-bold" dir="ltr">{value.net} {currency}</p><CollectionsByMethod isArabic={isArabic} methods={value.byMethod} /></div>)}</div>
         </section>}
         {canSeeReasons && <ReasonsReportPanel everyBranch={everyBranch} from={from} isArabic={isArabic} to={to} />}
         {!data.summary.total && <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{isArabic ? 'تختلف عملات الفروع؛ لذلك لم يجمع النظام الإجماليات المالية في رقم واحد. تُعرض كل عملة منفصلة أدناه.' : 'Branch home currencies differ. Financial totals are not combined into one figure; each currency is shown separately below.'}</p>}

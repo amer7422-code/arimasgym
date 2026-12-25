@@ -169,7 +169,7 @@ export default function CancelSettingsPanel({ isArabic }: { isArabic: boolean })
                 </ul>
                 <div className="flex max-w-md gap-2">
                   <input aria-label={t.addReason} className="form-control" maxLength={60} onChange={(e) => setNewReason(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addReason(); } }} value={newReason} />
-                  <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" disabled={!newReason.trim() || settings.cancelReasons.length >= 20} onClick={addReason} type="button"><Plus className="inline h-4 w-4" aria-hidden="true" /> {t.addReason}</button>
+                  <button className="shrink-0 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" disabled={!newReason.trim() || settings.cancelReasons.length >= 20} onClick={addReason} type="button"><Plus className="inline h-4 w-4" aria-hidden="true" /> {t.addReason}</button>
                 </div>
               </fieldset>
             </SettingToggleRow>

@@ -198,7 +198,7 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
                         {cellShifts.map((s) => (
                           <span className="mb-1 block rounded-lg px-2 py-1 text-white" key={s.id} style={{ backgroundColor: s.color }}>
                             <span className="block truncate font-bold">{s.name}</span>
-                            <span className="block" dir="ltr">{formatTime(s.startsAt, locale, plan.timeZone)}–{formatTime(s.endsAt, locale, plan.timeZone)}</span>
+                            <span className="block"><bdi>{formatTime(s.startsAt, locale, plan.timeZone)}</bdi> – <bdi>{formatTime(s.endsAt, locale, plan.timeZone)}</bdi></span>
                           </span>
                         ))}
                       </button>

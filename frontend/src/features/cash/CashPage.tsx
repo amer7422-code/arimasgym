@@ -9,6 +9,7 @@ import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
+import { formatDate } from '../../shared/formatters';
 import { NoPermission } from '../../shared/PermissionNotice';
 import { useAuth } from '../../auth/AuthProvider';
 
@@ -36,7 +37,7 @@ type Props = { isArabic: boolean };
 const today = () => new Date().toLocaleDateString('en-CA');
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
 const money = (value: string | null, currency?: string) => value === null ? '—' : `${value} ${currency ?? ''}`.trim();
-const time = (value: string) => new Date(value).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
+const time = (value: string) => formatDate(value, 'ar-EG', { dateStyle: 'short', timeStyle: 'short' });
 const key = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 export default function CashPage({ isArabic }: Props) {
@@ -230,7 +231,7 @@ export default function CashPage({ isArabic }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader icon="cash"
-        eyebrow="FINANCE"
+        eyebrow={isArabic ? 'المالية' : 'FINANCE'}
         title={t.title}
         description={(branch?.name ?? '') + ' · ' + (branch?.currency ?? '')}
       />

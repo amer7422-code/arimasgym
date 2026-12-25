@@ -6,6 +6,7 @@ import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
+import { formatDate } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 
@@ -28,7 +29,7 @@ type InvoiceDetail = {
 type Props = { isArabic: boolean };
 const amount = (value: string, currency: string) => `${value} ${currency}`;
 const dateText = (value: string) => value;
-const timeText = (value: string, isArabic: boolean) => new Date(value).toLocaleString(isArabic ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
+const timeText = (value: string, isArabic: boolean) => formatDate(value, isArabic ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
 
 export default function InvoicesPage({ isArabic }: Props) {
@@ -131,7 +132,7 @@ export default function InvoicesPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon="invoices" eyebrow="BILLING" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
+      <PageHeader icon="invoices" eyebrow={isArabic ? 'المالية' : 'BILLING'} title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
       {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => invoice ? void showInvoice(invoice.id) : void load(page)} type="button">{t.retry}</button>} />}
       {loading && <LoadingState label={isArabic ? 'جارٍ التحميل…' : 'Loading…'} />}
 

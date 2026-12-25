@@ -165,6 +165,21 @@ export const SCREENS = {
       phone: { default: 'SHOWN' },
     },
   },
+  // TRN-TEAM-01: the trainers page (#/hr/trainers). Display only: the page and the move need subscription.edit.
+  trainers: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      move: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      load: { default: 'SHOWN' },
+      unassigned: { default: 'SHOWN' },
+      sessions: { default: 'SHOWN' },
+      compare: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

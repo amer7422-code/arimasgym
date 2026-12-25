@@ -21,6 +21,7 @@ export type NotificationKind =
   | 'whatsapp.messages_failed'
   | 'members.follow_up_due'
   | 'stock.low'
+  | 'stock.transfer_incoming'
   | 'leaves.request_pending'
   | 'payroll.review_pending'
   | 'payroll.approval_pending'

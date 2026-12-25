@@ -211,6 +211,14 @@ export const PERMISSIONS = [
   'expense.approve',
   'expense.reverse',
   'expense.settings.manage',
+  // INV-01 (owner approval 2026-12-25): what stock cost and earned, goods sent between branches, purchases and the
+  // supplier list. Paying a supplier is an expense, so it asks for expense.record.
+  'stock.cost.read',
+  'stock.transfer',
+  'purchase.read',
+  'purchase.record',
+  'purchase.cancel',
+  'supplier.manage',
   // EXP-01: expenses waiting for approval; defaults follow expense.approve.
   'notify.expenses',
 ] as const;
@@ -369,6 +377,12 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'expense.approve': 'BRANCH',
   'expense.reverse': 'BRANCH',
   'expense.settings.manage': 'ORG',
+  'stock.cost.read': 'BRANCH',
+  'stock.transfer': 'BRANCH',
+  'purchase.read': 'BRANCH',
+  'purchase.record': 'BRANCH',
+  'purchase.cancel': 'BRANCH',
+  'supplier.manage': 'BRANCH',
   'notify.expenses': 'BRANCH',
 };
 
@@ -460,6 +474,12 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'service.sell',
     'expense.read',
     'expense.record',
+    'stock.cost.read',
+    'stock.transfer',
+    'purchase.read',
+    'purchase.record',
+    'purchase.cancel',
+    'supplier.manage',
   ],
   RECEPTIONIST: [
     'member.read',
@@ -494,7 +514,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'service.booking.complete',
     'service.sell',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage'],
   TRAINER: ['member.read', 'service.booking.own'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };

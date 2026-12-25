@@ -26,6 +26,7 @@ export const ALERT_SECTIONS: Readonly<Record<KnownNotificationKind, string>> = {
   "attendance.correction_pending": "staffAttendance",
   "members.follow_up_due": "followUps",
   "stock.low": "products",
+  "stock.transfer_incoming": "inventory",
   "leaves.request_pending": "staffLeaves",
   "payroll.review_pending": "payroll",
   "payroll.approval_pending": "payroll",

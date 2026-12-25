@@ -5,7 +5,9 @@ export type BarcodeSymbology = 'EAN13' | 'UPCA' | 'CODE128' | 'QR';
 
 export type StockStatus = 'IN_STOCK' | 'LOW' | 'OUT';
 export type StockSummary = { quantity: string; lowStockThreshold: string | null; status: StockStatus };
-export type StockReason = 'OPENING' | 'RECEIVED' | 'COUNT_CORRECTION' | 'DAMAGED' | 'EXPIRED' | 'LOST' | 'RETURNED' | 'OTHER';
+export type StockReason = 'OPENING' | 'RECEIVED' | 'COUNT_CORRECTION' | 'DAMAGED' | 'EXPIRED' | 'LOST' | 'RETURNED' | 'OTHER'
+  // Written by the sale, purchase and transfer themselves; nobody picks these in the stock form.
+  | 'SALE' | 'SALE_CANCELLED' | 'PURCHASE_CANCELLED' | 'TRANSFER_OUT' | 'TRANSFER_IN';
 export type StockMovement = {
   id: string;
   reason: StockReason;

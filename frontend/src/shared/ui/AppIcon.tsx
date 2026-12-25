@@ -42,6 +42,8 @@ const ENTRIES = {
   categories: { icon: FolderTree, tone: 'var(--acc-categories)' },
   pos: { icon: ShoppingCart, tone: 'var(--acc-pos)' },
   orders: { icon: ReceiptText, tone: 'var(--acc-orders)' },
+  // INV-01: stock, purchases, suppliers and goods between branches.
+  inventory: { icon: Boxes, tone: '#9e7115' },
   whatsappTemplates: { icon: Library, tone: 'var(--acc-whatsappTemplates)' },
   whatsappAccounts: { icon: Smartphone, tone: 'var(--acc-whatsappAccounts)' },
   whatsappMessages: { icon: MessageSquareText, tone: '#ba5279' },

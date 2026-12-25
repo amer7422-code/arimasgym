@@ -8,5 +8,7 @@ import { ExpensesService } from './expenses.service';
   imports: [FinanceModule],
   controllers: [ExpensesController],
   providers: [ExpensesService],
+  // INV-01: paying a supplier records an expense.
+  exports: [ExpensesService],
 })
 export class ExpensesModule {}

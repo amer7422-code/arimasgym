@@ -175,6 +175,32 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       compare: { ar: 'مقارنة المدربين', en: 'Trainers compared' },
     },
   },
+  inventory: {
+    title: { ar: 'تخصيص صفحة المخزون والمشتريات', en: 'Customise inventory and purchases' },
+    description: { ar: 'يسري على كل من يفتح الصفحة، ولكل جزء صلاحيته أيضاً. الحقول هي حقول الشراء الجديد، والمورد مطلوب ما لم تغيّره هنا.', en: 'Applies to everyone who opens the page, and each part keeps its own permission. The fields belong to a new purchase; the supplier is required unless you change it here.' },
+    fields: {
+      supplier: { ar: 'المورد', en: 'Supplier' },
+      supplierInvoiceNo: { ar: 'رقم فاتورة المورد', en: "Supplier's invoice number" },
+      note: { ar: 'ملاحظة على الشراء', en: 'Note on the purchase' },
+    },
+    buttons: {
+      buy: { ar: 'شراء جديد', en: 'New purchase' },
+      pay: { ar: 'الدفع للمورد', en: 'Pay the supplier' },
+      send: { ar: 'نقل بضاعة إلى فرع آخر', en: 'Send goods to another branch' },
+      count: { ar: 'الجرد', en: 'Count the stock' },
+      setCost: { ar: 'تعديل سعر التكلفة', en: 'Set the cost price' },
+      export: { ar: 'زر التنزيل', en: 'Download button' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      stock: { ar: 'المخزون', en: 'Stock' },
+      value: { ar: 'سعر التكلفة وقيمة المخزون', en: 'Cost price and stock value' },
+      purchases: { ar: 'المشتريات', en: 'Purchases' },
+      suppliers: { ar: 'الموردون', en: 'Suppliers' },
+      transfers: { ar: 'النقل بين الفروع', en: 'Transfers between branches' },
+      profit: { ar: 'ربح المنتجات', en: 'Product profit' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

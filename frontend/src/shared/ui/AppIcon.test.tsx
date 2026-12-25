@@ -23,7 +23,7 @@ async function render(node: ReactNode): Promise<HTMLElement> {
 // The pages in the sidebar and phone menu (App.tsx) and the dashboard quick actions; each must have a registry entry.
 const NAVIGATION_SECTIONS = [
   'home', 'members', 'memberCreate', 'followUps', 'expiring', 'subscriptions', 'leads', 'import', 'plans', 'packageCreate',
-  'subscriptionSettings', 'products', 'categories', 'pos', 'orders', 'whatsappTemplates', 'whatsappAccounts', 'whatsappMessages',
+  'subscriptionSettings', 'products', 'categories', 'pos', 'orders', 'inventory', 'whatsappTemplates', 'whatsappAccounts', 'whatsappMessages',
   'whatsappSettings', 'cash', 'invoices', 'expenses', 'reports', 'staffUsers', 'staffCreate', 'staffAttendance', 'shiftPlanner', 'shiftTemplates',
   'shiftRotation', 'staffLeaves', 'payroll', 'staffReports', 'trainerWorkspace', 'myAttendance', 'audit', 'administration', 'roles',
   'policies', 'services', 'serviceBookings',

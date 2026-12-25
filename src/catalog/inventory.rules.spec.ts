@@ -21,5 +21,9 @@ describe('inventory rules', () => {
     expect(checkAdjustment('OTHER', d('1'), undefined)).toMatch(/note/);
     expect(checkAdjustment('OTHER', d('1'), 'gift to staff')).toBeNull();
     expect(checkAdjustment('OPENING', d('1'), undefined)).toMatch(/opening/);
+    // INV-01: these belong to a purchase or a transfer, never to a change by hand.
+    for (const reason of ['PURCHASE_CANCELLED', 'TRANSFER_OUT', 'TRANSFER_IN'] as const) {
+      expect(checkAdjustment(reason, d('1'), 'note')).toMatch(/record their own/);
+    }
   });
 });

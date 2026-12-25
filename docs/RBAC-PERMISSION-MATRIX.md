@@ -55,6 +55,12 @@
 | `unit.manage` | ✓ | — | — | — | — | — |
 | `stock.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `stock.adjust` | ✓ | ✓ | — | — | — | — |
+| `stock.cost.read` (cost price, stock value and product profit; INV-01) | ✓ | ✓ | — | ✓ | — | — |
+| `stock.transfer` (send goods to another branch, receive or cancel them; INV-01) | ✓ | ✓ | — | — | — | — |
+| `purchase.read` (purchases, suppliers and what they are owed; INV-01) | ✓ | ✓ | — | ✓ | — | — |
+| `purchase.record` (record goods received; INV-01) | ✓ | ✓ | — | ✓ | — | — |
+| `purchase.cancel` (cancel a purchase with no standing payment; INV-01) | ✓ | ✓ | — | — | — | — |
+| `supplier.manage` (add, change and switch off suppliers; one list for the club; INV-01) | ✓ | ✓ | — | ✓ | — | — |
 | `pos.sell` | ✓ | ✓ | ✓ | — | — | — |
 | `pos.discount` | ✓ | ✓ | — | — | — | — |
 | `pos.cancel` | ✓ | ✓ | — | — | — | — |
@@ -238,6 +244,20 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /catalog/products/:id/archive`, `POST /catalog/products/:id/restore` | `product.delete` + branch scope |
 | `GET /inventory/low-stock`, `GET /inventory/products/:id/movements`; `stock` field and `stock=` filter on product lists | `stock.read` + branch scope |
 | `POST /inventory/products/:id/opening`, `POST /inventory/products/:id/adjustments`, `PUT /inventory/products/:id/threshold` | `stock.adjust` + branch scope; balance never below zero |
+| `GET /inventory/stock` | `stock.read` + branch scope; costs, values and totals only with `stock.cost.read` there |
+| `GET /inventory/profit`, `GET /inventory/products/:id/cost` | `stock.cost.read` + branch scope |
+| `PUT /inventory/products/:id/cost` | `stock.adjust` and `stock.cost.read` + branch scope |
+| `POST /inventory/counts` | `stock.adjust` + branch scope; Idempotency-Key |
+| `GET /suppliers` | `purchase.read`; the amounts cover only the caller's branches |
+| `POST /suppliers`, `PATCH /suppliers/:id` | `supplier.manage` |
+| `GET /purchases`, `GET /purchases/:id` | `purchase.read` + branch scope |
+| `POST /purchases` | `purchase.read` and `purchase.record` + branch scope; Idempotency-Key |
+| `POST /purchases/:id/payments` | `purchase.read`, `expense.read` and `expense.record` + branch scope; Idempotency-Key; above the branch's expense limit it waits for approval |
+| `POST /purchases/:id/cancel` | `purchase.read` and `purchase.cancel` + branch scope; refused while a payment stands; Idempotency-Key |
+| `GET /stock-transfers`, `GET /stock-transfers/branches`, `GET /stock-transfers/:id` | `stock.transfer`; the caller's branch is one of the two |
+| `POST /stock-transfers` | `stock.transfer` in the sending branch; Idempotency-Key |
+| `POST /stock-transfers/:id/receive` | `stock.transfer` in the receiving branch; Idempotency-Key |
+| `POST /stock-transfers/:id/cancel` | `stock.transfer` in either branch, while it is on its way; Idempotency-Key |
 | `POST /pos/sales` | `pos.sell` + branch scope; a discount also needs `pos.discount` in the branch; linking a member needs the member's home branch in scope; Idempotency-Key |
 | `GET /pos/sales`, `GET /pos/sales/:id` | `order.read` + branch scope |
 | `POST /pos/sales/:id/cancel` | `pos.cancel` + branch scope; Idempotency-Key. Point-of-sale payments are refused by the manual refund, allocation and allocation-reversal routes |

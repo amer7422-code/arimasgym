@@ -34,6 +34,7 @@ import { StaffShiftsModule } from './hr/shifts.module';
 import { LeavesModule } from './hr/leaves.module';
 import { PayrollModule } from './hr/payroll.module';
 import { ExpensesModule } from './finance/expenses.module';
+import { PurchasingModule } from './purchasing/purchasing.module';
 import { StaffScreensModule } from './hr/staff-screens.module';
 import { ScreenLayoutsModule } from './screen-layouts/screen-layouts.module';
 import { ServicesModule } from './services/services.module';
@@ -72,6 +73,7 @@ import { ServicesModule } from './services/services.module';
     LeavesModule,
     PayrollModule,
     ExpensesModule,
+    PurchasingModule,
     StaffScreensModule,
     ScreenLayoutsModule,
     ServicesModule,

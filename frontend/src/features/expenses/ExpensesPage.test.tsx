@@ -25,7 +25,7 @@ const rent = { id: 'c1', nameAr: 'إيجار', nameEn: 'Rent', accountCode: '520
 const row: Expense = {
   id: 'e1', expenseNo: 'B1-EXP-000001', branchId: 'b1', branchName: 'الفرع الرئيسي', category: rent, amount: '900.00', currency: 'SDG', method: 'CASH',
   payee: 'مالك المبنى', reference: null, note: null, spentOn: '2026-12-24', status: 'PENDING', requestedBy: { id: 'u2', name: 'سارة' }, requestedAt: '2026-12-24T10:00:00.000Z',
-  decidedBy: null, decidedAt: null, decisionNote: null, reversedBy: null, reversedAt: null, reversalReason: null,
+  decidedBy: null, decidedAt: null, decisionNote: null, reversedBy: null, reversedAt: null, reversalReason: null, purchase: null,
   actions: { approve: true, reject: true, withdraw: false, reverse: false },
 };
 const options: ExpenseOptions = {

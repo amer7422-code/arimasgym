@@ -9,6 +9,7 @@ import { clearLoadError } from '../../shared/liveSync/loadError';
 import { runOptimistic } from '../../shared/liveSync/optimistic';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError } from '../../api/client';
+import { formatCurrency } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
@@ -295,7 +296,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
                       </div>
                     </div>
                     <span className="text-sm text-slate-600">{item.category?.name ?? t.none}</span>
-                    <span className="text-sm font-bold text-slate-900">{item.price} {item.currency} <span className="block text-xs font-normal text-slate-500">{t.perUnit(unitName(item.baseUnit, isArabic))}</span></span>
+                    <span className="text-sm font-bold text-slate-900">{formatCurrency(item.price, item.currency)} <span className="block text-xs font-normal text-slate-500">{t.perUnit(unitName(item.baseUnit, isArabic))}</span></span>
                     <span className="truncate font-mono text-xs text-slate-600" dir="ltr">{item.barcodes[0]?.value ?? t.none}{item.barcodes.length > 1 ? ` +${item.barcodes.length - 1}` : ''}</span>
                     <span className="text-xs font-bold text-slate-600">{visibility(item)}</span>
                     <div className="flex items-center gap-1">
@@ -344,7 +345,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
                 : previewing.images.map((image, index) => <ProductImage alt={`${previewing.name} ${index + 1}`} className="size-40 rounded-2xl" imageId={image.id} key={image.id} productId={previewing.id} />)}
             </div>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              <div><dt className="font-bold text-slate-500">{t.price}</dt><dd className="text-lg font-black text-slate-950">{previewing.price} {previewing.currency} <span className="text-sm font-normal text-slate-500">{t.perUnit(unitName(previewing.baseUnit, isArabic))}</span></dd></div>
+              <div><dt className="font-bold text-slate-500">{t.price}</dt><dd className="text-lg font-black text-slate-950">{formatCurrency(previewing.price, previewing.currency)} <span className="text-sm font-normal text-slate-500">{t.perUnit(unitName(previewing.baseUnit, isArabic))}</span></dd></div>
               <div><dt className="font-bold text-slate-500">{t.category}</dt><dd>{previewing.category?.name ?? t.none}</dd></div>
               {previewing.stock !== undefined && (
                 <div><dt className="font-bold text-slate-500">{t.stockCol}</dt><dd>{previewing.stock ? stockLabel(previewing.stock, isArabic) : t.notTracked}</dd></div>

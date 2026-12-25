@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { addDays, todayIn } from '../common/dates';
-import { fmt } from '../common/money';
+import { moneyText } from '../common/money';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
@@ -69,7 +69,7 @@ export class InstalmentFollowUpsService implements OnApplicationBootstrap, OnMod
         branchId: row.homeBranchId,
         dueAt: now,
         channel: 'CALL',
-        note: `قسط رقم ${row.seq} من «${row.planName}» متأخر ${pastDue} يوماً عن موعده ${row.dueDate}، والمتبقي منه ${fmt(row.remaining)} ${row.currency}.`,
+        note: `قسط رقم ${row.seq} من «${row.planName}» متأخر ${pastDue} يوماً عن موعده ${row.dueDate}، والمتبقي منه ${moneyText(row.remaining)} ${row.currency}.`,
         createdById: by,
         instalmentId: item.id,
       });

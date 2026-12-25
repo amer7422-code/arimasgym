@@ -6,6 +6,7 @@ import { PaymentMethodMark } from '../../shared/ui/Shapes';
 import { ClearSearchButton } from '../../shared/ui/SearchField';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { ApiError } from '../../api/client';
+import { formatCurrency } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
@@ -795,7 +796,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     }
   }
 
-  const money = (cents: bigint) => `${formatCents(cents)} ${currency}`;
+  const money = (cents: bigint) => formatCurrency(formatCents(cents), currency);
 
   return (
     <div className="flex flex-col gap-6">
@@ -874,7 +875,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                       >
                         <ProductImage alt="" className="aspect-square w-full rounded-xl" imageId={product.primaryImageId} productId={product.id} />
                         <span className="line-clamp-2 font-extrabold text-slate-900">{product.name}</span>
-                        <span className="text-sm font-bold text-slate-700">{product.price} {product.currency} <span className="text-xs font-normal text-slate-500">/ {unitName(product.baseUnit, isArabic)}</span></span>
+                        <span className="text-sm font-bold text-slate-700">{formatCurrency(product.price, product.currency)} <span className="text-xs font-normal text-slate-500">/ {unitName(product.baseUnit, isArabic)}</span></span>
                         {product.stock && (
                           <StatusBadge className="self-start" tone={STOCK_BADGE[product.stock.status]}>
                             {out ? t.out : stockLabel(product.stock, isArabic)}
@@ -928,13 +929,13 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
             {completed?.status === 'CANCELLED' && (
               <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status">
                 <p className="font-extrabold">{t.soldThenCancelled}</p>
-                <p>{t.invoice}: <b dir="ltr">{completed.invoiceNo}</b> · {t.receipt}: <b dir="ltr">{completed.receiptNo}</b> · {completed.total} {completed.currency}</p>
+                <p>{t.invoice}: <b dir="ltr">{completed.invoiceNo}</b> · {t.receipt}: <b dir="ltr">{completed.receiptNo}</b> · {formatCurrency(completed.total, completed.currency)}</p>
                 <button className={`${SECONDARY_BUTTON} justify-self-start`} onClick={() => setCompleted(null)} type="button">{t.newSale}</button>
               </div>
             )}
             {completed && completed.status !== 'CANCELLED' && (
               <div className="grid gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
-                <p className="flex items-center gap-2 font-extrabold"><CheckCircle2 aria-hidden="true" className="h-5 w-5" />{t.done} — {completed.total} {completed.currency}</p>
+                <p className="flex items-center gap-2 font-extrabold"><CheckCircle2 aria-hidden="true" className="h-5 w-5" />{t.done} — {formatCurrency(completed.total, completed.currency)}</p>
                 <p>{t.invoice}: <b dir="ltr">{completed.invoiceNo}</b> · {t.receipt}: <b dir="ltr">{completed.receiptNo}</b> · <PaymentMethodMark isArabic={isArabic} method={completed.method} /></p>
                 <button className={`${SECONDARY_BUTTON} justify-self-start`} onClick={() => setCompleted(null)} type="button">{t.newSale}</button>
               </div>

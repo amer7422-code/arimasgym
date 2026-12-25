@@ -104,7 +104,7 @@ describe('point-of-sale page', () => {
     expect(view.textContent).not.toContain('خصم على الفاتورة');
     await act(async () => { buttonNamed(view, 'إضافة مياه إلى السلة')?.click(); });
     await act(async () => { buttonNamed(view, 'زيادة: مياه')?.click(); });
-    expect(view.textContent).toContain('5000.00 SDG');
+    expect(view.textContent).toContain('5,000.00 SDG');
     expect(view.textContent).toContain('زبون عابر');
     await act(async () => { buttonNamed(view, 'إتمام البيع')?.click(); });
     const call = mocks.apiRequest.mock.calls.find(([path, init]) => path === '/pos/sales' && init?.method === 'POST');

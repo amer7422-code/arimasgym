@@ -166,8 +166,8 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   await expect(deniedCheckInsCard.getByText('2', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('3', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('4', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('1500.00 SDG')).toBeVisible();
-  await expect(page.getByText('1200.00 SDG')).toBeVisible();
+  await expect(page.getByText('1,500.00 SDG')).toBeVisible();
+  await expect(page.getByText('1,200.00 SDG')).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: /العملاء المحتملون/ })).toBeVisible();

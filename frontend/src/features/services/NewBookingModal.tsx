@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Trash2 } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
+import { formatAmount, formatCurrency } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { InlineAlert, LoadingState } from '../../shared/ui/Primitives';
@@ -54,7 +55,7 @@ export function PaymentRows({ isArabic, rows, onChange, due, split }: { isArabic
       ))}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         {split && rows.length < 5 ? <button className="secondary-button" onClick={() => onChange([...rows, { method: 'CARD', amount: '', reference: '' }])} type="button"><Plus className="h-4 w-4" />{pick('طريقة أخرى', 'Another method')}</button> : <span />}
-        <span className={total === due ? 'font-bold text-emerald-700' : 'font-bold text-amber-700'} dir="ltr">{total} / {due}</span>
+        <span className={total === due ? 'font-bold text-emerald-700' : 'font-bold text-amber-700'} dir="ltr">{formatAmount(total)} / {formatAmount(due)}</span>
       </div>
       {rows.some((r) => r.method === 'CASH') && <p className="text-xs text-slate-500">{pick('الدفع النقدي يحتاج درج نقدية مفتوحاً في الفرع.', 'Cash needs an open cash drawer at the branch.')}</p>}
     </div>
@@ -272,7 +273,7 @@ export default function NewBookingModal({ isArabic, branchId, date: initialDate,
         <section className="grid gap-3 rounded-2xl border border-slate-200 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-extrabold">{pick('المبلغ', 'Amount')}</h3>
-            <span className="text-lg font-black tabular-nums" dir="ltr">{total} {currency}</span>
+            <span className="text-lg font-black tabular-nums" dir="ltr">{formatCurrency(total, currency)}</span>
           </div>
           {who === 'member' && freeOptions.length > 0 && (
             <div className="grid gap-1">
@@ -287,7 +288,7 @@ export default function NewBookingModal({ isArabic, branchId, date: initialDate,
           )}
           {!free && price && (
             <>
-              <p className="text-sm text-slate-600">{pick('السعر', 'Price')} <span className="tabular-nums" dir="ltr">{price} {currency}</span></p>
+              <p className="text-sm text-slate-600">{pick('السعر', 'Price')} <span className="tabular-nums" dir="ltr">{formatCurrency(price, currency)}</span></p>
               {canDiscount && (
                 <label className="grid max-w-48 gap-1 text-sm font-bold text-slate-700">{pick('خصم', 'Discount')}
                   <input className="form-control tabular-nums" dir="ltr" inputMode="decimal" onChange={(e) => setDiscount(e.target.value)} placeholder="0.00" value={discount} />

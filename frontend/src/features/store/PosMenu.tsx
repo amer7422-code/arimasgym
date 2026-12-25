@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { ReceiptText, Wallet, AlertTriangle, LayoutGrid, CirclePause, Boxes } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
+import { formatCurrency } from '../../shared/formatters';
 import { catalogApi } from './catalogApi';
 
 type CashState =
@@ -128,7 +129,7 @@ export default function PosMenu(props: Props) {
           {cash.kind === 'open' && (
             <div className="grid gap-1 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
               <p className="font-extrabold">{t.cashOpen}</p>
-              <p>{t.opening}: <b dir="ltr">{cash.openingFloat} {props.currency}</b></p>
+              <p>{t.opening}: <b dir="ltr">{formatCurrency(cash.openingFloat, props.currency)}</b></p>
             </div>
           )}
           {cash.kind === 'closed' && (

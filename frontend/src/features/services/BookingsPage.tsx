@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { CalendarCheck, CalendarDays, Ban, UserX, CircleDollarSign, Flower2 } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
+import { formatAmount, formatCurrency } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
@@ -141,7 +142,7 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
         {bookings && (
           <p className="mt-3 text-sm text-slate-600">
             {pick(`${live.length} حجز قائم`, `${live.length} open bookings`)}
-            {Number(dueTotal) > 0 && <span className="font-bold tabular-nums"> · {pick('غير مدفوع', 'Unpaid')} <bdi dir="ltr">{dueTotal}</bdi></span>}
+            {Number(dueTotal) > 0 && <span className="font-bold tabular-nums"> · {pick('غير مدفوع', 'Unpaid')} <bdi dir="ltr">{formatAmount(dueTotal)}</bdi></span>}
           </p>
         )}
         <div className="mt-4">
@@ -168,10 +169,10 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
                     </p>
                     {!b.freeUnit && (
                       <p className="mt-1 text-sm tabular-nums text-slate-600">
-                        <bdi dir="ltr">{b.total} {b.currency}</bdi>
-                        {Number(b.discount) > 0 && <span className="text-slate-400"> ({pick('خصم', 'discount')} <bdi dir="ltr">{b.discount}</bdi>)</span>}
-                        {Number(b.due) > 0 ? <span className="ms-2 font-bold text-amber-700">{pick('متبقٍ', 'Due')} <bdi dir="ltr">{b.due}</bdi></span> : Number(b.paid) > 0 ? <span className="ms-2 font-bold text-emerald-700">{pick('مدفوع', 'Paid')}</span> : null}
-                        {Number(b.credited) > 0 && <span className="ms-2 text-slate-500">{pick('إشعار دائن', 'Credit note')} <bdi dir="ltr">{b.credited}</bdi></span>}
+                        <bdi dir="ltr">{formatCurrency(b.total, b.currency)}</bdi>
+                        {Number(b.discount) > 0 && <span className="text-slate-400"> ({pick('خصم', 'discount')} <bdi dir="ltr">{formatAmount(b.discount)}</bdi>)</span>}
+                        {Number(b.due) > 0 ? <span className="ms-2 font-bold text-amber-700">{pick('متبقٍ', 'Due')} <bdi dir="ltr">{formatAmount(b.due)}</bdi></span> : Number(b.paid) > 0 ? <span className="ms-2 font-bold text-emerald-700">{pick('مدفوع', 'Paid')}</span> : null}
+                        {Number(b.credited) > 0 && <span className="ms-2 text-slate-500">{pick('إشعار دائن', 'Credit note')} <bdi dir="ltr">{formatAmount(b.credited)}</bdi></span>}
                       </p>
                     )}
                     {b.note && <p className="mt-1 text-sm text-slate-500">{b.note}</p>}
@@ -242,7 +243,7 @@ function PayModal({ booking, isArabic, layout, onClose, onPaid, confirm = false 
   return (
     <Modal closeLabel={pick('إغلاق', 'Close')} onClose={onClose} title={confirm ? pick(`تأكيد ${booking.bookingNo} مع الدفع`, `Confirm ${booking.bookingNo} with payment`) : pick(`دفع ${booking.bookingNo}`, `Pay ${booking.bookingNo}`)}>
       <div className="grid gap-4">
-        <p className="text-sm text-slate-600">{pick('المبلغ المتبقي', 'Amount due')} <strong className="tabular-nums" dir="ltr">{due} {booking.currency}</strong></p>
+        <p className="text-sm text-slate-600">{pick('المبلغ المتبقي', 'Amount due')} <strong className="tabular-nums" dir="ltr">{formatCurrency(due, booking.currency)}</strong></p>
         <PaymentRows due={due} isArabic={isArabic} onChange={setRows} rows={rows} split={layout.buttons.bookingSplitPayment === 'SHOWN'} />
         {error && <InlineAlert message={error} />}
         <div className="flex justify-end gap-2">
@@ -284,9 +285,9 @@ function CancelModal({ booking, isArabic, onClose, onDone }: { booking: Booking;
           booking.member ? (
             <label className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-sm">
               <input checked={refund} onChange={(e) => setRefund(e.target.checked)} role="switch" type="checkbox" />
-              <span>{pick(`إرجاع المبلغ المدفوع (${booking.paid} ${booking.currency}) للعضو. بدون هذا يبقى المبلغ رصيداً للعضو.`, `Give the ${booking.paid} ${booking.currency} paid back to the member. Otherwise it stays on the member's balance.`)}</span>
+              <span>{pick(`إرجاع المبلغ المدفوع (${formatCurrency(booking.paid, booking.currency)}) للعضو. بدون هذا يبقى المبلغ رصيداً للعضو.`, `Give the ${formatCurrency(booking.paid, booking.currency)} paid back to the member. Otherwise it stays on the member's balance.`)}</span>
             </label>
-          ) : <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{pick(`يُرجَع المبلغ المدفوع (${booking.paid} ${booking.currency}) للزائر.`, `The ${booking.paid} ${booking.currency} paid goes back to the walk-in.`)}</p>
+          ) : <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{pick(`يُرجَع المبلغ المدفوع (${formatCurrency(booking.paid, booking.currency)}) للزائر.`, `The ${formatCurrency(booking.paid, booking.currency)} paid goes back to the walk-in.`)}</p>
         )}
         <label className="grid gap-1 text-sm font-bold text-slate-700">{pick('سبب الإلغاء', 'Reason')}
           <textarea className="form-control" maxLength={300} onChange={(e) => setReason(e.target.value)} rows={2} value={reason} />

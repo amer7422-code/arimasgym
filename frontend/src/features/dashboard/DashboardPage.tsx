@@ -3,6 +3,7 @@ import { GripVertical, LoaderCircle, type LucideIcon } from 'lucide-react';
 import { AlertCircle, Activity } from '../../shared/ui/solidGlyphs';
 import { APP_ICONS } from '../../shared/ui/AppIcon';
 import { apiRequest } from '../../api/client';
+import { formatCurrency } from '../../shared/formatters';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { useAuth } from '../../auth/AuthProvider';
 import ReceptionPage from '../reception/ReceptionPage';
@@ -422,8 +423,8 @@ export default function DashboardPage({ isArabic, onNavigate, onAddExpense }: Pr
                 {[[t.allowed, row.checkInsAllowed], [t.denied, row.checkInsDenied], [t.members, row.newMembers], [t.subscriptions, row.newSubscriptions]].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-black tabular-nums"><AnimatedValue value={value ?? ''} /></p></div>)}
               </div>}
               <div className="grid gap-4 sm:grid-cols-2">
-                <div><p className="text-xs font-semibold text-slate-500">{t.revenue}</p>{Object.entries(row.revenueByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{amount} {currency}</p>)}</div>
-                <div><p className="text-xs font-semibold text-slate-500">{t.collections}</p>{Object.entries(row.collectionsByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{amount.net} {currency}</p>)}</div>
+                <div><p className="text-xs font-semibold text-slate-500">{t.revenue}</p>{Object.entries(row.revenueByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{formatCurrency(amount, currency)}</p>)}</div>
+                <div><p className="text-xs font-semibold text-slate-500">{t.collections}</p>{Object.entries(row.collectionsByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{formatCurrency(amount.net, currency)}</p>)}</div>
               </div>
             </article>)}
           </>}

@@ -9,7 +9,7 @@ import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
-import { formatDate } from '../../shared/formatters';
+import { formatAmount, formatCurrency, formatDate } from '../../shared/formatters';
 import { NoPermission } from '../../shared/PermissionNotice';
 import { useAuth } from '../../auth/AuthProvider';
 
@@ -36,7 +36,7 @@ type PaymentDetail = {
 type Props = { isArabic: boolean };
 const today = () => new Date().toLocaleDateString('en-CA');
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
-const money = (value: string | null, currency?: string) => value === null ? '—' : `${value} ${currency ?? ''}`.trim();
+const money = (value: string | null, currency?: string) => value === null ? '—' : formatCurrency(value, currency ?? '');
 const time = (value: string) => formatDate(value, 'ar-EG', { dateStyle: 'short', timeStyle: 'short' });
 const key = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -159,8 +159,8 @@ export default function CashPage({ isArabic }: Props) {
       const result = await apiRequest<{ expectedCash: string; countedCash: string; difference: string }>(`/cash-sessions/${session.id}/close`, {
         method: 'POST', body: { countedCash, ...(closeNote.trim() ? { note: closeNote.trim() } : {}) },
       });
-      setNotice(isArabic ? `أُغلقت الجلسة. المتوقع ${result.expectedCash}، المعدود ${result.countedCash}، الفرق ${result.difference}.`
-        : `Session closed. Expected ${result.expectedCash}, counted ${result.countedCash}, difference ${result.difference}.`);
+      setNotice(isArabic ? `أُغلقت الجلسة. المتوقع ${formatAmount(result.expectedCash)}، المعدود ${formatAmount(result.countedCash)}، الفرق ${formatAmount(result.difference)}.`
+        : `Session closed. Expected ${formatAmount(result.expectedCash)}, counted ${formatAmount(result.countedCash)}, difference ${formatAmount(result.difference)}.`);
       setCountedCash(''); setCloseNote('');
       await load(paymentPage, 1);
     });
@@ -198,7 +198,7 @@ export default function CashPage({ isArabic }: Props) {
   }
 
   async function reverseAllocation(allocation: Allocation) {
-    if (!detail || !(await askConfirm({ title: isArabic ? `فك تخصيص ${allocation.amount} ${allocation.currency} من ${allocation.invoiceNo}؟` : `Reverse ${allocation.amount} ${allocation.currency} from ${allocation.invoiceNo}?`, tone: 'danger', confirmLabel: isArabic ? 'فك التخصيص' : 'Reverse' }))) return;
+    if (!detail || !(await askConfirm({ title: isArabic ? `فك تخصيص ${money(allocation.amount, allocation.currency)} من ${allocation.invoiceNo}؟` : `Reverse ${money(allocation.amount, allocation.currency)} from ${allocation.invoiceNo}?`, tone: 'danger', confirmLabel: isArabic ? 'فك التخصيص' : 'Reverse' }))) return;
     await run(async () => {
       await apiRequest(`/payment-allocations/${allocation.id}/reverse`, { method: 'POST', body: {}, headers: { 'Idempotency-Key': stableKey('reverse:' + allocation.id, allocation.id) } });
       idempotencyKeys.current.delete('reverse:' + allocation.id);

@@ -1,6 +1,6 @@
 import { parseCsv } from './csv';
 import { addDays, daysBetween, isDateString, localMidnightUtc, todayIn } from './dates';
-import { fmt, toMoney } from './money';
+import { fmt, moneyText, toMoney } from './money';
 import { permissionsFor } from './permissions';
 
 describe('dates', () => {
@@ -30,6 +30,13 @@ describe('dates', () => {
 });
 
 describe('money', () => {
+  it('writes money inside a sentence as the screens do', () => {
+    expect(moneyText(toMoney('950.5'))).toBe('950.50');
+    expect(moneyText(toMoney('10000'))).toBe('10,000.00');
+    expect(moneyText(toMoney('1234567.89'))).toBe('1,234,567.89');
+    expect(moneyText(null)).toBe('0.00');
+  });
+
   it('parses decimal strings exactly', () => {
     expect(fmt(toMoney('0.1').plus(toMoney('0.2')))).toBe('0.30');
     expect(() => toMoney('1.234')).toThrow();

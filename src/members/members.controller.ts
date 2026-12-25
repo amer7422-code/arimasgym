@@ -52,7 +52,7 @@ export class MembersController {
   @Post(':id/transfer')
   @RequirePermission('member.write', { scope: 'branch' })
   transfer(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: TransferMemberDto): Promise<MemberDetailResponse> {
-    return this.members.transfer(staff, id, dto.homeBranchId);
+    return this.members.transfer(staff, id, dto.homeBranchId, dto.moveSubscriptions !== false);
   }
 
   @Get(':id/statement')

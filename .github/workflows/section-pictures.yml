@@ -1,6 +1,6 @@
 name: section-pictures
 
-# Temporary: takes pictures of the four waiting sections with made-up data, for the owner to look at.
+# Temporary: takes pictures of the app's sections with made-up data, for the owner to look at.
 # It runs on this branch only, and this branch is never merged.
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   pictures:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:18
@@ -28,7 +28,8 @@ jobs:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/gym_pictures
       OUT_DIR: ${{ github.workspace }}/pictures-run
       IDS_FILE: ${{ github.workspace }}/pictures-run/ids.json
-      PICTURES_DIR: ${{ github.workspace }}/pictures
+      PICTURES_DIR: ${{ github.workspace }}/pictures-live
+      SHOTS_FILE: shots-live.json
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,6 +62,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f pictures
-          git commit -m "chore: pictures of the four waiting sections"
+          git add -f pictures-live
+          git commit -m "chore: pictures of the sections already on the site"
           git push origin HEAD:trial/section-pictures

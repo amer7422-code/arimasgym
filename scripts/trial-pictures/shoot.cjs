@@ -1,4 +1,4 @@
-// Opens the four waiting sections in a real browser, at phone and computer sizes, and keeps their pictures.
+// Opens the listed screens in a real browser, at phone and computer sizes, and keeps their pictures.
 const { chromium } = require("@playwright/test");
 const { mkdirSync, readFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
@@ -6,12 +6,13 @@ const { join } = require("node:path");
 const BASE = "http://127.0.0.1:4300";
 const OUT = process.env.PICTURES_DIR;
 const ids = JSON.parse(readFileSync(process.env.IDS_FILE, "utf8"));
-const shots = JSON.parse(readFileSync(join(__dirname, "shots.json"), "utf8"));
+const shots = JSON.parse(readFileSync(join(__dirname, process.env.SHOTS_FILE ?? "shots.json"), "utf8"));
 const STAFF = "trial-staff-pass-1";
 const WHO = {
   owner: ["+249900000001", "trial-owner-pass-1"],
   manager: ["+249900000002", STAFF],
   sara: ["+249900000003", STAFF],
+  coach: ["+249900000005", STAFF],
 };
 const SIZES = {
   phone: {
@@ -153,7 +154,7 @@ async function shoot(size) {
   const dir = join(OUT, size);
   mkdirSync(dir, { recursive: true });
   const { viewport } = SIZES[size];
-  for (const who of Object.keys(WHO)) {
+  for (const who of Object.keys(WHO).filter((w) => shots.some((s) => s.who === w))) {
     let session;
     try {
       session = await signIn(browser, size, who);
@@ -174,7 +175,10 @@ async function shoot(size) {
           (h) => {
             location.hash = h;
           },
-          shot.hash.replace("MEMBER", ids.members[0]),
+          shot.hash
+            .replace("PTMEMBER", ids.members[7])
+            .replace("MEMBER", ids.members[0])
+            .replace("EMPLOYEE", ids.saraProfile),
         );
         await settle(page);
         for (const [kind, a, b] of shot.steps) {

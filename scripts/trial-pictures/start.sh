@@ -13,3 +13,4 @@ for _ in $(seq 40); do
   sleep 1
 done
 IDS_FILE="$OUT_DIR/ids.json" node "$(dirname "$0")/seed.cjs"
+IDS_FILE="$OUT_DIR/ids.json" node "$(dirname "$0")/seed-live.cjs"

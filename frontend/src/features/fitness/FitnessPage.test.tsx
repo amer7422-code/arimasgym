@@ -49,6 +49,7 @@ import PackageTemplatesEditor from "./PackageTemplatesEditor";
 import {
   endOfWeeks,
   goToFitness,
+  importProblem,
   linesToSend,
   newLine,
   planAsText,
@@ -459,6 +460,38 @@ describe("FIT-PLANS-01: in the member's file and in a package", () => {
       kind: "MEAL",
       member: { id: "m1", fullName: "أحمد" },
     });
+  });
+
+  it("reads the member's plans again after a sale", async () => {
+    const reads = () =>
+      mocks.apiRequest.mock.calls.filter(
+        ([path]) => path === "/members/m1/fitness-plans",
+      ).length;
+    await mount(
+      <MemberFitnessPanel isArabic memberId="m1" memberName="أحمد" version="" />,
+    );
+    const before = reads();
+    await act(async () =>
+      root?.render(
+        <MemberFitnessPanel
+          isArabic
+          memberId="m1"
+          memberName="أحمد"
+          version="s1"
+        />,
+      ),
+    );
+    expect(reads()).toBe(before + 1);
+  });
+
+  it("says a file's mistakes in Arabic", () => {
+    expect(importProblem("at most 80 characters", true)).toBe(
+      "80 حرفاً على الأكثر",
+    );
+    expect(importProblem("one of CHEST, BACK", true)).toContain("النموذج");
+    expect(importProblem("at most 80 characters", false)).toBe(
+      "at most 80 characters",
+    );
   });
 
   it("stays away from somebody who may not read plans", async () => {

@@ -20,12 +20,19 @@ import {
 
 // FIT-PLANS-01: the member's workout and meal plans in their file, with a button for the kind they have none of. A
 // trainer sees it for their own members; for anybody else's the card stays away.
-type Props = { memberId: string; memberName: string; isArabic: boolean };
+type Props = {
+  memberId: string;
+  memberName: string;
+  isArabic: boolean;
+  /** Changes when the member's subscriptions do: a package can hand out plans, so the card reads again. */
+  version?: string;
+};
 
 export default function MemberFitnessPanel({
   memberId,
   memberName,
   isArabic,
+  version = "",
 }: Props) {
   const p = (ar: string, en: string) => (isArabic ? ar : en);
   const auth = useAuth();
@@ -61,7 +68,7 @@ export default function MemberFitnessPanel({
     return () => {
       active = false;
     };
-  }, [allowed, memberId, isArabic]);
+  }, [allowed, memberId, isArabic, version]);
 
   if (error)
     return (

@@ -24,6 +24,7 @@ import {
   startHire,
   type Applicant,
   type FileToSend,
+  type Opening,
   type Stage,
 } from "./peopleShared";
 
@@ -33,6 +34,7 @@ type Props = {
   id: string;
   isArabic: boolean;
   canHire: boolean;
+  openings: Opening[];
   onClose: () => void;
   onChanged: () => void;
 };
@@ -41,6 +43,7 @@ export default function ApplicantModal({
   id,
   isArabic,
   canHire,
+  openings,
   onClose,
   onChanged,
 }: Props) {
@@ -332,6 +335,9 @@ export default function ApplicantModal({
                             phone: row.phone,
                             email: row.email,
                             title: row.openingTitle,
+                            classification:
+                              openings.find((o) => o.id === row.openingId)
+                                ?.classification ?? null,
                             branchId: row.branchId,
                           })
                         }

@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../../api/client";
 import AppIcon from "../../shared/ui/AppIcon";
 import { Button, TextField } from "../../shared/ui/Controls";
-import { feedbackKpiItems, KpiStatCards } from "../../shared/ui/KpiStatCards";
+import {
+  feedbackKpiItems,
+  KpiRatingStars,
+  KpiStatCards,
+} from "../../shared/ui/KpiStatCards";
 import {
   EmptyState,
   InlineAlert,
@@ -94,6 +98,16 @@ export function FeedbackCards(props: Props) {
             : items.map((item) => ({
                 ...item,
                 label: ENGLISH[item.id] ?? item.label,
+                extra: item.extra && (
+                  <KpiRatingStars
+                    label={
+                      data.averageRating === null
+                        ? "No ratings yet"
+                        : `Average rating ${item.value} of 5`
+                    }
+                    value={data.averageRating ?? 0}
+                  />
+                ),
               }))
         }
         locale={isArabic ? "ar-EG" : "en-GB"}

@@ -715,7 +715,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               {/* TRN-SESS-01: trainer sessions left, and recording a completed one. */}
               {detail.subscriptions.some((item) => typeof item.remainingTrainerSessions === 'number') && <TrainerSessionsPanel key={`trainer-sessions-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} showComplete={show('buttons', 'trainerSession')} />}
               {/* FIT-PLANS-01: workout and meal plans; shows nothing without one of their permissions. */}
-              <MemberFitnessPanel key={`fitness-${detail.id}`} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} />
+              <MemberFitnessPanel key={`fitness-${detail.id}`} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} version={detail.subscriptions.map((item) => item.id).join()} />
               <MemberFeedbackPanel key={`feedback-${detail.id}`} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} />
               {/* SRV-01: free services from the member's packages; shows nothing while services are off. */}
               {auth.hasPermission('service.read') && <ServiceBalancesPanel key={`services-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}

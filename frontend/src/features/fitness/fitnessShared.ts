@@ -474,3 +474,19 @@ export function takeFitnessVisit(): FitnessVisit | null {
   visit = null;
   return taken;
 }
+
+// ---------- Import ----------
+
+// The server names each mistake in English; here in Arabic. Column names stay as the file writes them.
+const IMPORT_PROBLEMS: [pattern: RegExp, ar: string][] = [
+  [/^required, 2 to 120 characters$/, "مطلوب، من حرفين إلى 120 حرفاً"],
+  [/^at most (\d+) characters$/, "$1 حرفاً على الأكثر"],
+  [/^a number from 0 to (\d+)$/, "رقم من 0 إلى $1"],
+  [/^the same name twice in this file$/, "الاسم مكرر في الملف"],
+  [/^one of .+$/, "قيمة غير معروفة. استخدم كلمات النموذج"],
+  [/^starts with https:\/\/$/, "يبدأ الرابط بـ https://"],
+];
+export function importProblem(message: string, isArabic: boolean): string {
+  const known = isArabic && IMPORT_PROBLEMS.find(([pattern]) => pattern.test(message));
+  return known ? message.replace(known[0], known[1]) : message;
+}

@@ -146,9 +146,6 @@ export const STATUSES: Record<Status, Words> = {
 export const say = (words: Label, isArabic: boolean): string =>
   isArabic ? words.ar : words.en;
 
-export const isClosed = (status: Status): boolean =>
-  status === "RESOLVED" || status === "DECLINED";
-
 /** Who it came from: the member, the visitor or nobody named. */
 export function fromWhom(
   row: Pick<FeedbackRow, "member" | "contactName">,

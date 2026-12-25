@@ -30,7 +30,6 @@ import {
   eventText,
   feedbackError,
   fromWhom,
-  isClosed,
   momentText,
   numberText,
   say,

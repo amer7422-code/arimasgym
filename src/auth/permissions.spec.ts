@@ -40,7 +40,7 @@ import { InviteRatingsController } from '../members/invite-ratings.controller';
 import { MemberPointsController } from '../members/points.controller';
 import { PointRatesController } from '../members/point-rates.controller';
 import { BranchesController, StaffController } from '../org/org.controller';
-import { AuditLogsController, DashboardCardsController, ReasonsReportController, ReportsController } from '../reports/reports.controller';
+import { AuditLogsController, DashboardCardsController, ReasonsReportController, ReportListsController, ReportsController } from '../reports/reports.controller';
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
 import { EnrollmentsController, SubscriptionSettingsController } from '../enrollment/enrollment.controller';
 import { FinancialReasonsController } from '../subscriptions/financial-reasons.controller';
@@ -58,7 +58,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, ExpensesController,
-  AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
+  AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, ReportListsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
@@ -319,6 +319,12 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ReportsController.debtors': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.trialBalance': { kind: 'permission', permissions: ['report.view'] },
   'ReasonsReportController.report': { kind: 'permission', permissions: ['report.reasons.view'] },
+  // REP-LISTS-01: the sellers list also filters by report.sales.own and report.sales.all in the service.
+  'ReportListsController.instalments': { kind: 'permission', permissions: ['report.view'] },
+  'ReportListsController.absent': { kind: 'permission', permissions: ['report.view'] },
+  'ReportListsController.refunds': { kind: 'permission', permissions: ['report.view'] },
+  'ReportListsController.sellers': { kind: 'permission', permissions: ['report.view'] },
+  'ReportListsController.subscriptions': { kind: 'permission', permissions: ['report.view'] },
   // DASH-LOOK-01: the card numbers are filtered per permission inside the service.
   'ReportsController.revenueGlance': { kind: 'permission', permissions: ['report.view'] },
   'DashboardCardsController.get': { kind: 'staff' },

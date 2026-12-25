@@ -7,8 +7,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow, PaginationDto } from '../common/pagination';
 import { DashboardLookService } from './dashboard-look.service';
 import { ReasonsReportService } from './reasons-report.service';
+import { ReportListsService } from './report-lists.service';
 import { ReportsService } from './reports.service';
-import type { DashboardCardsResponse, DebtorReportRow, ReasonsReportResponse, ExpiringSubscriptionReportRow, MonthlyReportResponse, ReportSummaryResponse, RevenueGlanceResponse, TrialBalanceReportRow } from './reports.response';
+import type {
+  AbsentMembersResponse, DashboardCardsResponse, DebtorReportRow, ExpiringSubscriptionReportRow, InstalmentListResponse, MonthlyReportResponse, ReasonsReportResponse, RefundListResponse,
+  ReportSummaryResponse, RevenueGlanceResponse, SellerComparisonResponse, SoldSubscriptionsResponse, TrialBalanceReportRow,
+} from './reports.response';
 import type { AuditLogPageResponse } from './audit.response';
 
 class SummaryQuery {
@@ -26,6 +30,15 @@ class MonthlyQuery {
 class ExpiringQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) days?: number;
   @IsOptional() @IsUUID() branchId?: string;
+}
+
+class AbsentQuery {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(365) days?: number;
+  @IsOptional() @IsUUID() branchId?: string;
+}
+
+class SellersQuery extends SummaryQuery {
+  @IsOptional() @IsIn(['own', 'all']) view?: 'own' | 'all';
 }
 
 class BranchQuery {
@@ -91,6 +104,38 @@ export class ReasonsReportController {
   @Get()
   report(@CurrentStaff() staff: StaffContext, @Query() q: SummaryQuery): Promise<ReasonsReportResponse> {
     return this.reasons.report(staff, q.from, q.to, q.branchId);
+  }
+}
+
+// REP-LISTS-01: the lists behind the reports. Without a branch: every branch where the staff member holds report.view.
+@Controller('reports/lists')
+@RequirePermission('report.view', { scope: 'branch' })
+export class ReportListsController {
+  constructor(private readonly lists: ReportListsService) {}
+
+  @Get('instalments')
+  instalments(@CurrentStaff() staff: StaffContext, @Query() q: ExpiringQuery): Promise<InstalmentListResponse> {
+    return this.lists.instalments(staff, q.days ?? 30, q.branchId);
+  }
+
+  @Get('absent')
+  absent(@CurrentStaff() staff: StaffContext, @Query() q: AbsentQuery): Promise<AbsentMembersResponse> {
+    return this.lists.absent(staff, q.days ?? 14, q.branchId);
+  }
+
+  @Get('refunds')
+  refunds(@CurrentStaff() staff: StaffContext, @Query() q: SummaryQuery): Promise<RefundListResponse> {
+    return this.lists.refunds(staff, q.from, q.to, q.branchId);
+  }
+
+  @Get('sellers')
+  sellers(@CurrentStaff() staff: StaffContext, @Query() q: SellersQuery): Promise<SellerComparisonResponse> {
+    return this.lists.sellers(staff, q.from, q.to, q.branchId, q.view);
+  }
+
+  @Get('subscriptions')
+  subscriptions(@CurrentStaff() staff: StaffContext, @Query() q: SummaryQuery): Promise<SoldSubscriptionsResponse> {
+    return this.lists.subscriptionsSold(staff, q.from, q.to, q.branchId);
   }
 }
 

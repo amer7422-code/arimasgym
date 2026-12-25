@@ -154,6 +154,23 @@ export const SCREENS = {
       brightColours: { default: 'SHOWN' },
     },
   },
+  // REP-LISTS-01: the report lists (#/reports/lists). Hiding a list or the download button is display only: the lists
+  // still need report.view, and the sellers list a sales permission.
+  reportLists: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      instalments: { default: 'SHOWN' },
+      absent: { default: 'SHOWN' },
+      refunds: { default: 'SHOWN' },
+      sellers: { default: 'SHOWN' },
+      subscriptions: { default: 'SHOWN' },
+      phone: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

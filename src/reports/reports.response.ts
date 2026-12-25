@@ -178,3 +178,125 @@ export interface ReasonsReportResponse {
   /** Every branch above added up; amounts stay apart per currency. */
   total: { reasons: ReasonReportRow[]; fees: FeeReportRow[] };
 }
+
+// REP-LISTS-01: the lists behind the reports. Dates are calendar days in the row's branch.
+export interface ReportListMember {
+  id: string;
+  memberNo: number;
+  fullName: string;
+  phone: string | null;
+}
+export interface InstalmentListRow {
+  /** The member's home branch. */
+  branch: string;
+  member: ReportListMember;
+  subscriptionId: string;
+  plan: string;
+  seq: number;
+  dueDate: string;
+  /** Days past the due day; 0 while it is not overdue. */
+  daysOverdue: number;
+  remaining: string;
+  currency: string;
+}
+export interface InstalmentListTotal {
+  currency: string;
+  overdue: string;
+  overdueCount: number;
+  /** Due today or within the days asked for. */
+  upcoming: string;
+  upcomingCount: number;
+}
+export interface InstalmentListResponse {
+  days: number;
+  rows: InstalmentListRow[];
+  count: number;
+  /** True when rows were left out of the list. */
+  truncated: boolean;
+  totals: InstalmentListTotal[];
+}
+export interface AbsentMemberRow {
+  branch: string;
+  member: ReportListMember;
+  plan: string;
+  endDate: string;
+  /** The last allowed entry at any branch; null when the member never came. */
+  lastVisit: string | null;
+  /** Days since the last visit, or since the subscription started when that is later. */
+  daysAway: number;
+}
+export interface AbsentMembersResponse {
+  days: number;
+  rows: AbsentMemberRow[];
+  count: number;
+  truncated: boolean;
+}
+export interface RefundListRow {
+  id: string;
+  receiptNo: string;
+  refundOfReceiptNo: string | null;
+  branch: string;
+  date: string;
+  member: ReportListMember | null;
+  /** MEMBER: money from the member's own account, such as a cancelled subscription's credit. */
+  source: 'MEMBER' | 'SHOP' | 'SERVICE';
+  amount: string;
+  currency: string;
+  method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
+  reason: string | null;
+  staffName: string | null;
+}
+export interface RefundListResponse {
+  from: string;
+  to: string;
+  rows: RefundListRow[];
+  count: number;
+  truncated: boolean;
+  totals: Array<{ currency: string; amount: string; count: number }>;
+}
+export interface SalesPart {
+  amount: string;
+  count: number;
+}
+export interface SellerComparisonRow {
+  /** Null for sales with no seller kept. */
+  sellerId: string | null;
+  sellerName: string | null;
+  currency: string;
+  subscriptions: SalesPart;
+  shop: SalesPart;
+  services: SalesPart;
+  total: string;
+}
+export interface SellerComparisonResponse {
+  from: string;
+  to: string;
+  /** Whose sales the rows cover; null without a sales permission. */
+  view: 'own' | 'all' | null;
+  /** True when both sales permissions are held in every branch asked for. */
+  mayChooseView: boolean;
+  rows: SellerComparisonRow[];
+}
+export interface SoldSubscriptionRow {
+  id: string;
+  branch: string;
+  date: string;
+  member: ReportListMember;
+  plan: string;
+  startDate: string;
+  endDate: string;
+  price: string;
+  currency: string;
+  status: 'ACTIVE' | 'FROZEN' | 'CANCELLED' | 'SUSPENDED';
+  isRenewal: boolean;
+  /** Null without report.sales.all, or when no seller was kept. */
+  sellerName: string | null;
+}
+export interface SoldSubscriptionsResponse {
+  from: string;
+  to: string;
+  rows: SoldSubscriptionRow[];
+  count: number;
+  renewals: number;
+  truncated: boolean;
+}

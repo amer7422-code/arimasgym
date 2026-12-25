@@ -1,0 +1,50 @@
+MEASURE computer hr-1-hiring {"sideways":0,"out":[],"small":["button \"التوظيف\" 92x36","button \"المستندات\" 102x36","button \"الإنذارات\" 87x36","button \"التدريب\" 83x36","button \"الإعلانات\" 88x36"],"smallCount":5,"tallest":1089}
+MEASURE phone hr-1-hiring {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2497}
+MEASURE computer hr-2-applicant {"sideways":0,"out":[],"small":["button \"التوظيف\" 92x36","button \"المستندات\" 102x36","button \"الإنذارات\" 87x36","button \"التدريب\" 83x36","button \"الإعلانات\" 88x36"],"smallCount":5,"tallest":1105}
+MEASURE phone hr-2-applicant {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2513}
+MEASURE computer hr-3-documents {"sideways":0,"out":[],"small":["button \"التوظيف\" 88x36","button \"المستندات\" 110x36","button \"الإنذارات\" 87x36","button \"التدريب\" 83x36","button \"الإعلانات\" 88x36","button \"الموظف\" 61x16","button \"المستندات\" 77x16","button \"يحتاج انتباهاً\" 82x16"],"smallCount":8,"tallest":900}
+MEASURE phone hr-3-documents {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المستندات\" 77x16","button \"يحتاج انتباهاً\" 50x32"],"smallCount":3,"tallest":1980}
+MEASURE computer hr-4-person-documents {"sideways":0,"out":[],"small":["button \"التوظيف\" 88x36","button \"المستندات\" 110x36","button \"الإنذارات\" 87x36","button \"التدريب\" 83x36","button \"الإعلانات\" 88x36","button \"الموظف\" 61x16","button \"المستندات\" 77x16","button \"يحتاج انتباهاً\" 82x16"],"smallCount":8,"tallest":900}
+MEASURE phone hr-4-person-documents {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المستندات\" 77x16","button \"يحتاج انتباهاً\" 50x32"],"smallCount":3,"tallest":1996}
+MEASURE computer hr-5-warnings {"sideways":0,"out":[],"small":["button \"التوظيف\" 88x36","button \"المستندات\" 102x36","button \"الإنذارات\" 92x36","button \"التدريب\" 83x36","button \"الإعلانات\" 88x36"],"smallCount":5,"tallest":900}
+MEASURE phone hr-5-warnings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1128}
+MEASURE computer hr-6-training {"sideways":0,"out":[],"small":["button \"التوظيف\" 88x36","button \"المستندات\" 102x36","button \"الإنذارات\" 87x36","button \"التدريب\" 87x36","button \"الإعلانات\" 88x36"],"smallCount":5,"tallest":906}
+MEASURE phone hr-6-training {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1694}
+MEASURE computer hr-7-announcements {"sideways":0,"out":[],"small":["button \"التوظيف\" 88x36","button \"المستندات\" 102x36","button \"الإنذارات\" 87x36","button \"التدريب\" 83x36","button \"الإعلانات\" 93x36"],"smallCount":5,"tallest":900}
+MEASURE phone hr-7-announcements {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":906}
+MEASURE computer fit-1-plans {"sideways":0,"out":[],"small":["button \"التمارين\" 88x36","button \"التغذية\" 75x36","button \"خطط الأعضاء\" 125x36","button \"قوالب التمارين\" 127x36","button \"مكتبة التمارين\" 122x36","button \"التحليلات\" 92x36"],"smallCount":6,"tallest":900}
+MEASURE phone fit-1-plans {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2112}
+MEASURE computer fit-2-plan {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":990}
+MEASURE phone fit-2-plan {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1214}
+MEASURE computer fit-3-library {"sideways":0,"out":[],"small":["button \"التمارين\" 88x36","button \"التغذية\" 75x36","button \"خطط الأعضاء\" 118x36","button \"قوالب التمارين\" 127x36","button \"مكتبة التمارين\" 131x36","button \"التحليلات\" 92x36","button \"الاسم\" 48x16"],"smallCount":7,"tallest":2073}
+MEASURE phone fit-3-library {"sideways":0,"out":[],"small":["button \"الاسم\" 48x16"],"smallCount":1,"tallest":5435}
+MEASURE computer fit-4-templates {"sideways":0,"out":[],"small":["button \"التمارين\" 88x36","button \"التغذية\" 75x36","button \"خطط الأعضاء\" 118x36","button \"قوالب التمارين\" 136x36","button \"مكتبة التمارين\" 122x36","button \"التحليلات\" 92x36"],"smallCount":6,"tallest":900}
+MEASURE phone fit-4-templates {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1046}
+MEASURE computer fit-5-new-template {"sideways":0,"out":[],"small":["button \"التمارين\" 88x36","button \"التغذية\" 75x36","button \"خطط الأعضاء\" 118x36","button \"قوالب التمارين\" 136x36","button \"مكتبة التمارين\" 122x36","button \"التحليلات\" 92x36","button \"اليوم 1\" 76x36","button \"اليوم 2\" 75x36"],"smallCount":9,"tallest":1058}
+MEASURE phone fit-5-new-template {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1338}
+MEASURE computer fit-6-figures {"sideways":0,"out":[],"small":["button \"التمارين\" 88x36","button \"التغذية\" 75x36","button \"خطط الأعضاء\" 118x36","button \"قوالب التمارين\" 127x36","button \"مكتبة التمارين\" 122x36","button \"التحليلات\" 97x36"],"smallCount":6,"tallest":1219}
+MEASURE phone fit-6-figures {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1617}
+MEASURE computer fit-7-meal-plans {"sideways":0,"out":[],"small":["button \"التمارين\" 82x36","button \"التغذية\" 80x36","button \"خطط الأعضاء\" 125x36","button \"قوالب الوجبات\" 127x36","button \"مكتبة الوجبات\" 123x36","button \"التحليلات\" 92x36"],"smallCount":6,"tallest":900}
+MEASURE phone fit-7-meal-plans {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2026}
+MEASURE computer fit-8-meals {"sideways":0,"out":[],"small":["button \"التمارين\" 82x36","button \"التغذية\" 80x36","button \"خطط الأعضاء\" 118x36","button \"قوالب الوجبات\" 127x36","button \"مكتبة الوجبات\" 130x36","button \"التحليلات\" 92x36","button \"الاسم\" 48x16","button \"السعرات\" 64x16"],"smallCount":8,"tallest":900}
+MEASURE phone fit-8-meals {"sideways":0,"out":[],"small":["button \"الاسم\" 48x16","button \"السعرات\" 64x16"],"smallCount":2,"tallest":1875}
+MEASURE computer fit-9-member-file {"sideways":0,"out":[],"small":["button \"أنس بشير\" 55x20","button \"هبة الأمين\" 58x20","button \"طارق عثمان\" 67x20","button \"إسراء محجوب\" 78x20","button \"مصطفى النور\" 75x20","button \"ريم صلاح\" 51x20","button \"خالد بابكر\" 51x20","button \"منى الحاج\" 55x20"],"smallCount":17,"tallest":4313}
+MEASURE phone fit-9-member-file {"sideways":0,"out":[],"small":["button \"أنس بشير\" 55x20","button \"هبة الأمين\" 58x20","button \"طارق عثمان\" 67x20","button \"إسراء محجوب\" 78x20","button \"مصطفى النور\" 75x20","button \"ريم صلاح\" 51x20","button \"خالد بابكر\" 51x20","button \"منى الحاج\" 55x20"],"smallCount":12,"tallest":6158}
+MEASURE computer leads-1-list {"sideways":0,"out":[],"small":["button \"قائمة\" 69x38","button \"المراحل\" 80x38","button \"التقويم\" 75x38","button \"التقرير\" 71x38","button \"الاسم\" 48x16","button \"الهاتف\" 53x16","button \"المصدر\" 56x16","button \"الحالة\" 47x16"],"smallCount":34,"tallest":1546}
+MEASURE phone leads-1-list {"sideways":0,"out":[],"small":["button \"الاسم\" 48x16","button \"الهاتف\" 53x16","button \"المصدر\" 56x16","button \"الحالة\" 47x16","button \"الدعوة\" 50x16","button \"موعد المتابعة\" 58x32","button \"موظف المتابعة\" 58x32"],"smallCount":7,"tallest":4627}
+MEASURE computer leads-2-stages {"sideways":0,"out":[],"small":["button \"قائمة\" 65x38","button \"المراحل\" 85x38","button \"التقويم\" 75x38","button \"التقرير\" 71x38","button \"تسجيل متابعة\" 101x34","button \"تحويل إلى عضو\" 106x34","button \"تحديد كمفقود\" 99x34","button \"تسجيل متابعة\" 101x34"],"smallCount":27,"tallest":2123}
+MEASURE phone leads-2-stages {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2664}
+MEASURE computer leads-3-calendar {"sideways":0,"out":[],"small":["button \"قائمة\" 65x38","button \"المراحل\" 80x38","button \"التقويم\" 81x38","button \"التقرير\" 71x38","button \"متأخرة: 1\" 49x20","button \"تسجيل متابعة\" 101x34","button \"تحويل إلى عضو\" 106x34","button \"تحديد كمفقود\" 99x34"],"smallCount":8,"tallest":1587}
+MEASURE phone leads-3-calendar {"sideways":0,"out":[],"small":["button \"متأخرة: 1\" 49x20"],"smallCount":1,"tallest":2024}
+MEASURE computer leads-4-report {"sideways":0,"out":[],"small":["button \"قائمة\" 65x38","button \"المراحل\" 80x38","button \"التقويم\" 75x38","button \"التقرير\" 76x38","button \"المصدر\" 56x16","button \"استفسارات\" 80x16","button \"أصبح عضواً\" 78x16","button \"مفقود\" 50x16"],"smallCount":20,"tallest":1388}
+MEASURE computer care-1-list {"sideways":0,"out":[],"small":["button \"القائمة\" 79x36","button \"التحليلات\" 92x36"],"smallCount":2,"tallest":1178}
+MEASURE phone leads-4-report {"sideways":0,"out":[],"small":["button \"المصدر\" 56x16","button \"استفسارات\" 80x16","button \"أصبح عضواً\" 46x32","button \"مفقود\" 50x16","button \"نسبة التحويل\" 58x32","button \"الموظف\" 61x16","button \"استفسارات\" 80x16","button \"تمت متابعتها\" 60x32"],"smallCount":16,"tallest":3379}
+MEASURE computer care-2-case {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1433}
+MEASURE phone care-1-list {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":3021}
+MEASURE computer care-3-new {"sideways":0,"out":[],"small":["button \"القائمة\" 79x36","button \"التحليلات\" 92x36"],"smallCount":2,"tallest":1198}
+MEASURE phone care-2-case {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1961}
+MEASURE computer care-4-figures {"sideways":0,"out":[],"small":["button \"القائمة\" 74x36","button \"التحليلات\" 97x36"],"smallCount":2,"tallest":962}
+MEASURE phone care-3-new {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":3041}
+MEASURE phone care-4-figures {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1435}
+MEASURE computer hr-8-my-page {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1914}
+MEASURE phone hr-8-my-page {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2104}

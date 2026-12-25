@@ -1,0 +1,17 @@
+# Only what the image is built from. Everything else, .env files above all, never reaches the build.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!prisma
+!scripts/migrate-deploy.cjs
+!src
+!frontend
+
+frontend/node_modules
+frontend/.vite
+frontend/coverage
+**/.env
+**/.env.*
+**/*.log

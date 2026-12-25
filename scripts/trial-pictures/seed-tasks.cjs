@@ -87,9 +87,6 @@ const login = async (phone) =>
       await call(omar, "POST", `/tasks/${t.id}/steps/${step.id}`, {
         done: true,
       });
-    await call(omar, "POST", `/tasks/${t.id}/status`, {
-      status: "IN_PROGRESS",
-    });
     await call(manager, "POST", `/tasks/${t.id}/notes`, {
       note: "الجهاز رقم 3 متوقف منذ أمس، ابدأ به.",
     });

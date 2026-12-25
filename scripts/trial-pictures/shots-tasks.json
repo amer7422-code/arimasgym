@@ -1,5 +1,6 @@
 [
   {"name": "01-list", "who": "manager", "hash": "#/hr/tasks", "steps": []},
+  {"name": "01b-filters", "who": "manager", "hash": "#/hr/tasks", "steps": [["press", "المزيد من التصفية"]]},
   {"name": "02-team", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "الفريق"]]},
   {"name": "03-task", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "فحص أجهزة المشي قبل الذروة"]]},
   {"name": "04-finish-early", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "فحص أجهزة المشي قبل الذروة"], ["click", "إنهاء المهمة"]]},

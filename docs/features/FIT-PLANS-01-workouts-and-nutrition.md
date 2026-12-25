@@ -39,13 +39,13 @@ paste into a message.
 | Selling a subscription | Gives those templates, as above |
 | Health profile | Speaks up while a plan is written |
 | Activity log | Every step, in words |
-| Member app, later | `GET /member/fitness-plans` answers with the member's own running plans once switched on |
+| Member app, later | `GET /member/fitness-plans` answers with the member's own running plans, so they show as soon as the app is built |
 | Staff app, later | The routes hold no screen of their own |
 
 ## 4. Settings and permissions
 
 - Settings > Subscription settings > 9. Package policy: `assignPlanTemplates` («تعيين قوالب الباقة تلقائياً») and
-  `memberAppFitnessPlans` («إظهار الخطط في تطبيق الأعضاء»), both off.
+  `memberAppFitnessPlans` («إظهار الخطط في تطبيق الأعضاء»). The first is off, the second on.
 - Settings > Staff and permissions > Customise workouts and nutrition: hide or show each part and button, the weight, rest
   and note of a line, and say whether a plan's goal, note and last day are asked for or required. The server refuses a
   plan that lacks a required one; a plan that a sale gives is not asked.
@@ -71,7 +71,8 @@ backup branch first, and the backup slots are full.
 - A plan that raises the weight by itself from week to week.
 - Pictures or videos kept in the app; an exercise holds a link only.
 - Alerts in the bell when a plan ends, and sending a plan by WhatsApp from here.
-- The member app's own screens.
+- The member app's own screens. The owner asked on 2026-12-25 that workouts and nutrition show in the members' app once
+  it is built («مع ظهور التمارين و التغذية في تطبيق العملاء حين ننتهي من بناءه»), so that app must have this screen.
 - Medical or dietary advice. The app keeps what the trainer writes and judges none of it.
 
 ## 7. Tests

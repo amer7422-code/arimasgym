@@ -438,7 +438,7 @@ export class FitnessPlansService {
 
   // ---------- Member app ----------
 
-  // A member's own running plans, for a member app. Refused until the owner turns it on.
+  // A member's own running plans, for a member app. Refused while the owner keeps it off.
   async forMemberApp(
     memberId: string,
     now = new Date(),
@@ -447,7 +447,7 @@ export class FitnessPlansService {
       where: { id: 1 },
       select: { memberAppFitnessPlans: true },
     });
-    if (!settings?.memberAppFitnessPlans)
+    if (settings?.memberAppFitnessPlans === false)
       throw new ForbiddenException("Plans are not shown in the member app");
     const member = await this.prisma.member.findUnique({
       where: { id: memberId },

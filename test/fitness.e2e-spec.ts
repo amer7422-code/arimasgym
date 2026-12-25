@@ -388,7 +388,7 @@ describe("workout and meal plans (e2e)", () => {
     );
   });
 
-  it("shows a member their own plans once the owner turns it on", async () => {
+  it("shows a member their own plans unless the owner turns it off", async () => {
     const mobile = "+249972000101";
     await http()
       .post("/member/auth/otp/request")
@@ -401,6 +401,11 @@ describe("workout and meal plans (e2e)", () => {
         .send({ phone: mobile, code })
         .expect(200)
     ).body.accessToken as string;
+    const none = await as(accessToken).get("/member/fitness-plans").expect(200);
+    expect(none.body).toEqual([]);
+    await as(tok.owner!)
+      .put("/subscription-settings", { memberAppFitnessPlans: false })
+      .expect(200);
     await as(accessToken).get("/member/fitness-plans").expect(403);
     await as(tok.owner!)
       .put("/subscription-settings", { memberAppFitnessPlans: true })

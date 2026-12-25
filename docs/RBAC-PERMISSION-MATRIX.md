@@ -223,7 +223,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /fitness/plans`, `/members-without`, `/:id`, `GET /members/:id/fitness-plans` (FIT-PLANS-01) | Staff authentication; in the service `fitness.plan.read` or `.manage` at the member's home branch, or `fitness.plan.own` for the caller's own members; a member out of scope is 404 |
 | `POST /fitness/plans`, `PUT /fitness/plans/:id`, `POST /fitness/plans/:id/end` (FIT-PLANS-01) | Staff authentication; in the service `fitness.plan.manage` at the member's home branch, or `fitness.plan.own` for the caller's own members; adding needs an Idempotency-Key |
 | `GET/PUT /plans/:id/fitness-templates` (FIT-PLANS-01) | Reading: any staff account. Writing: `plan.manage` with the package rules |
-| `GET /member/fitness-plans` (FIT-PLANS-01) | Member token, one's own plans only; 403 until the owner turns `memberAppFitnessPlans` on |
+| `GET /member/fitness-plans` (FIT-PLANS-01) | Member token, one's own plans only; 403 while the owner keeps `memberAppFitnessPlans` off |
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |

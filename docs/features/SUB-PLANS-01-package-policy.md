@@ -12,7 +12,7 @@ today's behaviour until the owner changes it.
 | `overlapByType` | off | "منع تداخل اشتراكات نفس النوع": on, a member may hold subscriptions of different package types at the same time (gym and personal training), and a new subscription of the same type starts the day after the current one of that type ends. Off, no two subscriptions of a member overlap, as before. |
 | `visitDaysEnabled` | on | PKG-DAYS-01: "عدد أيام الحضور في الباقات": packages may limit the days a member attends. See `PKG-DAYS-01-attendance-day-limits.md`. |
 | `assignPlanTemplates` | off | FIT-PLANS-01: "تعيين قوالب الباقة تلقائياً": a sale copies the package's workout and meal template to the member. See `FIT-PLANS-01-workouts-and-nutrition.md`. |
-| `memberAppFitnessPlans` | off | FIT-PLANS-01: "إظهار الخطط في تطبيق الأعضاء": members see their own running plans in the member app, once there is one. |
+| `memberAppFitnessPlans` | on | FIT-PLANS-01: "إظهار الخطط في تطبيق الأعضاء": members see their own running plans in the member app, once there is one. |
 
 The section saves only its own fields through `PUT /subscription-settings` (`subscription.settings.manage`).
 No new permission.

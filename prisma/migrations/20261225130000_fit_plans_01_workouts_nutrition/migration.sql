@@ -6,7 +6,8 @@
 --   * member_fitness_plans and member_fitness_plan_items: what one member was given, with its own copy of each name.
 --     At most one ACTIVE plan of each kind per member.
 --   * package_fitness_templates: the template of each kind that comes with a package.
---   * subscription_settings: assign_plan_templates and member_app_fitness_plans, both off.
+--   * subscription_settings: assign_plan_templates (off) and member_app_fitness_plans (on: the owner asked on
+--     2026-12-25 that plans show in the member app once it is built).
 --   * permission_catalog: fitness.library.manage, fitness.plan.read, fitness.plan.manage and fitness.plan.own (BRANCH).
 -- No existing row changes.
 --
@@ -182,7 +183,7 @@ CREATE TABLE "package_fitness_templates" (
 
 -- AlterTable
 ALTER TABLE "subscription_settings" ADD COLUMN "assign_plan_templates" BOOLEAN NOT NULL DEFAULT false,
-ADD COLUMN "member_app_fitness_plans" BOOLEAN NOT NULL DEFAULT false;
+ADD COLUMN "member_app_fitness_plans" BOOLEAN NOT NULL DEFAULT true;
 
 -- CreateIndex
 CREATE INDEX "exercises_muscle_group_idx" ON "exercises"("muscle_group");

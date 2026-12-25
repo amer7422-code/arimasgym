@@ -3151,10 +3151,10 @@ model SubscriptionSettings {
   overlapByType                Boolean  @default(false) @map("overlap_by_type")
   // PKG-DAYS-01: packages may limit attendance days. Off, the package form hides the limit and the door counts none.
   visitDaysEnabled             Boolean  @default(true) @map("visit_days_enabled")
-  // FIT-PLANS-01: a sale gives the member the package's workout and meal templates as plans; and the member app may
-  // show a member their own plans. Both off until the owner turns them on.
+  // FIT-PLANS-01: a sale gives the member the package's workout and meal templates as plans (off until the owner turns
+  // it on); and the member app shows a member their own plans (on, the owner's choice).
   assignPlanTemplates          Boolean  @default(false) @map("assign_plan_templates")
-  memberAppFitnessPlans        Boolean  @default(false) @map("member_app_fitness_plans")
+  memberAppFitnessPlans        Boolean  @default(true) @map("member_app_fitness_plans")
   // SUB-REASONS-01: 10. Reasons for financial changes. Ready-made reasons per money step (they only suggest), and
   // HIDDEN, OPTIONAL or REQUIRED for the discount and instalment-reschedule reasons.
   discountReasonMode           String   @default("HIDDEN") @map("discount_reason_mode") @db.VarChar(10)

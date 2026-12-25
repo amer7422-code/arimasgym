@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
@@ -41,7 +41,10 @@ export type KnownNotificationKind =
   | 'payroll.payment_pending'
   | 'contracts.approval_pending'
   | 'bookings.waiting_confirmation'
-  | 'bookings.not_marked';
+  | 'bookings.not_marked'
+  | 'feedback.new'
+  | 'feedback.overdue'
+  | 'feedback.assigned';
 
 export type NotificationKind = KnownNotificationKind | (string & {});
 
@@ -57,6 +60,8 @@ export type NotificationItem = {
   count?: number;
   outCount?: number;
   mineCount?: number;
+  // feedback.*: how many of count are urgent (CARE-01).
+  urgentCount?: number;
   memberId?: string;
   memberName?: string;
   planName?: string;
@@ -106,7 +111,7 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
   if (filter === 'all') return true;
   switch (filter) {
     case 'subscriptions': return item.kind.startsWith('subscriptions.');
-    case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.');
+    case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.') || item.kind.startsWith('feedback.');
     case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('payroll.');
     case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.');
     case 'messages': return item.kind.startsWith('whatsapp.');
@@ -146,6 +151,9 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'people.training_reported': Award,
   'bookings.waiting_confirmation': CalendarCheck,
   'bookings.not_marked': CalendarClock,
+  'feedback.new': Lightbulb,
+  'feedback.overdue': Hourglass,
+  'feedback.assigned': Lightbulb,
 };
 
 export function notificationIcon(item: NotificationItem): LucideIcon {
@@ -212,6 +220,11 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
       return [{ id: 'bookings', label: isArabic ? 'فتح الحجوزات' : 'Open bookings', route: '#/services/bookings', icon: CalendarCheck }];
     case 'stock.low':
       return [{ id: 'products', label: isArabic ? 'فتح المنتجات' : 'Open products', route: '#/store/products', icon: Package }];
+    // CARE-01.
+    case 'feedback.new':
+    case 'feedback.overdue':
+    case 'feedback.assigned':
+      return [{ id: 'feedback', label: isArabic ? 'فتح الشكاوى والمقترحات' : 'Open complaints and suggestions', route: '#/feedback', icon: Lightbulb }];
     // HR-PEOPLE-09.
     case 'people.new_applicants':
     case 'people.documents_expiring':
@@ -422,6 +435,28 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'حجوزات اليوم لم يُسجَّل حضورها', body: `انتهى وقت ${n === 1 ? 'حجز واحد' : `${n} حجوزات`} اليوم في فرع ${branch} دون تسجيل «حضر» أو «لم يحضر».`, time: relativeTime(item.at, now, isArabic) }
         : { title: "Today's bookings not marked", body: `${n === 1 ? 'One booking' : `${n} bookings`} at ${branch} ended today without being marked done or no-show.`, time: relativeTime(item.at, now, isArabic) };
+    }
+    // CARE-01: complaints and suggestions. The case itself opens on its page, so no words of the member's stand here.
+    case 'feedback.new':
+    case 'feedback.overdue':
+    case 'feedback.assigned': {
+      const n = item.count ?? 0;
+      const urgent = item.urgentCount ?? 0;
+      const more = urgent > 0 ? (isArabic ? `، منها ${urgent} عاجلة` : `, ${urgent} of them urgent`) : '';
+      const when = relativeTime(item.at, now, isArabic);
+      if (item.kind === 'feedback.new') {
+        return isArabic
+          ? { title: 'شكاوى ومقترحات جديدة', body: `يوجد ${n} لم تبدأ متابعتها في فرع ${branch}${more}.`, time: `أحدثها ${when}` }
+          : { title: 'New complaints and suggestions', body: `${n} waiting to be started at ${branch}${more}.`, time: `Newest ${when}` };
+      }
+      if (item.kind === 'feedback.overdue') {
+        return isArabic
+          ? { title: 'شكاوى ومقترحات تأخر الرد عليها', body: `يوجد ${n} مضى موعد الرد عليها في فرع ${branch}${more}.`, time: when }
+          : { title: 'Complaints and suggestions overdue', body: `${n} at ${branch} passed the day to answer by${more}.`, time: when };
+      }
+      return isArabic
+        ? { title: 'شكاوى ومقترحات مسندة إليك', body: `يوجد ${n} في فرع ${branch} تنتظر ردك${more}.`, time: `آخرها ${when}` }
+        : { title: 'Complaints and suggestions given to you', body: `${n} at ${branch} waiting for your answer${more}.`, time: `Latest ${when}` };
     }
     case 'people.new_applicants': {
       const n = item.count ?? 0;

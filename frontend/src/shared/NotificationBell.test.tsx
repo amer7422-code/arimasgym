@@ -358,6 +358,11 @@ describe('notification centre linked to the app', () => {
     // LEADS-02: how many of the late leads are the reader's own.
     expect(notificationCopy({ ...leads, mineCount: 2 }, true, NOW).body).toBe('يوجد 3 متابعات لعملاء محتملين موعدها اليوم أو فات في فرع الخرطوم، منها 2 لك.');
     expect(notificationCopy(leads, true, NOW).body).toBe('يوجد 3 متابعات لعملاء محتملين موعدها اليوم أو فات في فرع الخرطوم.');
+    // CARE-01: how many and how many are urgent; the bell never carries the member's words.
+    const cases: NotificationItem = { ...leads, key: 'feedback.new:b1:1', kind: 'feedback.new', count: 4, urgentCount: 1 };
+    expect(notificationCopy(cases, true, NOW)).toMatchObject({ title: 'شكاوى ومقترحات جديدة', body: 'يوجد 4 لم تبدأ متابعتها في فرع الخرطوم، منها 1 عاجلة.' });
+    expect(notificationCopy({ ...cases, kind: 'feedback.assigned', urgentCount: undefined }, false, NOW).body).toBe('4 at الخرطوم waiting for your answer.');
+    expect(notificationActions(cases, true).map((a) => a.route)).toEqual(['#/feedback']);
     expect(notificationCopy(stock, true, NOW)).toMatchObject({ title: 'مخزون منخفض', body: '3 منتجات في فرع الخرطوم نفد أو وصل إلى حد إعادة الطلب، منها 1 نفد تماماً.' });
     expect(notificationCopy(failed, false, NOW)).toMatchObject({ title: 'WhatsApp messages not sent' });
     expect(notificationActions(followUps, true).map((a) => a.route)).toEqual(['#/club/follow-ups']);

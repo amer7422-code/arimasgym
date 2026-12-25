@@ -15,10 +15,10 @@ import {
 } from "../../shared/ui/Controls";
 import Modal from "../../shared/ui/Modal";
 import { InlineAlert } from "../../shared/ui/Primitives";
-import { SearchField } from "../../shared/ui/SearchField";
 import { Monogram } from "../../shared/ui/Shapes";
 import { isoDay, query } from "../hr/hrShared";
 import { send, stepKeys } from "../inventory/inventoryShared";
+import MemberSearch, { type MemberName } from "../members/MemberSearch";
 import LinesEditor from "./LinesEditor";
 import { linesOk } from "./TemplateEditor";
 import {
@@ -32,7 +32,6 @@ import {
   type Kind,
   type Meal,
   type MemberPlans,
-  type Page,
   type Plan,
   type Template,
   type TemplateSummary,
@@ -41,8 +40,6 @@ import {
 // FIT-PLANS-01: writes a member's plan, from a template or line by line, or changes the running one. Whoever may read
 // the member's health profile sees the injuries and allergies while writing. A running plan of the same kind ends only
 // after the writer agrees to it.
-type MemberName = { id: string; fullName: string };
-type MemberHit = MemberName & { memberNo: number };
 type Props = {
   kind: Kind;
   plan: Plan | null;
@@ -405,83 +402,6 @@ export default function PlanEditor({
         </div>
       </form>
     </Modal>
-  );
-}
-
-function MemberSearch({
-  branchId,
-  isArabic,
-  missing,
-  onPick,
-}: {
-  branchId: string;
-  isArabic: boolean;
-  missing: boolean;
-  onPick: (member: MemberName) => void;
-}) {
-  const p = (ar: string, en: string) => (isArabic ? ar : en);
-  const [search, setSearch] = useState("");
-  const [hits, setHits] = useState<MemberHit[] | null>(null);
-  useEffect(() => {
-    const words = search.trim();
-    if (words.length < 2) {
-      setHits(null);
-      return;
-    }
-    let active = true;
-    const timer = window.setTimeout(() => {
-      apiRequest<Page<MemberHit>>(
-        `/members${query({ branchId, q: words, page: "1", pageSize: "8" })}`,
-      )
-        .then((page) => {
-          if (active) setHits(page.items);
-        })
-        .catch(() => {
-          if (active) setHits([]);
-        });
-    }, 250);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [branchId, search]);
-
-  return (
-    <div className="space-y-2">
-      <SearchField
-        clearLabel={p("مسح البحث", "Clear the search")}
-        label={p("العضو", "Member")}
-        onChange={setSearch}
-        placeholder={p("الاسم أو رقم العضوية", "Name or member number")}
-        showLabel
-        value={search}
-      />
-      {hits === null && missing && (
-        <p className="text-sm text-rose-700" role="alert">
-          {p("اختر العضو.", "Choose the member.")}
-        </p>
-      )}
-      {hits?.length === 0 && (
-        <p className="text-sm text-slate-500">
-          {p("لا عضو بهذا الاسم في الفرع.", "No such member at this branch.")}
-        </p>
-      )}
-      <ul className="space-y-1">
-        {(hits ?? []).map((hit) => (
-          <li key={hit.id}>
-            <button
-              className="flex w-full items-center gap-3 rounded-xl p-2 text-start text-sm font-bold hover:bg-slate-50"
-              onClick={() => onPick({ id: hit.id, fullName: hit.fullName })}
-              type="button"
-            >
-              <Monogram name={hit.fullName} size="sm" />
-              {hit.fullName}
-              <span className="text-slate-500">#{hit.memberNo}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 

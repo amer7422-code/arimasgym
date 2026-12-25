@@ -3,6 +3,7 @@ import { bookingsSource } from './bookings';
 import { cashLeftOpenSource } from './cash';
 import { contractsSource } from './contracts';
 import { expensesPendingSource } from './expenses';
+import { assignedFeedbackSource, branchFeedbackSource } from './feedback';
 import { leaveRequestsSource } from './leaves';
 import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
 import { payrollSource } from './payroll';
@@ -29,6 +30,8 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   whatsappFailedSource,
   leadFollowUpsSource,
   memberFollowUpsSource,
+  assignedFeedbackSource,
+  branchFeedbackSource,
   subscriptionsSource,
   transferFirstPendingSource,
   transferPendingSource,

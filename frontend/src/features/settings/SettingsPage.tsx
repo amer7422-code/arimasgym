@@ -22,7 +22,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -104,6 +104,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'peopleLayout', view: 'peopleLayout', icon: 'people', allowed: access.staffScreens, ar: ['تخصيص شؤون الموظفين', 'إظهار وإخفاء التوظيف والمستندات والإنذارات والتدريب والإعلانات، وما يُطلب في نماذجها'], en: ['Customise staff affairs', 'Show or hide hiring, documents, warnings, training and announcements, and what their forms ask for'] },
         // FIT-PLANS-01: role.manage, as for the trainers page.
         { id: 'fitnessLayout', view: 'fitnessLayout', icon: 'fitness', allowed: access.salesLayout, ar: ['تخصيص التمارين والتغذية', 'إظهار وإخفاء الخطط والقوالب والمكتبة والطباعة، وما يُطلب في خطة العضو'], en: ['Customise workouts and nutrition', 'Show or hide plans, templates, the library and printing, and what a plan asks for'] },
+        { id: 'feedbackLayout', view: 'feedbackLayout', icon: 'suggestions', allowed: access.salesLayout, ar: ['تخصيص الشكاوى والمقترحات', 'إظهار وإخفاء التسجيل والتقييم والأرقام، وما يُطلب في كل حالة، وظهورها في تطبيق الأعضاء'], en: ['Customise complaints and suggestions', "Show or hide recording, rating and figures, what a case asks for, and the members' app"] },
         { id: 'staffLayout', view: 'staffLayout', icon: 'staffUsers', allowed: access.staffScreens, ar: ['تخصيص شاشة الموظفين', 'إظهار وإخفاء الأزرار ومنها «إضافة إلى الموارد البشرية»، وأجزاء الصف'], en: ['Customise the staff screen', 'Show or hide buttons, including Add to HR, and parts of each row'] },
         // TRN-TEAM-01: role.manage, as for the report lists.
         { id: 'trainersLayout', view: 'trainersLayout', icon: 'trainerWorkspace', allowed: access.salesLayout, ar: ['تخصيص صفحة المدربين', 'إظهار وإخفاء العبء وسجل الجلسات والمقارنة والنقل والتنزيل'], en: ['Customise the trainers page', 'Show or hide the load, sessions, comparison, move and download'] },
@@ -261,6 +262,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'membersLayout' && access.registration && <ScreenLayoutPanel icon="members" isArabic={isArabic} screen="members" />}
           {view === 'peopleLayout' && access.staffScreens && <ScreenLayoutPanel icon="people" isArabic={isArabic} screen="people" />}
           {view === 'fitnessLayout' && access.salesLayout && <ScreenLayoutPanel icon="fitness" isArabic={isArabic} screen="fitness" />}
+          {view === 'feedbackLayout' && access.salesLayout && <ScreenLayoutPanel icon="suggestions" isArabic={isArabic} screen="feedback" />}
           {view === 'staffLayout' && access.staffScreens && <ScreenLayoutPanel icon="staffUsers" isArabic={isArabic} screen="staff" />}
           {view === 'receptionLayout' && access.receptionLayout && <ScreenLayoutPanel icon="checkins" isArabic={isArabic} screen="reception" />}
           {view === 'trainersLayout' && access.salesLayout && <ScreenLayoutPanel icon="trainerWorkspace" isArabic={isArabic} screen="trainers" />}

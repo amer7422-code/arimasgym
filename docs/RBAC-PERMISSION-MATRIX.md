@@ -139,11 +139,15 @@
 | `fitness.plan.read` (the workout and meal plans of a branch's members; FIT-PLANS-01) | ✓ | ✓ | — | — | — | — |
 | `fitness.plan.manage` (write and end the plans of a branch's members; FIT-PLANS-01) | ✓ | ✓ | — | — | — | — |
 | `fitness.plan.own` (read, write and end the plans of the caller's own members: a running subscription names the caller as trainer; FIT-PLANS-01) | ✓ | — | — | — | ✓ | — |
+| `feedback.create` (record a complaint or suggestion, follow one's own and work on what one was given; CARE-01) | ✓ | ✓ | ✓ | — | ✓ | — |
+| `feedback.read` (the branch's complaints and suggestions and their figures, never one about oneself; CARE-01) | ✓ | ✓ | — | — | — | — |
+| `feedback.manage` (classify, give, answer and reopen them; CARE-01) | ✓ | ✓ | — | — | — | — |
 | `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.complete` (mark any booking done or no-show, and record a completed trainer session of any member; SRV-02, TRN-SESS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
 | `service.sell` (sell a freeze-days service on its own: invoice, payment and a raised freeze limit; SRV-03) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.subscriptions` (receive subscription expiring/ended alerts; also needs `subscription.expiring.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.feedback` (receive new and late complaints and suggestions with `feedback.read`, and one's own cases with `feedback.create`; CARE-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
@@ -226,6 +230,12 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /fitness/plans`, `PUT /fitness/plans/:id`, `POST /fitness/plans/:id/end` (FIT-PLANS-01) | Staff authentication; in the service `fitness.plan.manage` at the member's home branch, or `fitness.plan.own` for the caller's own members; adding needs an Idempotency-Key |
 | `GET/PUT /plans/:id/fitness-templates` (FIT-PLANS-01) | Reading: any staff account. Writing: `plan.manage` with the package rules |
 | `GET /member/fitness-plans` (FIT-PLANS-01) | Member token, one's own plans only; 403 while the owner keeps `memberAppFitnessPlans` off |
+| `GET /feedback`, `/feedback/:id`, `/staff`, `GET /members/:id/feedback` (CARE-01) | Staff authentication; the service returns the branch's cases with `feedback.read` or `.manage`, otherwise the caller's own, and never one about the caller (404) |
+| `GET /feedback/figures` (CARE-01) | Staff authentication; in the service `feedback.read` or `.manage` at the branch |
+| `POST /feedback` (CARE-01) | `feedback.create`, branch in scope, idempotent; giving it to somebody else also needs `feedback.manage` |
+| `PATCH /feedback/:id`, `POST /feedback/:id/assign` (CARE-01) | `feedback.manage` at the case's branch, while it is open |
+| `POST /feedback/:id/notes`, `/status`, `/rating` (CARE-01) | Staff authentication; in the service whoever recorded it (notes, rating), whoever has it, or `feedback.manage`; reopening only `feedback.manage` |
+| `GET/POST /member/feedback`, `POST /member/feedback/:id/rating` (CARE-01) | Member token, one's own words only; 403 until the owner opens it in the screen's settings; at most 5 in 24 hours |
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |

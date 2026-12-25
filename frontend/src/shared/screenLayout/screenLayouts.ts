@@ -267,6 +267,31 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       lineNote: { ar: 'ملاحظة على كل سطر', en: 'A note on each line' },
     },
   },
+  feedback: {
+    title: { ar: 'تخصيص الشكاوى والمقترحات', en: 'Customise complaints and suggestions' },
+    description: { ar: 'يسري على كل من يفتح الصفحة وعلى بطاقتها في ملف العضو، ولكل خطوة صلاحيتها أيضاً. الحقول هي حقول نموذج التسجيل.', en: "Applies to everyone who opens the page and to its card in the member's file, and each step keeps its own permission. The fields belong to the recording form." },
+    fields: {
+      contactPhone: { ar: 'هاتف الزائر', en: "Visitor's phone" },
+      aboutStaff: { ar: 'الموظف المعني', en: 'Staff member concerned' },
+      assignee: { ar: 'المسؤول عن المتابعة', en: 'Who handles it' },
+      dueOn: { ar: 'موعد الرد', en: 'Answer by' },
+    },
+    buttons: {
+      record: { ar: 'تسجيل شكوى أو مقترح', en: 'Record a complaint or suggestion' },
+      recordFromMember: { ar: 'التسجيل من ملف العضو', en: "Recording from the member's file" },
+      rate: { ar: 'تسجيل رأي صاحبها في الرد', en: 'Recording what they think of the answer' },
+      reopen: { ar: 'إعادة الفتح بعد الإغلاق', en: 'Reopening a closed one' },
+      export: { ar: 'زر التنزيل', en: 'Download button' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      figures: { ar: 'الأرقام أعلى الصفحة', en: 'Figures at the top' },
+      analytics: { ar: 'التحليلات', en: 'Analytics' },
+      moreFilters: { ar: 'التصفية بالتصنيف والأولوية والمسؤول والتاريخ', en: 'Filters by category, priority, handler and date' },
+      memberFile: { ar: 'البطاقة في ملف العضو', en: "The card in the member's file" },
+      memberApp: { ar: 'إرسالها من تطبيق الأعضاء', en: "Sending them from the members' app" },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

@@ -32,7 +32,10 @@ export type NotificationKind =
   | 'payroll.payment_pending'
   | 'contracts.approval_pending'
   | 'bookings.waiting_confirmation'
-  | 'bookings.not_marked';
+  | 'bookings.not_marked'
+  | 'feedback.new'
+  | 'feedback.overdue'
+  | 'feedback.assigned';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.
@@ -55,6 +58,8 @@ export interface NotificationItem {
   outCount?: number;
   // leads.follow_up_due: how many of count are the reader's own leads (LEADS-02); absent when none is.
   mineCount?: number;
+  // feedback.*: how many of count are urgent (CARE-01); absent when none is.
+  urgentCount?: number;
   // Who or what the alert is about. Only what the screen it opens already shows to the same reader.
   memberId?: string;
   memberName?: string;

@@ -282,6 +282,31 @@ export const SCREENS = {
       lineNote: { default: 'SHOWN' },
     },
   },
+  // CARE-01: complaints and suggestions (#/feedback). FeedbackService enforces the fields on a staff member's form, and
+  // memberApp (off until the owner turns it on) opens the member app's own routes. The rest is display only.
+  feedback: {
+    manage: 'role.manage',
+    fields: {
+      contactPhone: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      aboutStaff: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      assignee: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      dueOn: { modes: FIELD_MODES, default: 'OPTIONAL' },
+    },
+    buttons: {
+      record: { default: 'SHOWN' },
+      recordFromMember: { default: 'SHOWN' },
+      rate: { default: 'SHOWN' },
+      reopen: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      figures: { default: 'SHOWN' },
+      analytics: { default: 'SHOWN' },
+      moreFilters: { default: 'SHOWN' },
+      memberFile: { default: 'SHOWN' },
+      memberApp: { default: 'HIDDEN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LayoutPanelTop, PanelsTopLeft, RefreshCw, Repeat, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
-import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, TimerOff, TrendingUp, Boxes, ClipboardList, Award } from './solidGlyphs';
+import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, TimerOff, TrendingUp, Boxes, ClipboardList, Award } from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the
@@ -49,6 +49,8 @@ const ENTRIES = {
   whatsappSettings: { icon: PlugZap, tone: 'var(--acc-whatsappSettings)' },
   cash: { icon: Wallet, tone: 'var(--acc-cash)' },
   invoices: { icon: FileText, tone: 'var(--acc-invoices)' },
+  // EXP-01: the expenses page and its settings.
+  expenses: { icon: CircleDollarSign, tone: '#bc592d' },
   reports: { icon: SolidClipboard, tone: '#6c6ecb' },
   staffUsers: { icon: UserRoundCheck, tone: '#4978cc' },
   staffCreate: { icon: UserRoundPlus, tone: '#4e77cd' },

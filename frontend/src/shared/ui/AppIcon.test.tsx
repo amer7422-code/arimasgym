@@ -24,7 +24,7 @@ async function render(node: ReactNode): Promise<HTMLElement> {
 const NAVIGATION_SECTIONS = [
   'home', 'members', 'memberCreate', 'followUps', 'expiring', 'subscriptions', 'leads', 'import', 'plans', 'packageCreate',
   'subscriptionSettings', 'products', 'categories', 'pos', 'orders', 'whatsappTemplates', 'whatsappAccounts', 'whatsappMessages',
-  'whatsappSettings', 'cash', 'invoices', 'reports', 'staffUsers', 'staffCreate', 'staffAttendance', 'shiftPlanner', 'shiftTemplates',
+  'whatsappSettings', 'cash', 'invoices', 'expenses', 'reports', 'staffUsers', 'staffCreate', 'staffAttendance', 'shiftPlanner', 'shiftTemplates',
   'shiftRotation', 'staffLeaves', 'payroll', 'staffReports', 'trainerWorkspace', 'myAttendance', 'audit', 'administration', 'roles',
   'policies', 'services', 'serviceBookings',
 ];

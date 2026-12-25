@@ -8,6 +8,7 @@ import NotificationSettingsPanel from './NotificationSettingsPanel';
 import BrandIdentityPanel from './BrandIdentityPanel';
 import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
 import PayrollSettingsPanel from './PayrollSettingsPanel';
+import ExpenseSettingsPanel from './ExpenseSettingsPanel';
 import AttendanceSettingsPanel from './AttendanceSettingsPanel';
 import MemberEntrySettingsPanel from './MemberEntrySettingsPanel';
 import StaffScreensSettingsPanel from './StaffScreensSettingsPanel';
@@ -21,7 +22,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'invoicesLayout' | 'notificationCenter' | 'payroll' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'invoicesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -39,6 +40,8 @@ export type SettingsAccess = {
   registration: boolean;
   // HR-PAYROLL-05: payroll settings (hr.payroll.manage).
   payroll: boolean;
+  // EXP-01: the expenses switch, approval limit and categories (expense.settings.manage).
+  expenses?: boolean;
   // SET-ATT-01: grace minutes and the first day of the week, per branch (hr.shifts.manage).
   attendance: boolean;
   // HR-SCREENS-06: which tabs, reports and the trainer workspace show (hr.screens.manage).
@@ -67,6 +70,12 @@ type Props = {
 
 const GROUP_KEY = 'arimas.settings-group';
 const VIEW_KEY = 'arimas.settings-view';
+
+/** Another page opens Settings on one of its items: the choice is kept for this tab, as if it had been picked here. */
+export function rememberSettingsView(groupId: string, view: SettingsView): void {
+  sessionStorage.setItem(GROUP_KEY, groupId);
+  sessionStorage.setItem(VIEW_KEY, view);
+}
 
 function settingsGroups(access: SettingsAccess): SettingsGroup[] {
   const groups: SettingsGroup[] = [
@@ -124,6 +133,13 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'memberEntry', view: 'memberEntry', icon: 'cash', allowed: access.memberEntry ?? false, ar: ['قاعدة دخول المدينين', 'منع العضو المدين أو السماح له مع تنبيه، ومن أي مبلغ'], en: ['Entry rule for members who owe money', 'Block or allow with a warning, and from what amount'] },
         { id: 'posLayout', view: 'posLayout', icon: 'pos', allowed: access.salesLayout, ar: ['تخصيص نقطة البيع', 'إظهار وإخفاء أزرار السلة وقسمي العميل والخصم'], en: ['Customise point of sale', 'Show or hide cart buttons and the customer and discount sections'] },
         { id: 'invoicesLayout', view: 'invoicesLayout', icon: 'invoices', allowed: access.salesLayout, ar: ['تخصيص شاشة الفواتير', 'إظهار وإخفاء أعمدة الجدول وزر الطباعة'], en: ['Customise invoices', 'Show or hide table columns and the print button'] },
+      ],
+    },
+    {
+      id: 'finance', icon: 'cash',
+      ar: ['الإدارة المالية', 'المصروفات وحدودها'], en: ['Finance', 'Expenses and their limits'],
+      items: [
+        { id: 'expenses', view: 'expenses', icon: 'expenses', allowed: access.expenses ?? false, ar: ['المصروفات', 'التشغيل وحد الموافقة والحقول الإلزامية والفئات'], en: ['Expenses', 'On or off, approval limit, required fields and categories'] },
       ],
     },
     {
@@ -240,6 +256,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'memberEntry' && access.memberEntry && <MemberEntrySettingsPanel canOpenPolicies={access.policies} canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'notificationCenter' && access.notificationCenter && <NotificationSettingsPanel canOpenRoles={access.roles} canOpenSubscriptionSettings={access.subscriptionSettings ?? false} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}
+          {view === 'expenses' && access.expenses && <ExpenseSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'attendance' && access.attendance && <AttendanceSettingsPanel isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'staffScreens' && access.staffScreens && <StaffScreensSettingsPanel isArabic={isArabic} />}
           {view === 'liveSync' && <LiveSyncSettings isArabic={isArabic} />}

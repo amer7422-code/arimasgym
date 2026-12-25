@@ -105,6 +105,7 @@ export class ApprovalsService {
       case 'CONTRACT': return holdsAtOrganizationLevel(staff, 'hr.contracts.approve');
       case 'PAYROLL': return any(['hr.payroll.review']) || holdsAtOrganizationLevel(staff, 'hr.payroll.approve');
       case 'INVITE_OVERRIDE': return any(['lead.invite.override', 'lead.manage']);
+      case 'EXPENSE': return any(['expense.approve', 'expense.record']);
     }
   }
 
@@ -116,6 +117,7 @@ export class ApprovalsService {
     CONTRACT: (staff, status, window) => this.contracts(staff, status, window),
     PAYROLL: (staff, status, window) => this.payroll(staff, status, window),
     INVITE_OVERRIDE: (staff, status, window) => this.inviteOverrides(staff, status, window),
+    EXPENSE: (staff, status, window) => this.expenses(staff, status, window),
   };
 
   // SUB-INVITES-02: invitations a limit stopped. Approvers see their branches' requests; staff see their own.
@@ -137,6 +139,33 @@ export class ApprovalsService {
         decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
         branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'leads' },
         actions: { approve: decides, reject: decides, withdraw: pending && row.requestedById === staff.userId }, rejectNeedsNote: true,
+      };
+    });
+  }
+
+  // EXP-01: expenses above their branch's limit. An approved one that was reversed later was still approved here; the
+  // expenses screen shows the reversal.
+  private async expenses(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const scope = this.twoStepScope(staff, ['expense.approve']) as Prisma.ExpenseWhereInput;
+    const rows = await this.prisma.expense.findMany({
+      where: {
+        ...scope, approvalRequired: true, status: status === 'APPROVED' ? { in: ['APPROVED', 'REVERSED'] } : status, ...(window ? { requestedAt: window } : {}),
+      },
+      include: { category: { select: { nameAr: true } } },
+      orderBy: { requestedAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => {
+      const pending = row.status === 'PENDING';
+      const own = row.requestedById === staff.userId;
+      const decides = pending && !own && hasPermission(staff, 'expense.approve', row.branchId);
+      return {
+        id: row.id, type: 'EXPENSE', status: row.status === 'REVERSED' ? 'APPROVED' : (row.status as ApprovalStatus), step: null,
+        subject: row.category.nameAr, detail: [`${fmt(row.amount)} ${row.currency}`, row.payee, row.expenseNo].filter(Boolean).join(' · '), reason: row.note,
+        requestedBy: { id: row.requestedById, name: null }, requestedAt: row.requestedAt.toISOString(),
+        decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'expenses' },
+        actions: { approve: decides, reject: decides, withdraw: pending && own && hasPermission(staff, 'expense.record', row.branchId) }, rejectNeedsNote: true,
       };
     });
   }

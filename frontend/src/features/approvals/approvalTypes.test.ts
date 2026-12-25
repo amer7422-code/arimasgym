@@ -12,6 +12,9 @@ describe('approvals center routes', () => {
     expect(actionPath({ type: 'CONTRACT', id: 'v-1' }, 'approve')).toBeNull();
     expect(actionPath({ type: 'PAYROLL', id: 'p-1' }, 'approve')).toBeNull();
     expect(actionPath({ type: 'INVITE_OVERRIDE', id: 'i-1' }, 'withdraw')).toBe('/leads/invite-override-requests/i-1/withdraw');
+    expect(actionPath({ type: 'EXPENSE', id: 'e-1' }, 'approve')).toBe('/expenses/e-1/approve');
+    expect(needsIdempotencyKey({ type: 'EXPENSE' }, 'approve')).toBe(true);
+    expect(linkRoute({ kind: 'expenses' })).toBe('#/finance/expenses');
   });
 
   it('opens the screen that shows the request in full, and keys the approvals that move money', () => {

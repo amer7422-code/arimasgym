@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
@@ -23,6 +23,7 @@ export type KnownNotificationKind =
   | 'subscriptions.cancel_pending'
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
+  | 'expenses.approval_pending'
   | 'whatsapp.account_disconnected'
   | 'attendance.late_today'
   | 'attendance.correction_pending'
@@ -100,7 +101,7 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
   switch (filter) {
     case 'subscriptions': return item.kind.startsWith('subscriptions.');
     case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.');
-    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('payroll.');
+    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('payroll.');
     case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.');
     case 'messages': return item.kind.startsWith('whatsapp.');
     case 'services': return item.kind.startsWith('bookings.');
@@ -120,6 +121,7 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'subscriptions.cancel_pending': ScrollText,
   'leads.follow_up_due': Bell,
   'cash.session_left_open': Wallet,
+  'expenses.approval_pending': Receipt,
   'whatsapp.account_disconnected': WifiOff,
   'attendance.late_today': Clock3,
   'attendance.correction_pending': ClipboardList,
@@ -169,6 +171,12 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
       return [{ id: 'leads', label: isArabic ? 'فتح العملاء المحتملين' : 'Open leads', route: '#/leads', icon: UserRoundCheck }];
     case 'cash.session_left_open':
       return [{ id: 'cash', label: isArabic ? 'فتح الصندوق' : 'Open cash', route: '#/finance/cash', icon: Wallet }];
+    // EXP-01: an expense is decided on the expenses page or in the approvals center.
+    case 'expenses.approval_pending':
+      return [
+        { id: 'expenses', label: isArabic ? 'فتح المصروفات' : 'Open expenses', route: '#/finance/expenses', icon: Receipt },
+        { id: 'approvals', label: isArabic ? 'مركز الموافقات' : 'Approvals center', route: '#/system/approvals', icon: ClipboardList },
+      ];
     case 'whatsapp.account_disconnected':
       return [{ id: 'whatsapp', label: isArabic ? 'فتح حسابات واتساب' : 'Open WhatsApp numbers', route: '#/marketing/whatsapp/accounts', icon: MessageSquareText }];
     case 'attendance.late_today':
@@ -332,6 +340,13 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'طلبات إجازة تنتظر القرار', body: `يوجد ${n} ${n === 1 ? 'طلب إجازة' : 'طلبات إجازة'} في فرع ${branch} تنتظر الاعتماد أو الرفض.`, time: `أحدثها ${newest}` }
         : { title: 'Leave requests waiting', body: `${n} leave ${n === 1 ? 'request is' : 'requests are'} waiting for a decision at ${branch}.`, time: `Newest ${newest}` };
+    }
+    case 'expenses.approval_pending': {
+      const n = item.count ?? 0;
+      const newest = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'مصروفات تنتظر الموافقة', body: `يوجد ${n} ${n === 1 ? 'مصروف' : 'مصروفات'} في فرع ${branch} فوق حد الفرع. لا تُسجَّل في الحسابات حتى الموافقة.`, time: `أحدثها ${newest}` }
+        : { title: 'Expenses waiting for approval', body: `${n} ${n === 1 ? 'expense is' : 'expenses are'} above the limit at ${branch}. Nothing is posted until they are approved.`, time: `Newest ${newest}` };
     }
     case 'payroll.review_pending': {
       const when = relativeTime(item.at, now, isArabic);

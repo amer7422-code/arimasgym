@@ -3,11 +3,11 @@ import { Plus } from 'lucide-react';
 import { Gift, Receipt, UserPlus } from '../../shared/ui/solidGlyphs';
 
 // DASH-QA-001 (owner request, Dec 17): one "+" button on the dashboard opens the quick actions. Add member and
-// invite a friend (REF-001) work; add expense shows as "soon" until that feature exists.
+// invite a friend (REF-001) and add expense (EXP-01) work. A choice the reader's role does not hold stays off.
 
-type Props = { isArabic: boolean; canAddMember: boolean; onAddMember: () => void; canInvite?: boolean; onInvite?: () => void };
+type Props = { isArabic: boolean; canAddMember: boolean; onAddMember: () => void; canInvite?: boolean; onInvite?: () => void; canAddExpense?: boolean; onAddExpense?: () => void };
 
-export default function QuickAddMenu({ isArabic, canAddMember, onAddMember, canInvite = false, onInvite = () => undefined }: Props) {
+export default function QuickAddMenu({ isArabic, canAddMember, onAddMember, canInvite = false, onInvite = () => undefined, canAddExpense = false, onAddExpense = () => undefined }: Props) {
   const t = text(isArabic);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -27,7 +27,7 @@ export default function QuickAddMenu({ isArabic, canAddMember, onAddMember, canI
 
   const items = [
     { id: 'member', label: t.addMember, hint: t.addMemberHint, icon: UserPlus, ready: canAddMember, onClick: onAddMember },
-    { id: 'expense', label: t.addExpense, hint: t.soon, icon: Receipt, ready: false, onClick: () => undefined },
+    { id: 'expense', label: t.addExpense, hint: canAddExpense ? t.addExpenseHint : t.noExpenseRight, icon: Receipt, ready: canAddExpense, onClick: onAddExpense },
     { id: 'invite', label: t.invite, hint: canInvite ? t.inviteHint : t.noRight, icon: Gift, ready: canInvite, onClick: onInvite },
   ];
 
@@ -80,7 +80,8 @@ function text(ar: boolean) {
     addMemberHint: p('تسجيل عضو جديد مع الصورة والاشتراك والدفع', 'Register a new member with photo, subscription and payment'),
     addExpense: p('إضافة منصرف', 'Add expense'),
     invite: p('دعوة صديق', 'Invite a friend'),
-    soon: p('قريباً', 'Coming soon'),
+    addExpenseHint: p('تسجيل ما صرفه الفرع: الفئة والمبلغ وطريقة الدفع', 'Record what the branch spent: category, amount and method'),
+    noExpenseRight: p('يتطلب صلاحية تسجيل المصروفات', 'Needs the record expenses permission'),
     inviteHint: p('تسجيل صديق يدعوه عضو وإرسال دعوة واتساب', 'Save a friend a member invites and send a WhatsApp invitation'),
     noRight: p('يتطلب صلاحية العملاء المحتملين', 'Needs the leads permission'),
   };

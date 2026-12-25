@@ -68,6 +68,8 @@ const STATUS_SYMBOLS: Record<string, LucideIcon> = {
   TRIAL: Ticket,
   CONVERTED: Handshake,
   LOST: CircleSlash,
+  // EXP-01: posted, then taken back by an opposite entry.
+  REVERSED: CircleSlash,
 };
 
 const TONE_SYMBOLS: Record<SymbolTone, LucideIcon | null> = {

@@ -118,7 +118,7 @@ describe('packages page', () => {
     expect(stats).toContain('إجمالي الباقات3');
     expect(stats).toContain('الباقات النشطة2');
     expect(stats).toContain('الباقات غير النشطة1');
-    expect(stats).toContain('1400.17 SDG');
+    expect(stats).toContain('1,400.17 SDG');
     expect(cards(view)).toEqual(['شهري', 'تدريب شخصي 8 جلسات', 'عرض قديم']);
     await act(async () => { setValue(view.querySelector('input[type="search"]') as HTMLInputElement, '2500'); });
     expect(cards(view)).toEqual(['تدريب شخصي 8 جلسات']);
@@ -144,7 +144,7 @@ describe('packages page', () => {
     expect((buttonNamed(view, 'تفعيل الباقة: شهري') as HTMLButtonElement).getAttribute('aria-checked')).toBe('false');
     // The branch sale price survives the toggle (the PATCH response has no priceAtBranch).
     expect(view.querySelector('[data-testid="plan-card-p1"]')?.textContent).not.toContain('لا يوجد سعر صالح');
-    expect(view.querySelector('[aria-label="إحصاءات الباقات"]')?.textContent).toContain('1400.17 SDG');
+    expect(view.querySelector('[aria-label="إحصاءات الباقات"]')?.textContent).toContain('1,400.17 SDG');
   });
 
   it('removes a branch price override and reports success on the 204 response', async () => {

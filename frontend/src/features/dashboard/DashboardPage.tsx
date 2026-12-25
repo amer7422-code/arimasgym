@@ -3,6 +3,7 @@ import { GripVertical, LoaderCircle, type LucideIcon } from 'lucide-react';
 import { AlertCircle, Activity } from '../../shared/ui/solidGlyphs';
 import { APP_ICONS } from '../../shared/ui/AppIcon';
 import { apiRequest } from '../../api/client';
+import { formatCurrency } from '../../shared/formatters';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { useAuth } from '../../auth/AuthProvider';
 import ReceptionPage from '../reception/ReceptionPage';
@@ -20,6 +21,7 @@ import { useRenewalsQuickAction } from './useRenewalsQuickAction';
 import DashboardGlobalSearch, { type DashboardSearchRequest } from './DashboardGlobalSearch';
 import InstalmentsOverdueBanner from './InstalmentsOverdueBanner';
 import { rememberReportList } from '../reports/reportListChoice';
+import { goToTasks } from '../tasks/tasksShared';
 import DashboardActionCard from './DashboardActionCard';
 import { useDragReorder, type ReorderHandleProps } from './useDragReorder';
 import RevenueGlanceCard from './RevenueGlanceCard';
@@ -74,6 +76,8 @@ export default function DashboardPage({ isArabic, onNavigate, onAddExpense }: Pr
   const canInvite = auth.hasPermission('lead.manage') && auth.hasPermission('member.read') && Boolean(auth.branchId);
   // EXP-01: recording an expense needs both permissions, as its route does.
   const canAddExpense = auth.hasPermission('expense.read') && auth.hasPermission('expense.record') && Boolean(auth.branchId) && Boolean(onAddExpense);
+  const tasksLayout = useScreenLayout('tasks');
+  const canAddTask = auth.hasPermission('task.create') && Boolean(auth.branchId) && isShown(tasksLayout, 'buttons', 'add');
   const [inviteOpen, setInviteOpen] = useState(false);
   const requestVersion = useRef(0);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -316,15 +320,17 @@ export default function DashboardPage({ isArabic, onNavigate, onAddExpense }: Pr
         <DashboardGlobalSearch branchId={branchId} isArabic={isArabic} onCheckInRecorded={() => setAttendanceRefreshKey((current) => current + 1)} request={searchRequest} />
       )}
 
-      {/* DASH-QA-001: the "+" button opens the quick actions (add a member, record an expense, invite a friend). */}
-      {(auth.hasPermission('member.write') || canInvite || canAddExpense) && (
+      {/* DASH-QA-001: the "+" button opens the quick actions (add a member, record an expense, invite a friend, write a task). */}
+      {(auth.hasPermission('member.write') || canInvite || canAddExpense || canAddTask) && (
         <QuickAddMenu
           canAddExpense={canAddExpense}
           canAddMember={auth.hasPermission('member.write')}
+          canAddTask={canAddTask}
           canInvite={canInvite}
           isArabic={isArabic}
           onAddExpense={onAddExpense}
           onAddMember={() => onNavigate('memberCreate')}
+          onAddTask={() => goToTasks({ add: {} })}
           onInvite={() => setInviteOpen(true)}
         />
       )}
@@ -422,8 +428,8 @@ export default function DashboardPage({ isArabic, onNavigate, onAddExpense }: Pr
                 {[[t.allowed, row.checkInsAllowed], [t.denied, row.checkInsDenied], [t.members, row.newMembers], [t.subscriptions, row.newSubscriptions]].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-black tabular-nums"><AnimatedValue value={value ?? ''} /></p></div>)}
               </div>}
               <div className="grid gap-4 sm:grid-cols-2">
-                <div><p className="text-xs font-semibold text-slate-500">{t.revenue}</p>{Object.entries(row.revenueByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{amount} {currency}</p>)}</div>
-                <div><p className="text-xs font-semibold text-slate-500">{t.collections}</p>{Object.entries(row.collectionsByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{amount.net} {currency}</p>)}</div>
+                <div><p className="text-xs font-semibold text-slate-500">{t.revenue}</p>{Object.entries(row.revenueByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{formatCurrency(amount, currency)}</p>)}</div>
+                <div><p className="text-xs font-semibold text-slate-500">{t.collections}</p>{Object.entries(row.collectionsByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{formatCurrency(amount.net, currency)}</p>)}</div>
               </div>
             </article>)}
           </>}

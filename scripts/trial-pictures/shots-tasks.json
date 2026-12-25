@@ -1,0 +1,23 @@
+[
+  {"name": "01-list", "who": "manager", "hash": "#/hr/tasks", "steps": []},
+  {"name": "02-team", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "الفريق"]]},
+  {"name": "03-task", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "فحص أجهزة المشي قبل الذروة"]]},
+  {"name": "04-finish-early", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "فحص أجهزة المشي قبل الذروة"], ["click", "إنهاء المهمة"]]},
+  {"name": "05-cancel", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "فحص أجهزة المشي قبل الذروة"], ["click", "إلغاء المهمة"]]},
+  {"name": "06-change", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "فحص أجهزة المشي قبل الذروة"], ["click", "تعديل"]]},
+  {"name": "07-new", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "مهمة جديدة"], ["click", "إضافة خطوة"], ["click", "إضافة خطوة"]]},
+  {"name": "08-new-refused", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "مهمة جديدة"], ["click", "حفظ"]]},
+  {"name": "09-new-member", "who": "manager", "hash": "#/hr/tasks", "steps": [["click", "مهمة جديدة"], ["click", "ربطها بعضو"]]},
+  {"name": "10-closed", "who": "manager", "hash": "#/hr/tasks", "steps": [["choose", "show", "closed"]]},
+  {"name": "11-closed-task", "who": "manager", "hash": "#/hr/tasks", "steps": [["choose", "show", "closed"], ["click", "تعقيم الأوزان"]]},
+  {"name": "12-free", "who": "manager", "hash": "#/hr/tasks", "steps": [["choose", "show", "team"]]},
+  {"name": "13-member-file", "who": "manager", "hash": "#/members/MEMBER", "steps": [], "scrollTo": "الاتصال بأحمد عن موعد التجديد"},
+  {"name": "14-complaint", "who": "manager", "hash": "#/feedback", "steps": [["in", "أحمد عبد الله", "فتح"]], "scrollTo": "متابعة فني جهاز المشي رقم 3"},
+  {"name": "15-quick-add", "who": "manager", "hash": "#/", "steps": [["click", "إضافة سريعة"]]},
+  {"name": "16-bell", "who": "sara", "hash": "#/", "steps": [["bell"]]},
+  {"name": "17-reception", "who": "sara", "hash": "#/hr/tasks", "steps": []},
+  {"name": "18-reception-new", "who": "sara", "hash": "#/hr/tasks", "steps": [["click", "مهمة جديدة"]]},
+  {"name": "19-trainer-empty", "who": "coach", "hash": "#/hr/tasks", "steps": []},
+  {"name": "20-settings", "who": "owner", "hash": "#/system/administration", "steps": [["click", "الموظفون والصلاحيات"], ["click", "تخصيص مهام الفريق"]]},
+  {"name": "21-settings-alerts", "who": "owner", "hash": "#/system/administration", "steps": [["click", "التواصل والإشعارات"], ["click", "مركز التنبيهات"]]}
+]

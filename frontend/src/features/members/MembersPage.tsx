@@ -25,6 +25,7 @@ import MemberPhotoPicker from './MemberPhotoPicker';
 import MemberProfilePhoto from './MemberProfilePhoto';
 import TrainerSessionsPanel from './TrainerSessionsPanel';
 import MemberFeedbackPanel from '../feedback/MemberFeedbackPanel';
+import LinkedTasks from '../tasks/LinkedTasks';
 import MemberFitnessPanel from '../fitness/MemberFitnessPanel';
 import ServiceBalancesPanel from '../services/ServiceBalancesPanel';
 import MemberBookingsPanel from '../services/MemberBookingsPanel';
@@ -733,6 +734,8 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               {/* FIT-PLANS-01: workout and meal plans; shows nothing without one of their permissions. */}
               <MemberFitnessPanel key={`fitness-${detail.id}`} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} version={detail.subscriptions.map((item) => item.id).join()} />
               <MemberFeedbackPanel key={`feedback-${detail.id}`} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} />
+              {/* TASKS-01: the team's tasks about this member; shows nothing without one of their permissions. */}
+              <LinkedTasks key={`tasks-${detail.id}`} about={{ member: { id: detail.id, fullName: detail.fullName } }} className="border-t border-slate-100 pt-4" isArabic={isArabic} />
               {/* SRV-01: free services from the member's packages; shows nothing while services are off. */}
               {auth.hasPermission('service.read') && <ServiceBalancesPanel key={`services-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}
               {/* SRV-03: sell extra freeze days; shows nothing while services are off or the button is hidden. */}

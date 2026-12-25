@@ -6,7 +6,7 @@ import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
-import { formatDate } from '../../shared/formatters';
+import { formatCurrency, formatDate } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 
@@ -27,7 +27,7 @@ type InvoiceDetail = {
   creditNotes: { creditNoteNo: string; reason: string; total: string }[];
 };
 type Props = { isArabic: boolean };
-const amount = (value: string, currency: string) => `${value} ${currency}`;
+const amount = (value: string, currency: string) => formatCurrency(value, currency);
 const dateText = (value: string) => value;
 const timeText = (value: string, isArabic: boolean) => formatDate(value, isArabic ? 'ar-EG' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;

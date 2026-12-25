@@ -41,6 +41,9 @@ export const ALERT_SECTIONS: Readonly<Record<KnownNotificationKind, string>> = {
   "feedback.new": "feedback",
   "feedback.overdue": "feedback",
   "feedback.assigned": "feedback",
+  "tasks.assigned": "tasks",
+  "tasks.due": "tasks",
+  "tasks.overdue": "tasks",
 };
 
 /** Unread alerts for each page. A page with none is left out, so no icon ever shows a zero. */

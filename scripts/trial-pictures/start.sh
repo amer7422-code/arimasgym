@@ -14,3 +14,4 @@ for _ in $(seq 40); do
 done
 IDS_FILE="$OUT_DIR/ids.json" node "$(dirname "$0")/seed.cjs"
 IDS_FILE="$OUT_DIR/ids.json" node "$(dirname "$0")/seed-live.cjs"
+IDS_FILE="$OUT_DIR/ids.json" node "$(dirname "$0")/seed-tasks.cjs"

@@ -292,6 +292,34 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       memberApp: { ar: 'إرسالها من تطبيق الأعضاء', en: "Sending them from the members' app" },
     },
   },
+  tasks: {
+    title: { ar: 'تخصيص مهام الفريق', en: 'Customise team tasks' },
+    description: { ar: 'يسري على كل من يفتح الصفحة وعلى المهام في ملف العضو والشكاوى، ولكل خطوة صلاحيتها أيضاً. الحقول هي حقول نموذج المهمة.', en: "Applies to everyone who opens the page and to the tasks in the member's file and on complaints, and each step keeps its own permission. The fields belong to the task form." },
+    fields: {
+      details: { ar: 'التفاصيل', en: 'Details' },
+      assignee: { ar: 'من ينفذها', en: 'Who does it' },
+      dueOn: { ar: 'الموعد', en: 'Due on' },
+      repeat: { ar: 'التكرار', en: 'Repeating' },
+      steps: { ar: 'الخطوات', en: 'Steps' },
+      member: { ar: 'العضو', en: 'Member' },
+    },
+    buttons: {
+      add: { ar: 'مهمة جديدة', en: 'New task' },
+      addFromMember: { ar: 'كتابة مهمة من ملف العضو', en: "Writing a task from the member's file" },
+      addFromFeedback: { ar: 'كتابة مهمة من الشكوى أو المقترح', en: 'Writing a task from a complaint or suggestion' },
+      reopen: { ar: 'إعادة الفتح بعد الإغلاق', en: 'Reopening a closed one' },
+      export: { ar: 'زر التنزيل', en: 'Download button' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      figures: { ar: 'الأرقام أعلى الصفحة', en: 'Figures at the top' },
+      team: { ar: 'مقارنة الفريق', en: 'Comparison of the team' },
+      moreFilters: { ar: 'التصفية بالموعد والأولوية والتكرار', en: 'Filters by day, priority and repeating' },
+      memberFile: { ar: 'المهام في ملف العضو', en: "Tasks in the member's file" },
+      feedbackCase: { ar: 'المهام في صفحة الشكوى أو المقترح', en: 'Tasks on a complaint or suggestion' },
+      stepsFirst: { ar: 'منع إنهاء المهمة قبل خطواتها', en: 'No finishing before the steps are done' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

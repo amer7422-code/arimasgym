@@ -183,7 +183,9 @@ async function shoot(size) {
         );
         await settle(page);
         for (const [kind, a, b] of shot.steps) {
-          await (kind === "in" ? press(page, b, a) : press(page, a));
+          if (kind === "choose") await page.locator(`main select[name="${a}"]`).selectOption(b);
+          else if (kind === "bell") await page.locator('button[aria-expanded][aria-label*="الإشعارات"]').first().click();
+          else await (kind === "in" ? press(page, b, a) : press(page, a));
           await settle(page);
         }
         if (shot.scrollTo) {

@@ -82,6 +82,8 @@ const TICKS_THAT_CHOOSE: Readonly<Record<string, number>> = {
   "features/staff/StaffDirectoryPage.tsx": 1,
   "features/staff/StaffTeamsPanel.tsx": 2,
   "features/store/OrdersPage.tsx": 1,
+  "features/tasks/TaskDetail.tsx": 1, // the steps of a task
+  "features/tasks/TaskList.tsx": 1, // finishes a task from the list
   "features/trainers/TrainerMembersPanel.tsx": 1,
   "features/whatsapp/WhatsappDailySummaryCard.tsx": 1,
   "features/whatsapp/WhatsappTemplatesPage.tsx": 1,
@@ -137,6 +139,15 @@ describe("APPLE-08 every screen, today and later", () => {
         {},
       ),
     ).toEqual([]);
+  });
+
+  it("writes money as 10,000.00 (formatCurrency and formatAmount in shared/formatters.ts)", () => {
+    // An amount beside its currency with nothing between them but a space: {sale.total} {sale.currency}
+    const bare =
+      /\{(?:(?!format|money|amount\()[^{}`])*\b(?:amount|price|total|subtotal|balance|due|paid|fee|net|revenue|\w+(?:Total|Cash|Float|Price|Amount))\} \$?\{[^{}]*urrency\b[^{}]*\}/g;
+    expect(offenders((text) => (text.match(bare) ?? []).length, {})).toEqual(
+      [],
+    );
   });
 
   it("keeps its lists of exceptions honest: a file that is gone leaves the list", () => {

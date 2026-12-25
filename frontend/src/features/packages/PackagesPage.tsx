@@ -9,6 +9,7 @@ import { LoaderCircle, Plus } from 'lucide-react';
 import { Tags, AlertCircle, CalendarDays, Printer, Copy, Eye, Pencil, Snowflake, Ticket } from '../../shared/ui/solidGlyphs';
 import { FilterBar, SearchField } from '../../shared/ui/SearchField';
 import { ApiError } from '../../api/client';
+import { formatAmount, formatCurrency } from '../../shared/formatters';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
@@ -286,7 +287,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
         name: item.name,
         days: `${item.durationDays} ${t.days}`,
         sessions: t.sessions(item.sessions),
-        price: `${item.priceAtBranch?.price ?? ''} ${item.priceAtBranch?.currency ?? ''}`,
+        price: formatCurrency(item.priceAtBranch?.price ?? '', item.priceAtBranch?.currency ?? ''),
       }));
     if (rows.length === 0) {
       setNotice(t.nothingToPrint);
@@ -401,7 +402,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
           { key: 'inactive', label: isArabic ? 'الباقات غير النشطة' : 'Inactive packages', value: String(stats.inactive) },
           { key: 'archived', label: t.archived, value: serverStats ? String(serverStats.archivedCount) : '—' },
           { key: 'inApp', label: t.inApp, value: serverStats ? String(serverStats.inAppCount) : '—' },
-          { key: 'averagePrice', label: t.average, value: stats.average ? `${stats.average} ${branch?.currency ?? ''}` : '—', help: t.averageHelp },
+          { key: 'averagePrice', label: t.average, value: stats.average ? formatCurrency(stats.average, branch?.currency ?? '') : '—', help: t.averageHelp },
           { key: 'sold', label: t.sold, value: serverStats ? String(stats.sold) : '—' },
           { key: 'activeSubscriptions', label: t.activeSubscriptions, value: serverStats ? String(stats.activeSubscriptions) : '—' },
           { key: 'activeMembers', label: t.activeMembers, value: serverStats ? String(stats.activeMembers) : '—' },
@@ -461,8 +462,8 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
               {pkg.priceAtBranch ? (
                 <>
                   <p className="text-xs font-bold text-slate-500">{t.salePrice}</p>
-                  <p className="text-2xl font-black text-slate-950" dir="ltr">{pkg.priceAtBranch.price} <span className="text-sm font-bold text-slate-500">{pkg.priceAtBranch.currency}</span></p>
-                  {pkg.priceAtBranch.price !== pkg.price && <p className="text-xs text-slate-500">{t.basePrice}: <bdi dir="ltr">{pkg.price} {pkg.currency}</bdi></p>}
+                  <p className="text-2xl font-black text-slate-950" dir="ltr">{formatAmount(pkg.priceAtBranch.price)} <span className="text-sm font-bold text-slate-500">{pkg.priceAtBranch.currency}</span></p>
+                  {pkg.priceAtBranch.price !== pkg.price && <p className="text-xs text-slate-500">{t.basePrice}: <bdi dir="ltr">{formatCurrency(pkg.price, pkg.currency)}</bdi></p>}
                 </>
               ) : <p className="text-sm font-bold text-amber-700">{t.noPrice}</p>}
             </div>
@@ -537,14 +538,14 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
             {preview.visitDaysLimit && preview.visitDaysPeriod && <div className="flex justify-between gap-3"><dt className="text-slate-500">{isArabic ? 'أيام الحضور' : 'Attendance days'}</dt><dd className="font-bold">{preview.visitDaysLimit} {visitDaysPeriodName(preview.visitDaysPeriod, isArabic)}</dd></div>}
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{isArabic ? 'التجميد' : 'Freeze'}</dt><dd className="font-bold">{t.freeze(preview.maxFreezeDays)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.access}</dt><dd className="font-bold">{accessLabel(preview.access)}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.basePrice}</dt><dd className="font-bold" dir="ltr">{preview.price} {preview.currency}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.salePrice}</dt><dd className="font-bold" dir="ltr">{preview.priceAtBranch ? `${preview.priceAtBranch.price} ${preview.priceAtBranch.currency}` : '—'}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.basePrice}</dt><dd className="font-bold" dir="ltr">{formatCurrency(preview.price, preview.currency)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.salePrice}</dt><dd className="font-bold" dir="ltr">{preview.priceAtBranch ? formatCurrency(preview.priceAtBranch.price, preview.priceAtBranch.currency) : '—'}</dd></div>
             {preview.branchPrices.length > 0 && (
               <div className="grid gap-1">
                 <dt className="text-slate-500">{t.branchPrices}</dt>
                 {preview.branchPrices.map((item) => (
                   <dd className="flex justify-between gap-3" key={item.branchId}>
-                    <span>{auth.branches.find((b) => b.id === item.branchId)?.name ?? item.branchId}</span><b dir="ltr">{item.price} {item.currency}</b>
+                    <span>{auth.branches.find((b) => b.id === item.branchId)?.name ?? item.branchId}</span><b dir="ltr">{formatCurrency(item.price, item.currency)}</b>
                   </dd>
                 ))}
               </div>

@@ -1,17 +1,7 @@
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
-import {
-  ASSIGNMENT_RESOLUTION_SELECT,
-  settingsFor,
-  toAssignmentLike,
-} from "../auth/staff-loader";
-import {
-  hasPermission,
-  needsAllBranchIds,
-  resolveStaffContext,
-  type AssignmentLike,
-  type StaffContext,
-} from "../auth/staff-scope";
+import { branchStaff } from "../auth/branch-staff";
+import { hasPermission, type StaffContext } from "../auth/staff-scope";
 import { fromDbDate, isDateString, toDbDate, todayIn } from "../common/dates";
 import type { PrismaService } from "../prisma/prisma.service";
 import type { FeedbackStaffMember, FeedbackSummary } from "./feedback.response";
@@ -122,48 +112,14 @@ export async function branchPeople(
   db: Db,
   branchId: string,
 ): Promise<FeedbackStaffMember[]> {
-  const rows = await db.staffAssignment.findMany({
-    where: {
-      OR: [{ branchId: null }, { branchId }],
-      role: { not: "KIOSK" },
-      user: { status: "ACTIVE" },
-    },
-    select: { ...ASSIGNMENT_RESOLUTION_SELECT, user: PERSON },
-  });
-  const people = new Map<
-    string,
-    { user: PersonRow; assignments: AssignmentLike[] }
-  >();
-  for (const row of rows) {
-    const found = people.get(row.user.id) ?? {
-      user: row.user,
-      assignments: [],
+  return (await branchStaff(db, branchId)).map(({ id, name, context }) => {
+    const reader = readerAt(context, branchId);
+    return {
+      id,
+      name,
+      canHandle: reader.create || reader.read || reader.manage,
     };
-    found.assignments.push(toAssignmentLike(row));
-    people.set(row.user.id, found);
-  }
-  const all = [...people.values()];
-  const assignments = all.flatMap((one) => one.assignments);
-  const settings = await settingsFor(db as Tx, assignments);
-  const allBranchIds = needsAllBranchIds(assignments, settings)
-    ? (await db.branch.findMany({ select: { id: true } })).map((b) => b.id)
-    : undefined;
-  return all
-    .map((one) => {
-      const reader = readerAt(
-        resolveStaffContext(one.user.id, one.assignments, {
-          settings,
-          allBranchIds,
-        }),
-        branchId,
-      );
-      return {
-        id: one.user.id,
-        name: one.user.fullName ?? one.user.phone,
-        canHandle: reader.create || reader.read || reader.manage,
-      };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name, "ar"));
+  });
 }
 
 export interface EventInput {

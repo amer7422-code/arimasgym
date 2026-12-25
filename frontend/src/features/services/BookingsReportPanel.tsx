@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { BarChart3 } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
+import { formatAmount, formatCurrency } from '../../shared/formatters';
 import { Panel } from '../../shared/ui/Primitives';
 import { ChartKey, PartsBar } from '../../shared/ui/Charts';
 import { LevelBar, Monogram } from '../../shared/ui/Shapes';
@@ -63,9 +64,9 @@ export default function BookingsReportPanel({ isArabic, branchId }: { isArabic: 
           {report && (
             <div className="grid gap-4">
               <div className="grid gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{pick('إيراد الخدمات الصافي', 'Net service revenue')}</p><p className="mt-1 font-black tabular-nums" dir="ltr">{report.revenue} {report.currency}</p></div>
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{pick('إيراد الخدمات الصافي', 'Net service revenue')}</p><p className="mt-1 font-black tabular-nums" dir="ltr">{formatCurrency(report.revenue, report.currency)}</p></div>
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{pick('وحدات مجانية استُخدمت', 'Free units used')}</p><p className="mt-1 font-black tabular-nums">{report.freeUnitsUsed}</p></div>
-                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{pick('أيام تجميد مُباعة', 'Freeze days sold')}</p><p className="mt-1 font-black tabular-nums">{pick(`${report.freezeSales.days} يوماً في ${report.freezeSales.count} بيع`, `${report.freezeSales.days} days in ${report.freezeSales.count} sales`)} <span className="text-sm font-bold text-slate-500" dir="ltr">({report.freezeSales.total})</span></p></div>
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{pick('أيام تجميد مُباعة', 'Freeze days sold')}</p><p className="mt-1 font-black tabular-nums">{pick(`${report.freezeSales.days} يوماً في ${report.freezeSales.count} بيع`, `${report.freezeSales.days} days in ${report.freezeSales.count} sales`)} <span className="text-sm font-bold text-slate-500" dir="ltr">({formatAmount(report.freezeSales.total)})</span></p></div>
               </div>
               <PartsBar values={statuses.map((s) => report.byStatus[s] ?? 0)} />
               <ul className="flex flex-wrap gap-2 text-sm">
@@ -74,7 +75,7 @@ export default function BookingsReportPanel({ isArabic, branchId }: { isArabic: 
               {report.byService.length > 0 && (
                 <table className="w-full text-sm">
                   <thead><tr className="text-start text-slate-500"><th className="p-2 text-start">{pick('الخدمة', 'Service')}</th><th className="p-2 text-start">{pick('الحجوزات', 'Bookings')}</th><th className="p-2 text-start">{pick('حضر', 'Done')}</th><th className="p-2 text-start">{pick('الإيراد', 'Revenue')}</th></tr></thead>
-                  <tbody>{report.byService.map((s) => <tr className="border-t border-slate-100" key={s.serviceId}><td className="p-2 font-bold">{s.name}</td><td className="p-2 tabular-nums">{s.bookings}{report.byService.length > 1 && <LevelBar kind="compare" max={mostBookings} value={s.bookings} />}</td><td className="p-2 tabular-nums">{s.completed}</td><td className="p-2 tabular-nums" dir="ltr">{s.revenue}</td></tr>)}</tbody>
+                  <tbody>{report.byService.map((s) => <tr className="border-t border-slate-100" key={s.serviceId}><td className="p-2 font-bold">{s.name}</td><td className="p-2 tabular-nums">{s.bookings}{report.byService.length > 1 && <LevelBar kind="compare" max={mostBookings} value={s.bookings} />}</td><td className="p-2 tabular-nums">{s.completed}</td><td className="p-2 tabular-nums" dir="ltr">{formatAmount(s.revenue)}</td></tr>)}</tbody>
                 </table>
               )}
               {report.bySpecialist.length > 0 && (

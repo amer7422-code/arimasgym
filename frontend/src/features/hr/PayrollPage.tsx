@@ -324,7 +324,7 @@ function SlipLines({ isArabic, lines, currency, canEdit, busy, dayRate, onAdd, o
   const amountOk = (kind === 'ADJUSTMENT' ? SIGNED_AMOUNT_PATTERN : AMOUNT_PATTERN).test(amount) && Number(amount) !== 0;
   return (
     <div className="space-y-3">
-      <p className="text-xs text-slate-500">{pick(`قيمة اليوم: ${dayRate} ${currency}`, `Day rate: ${dayRate} ${currency}`)}</p>
+      <p className="text-xs text-slate-500">{pick(`قيمة اليوم: ${moneyText(dayRate, currency)}`, `Day rate: ${moneyText(dayRate, currency)}`)}</p>
       {lines.length === 0 && <p className="text-sm text-slate-500">{pick('لا بنود.', 'No lines.')}</p>}
       {lines.length > 0 && <ul className="space-y-1">
         {lines.map((line) => (

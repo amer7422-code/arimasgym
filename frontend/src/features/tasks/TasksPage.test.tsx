@@ -263,6 +263,17 @@ describe("TASKS-01: the team tasks page", () => {
     expect(lists().at(-1)).toContain("assignedTo=u3");
   });
 
+  it("keeps the extra filters behind a button on a phone, with how many are on", async () => {
+    await mount(<TasksPage isArabic />);
+    const more = () => button("المزيد من التصفية");
+    expect(more()?.getAttribute("aria-expanded")).toBe("false");
+    await click(button("الفريق"));
+    await click(button("عرض المهام"));
+    expect(page()).toContain("المزيد من التصفية (1)");
+    await click(button("المزيد من التصفية (1)"));
+    expect(button("إخفاء التصفية")?.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("asks before finishing a task that has steps left, and says when it comes back", async () => {
     await mount(<TasksPage isArabic />);
     const tick = () => labelled<HTMLInputElement>("إنهاء: ترتيب المخزن");

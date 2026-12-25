@@ -54,6 +54,7 @@ const STATUS_SYMBOLS: Record<string, LucideIcon> = {
   // TASKS-01: a task nobody started yet, and one somebody works on.
   TODO: Clock3,
   IN_PROGRESS: Hourglass,
+  URGENT: AlertTriangle,
   INACTIVE: PauseCircle,
   BLOCKED: Ban,
   PENDING: Hourglass,

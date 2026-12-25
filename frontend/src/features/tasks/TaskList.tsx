@@ -83,13 +83,16 @@ export default function TaskList({
   const [error, setError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  // On a phone the filters wait behind a button, so the tasks themselves come first.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const turn = useRef(0);
   const narrow = (next: Partial<typeof NO_FILTERS>) => {
     setFilters((f) => ({ ...f, ...next }));
     setPage(1);
   };
   // One's own list and the free one already say whose they are.
-  const whose = seesBranch && show !== "mine" && show !== "team" ? person : "";
+  const picksPerson = seesBranch && show !== "mine" && show !== "team";
+  const whose = picksPerson ? person : "";
   const due = show === "closed" ? "" : filters.due;
   const active =
     (whose ? 1 : 0) +
@@ -281,77 +284,100 @@ export default function TaskList({
           <option value="closed">{p("المنتهية", "Closed")}</option>
           <option value="all">{p("الكل", "All")}</option>
         </SelectField>
-        {seesBranch && show !== "mine" && show !== "team" && (
-          <SelectField
-            label={p("الموظف", "Staff member")}
-            name="person"
-            onChange={(e) => {
-              onPerson(e.target.value);
-              setPage(1);
-            }}
-            value={person}
-          >
-            <option value="">{p("الكل", "Everybody")}</option>
-            <option value="none">{p("بلا موظف", "Nobody yet")}</option>
-            {staff.map((one) => (
-              <option key={one.id} value={one.id}>
-                {one.name}
-              </option>
-            ))}
-          </SelectField>
-        )}
-        {moreFilters && (
-          <>
-            {show !== "closed" && (
-              <SelectField
-                label={p("الموعد", "Due")}
-                onChange={(e) => narrow({ due: e.target.value })}
-                value={filters.due}
-              >
-                <option value="">{p("الكل", "Any day")}</option>
-                <option value="overdue">{p("المتأخرة", "Overdue")}</option>
-                <option value="today">{p("اليوم", "Today")}</option>
-                <option value="week">
-                  {p("خلال سبعة أيام", "Within seven days")}
-                </option>
-              </SelectField>
-            )}
-            <SelectField
-              label={p("الأولوية", "Priority")}
-              onChange={(e) => narrow({ priority: e.target.value })}
-              value={filters.priority}
-            >
-              <option value="">{p("الكل", "All")}</option>
-              <option value="URGENT">{p("عاجلة", "Urgent")}</option>
-              <option value="NORMAL">{p("عادية", "Normal")}</option>
-            </SelectField>
-            <SelectField
-              label={p("التكرار", "Repeats")}
-              onChange={(e) => narrow({ repeating: e.target.value })}
-              value={filters.repeating}
-            >
-              <option value="">{p("الكل", "All")}</option>
-              <option value="1">{p("المتكررة فقط", "Repeating only")}</option>
-            </SelectField>
-          </>
-        )}
-        {canExport && (
+        {(picksPerson || moreFilters || canExport) && (
           <Button
-            disabled={total === 0}
-            loading={exporting}
-            onClick={() => void download()}
+            aria-expanded={filtersOpen}
+            className="md:hidden"
+            onClick={() => setFiltersOpen(!filtersOpen)}
             variant="secondary"
           >
-            {p("تنزيل CSV", "Download CSV")}
+            {filtersOpen
+              ? p("إخفاء التصفية", "Hide the filters")
+              : active > 0
+                ? p(
+                    `المزيد من التصفية (${numberText(active, true)})`,
+                    `More filters (${active})`,
+                  )
+                : p("المزيد من التصفية", "More filters")}
           </Button>
         )}
-        {onAdd && (
-          <Button onClick={onAdd}>{p("مهمة جديدة", "New task")}</Button>
-        )}
+        <div
+          className={`${filtersOpen ? "grid gap-3" : "hidden"} md:contents md:[&>*]:min-w-40`}
+        >
+          {picksPerson && (
+            <SelectField
+              label={p("الموظف", "Staff member")}
+              name="person"
+              onChange={(e) => {
+                onPerson(e.target.value);
+                setPage(1);
+              }}
+              value={person}
+            >
+              <option value="">{p("الكل", "Everybody")}</option>
+              <option value="none">{p("بلا موظف", "Nobody yet")}</option>
+              {staff.map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.name}
+                </option>
+              ))}
+            </SelectField>
+          )}
+          {moreFilters && (
+            <>
+              {show !== "closed" && (
+                <SelectField
+                  label={p("الموعد", "Due")}
+                  onChange={(e) => narrow({ due: e.target.value })}
+                  value={filters.due}
+                >
+                  <option value="">{p("الكل", "Any day")}</option>
+                  <option value="overdue">{p("المتأخرة", "Overdue")}</option>
+                  <option value="today">{p("اليوم", "Today")}</option>
+                  <option value="week">
+                    {p("خلال سبعة أيام", "Within seven days")}
+                  </option>
+                </SelectField>
+              )}
+              <SelectField
+                label={p("الأولوية", "Priority")}
+                onChange={(e) => narrow({ priority: e.target.value })}
+                value={filters.priority}
+              >
+                <option value="">{p("الكل", "All")}</option>
+                <option value="URGENT">{p("عاجلة", "Urgent")}</option>
+                <option value="NORMAL">{p("عادية", "Normal")}</option>
+              </SelectField>
+              <SelectField
+                label={p("التكرار", "Repeats")}
+                onChange={(e) => narrow({ repeating: e.target.value })}
+                value={filters.repeating}
+              >
+                <option value="">{p("الكل", "All")}</option>
+                <option value="1">{p("المتكررة فقط", "Repeating only")}</option>
+              </SelectField>
+            </>
+          )}
+          {canExport && (
+            <Button
+              disabled={total === 0}
+              loading={exporting}
+              onClick={() => void download()}
+              variant="secondary"
+            >
+              {p("تنزيل CSV", "Download CSV")}
+            </Button>
+          )}
+        </div>
       </FilterBar>
       <div
         aria-busy={loading}
-        className="rounded-ui-card border border-border-default bg-surface p-2 sm:p-4"
+        className={
+          // An empty list draws its own frame.
+          data && rows.length === 0
+            ? ""
+            : "rounded-ui-card border border-border-default bg-surface p-2 sm:p-4"
+        }
       >
         {!data && loading ? (
           <LoadingState label={p("جارٍ تحميل المهام…", "Loading the tasks…")} />
@@ -499,7 +525,9 @@ function TaskLine({
             {row.title}
           </span>
           {row.priority === "URGENT" && !closed && (
-            <StatusBadge tone="danger">{p("عاجلة", "Urgent")}</StatusBadge>
+            <StatusBadge status="URGENT" tone="danger">
+              {p("عاجلة", "Urgent")}
+            </StatusBadge>
           )}
           {row.status !== "TODO" && (
             <StatusBadge status={row.status} tone={STATUSES[row.status].tone}>
@@ -514,7 +542,7 @@ function TaskLine({
         </span>
       </button>
       {showPerson && (
-        <span className="flex shrink-0 items-center gap-2 pt-1 text-xs font-semibold text-slate-600">
+        <span className="flex min-h-9 shrink-0 items-center gap-2 pt-1 text-xs font-semibold text-slate-600">
           {row.assignedTo ? (
             <>
               <Monogram

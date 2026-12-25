@@ -287,7 +287,8 @@ export type NotificationCopy = { title: string; body: string; time: string };
 
 /** The words of a card. The server sends facts only, so the sentences live here in both languages. */
 export function notificationCopy(item: NotificationItem, isArabic: boolean, now: Date = new Date()): NotificationCopy {
-  const branch = item.branchName ?? '';
+  // The Arabic sentences say "فرع" themselves, and many branches have the word in their name.
+  const branch = isArabic ? (item.branchName ?? '').replace(/^فرع\s+/, '') : (item.branchName ?? '');
   switch (item.kind) {
     case 'subscriptions.expiring':
     case 'subscriptions.ended': {
@@ -483,8 +484,8 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       const when = relativeTime(item.at, now, isArabic);
       if (item.kind === 'tasks.due') {
         return isArabic
-          ? { title: 'مهامك لليوم', body: `لديك ${n} من المهام موعدها اليوم أو قبله في فرع ${branch}${passed}.`, time: when }
-          : { title: 'Your tasks for today', body: `${n} at ${branch} due today or before${passed}.`, time: when };
+          ? { title: 'مهامك لليوم', body: `لديك ${n} من المهام موعدها اليوم أو قبله في فرع ${branch}${passed}.`, time: 'اليوم' }
+          : { title: 'Your tasks for today', body: `${n} at ${branch} due today or before${passed}.`, time: 'Today' };
       }
       if (item.kind === 'tasks.overdue') {
         return isArabic

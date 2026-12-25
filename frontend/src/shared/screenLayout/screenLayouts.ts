@@ -25,6 +25,8 @@ export type ScreenCatalogEntry = {
   columns: Record<string, Label>;
   // SET-LAYOUT-04: a screen whose shown/hidden parts are not table columns names that group itself.
   columnsTitle?: Label;
+  // TASKS-01: fields the server only hides or shows, so their page does not offer "required".
+  neverRequired?: readonly string[];
 };
 
 // Labels for each registered screen. Keys match the server's registry (src/screen-layouts/screen-layouts.ts).
@@ -303,6 +305,7 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       steps: { ar: 'الخطوات', en: 'Steps' },
       member: { ar: 'العضو', en: 'Member' },
     },
+    neverRequired: ['repeat', 'steps', 'member'],
     buttons: {
       add: { ar: 'مهمة جديدة', en: 'New task' },
       addFromMember: { ar: 'كتابة مهمة من ملف العضو', en: "Writing a task from the member's file" },

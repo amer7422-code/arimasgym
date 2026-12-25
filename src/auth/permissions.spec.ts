@@ -39,7 +39,7 @@ import { ServiceBookingsController, ServiceSpecialistsController } from '../serv
 import { ServiceSalesController } from '../services/service-sales.controller';
 import { MemberBookingsController } from '../services/member-bookings.controller';
 import {
-  ExercisesController, FitnessPlansController, FitnessTemplatesController, MealsController, MemberAppFitnessController, MemberFitnessPlansController,
+  ExercisesController, FitnessLibraryImportController, FitnessPlansController, FitnessTemplatesController, MealsController, MemberAppFitnessController, MemberFitnessPlansController,
   PackageTemplatesController,
 } from '../fitness/fitness.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
@@ -90,7 +90,7 @@ const CONTROLLERS = [
   JobOpeningsController, JobApplicantsController, DocumentTypesController, StaffDocumentsController, WarningsController, TrainingCoursesController, TrainingController, AnnouncementsController, MyRecordsController,
   ServiceSettingsController, ServiceCategoriesController, ServicesController, PlanServicesController, ServiceUsesController,
   ServiceBookingsController, ServiceSpecialistsController, ServiceSalesController, MemberBookingsController,
-  ExercisesController, MealsController, FitnessTemplatesController, FitnessPlansController, MemberFitnessPlansController, PackageTemplatesController, MemberAppFitnessController,
+  ExercisesController, MealsController, FitnessLibraryImportController, FitnessTemplatesController, FitnessPlansController, MemberFitnessPlansController, PackageTemplatesController, MemberAppFitnessController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -522,12 +522,14 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'MealsController.list': { kind: 'staff' },
   'MealsController.create': { kind: 'permission', permissions: ['fitness.library.manage'] },
   'MealsController.update': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'FitnessLibraryImportController.importLibrary': { kind: 'permission', permissions: ['fitness.library.manage', 'import.run'] },
   'FitnessTemplatesController.list': { kind: 'staff' },
   'FitnessTemplatesController.get': { kind: 'staff' },
   'FitnessTemplatesController.create': { kind: 'permission', permissions: ['fitness.library.manage'] },
   'FitnessTemplatesController.update': { kind: 'permission', permissions: ['fitness.library.manage'] },
   'FitnessPlansController.list': { kind: 'staff' },
   'FitnessPlansController.without': { kind: 'staff' },
+  'FitnessPlansController.figures': { kind: 'staff' },
   'FitnessPlansController.get': { kind: 'staff' },
   'FitnessPlansController.create': { kind: 'staff' },
   'FitnessPlansController.update': { kind: 'staff' },

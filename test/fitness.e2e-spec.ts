@@ -388,6 +388,111 @@ describe("workout and meal plans (e2e)", () => {
     );
   });
 
+  // FIT-PLANS-02.
+  it("adds up the plans a reader may see and filters the list by them", async () => {
+    const figures = (token: string, kind: string) =>
+      as(token).get(
+        `/fitness/plans/figures?branchId=${ids.a}&kind=${kind}&days=30`,
+      );
+    const meals = (await figures(tok.manager!, "MEAL").expect(200)).body;
+    // One meal plan so far, the one the sale gave: 350 calories a day.
+    expect(meals).toMatchObject({
+      running: 1,
+      membersWithPlan: 1,
+      averageDailyCalories: 350,
+      written: 1,
+      fromPackage: 1,
+      writers: [],
+    });
+    expect(meals.subscribedMembers).toBeGreaterThan(1);
+    expect(meals.calorieBands[0]).toEqual({ from: 0, to: 1199, count: 1 });
+    expect(meals.months).toHaveLength(6);
+    expect(meals.months.at(-1).month).toBe(today.slice(0, 7));
+    expect(meals.most.map((m: { name: string }) => m.name)).toContain(
+      "شوفان بالحليب",
+    );
+    const workouts = (await figures(tok.manager!, "WORKOUT").expect(200)).body;
+    expect(workouts).toMatchObject({
+      averageDailyCalories: null,
+      withVideo: 0,
+      calorieBands: [],
+    });
+    expect(workouts.writers.length).toBeGreaterThan(0);
+    // A trainer counts their own members only.
+    expect(
+      (await figures(tok.coach!, "MEAL").expect(200)).body,
+    ).toMatchObject({ running: 0, subscribedMembers: 1, membersWithPlan: 0 });
+    await figures(tok.rec!, "MEAL").expect(403);
+    await figures(tok.managerB!, "MEAL").expect(403);
+
+    const total = async (more: string, kind = "MEAL") =>
+      (
+        await as(tok.manager!)
+          .get(`/fitness/plans?branchId=${ids.a}&kind=${kind}&${more}`)
+          .expect(200)
+      ).body.total;
+    expect(await total("minCalories=300&maxCalories=400")).toBe(1);
+    expect(await total("minCalories=400")).toBe(0);
+    expect(await total(`from=${today}&to=${today}`)).toBe(1);
+    expect(await total(`to=${addDays(today, -1)}`)).toBe(0);
+    expect(await total("video=yes", "WORKOUT")).toBe(0);
+    expect(await total("video=no", "WORKOUT")).toBeGreaterThan(0);
+    await as(tok.manager!)
+      .get(
+        `/fitness/plans?branchId=${ids.a}&kind=MEAL&from=${today}&to=${addDays(today, -1)}`,
+      )
+      .expect(400);
+    const row = await as(tok.manager!)
+      .get(`/fitness/plans?branchId=${ids.a}&kind=MEAL`)
+      .expect(200);
+    expect(row.body.items[0].dailyCalories).toBe(350);
+    const template = await as(tok.coach!)
+      .get("/fitness/templates?kind=MEAL")
+      .expect(200);
+    expect(template.body[0]).toMatchObject({
+      dailyCalories: 350,
+      createdBy: { id: ids.manager },
+    });
+  });
+
+  it("fills the library from a file only when every row is right", async () => {
+    const send = (token: string, csv: string, dryRun: boolean) =>
+      as(token).post("/fitness/library/import", { kind: "MEAL", dryRun, csv });
+    const csv = "name,time,calories\nأرز بالدجاج,الغداء,620.4\nسلطة,ANY,80";
+    const checked = await send(tok.manager!, csv, true).expect(200);
+    expect(checked.body).toEqual({
+      dryRun: true,
+      ok: true,
+      imported: 0,
+      summary: { rows: 2, alreadyThere: 1 },
+      errors: [],
+    });
+    const wrong = await send(
+      tok.manager!,
+      "name,time\nسمك,DINNER\nخبز,لاحقاً",
+      false,
+    ).expect(200);
+    expect(wrong.body).toMatchObject({ ok: false, imported: 0 });
+    expect(wrong.body.errors).toEqual([
+      expect.objectContaining({ row: 2, field: "time" }),
+    ]);
+    expect(
+      (await send(tok.manager!, csv, false).expect(200)).body.imported,
+    ).toBe(1);
+    const names = (await as(tok.coach!).get("/fitness/meals").expect(200)).body;
+    expect(names).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "أرز بالدجاج",
+          slot: "LUNCH",
+          calories: 620,
+        }),
+      ]),
+    );
+    expect(names.map((m: { name: string }) => m.name)).not.toContain("سمك");
+    await send(tok.coach!, csv, true).expect(403);
+  });
+
   it("shows a member their own plans unless the owner turns it off", async () => {
     const mobile = "+249972000101";
     await http()

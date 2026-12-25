@@ -15,6 +15,7 @@ import {
 import { notify } from "../../shared/ui/Toast";
 import LibraryTab from "./LibraryTab";
 import PlanEditor from "./PlanEditor";
+import { PlanAnalytics } from "./PlanFigures";
 import PlanView from "./PlanView";
 import PlansTab from "./PlansTab";
 import TemplatesTab from "./TemplatesTab";
@@ -31,7 +32,7 @@ import {
 // a package gives its templates on a sale, and the health profile speaks up while a plan is written. Settings → Staff and
 // permissions → Customise workouts and nutrition hides any part.
 
-type View = "plans" | "templates" | "library";
+type View = "plans" | "templates" | "library" | "analytics";
 type Writing = {
   kind: Kind;
   member: { id: string; fullName: string } | null;
@@ -67,8 +68,12 @@ export default function FitnessPage({ isArabic, onOpenSettings }: Props) {
     visit && "kind" in visit ? visit.kind : "WORKOUT",
   );
   const kind = kinds.includes(chosenKind) ? chosenKind : kinds[0];
-  const views = (["plans", "templates", "library"] as const).filter(
-    (v) => (v !== "plans" || canSeePlans) && isShown(layout, "columns", v),
+  const views = (
+    ["plans", "templates", "library", "analytics"] as const
+  ).filter(
+    (v) =>
+      (canSeePlans || (v !== "plans" && v !== "analytics")) &&
+      isShown(layout, "columns", v),
   );
   const [chosenView, setView] = useState<View>("plans");
   const view = views.includes(chosenView) ? chosenView : views[0];
@@ -119,6 +124,7 @@ export default function FitnessPage({ isArabic, onOpenSettings }: Props) {
       kind === "MEAL"
         ? p("مكتبة الوجبات", "Meal library")
         : p("مكتبة التمارين", "Exercise library"),
+    analytics: p("التحليلات", "Analytics"),
   };
 
   return (
@@ -246,10 +252,24 @@ export default function FitnessPage({ isArabic, onOpenSettings }: Props) {
               library={libraryOf(kind)}
             />
           )}
+          {view === "analytics" && (
+            <PlanAnalytics
+              branchId={branchId}
+              isArabic={isArabic}
+              key={`${branchId}:${kind}`}
+              kind={kind}
+              version={version}
+            />
+          )}
           {view === "library" && (
             <LibraryTab
               canAdd={
                 canManageLibrary && isShown(layout, "buttons", "addToLibrary")
+              }
+              canImport={
+                canManageLibrary &&
+                auth.hasPermission("import.run") &&
+                isShown(layout, "buttons", "importLibrary")
               }
               canManage={canManageLibrary}
               isArabic={isArabic}

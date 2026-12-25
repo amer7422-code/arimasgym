@@ -255,6 +255,7 @@ export const SCREENS = {
       assign: { default: 'SHOWN' },
       addTemplate: { default: 'SHOWN' },
       addToLibrary: { default: 'SHOWN' },
+      importLibrary: { default: 'SHOWN' },
       print: { default: 'SHOWN' },
       copy: { default: 'SHOWN' },
     },
@@ -265,6 +266,10 @@ export const SCREENS = {
       without: { default: 'SHOWN' },
       templates: { default: 'SHOWN' },
       library: { default: 'SHOWN' },
+      // FIT-PLANS-02.
+      figures: { default: 'SHOWN' },
+      analytics: { default: 'SHOWN' },
+      moreFilters: { default: 'SHOWN' },
       weight: { default: 'SHOWN' },
       rest: { default: 'SHOWN' },
       lineNote: { default: 'SHOWN' },

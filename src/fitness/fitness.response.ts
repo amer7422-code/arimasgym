@@ -1,5 +1,10 @@
 import type { PageResult } from "../common/pagination";
-import type { DayTotal, FitnessKind, FitnessPlanState } from "./fitness.rules";
+import type {
+  CalorieBand,
+  DayTotal,
+  FitnessKind,
+  FitnessPlanState,
+} from "./fitness.rules";
 
 // FIT-PLANS-01.
 export interface PersonName {
@@ -60,6 +65,9 @@ export interface FitnessTemplateSummary {
   lineCount: number;
   // How many packages give this template on a sale.
   packageCount: number;
+  createdBy: PersonName;
+  // FIT-PLANS-02: calories a day, over the days whose meals have figures. Null for workouts and when none has.
+  dailyCalories: number | null;
 }
 
 export interface FitnessTemplateResponse extends FitnessTemplateSummary {
@@ -94,7 +102,46 @@ export interface FitnessPlanResponse extends FitnessPlanSummary {
   totals: DayTotal[];
 }
 
-export type FitnessPlanPageResponse = PageResult<FitnessPlanSummary>;
+export interface FitnessPlanRow extends FitnessPlanSummary {
+  // FIT-PLANS-02: calories a day, as in FitnessTemplateSummary.
+  dailyCalories: number | null;
+}
+export type FitnessPlanPageResponse = PageResult<FitnessPlanRow>;
+
+// FIT-PLANS-02: the figures over the plans of one kind that the caller may see at a branch.
+export interface FitnessPlanFiguresResponse {
+  kind: FitnessKind;
+  // How many days, today included, `written`, `fromPackage` and `writers` count.
+  days: number;
+  running: number;
+  writtenThisWeek: number;
+  // Members with a running subscription, and those of them with a running plan of this kind.
+  subscribedMembers: number;
+  membersWithPlan: number;
+  averageDailyCalories: number | null;
+  // Running workout plans with at least one exercise that has a video link.
+  withVideo: number;
+  written: number;
+  fromPackage: number;
+  writers: (PersonName & { count: number })[];
+  // What the most running plans hold.
+  most: { name: string; count: number }[];
+  calorieBands: CalorieBand[];
+  months: { month: string; count: number }[];
+}
+
+export interface ImportFitnessRowError {
+  row: number;
+  field: string;
+  message: string;
+}
+export interface ImportFitnessLibraryResponse {
+  dryRun: boolean;
+  ok: boolean;
+  imported: number;
+  summary: { rows: number; alreadyThere: number };
+  errors: ImportFitnessRowError[];
+}
 
 export interface MemberWithoutPlan {
   id: string;

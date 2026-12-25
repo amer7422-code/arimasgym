@@ -17,6 +17,7 @@ import {
   addDays,
   fromDbDate,
   isDateString,
+  localMidnightUtc,
   toDbDate,
   todayIn,
 } from "../common/dates";
@@ -25,6 +26,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { loadScreenLayout } from "../screen-layouts/screen-layouts";
 import {
   checkLines,
+  dailyCaloriesOfPlans,
   LINES,
   lineView,
   personNames,
@@ -109,10 +111,13 @@ function summary(
 
 function memberSearch(q: string | undefined): Prisma.MemberWhereInput {
   if (!q) return {};
+  // A phone the way people type it: spaces, dashes and the first zero do not count.
+  const phone = q.replace(/[\s\-()+]/g, "").replace(/^0+/, "");
   return {
     OR: [
       { fullName: { contains: q, mode: "insensitive" } },
       ...(/^\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
+      ...(/^\d{4,15}$/.test(phone) ? [{ phone: { contains: phone } }] : []),
     ],
   };
 }
@@ -139,9 +144,19 @@ export class FitnessPlansService {
     q: ListFitnessPlansDto,
     now = new Date(),
   ): Promise<FitnessPlanPageResponse> {
-    const { today, member } = await this.branchMembers(actor, q.branchId, now);
+    const { today, timezone, member } = await this.branchMembers(
+      actor,
+      q.branchId,
+      now,
+    );
     const { page, pageSize, skip, take } = pageWindow(q);
     const view = q.view ?? "active";
+    if (
+      (q.from && !isDateString(q.from)) ||
+      (q.to && !isDateString(q.to)) ||
+      (q.from && q.to && q.to < q.from)
+    )
+      throw new BadRequestException("The dates must be calendar dates in order");
     const where: Prisma.MemberFitnessPlanWhereInput = {
       kind: q.kind,
       status: view === "ended" ? "ENDED" : "ACTIVE",
@@ -149,7 +164,42 @@ export class FitnessPlansService {
         ? { endsOn: { lte: toDbDate(addDays(today, ENDING_SOON_DAYS)) } }
         : {}),
       member: { AND: [member, memberSearch(q.q)] },
+      ...(q.from || q.to
+        ? {
+            createdAt: {
+              ...(q.from ? { gte: localMidnightUtc(q.from, timezone) } : {}),
+              ...(q.to
+                ? { lt: localMidnightUtc(addDays(q.to, 1), timezone) }
+                : {}),
+            },
+          }
+        : {}),
     };
+    if (q.kind === "WORKOUT" && q.video) {
+      const withVideo = { exercise: { videoUrl: { not: null } } };
+      where.items =
+        q.video === "yes" ? { some: withVideo } : { none: withVideo };
+    }
+    if (
+      q.kind === "MEAL" &&
+      (q.minCalories !== undefined || q.maxCalories !== undefined)
+    ) {
+      const low = q.minCalories ?? 0;
+      const high = q.maxCalories ?? Infinity;
+      const all = await this.prisma.memberFitnessPlan.findMany({
+        where,
+        select: { id: true },
+      });
+      const calories = await dailyCaloriesOfPlans(
+        this.prisma,
+        all.map((p) => p.id),
+      );
+      where.id = {
+        in: [...calories]
+          .filter(([, daily]) => daily >= low && daily <= high)
+          .map(([id]) => id),
+      };
+    }
     const [total, rows] = await Promise.all([
       this.prisma.memberFitnessPlan.count({ where }),
       this.prisma.memberFitnessPlan.findMany({
@@ -160,12 +210,23 @@ export class FitnessPlansService {
         take,
       }),
     ]);
-    const person = await personNames(
-      this.prisma,
-      rows.map((r) => r.createdById),
-    );
+    const [person, daily] = await Promise.all([
+      personNames(
+        this.prisma,
+        rows.map((r) => r.createdById),
+      ),
+      q.kind === "MEAL"
+        ? dailyCaloriesOfPlans(
+            this.prisma,
+            rows.map((r) => r.id),
+          )
+        : new Map<string, number>(),
+    ]);
     return pageResult(
-      rows.map((r) => summary(r, today, person)),
+      rows.map((r) => ({
+        ...summary(r, today, person),
+        dailyCalories: daily.get(r.id) ?? null,
+      })),
       total,
       page,
       pageSize,
@@ -180,25 +241,13 @@ export class FitnessPlansService {
   ): Promise<MembersWithoutPlanPageResponse> {
     const { today, member } = await this.branchMembers(actor, q.branchId, now);
     const { page, pageSize, skip, take } = pageWindow(q);
-    const running: Prisma.SubscriptionWhereInput = {
-      status: { in: ["ACTIVE", "FROZEN"] },
-      endDate: { gte: toDbDate(today) },
-    };
+    const running = this.runningSubscription(today);
     const where: Prisma.MemberWhereInput = {
       AND: [
         member,
         memberSearch(q.q),
-        {
-          status: "ACTIVE",
-          subscriptions: { some: running },
-          fitnessPlans: {
-            none: {
-              kind: q.kind,
-              status: "ACTIVE",
-              OR: [{ endsOn: null }, { endsOn: { gte: toDbDate(today) } }],
-            },
-          },
-        },
+        this.subscribedMembers(today),
+        this.noPlan(q.kind, today),
       ],
     };
     const [total, rows] = await Promise.all([
@@ -509,27 +558,60 @@ export class FitnessPlansService {
       throw new BadRequestException("Write the plan's last day");
   }
 
+  private runningSubscription(today: string): Prisma.SubscriptionWhereInput {
+    return {
+      status: { in: ["ACTIVE", "FROZEN"] },
+      endDate: { gte: toDbDate(today) },
+    };
+  }
+
+  subscribedMembers(today: string): Prisma.MemberWhereInput {
+    return {
+      status: "ACTIVE",
+      subscriptions: { some: this.runningSubscription(today) },
+    };
+  }
+
+  // No plan of this kind, or only one whose days are over.
+  noPlan(kind: FitnessKind, today: string): Prisma.MemberWhereInput {
+    return {
+      fitnessPlans: {
+        none: {
+          kind,
+          status: "ACTIVE",
+          OR: [{ endsOn: null }, { endsOn: { gte: toDbDate(today) } }],
+        },
+      },
+    };
+  }
+
   // The members whose plans the caller may see at a branch.
-  private async branchMembers(
+  async branchMembers(
     actor: StaffContext,
     branchId: string,
     now: Date,
-  ): Promise<{ today: string; member: Prisma.MemberWhereInput }> {
+  ): Promise<{
+    today: string;
+    timezone: string;
+    member: Prisma.MemberWhereInput;
+  }> {
     assertBranch(actor, branchId);
     const branch = await this.prisma.branch.findUnique({
       where: { id: branchId },
       select: { timezone: true },
     });
     if (!branch) throw new NotFoundException("Branch not found");
-    const today = todayIn(branch.timezone, now);
+    const { timezone } = branch;
+    const today = todayIn(timezone, now);
     if (
       hasPermission(actor, "fitness.plan.read", branchId) ||
       hasPermission(actor, "fitness.plan.manage", branchId)
     )
-      return { today, member: { homeBranchId: branchId } };
+      return { today, timezone, member: { homeBranchId: branchId } };
     if (hasPermission(actor, "fitness.plan.own", branchId))
       return {
         today,
+        timezone,
         member: {
           homeBranchId: branchId,
           subscriptions: { some: this.trainedBy(actor, today) },
@@ -544,11 +626,7 @@ export class FitnessPlansService {
     actor: StaffContext,
     today: string,
   ): Prisma.SubscriptionWhereInput {
-    return {
-      trainerId: actor.userId,
-      status: { in: ["ACTIVE", "FROZEN"] },
-      endDate: { gte: toDbDate(today) },
-    };
+    return { trainerId: actor.userId, ...this.runningSubscription(today) };
   }
 
   // What the caller may do with one member's plans. Out of reach looks the same as not found.

@@ -18,6 +18,21 @@ A plan has 1 to 7 days that repeat. An exercise line has sets, reps, weight, min
 day and an amount, and each day's calories are added up. An open plan prints on its own and copies as plain words, to
 paste into a message.
 
+### FIT-PLANS-02: from the owner's pictures of their present system (2026-12-25)
+
+«صور للتوضيح يمكنك الاستفادة منها». Added without a change to the database:
+
+- **Figures above the members' plans**: running plans, members with a plan and their share of the members with a running
+  subscription, the average calories a day (meals) or the plans with a video (workouts), and what was written in 7 days.
+- **Filters**: the days a plan was written on, calories a day, with or without a video, and search by phone.
+- **Analytics**: new plans by month, who writes them, what the plans hold most and, for meals, bands of calories a day.
+- **Library**: how many are offered and how many are switched off, protein, carbs and fat in the list, and a CSV import
+  (needs `import.run` too). The file is checked first; one mistake keeps all of it out; a name already there is left.
+- **Templates**: calories a day and who wrote each one.
+
+Calories a day are the average over the days whose meals have figures in the library. A trainer's figures count their own
+members only.
+
 ## 2. The rules
 
 - **One running plan of each kind** per member. Writing another says so first, and ends the running one only on a yes.
@@ -46,7 +61,8 @@ paste into a message.
 
 - Settings > Subscription settings > 9. Package policy: `assignPlanTemplates` («تعيين قوالب الباقة تلقائياً») and
   `memberAppFitnessPlans` («إظهار الخطط في تطبيق الأعضاء»). The first is off, the second on.
-- Settings > Staff and permissions > Customise workouts and nutrition: hide or show each part and button, the weight, rest
+- Settings > Staff and permissions > Customise workouts and nutrition: hide or show each part and button (the figures,
+  the analytics, the extra filters and the import among them), the weight, rest
   and note of a line, and say whether a plan's goal, note and last day are asked for or required. The server refuses a
   plan that lacks a required one; a plan that a sale gives is not asked.
 
@@ -67,7 +83,10 @@ backup branch first, and the backup slots are full.
 
 ## 6. Not built
 
-- What the member lifted or ate each day, body measurements and progress charts.
+- What the member lifted or ate each day, body measurements and progress charts, and so the achievements and adherence
+  boards of the owner's pictures: they need tables for it and the members' app to fill them.
+- An English name and a portion's weight on a meal (new columns), and a workout assistant that writes plans by itself (a
+  paid service).
 - A plan that raises the weight by itself from week to week.
 - Pictures or videos kept in the app; an exercise holds a link only.
 - Alerts in the bell when a plan ends, and sending a plan by WhatsApp from here.
@@ -77,5 +96,5 @@ backup branch first, and the backup slots are full.
 
 ## 7. Tests
 
-`src/fitness/fitness.rules.spec.ts`, `test/fitness.e2e-spec.ts`, `FitnessPage.test.tsx` and
+`src/fitness/fitness.rules.spec.ts`, `src/fitness/library-import.spec.ts`, `test/fitness.e2e-spec.ts`, `FitnessPage.test.tsx` and
 `PlanPolicySettingsPanel.test.tsx`. No checks were run locally; verification pending.

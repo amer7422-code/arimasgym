@@ -58,6 +58,7 @@ import {
   type MemberPlans,
   type PackageTemplates,
   type Plan,
+  type PlanFigures,
   type PlanSummary,
   type Template,
 } from "./fitnessShared";
@@ -143,8 +144,29 @@ const template: Template = {
   isActive: true,
   lineCount: 1,
   packageCount: 0,
+  createdBy: { id: "u1", name: "سارة" },
+  dailyCalories: null,
   totals: [],
   lines: plan.lines,
+};
+const figures: PlanFigures = {
+  kind: "WORKOUT",
+  days: 30,
+  running: 12,
+  writtenThisWeek: 3,
+  subscribedMembers: 20,
+  membersWithPlan: 10,
+  averageDailyCalories: null,
+  withVideo: 4,
+  written: 9,
+  fromPackage: 2,
+  writers: [{ id: "u1", name: "سارة", count: 7 }],
+  most: [{ name: "سكوات", count: 11 }],
+  calorieBands: [],
+  months: [
+    { month: "2026-11", count: 2 },
+    { month: "2026-12", count: 9 },
+  ],
 };
 const one = <T,>(item: T) => ({
   items: [item],
@@ -187,7 +209,18 @@ beforeEach(() => {
           isActive: true,
         },
       };
+    if (path === "/fitness/library/import") {
+      const { dryRun } = init?.body as { dryRun: boolean };
+      return {
+        dryRun,
+        ok: true,
+        imported: dryRun ? 0 : 1,
+        summary: { rows: 2, alreadyThere: 1 },
+        errors: [],
+      };
+    }
     if (init?.method === "POST") return plan;
+    if (path.startsWith("/fitness/plans/figures")) return figures;
     if (path === "/fitness/exercises") return [squat, oldPress];
     if (path === "/fitness/meals") return [oats];
     if (path === "/fitness/templates/t1") return template;
@@ -342,6 +375,75 @@ describe("FIT-PLANS-01: the workouts and nutrition page", () => {
     await fill(field<HTMLSelectElement>("المعروض"), "without");
     expect(document.body.textContent).toContain("منى");
     expect(button("كتابة خطة")).toBeDefined();
+  });
+});
+
+describe("FIT-PLANS-02: figures, filters and the import", () => {
+  it("shows the figures above the plans and hides them from the settings", async () => {
+    await mount(<FitnessPage isArabic />);
+    const card = document.querySelector('[data-kpi="fitness.members"]');
+    expect(card?.textContent).toContain("10");
+    expect(card?.textContent).toContain("من أصحاب الاشتراكات السارية");
+    expect(field("كُتبت من")).not.toBeNull();
+    act(() => root?.unmount());
+    root = undefined;
+    container?.remove();
+    mocks.hidden.list = "figures moreFilters analytics";
+    await mount(<FitnessPage isArabic />);
+    expect(document.querySelector("[data-kpi]")).toBeNull();
+    expect(field("كُتبت من")).toBeNull();
+    expect(button("التحليلات")).toBeUndefined();
+  });
+
+  it("sends the filters and clears them", async () => {
+    await mount(<FitnessPage isArabic />);
+    const last = () =>
+      mocks.apiRequest.mock.calls
+        .map(([path]) => String(path))
+        .filter((path) => path.startsWith("/fitness/plans?"))
+        .at(-1);
+    await fill(field<HTMLSelectElement>("الفيديو"), "yes");
+    await fill(field<HTMLInputElement>("كُتبت من"), "2026-12-01");
+    expect(last()).toContain("video=yes");
+    expect(last()).toContain("from=2026-12-01");
+    await click(button("مسح التصفية (2)"));
+    expect(last()).not.toContain("video");
+  });
+
+  it("tells who writes the plans and what they hold", async () => {
+    await mount(<FitnessPage isArabic />);
+    await click(button("التحليلات"));
+    expect(document.body.textContent).toContain("10 من 20 عضواً");
+    expect(document.body.textContent).toContain("سارة");
+    expect(document.body.textContent).toContain("سكوات");
+    expect(document.body.textContent).not.toContain("السعرات في اليوم");
+    await fill(field<HTMLSelectElement>("الفترة"), "90");
+    expect(mocks.apiRequest).toHaveBeenCalledWith(
+      "/fitness/plans/figures?branchId=b1&kind=WORKOUT&days=90",
+    );
+  });
+
+  it("checks a file before it is saved to the library", async () => {
+    await mount(<FitnessPage isArabic />);
+    await click(button("مكتبة التمارين"));
+    await click(button("استيراد من ملف"));
+    const input = document.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    )!;
+    const csv = "name,muscle\nسحب,BACK\nسكوات,LEGS";
+    const file = new File([csv], "exercises.csv", { type: "text/csv" });
+    Object.defineProperty(file, "text", { value: async () => csv });
+    Object.defineProperty(input, "files", { value: [file] });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(document.body.textContent).toContain("1 جديدة، و1 موجودة من قبل");
+    await click(button("حفظ في المكتبة"));
+    expect(sent("POST")).toEqual([
+      ["/fitness/library/import", { kind: "WORKOUT", dryRun: true, csv }],
+      ["/fitness/library/import", { kind: "WORKOUT", dryRun: false, csv }],
+    ]);
+    expect(mocks.notify).toHaveBeenCalled();
   });
 });
 

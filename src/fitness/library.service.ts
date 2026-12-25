@@ -10,10 +10,12 @@ import { PrismaService } from "../prisma/prisma.service";
 import {
   assertReadsFitness,
   checkLines,
+  dailyCaloriesOfTemplates,
   exerciseView,
   LINES,
   lineView,
   mealView,
+  personNames,
   totalsOf,
   usedIds,
   type Tx,
@@ -32,8 +34,9 @@ import type {
   FitnessTemplateResponse,
   FitnessTemplateSummary,
   MealResponse,
+  PersonName,
 } from "./fitness.response";
-import type { FitnessKind } from "./fitness.rules";
+import { dailyAverage, type FitnessKind } from "./fitness.rules";
 
 // FIT-PLANS-01: the club's exercises, meals and ready templates. One library for every branch. Nothing is deleted:
 // what is switched off stays in the plans that use it and cannot be added to a new one.
@@ -46,6 +49,7 @@ const SUMMARY = {
   days: true,
   weeks: true,
   isActive: true,
+  createdById: true,
   _count: { select: { items: true, packages: true } },
 } as const;
 
@@ -57,10 +61,15 @@ interface SummaryRow {
   days: number;
   weeks: number | null;
   isActive: boolean;
+  createdById: string;
   _count: { items: number; packages: number };
 }
 
-function summary(row: SummaryRow): FitnessTemplateSummary {
+function summary(
+  row: SummaryRow,
+  createdBy: PersonName,
+  dailyCalories: number | null,
+): FitnessTemplateSummary {
   return {
     id: row.id,
     kind: row.kind as FitnessKind,
@@ -71,6 +80,8 @@ function summary(row: SummaryRow): FitnessTemplateSummary {
     isActive: row.isActive,
     lineCount: row._count.items,
     packageCount: row._count.packages,
+    createdBy,
+    dailyCalories,
   };
 }
 
@@ -97,7 +108,7 @@ export class FitnessLibraryService {
     assertReadsFitness(actor);
     const rows = await this.prisma.exercise.findMany({
       orderBy: [{ isActive: "desc" }, { name: "asc" }],
-      take: 1000,
+      take: 5000,
     });
     return rows.map(exerciseView);
   }
@@ -174,7 +185,7 @@ export class FitnessLibraryService {
     assertReadsFitness(actor);
     const rows = await this.prisma.meal.findMany({
       orderBy: [{ isActive: "desc" }, { name: "asc" }],
-      take: 1000,
+      take: 5000,
     });
     return rows.map(mealView);
   }
@@ -256,7 +267,19 @@ export class FitnessLibraryService {
       orderBy: [{ isActive: "desc" }, { name: "asc" }],
       take: 500,
     });
-    return rows.map(summary);
+    const [person, daily] = await Promise.all([
+      personNames(
+        this.prisma,
+        rows.map((r) => r.createdById),
+      ),
+      dailyCaloriesOfTemplates(
+        this.prisma,
+        rows.flatMap((r) => (r.kind === "MEAL" ? [r.id] : [])),
+      ),
+    ]);
+    return rows.map((r) =>
+      summary(r, person(r.createdById), daily.get(r.id) ?? null),
+    );
   }
 
   async template(
@@ -369,11 +392,13 @@ export class FitnessLibraryService {
       },
     });
     if (!row) throw new NotFoundException("Template not found");
+    const totals = totalsOf(row.items);
+    const person = await personNames(db, [row.createdById]);
     return {
-      ...summary(row),
+      ...summary(row, person(row.createdById), dailyAverage(totals)),
       note: row.note,
       lines: row.items.map(lineView),
-      totals: totalsOf(row.items),
+      totals,
     };
   }
 

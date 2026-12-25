@@ -371,6 +371,10 @@ export const ACTIVITY_WORDS: Record<string, Words> = {
   FITNESS_EXERCISE_UPDATED: ["تعديل تمرين", "Exercise changed"],
   FITNESS_MEAL_CREATED: ["إضافة وجبة", "Meal added"],
   FITNESS_MEAL_UPDATED: ["تعديل وجبة", "Meal changed"],
+  FITNESS_LIBRARY_IMPORTED: [
+    "استيراد مكتبة التمارين أو الوجبات",
+    "Exercises or meals imported",
+  ],
   FITNESS_TEMPLATE_CREATED: [
     "إضافة قالب تمارين أو وجبات",
     "Workout or meal template added",

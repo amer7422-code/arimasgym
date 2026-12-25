@@ -175,7 +175,14 @@ export default function TemplatesTab({
                           `${t.lineCount} exercises`,
                         )
                       : p(`عدد الوجبات ${t.lineCount}`, `${t.lineCount} meals`),
+                    t.dailyCalories !== null &&
+                      p(
+                        `${t.dailyCalories} سعرة في اليوم`,
+                        `${t.dailyCalories} kcal a day`,
+                      ),
                     t.goal,
+                    t.createdBy.name &&
+                      p(`كتبه ${t.createdBy.name}`, `By ${t.createdBy.name}`),
                   ]
                     .filter(Boolean)
                     .join(" · ")}

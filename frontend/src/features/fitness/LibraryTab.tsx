@@ -15,6 +15,7 @@ import { FilterBar, SearchField } from "../../shared/ui/SearchField";
 import { SettingToggleRow } from "../../shared/ui/SettingToggleRow";
 import { notify } from "../../shared/ui/Toast";
 import { send, stepKeys } from "../inventory/inventoryShared";
+import LibraryImport from "./LibraryImport";
 import {
   MUSCLES,
   MUSCLE_KEYS,
@@ -37,6 +38,7 @@ type Props = {
   library: readonly Thing[] | null;
   canManage: boolean;
   canAdd: boolean;
+  canImport: boolean;
   isArabic: boolean;
   onChanged: () => void;
 };
@@ -46,6 +48,7 @@ export default function LibraryTab({
   library,
   canManage,
   canAdd,
+  canImport,
   isArabic,
   onChanged,
 }: Props) {
@@ -53,10 +56,15 @@ export default function LibraryTab({
   const workout = kind === "WORKOUT";
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("");
+  const [offered, setOffered] = useState<"" | "on" | "off">("");
+  const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<Thing | "new" | null>(null);
   const words = search.trim().toLowerCase();
-  const rows = (library ?? []).filter(
+  const all = library ?? [];
+  const on = all.filter((thing) => thing.isActive).length;
+  const rows = all.filter(
     (thing) =>
+      (!offered || thing.isActive === (offered === "on")) &&
       (!words || thing.name.toLowerCase().includes(words)) &&
       (!group ||
         ("muscleGroup" in thing ? thing.muscleGroup : thing.slot) === group),
@@ -105,6 +113,19 @@ export default function LibraryTab({
           cell: (row) => (
             <span className="tabular-nums">
               {"slot" in row ? (row.calories ?? "—") : ""}
+            </span>
+          ),
+        },
+        {
+          key: "macros",
+          header: p("بروتين، كربوهيدرات، دهون (غ)", "Protein, carbs, fat (g)"),
+          cell: (row) => (
+            <span className="tabular-nums">
+              {"slot" in row
+                ? [row.proteinG, row.carbsG, row.fatG]
+                    .map((value) => value ?? "—")
+                    .join(" / ")
+                : ""}
             </span>
           ),
         },
@@ -160,6 +181,24 @@ export default function LibraryTab({
             </option>
           ))}
         </SelectField>
+        <SelectField
+          label={p("الحالة", "Status")}
+          onChange={(e) => setOffered(e.target.value as typeof offered)}
+          value={offered}
+        >
+          <option value="">{p(`الكل (${all.length})`, `All (${all.length})`)}</option>
+          <option value="on">
+            {p(`متاحة للخطط (${on})`, `Offered for plans (${on})`)}
+          </option>
+          <option value="off">
+            {p(`موقوفة (${all.length - on})`, `Switched off (${all.length - on})`)}
+          </option>
+        </SelectField>
+        {canImport && (
+          <Button onClick={() => setImporting(true)} variant="secondary">
+            {p("استيراد من ملف", "Import from a file")}
+          </Button>
+        )}
         {canAdd && (
           <Button onClick={() => setEditing("new")}>
             {workout
@@ -174,7 +213,7 @@ export default function LibraryTab({
           empty={
             <EmptyState
               description={
-                words || group
+                words || group || offered
                   ? p(
                       "غيّر البحث أو التصفية.",
                       "Change the search or the filter.",
@@ -205,6 +244,21 @@ export default function LibraryTab({
           rows={rows}
         />
       </div>
+      {importing && (
+        <LibraryImport
+          isArabic={isArabic}
+          kind={kind}
+          onClose={() => setImporting(false)}
+          onImported={(count) => {
+            setImporting(false);
+            notify(
+              p(`أُضيفت ${count} إلى المكتبة.`, `${count} added to the library.`),
+              { tone: "success" },
+            );
+            onChanged();
+          }}
+        />
+      )}
       {editing && (
         <ThingModal
           isArabic={isArabic}

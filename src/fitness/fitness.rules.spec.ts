@@ -1,6 +1,10 @@
 import {
+  calorieBands,
+  countByMonth,
+  dailyAverage,
   dayTotals,
   endOfWeeks,
+  lastMonths,
   linesProblem,
   planState,
   saleMayAssign,
@@ -105,6 +109,43 @@ describe("totals of a day of meals", () => {
         fatG: 10,
         incomplete: true,
       },
+    ]);
+  });
+});
+
+describe("FIT-PLANS-02: figures over the plans", () => {
+  const day = (dayNo: number, calories: number) => ({
+    dayNo,
+    calories,
+    proteinG: 0,
+    carbsG: 0,
+    fatG: 0,
+    incomplete: false,
+  });
+
+  it("averages the days whose meals have figures", () => {
+    expect(dailyAverage([day(1, 1500), day(2, 1800), day(3, 0)])).toBe(1650);
+    expect(dailyAverage([day(1, 0)])).toBeNull();
+    expect(dailyAverage([])).toBeNull();
+  });
+
+  it("puts every plan in one band", () => {
+    const bands = calorieBands([900, 1200, 1499, 1500, 2200, 4000]);
+    expect(bands.map((b) => b.count)).toEqual([1, 2, 1, 0, 2]);
+    expect(bands[1]).toMatchObject({ from: 1200, to: 1499 });
+    expect(bands.at(-1)).toMatchObject({ from: 2200, to: null });
+  });
+
+  it("counts by month across the new year", () => {
+    const months = lastMonths("2027-02-03", 4);
+    expect(months).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]);
+    expect(
+      countByMonth(months, ["2026-12-31", "2027-02-01", "2027-02-03"]),
+    ).toEqual([
+      { month: "2026-11", count: 0 },
+      { month: "2026-12", count: 1 },
+      { month: "2027-01", count: 0 },
+      { month: "2027-02", count: 2 },
     ]);
   });
 });

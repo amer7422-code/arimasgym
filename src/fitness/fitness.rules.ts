@@ -143,6 +143,57 @@ export function dayTotals(meals: readonly MealFigures[]): DayTotal[] {
   return [...days.values()].sort((a, b) => a.dayNo - b.dayNo);
 }
 
+// FIT-PLANS-02: what one day of the plan comes to, over the days whose meals have figures. Null when none has.
+export function dailyAverage(totals: readonly DayTotal[]): number | null {
+  const known = totals.filter((t) => t.calories > 0);
+  if (known.length === 0) return null;
+  return Math.round(
+    known.reduce((sum, t) => sum + t.calories, 0) / known.length,
+  );
+}
+
+export interface CalorieBand {
+  from: number;
+  // Null: no upper end.
+  to: number | null;
+  count: number;
+}
+
+const BAND_STARTS = [0, 1200, 1500, 1800, 2200] as const;
+
+// How many plans fall in each band of calories a day; every band is there, so the chart keeps its shape.
+export function calorieBands(values: readonly number[]): CalorieBand[] {
+  return BAND_STARTS.map((from, at) => {
+    const next = BAND_STARTS[at + 1];
+    return {
+      from,
+      to: next === undefined ? null : next - 1,
+      count: values.filter((v) => v >= from && (next === undefined || v < next))
+        .length,
+    };
+  });
+}
+
+// The months that end with today's, oldest first: ["2026-11", "2026-12"].
+export function lastMonths(today: string, count: number): string[] {
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  return Array.from({ length: count }, (_, at) => {
+    const index = year * 12 + (month - 1) - (count - 1 - at);
+    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+  });
+}
+
+export function countByMonth(
+  months: readonly string[],
+  dates: readonly string[],
+): { month: string; count: number }[] {
+  return months.map((month) => ({
+    month,
+    count: dates.filter((d) => d.startsWith(month)).length,
+  }));
+}
+
 // A sale gives the package's template only when the member has nothing running of that kind: a plan the trainer wrote is
 // never replaced by a renewal.
 export function saleMayAssign(

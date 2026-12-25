@@ -124,6 +124,38 @@ export function totalsOf(rows: readonly LineRow[]): DayTotal[] {
   );
 }
 
+// FIT-PLANS-02: calories a day of many plans or templates at once, over the days whose meals have figures, as
+// dailyAverage works it out for one. What has no figures is left out of the map.
+export async function dailyCaloriesOfPlans(
+  db: Pick<Tx, "$queryRaw">,
+  ids: readonly string[],
+): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db.$queryRaw<{ id: string; calories: number }[]>`
+    SELECT d.id, round(avg(d.total))::int AS calories
+    FROM (SELECT i.plan_id AS id, i.day_no, sum(m.calories) AS total
+          FROM member_fitness_plan_items i JOIN meals m ON m.id = i.meal_id
+          WHERE i.plan_id = ANY(${[...ids]}::uuid[])
+          GROUP BY i.plan_id, i.day_no HAVING sum(m.calories) > 0) d
+    GROUP BY d.id`;
+  return new Map(rows.map((r) => [r.id, r.calories]));
+}
+
+export async function dailyCaloriesOfTemplates(
+  db: Pick<Tx, "$queryRaw">,
+  ids: readonly string[],
+): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db.$queryRaw<{ id: string; calories: number }[]>`
+    SELECT d.id, round(avg(d.total))::int AS calories
+    FROM (SELECT i.template_id AS id, i.day_no, sum(m.calories) AS total
+          FROM fitness_template_items i JOIN meals m ON m.id = i.meal_id
+          WHERE i.template_id = ANY(${[...ids]}::uuid[])
+          GROUP BY i.template_id, i.day_no HAVING sum(m.calories) > 0) d
+    GROUP BY d.id`;
+  return new Map(rows.map((r) => [r.id, r.calories]));
+}
+
 export interface CheckedLine {
   dayNo: number;
   position: number;

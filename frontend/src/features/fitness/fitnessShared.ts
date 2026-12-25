@@ -82,6 +82,9 @@ export type TemplateSummary = {
   isActive: boolean;
   lineCount: number;
   packageCount: number;
+  createdBy: { id: string; name: string | null };
+  /** Calories a day, over the days whose meals have figures. Null for workouts and when none has. */
+  dailyCalories: number | null;
 };
 export type Template = TemplateSummary & {
   note: string | null;
@@ -104,6 +107,23 @@ export type PlanSummary = {
   createdAt: string;
   fromPackage: boolean;
   endedAt: string | null;
+};
+export type PlanRow = PlanSummary & { dailyCalories: number | null };
+export type PlanFigures = {
+  kind: Kind;
+  days: number;
+  running: number;
+  writtenThisWeek: number;
+  subscribedMembers: number;
+  membersWithPlan: number;
+  averageDailyCalories: number | null;
+  withVideo: number;
+  written: number;
+  fromPackage: number;
+  writers: { id: string; name: string | null; count: number }[];
+  most: { name: string; count: number }[];
+  calorieBands: { from: number; to: number | null; count: number }[];
+  months: { month: string; count: number }[];
 };
 export type Plan = PlanSummary & {
   note: string | null;
@@ -413,6 +433,12 @@ const REFUSALS: [start: string, ar: string][] = [
   ["This member's plans are not yours", "هذا العضو ليس من أعضائك."],
   ["Writing this member's plans", "تعديل خطط هذا العضو ليس ضمن دورك."],
   ["Restore the archived package", "الباقة مؤرشفة. أعدها أولاً."],
+  ["The dates must be calendar dates", "تاريخ البداية بعد تاريخ النهاية."],
+  ["Missing column", "ينقص الملف عمود إلزامي. نزّل النموذج وقارنه به."],
+  ["Unknown columns", "في الملف أعمدة غير معروفة. نزّل النموذج وقارنه به."],
+  ["No data rows", "الملف بلا صفوف."],
+  ["At most", "عدد الصفوف أكبر من الحد، وهو 3000 في الملف الواحد."],
+  ["CSV could not be read", "تعذرت قراءة الملف. احفظه بصيغة CSV من جديد."],
 ];
 
 export function fitnessError(

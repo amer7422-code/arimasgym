@@ -5,12 +5,18 @@ import {
   type ScreenLayout,
 } from "../../shared/screenLayout/screenLayouts";
 import AppIcon from "../../shared/ui/AppIcon";
-import { Button, SelectField, StatusBadge } from "../../shared/ui/Controls";
+import {
+  Button,
+  SelectField,
+  StatusBadge,
+  TextField,
+} from "../../shared/ui/Controls";
 import { DataTable, type DataTableColumn } from "../../shared/ui/DataTable";
 import { EmptyState, InlineAlert } from "../../shared/ui/Primitives";
 import { FilterBar, SearchField } from "../../shared/ui/SearchField";
 import { Monogram } from "../../shared/ui/Shapes";
 import { query } from "../hr/hrShared";
+import { PlanFigureCards } from "./PlanFigures";
 import {
   STATES,
   datesText,
@@ -20,13 +26,20 @@ import {
   type Kind,
   type MemberWithoutPlan,
   type Page,
-  type PlanSummary,
+  type PlanRow,
 } from "./fitnessShared";
 
 // FIT-PLANS-01: the members' plans of one kind at the branch, and the members who have none yet. A trainer without the
 // branch's permission gets their own members from the same routes.
 const PAGE_SIZE = 20;
 type Show = "active" | "ending" | "ended" | "without";
+const NO_FILTERS = {
+  from: "",
+  to: "",
+  minCalories: "",
+  maxCalories: "",
+  video: "",
+};
 type Props = {
   kind: Kind;
   branchId: string;
@@ -54,7 +67,17 @@ export default function PlansTab({
   const [search, setSearch] = useState("");
   const [words, setWords] = useState("");
   const [page, setPage] = useState(1);
-  const [plans, setPlans] = useState<Page<PlanSummary> | null>(null);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const narrow = (next: Partial<typeof NO_FILTERS>) => {
+    setFilters((f) => ({ ...f, ...next }));
+    setPage(1);
+  };
+  const moreFilters =
+    show !== "without" && isShown(layout, "columns", "moreFilters");
+  const activeFilters = moreFilters
+    ? Object.values(filters).filter(Boolean).length
+    : 0;
+  const [plans, setPlans] = useState<Page<PlanRow> | null>(null);
   const [without, setWithout] = useState<Page<MemberWithoutPlan> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -86,8 +109,8 @@ export default function PlansTab({
         );
         if (mine === turn.current) setWithout(answer);
       } else {
-        const answer = await apiRequest<Page<PlanSummary>>(
-          `/fitness/plans${query({ ...common, view: show })}`,
+        const answer = await apiRequest<Page<PlanRow>>(
+          `/fitness/plans${query({ ...common, view: show, ...(moreFilters ? filters : {}) })}`,
         );
         if (mine === turn.current) setPlans(answer);
       }
@@ -104,7 +127,17 @@ export default function PlansTab({
     } finally {
       if (mine === turn.current) setLoading(false);
     }
-  }, [branchId, kind, words, page, show, isArabic, version]);
+  }, [
+    branchId,
+    kind,
+    words,
+    page,
+    show,
+    filters,
+    moreFilters,
+    isArabic,
+    version,
+  ]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -126,7 +159,7 @@ export default function PlansTab({
     </span>
   );
 
-  const planColumns: DataTableColumn<PlanSummary>[] = [
+  const planColumns: DataTableColumn<PlanRow>[] = [
     {
       key: "member",
       header: p("العضو", "Member"),
@@ -144,6 +177,14 @@ export default function PlansTab({
               : (row.createdBy.name ?? "")}
           </span>
         </span>
+      ),
+    },
+    {
+      key: "calories",
+      header: p("السعرات في اليوم", "Calories a day"),
+      hidden: kind !== "MEAL",
+      cell: (row) => (
+        <span className="tabular-nums">{row.dailyCalories ?? "—"}</span>
       ),
     },
     {
@@ -223,14 +264,14 @@ export default function PlansTab({
   const empty = (
     <EmptyState
       action={
-        canWrite && !words ? (
+        canWrite && !words && !activeFilters ? (
           <Button onClick={() => onWrite(null)}>
             {p("خطة جديدة", "New plan")}
           </Button>
         ) : undefined
       }
       description={
-        words
+        words || activeFilters
           ? p(
               "جرّب اسماً آخر أو غيّر المعروض.",
               "Try another name or change what is shown.",
@@ -266,12 +307,28 @@ export default function PlansTab({
           message={error}
         />
       )}
-      <FilterBar label={p("تصفية الخطط", "Filter plans")}>
+      {isShown(layout, "columns", "figures") && (
+        <PlanFigureCards
+          branchId={branchId}
+          isArabic={isArabic}
+          kind={kind}
+          version={version}
+        />
+      )}
+      <FilterBar
+        activeCount={activeFilters}
+        label={p("تصفية الخطط", "Filter plans")}
+        onReset={() => narrow(NO_FILTERS)}
+        resetLabel={p("مسح التصفية", "Clear the filters")}
+      >
         <SearchField
           clearLabel={p("مسح البحث", "Clear the search")}
           label={p("ابحث عن عضو", "Search a member")}
           onChange={setSearch}
-          placeholder={p("الاسم أو رقم العضوية", "Name or member number")}
+          placeholder={p(
+            "الاسم أو الهاتف أو رقم العضوية",
+            "Name, phone or member number",
+          )}
           showLabel
           value={search}
         />
@@ -294,6 +351,58 @@ export default function PlansTab({
           )}
           <option value="ended">{p("السجل", "History")}</option>
         </SelectField>
+        {moreFilters && (
+          <>
+            <TextField
+              label={p("كُتبت من", "Written from")}
+              max={filters.to || undefined}
+              onChange={(e) => narrow({ from: e.target.value })}
+              type="date"
+              value={filters.from}
+            />
+            <TextField
+              label={p("كُتبت إلى", "Written to")}
+              min={filters.from || undefined}
+              onChange={(e) => narrow({ to: e.target.value })}
+              type="date"
+              value={filters.to}
+            />
+            {kind === "MEAL" ? (
+              <>
+                <TextField
+                  inputMode="numeric"
+                  label={p("أقل سعرات في اليوم", "Least calories a day")}
+                  maxLength={4}
+                  onChange={(e) =>
+                    narrow({ minCalories: e.target.value.replace(/\D/g, "") })
+                  }
+                  value={filters.minCalories}
+                />
+                <TextField
+                  inputMode="numeric"
+                  label={p("أكثر سعرات في اليوم", "Most calories a day")}
+                  maxLength={4}
+                  onChange={(e) =>
+                    narrow({ maxCalories: e.target.value.replace(/\D/g, "") })
+                  }
+                  value={filters.maxCalories}
+                />
+              </>
+            ) : (
+              <SelectField
+                label={p("الفيديو", "Video")}
+                onChange={(e) => narrow({ video: e.target.value })}
+                value={filters.video}
+              >
+                <option value="">{p("الكل", "All")}</option>
+                <option value="yes">{p("فيها فيديو", "With a video")}</option>
+                <option value="no">
+                  {p("بلا فيديو", "Without a video")}
+                </option>
+              </SelectField>
+            )}
+          </>
+        )}
         {canWrite && (
           <Button onClick={() => onWrite(null)}>
             {p("خطة جديدة", "New plan")}

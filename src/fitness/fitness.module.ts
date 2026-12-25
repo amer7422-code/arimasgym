@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import {
   ExercisesController,
+  FitnessLibraryImportController,
   FitnessPlansController,
   FitnessTemplatesController,
   MealsController,
@@ -8,8 +9,10 @@ import {
   MemberFitnessPlansController,
   PackageTemplatesController,
 } from "./fitness.controller";
+import { LibraryImportService } from "./library-import.service";
 import { FitnessLibraryService } from "./library.service";
 import { PackageTemplatesService } from "./package-templates.service";
+import { PlanFiguresService } from "./plan-figures.service";
 import { FitnessPlansService } from "./plans.service";
 
 // FIT-PLANS-01: the workout and meal library, the ready templates, the members' plans and the templates of a package.
@@ -19,6 +22,7 @@ import { FitnessPlansService } from "./plans.service";
   controllers: [
     ExercisesController,
     MealsController,
+    FitnessLibraryImportController,
     FitnessTemplatesController,
     FitnessPlansController,
     MemberFitnessPlansController,
@@ -27,7 +31,9 @@ import { FitnessPlansService } from "./plans.service";
   ],
   providers: [
     FitnessLibraryService,
+    LibraryImportService,
     FitnessPlansService,
+    PlanFiguresService,
     PackageTemplatesService,
   ],
 })

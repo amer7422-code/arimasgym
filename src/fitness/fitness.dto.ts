@@ -248,6 +248,27 @@ export class ListFitnessPlansDto extends PaginationDto {
   @IsIn(FITNESS_KINDS) kind!: FitnessKind;
   @IsOptional() @IsIn(PLAN_VIEWS) view?: PlanView;
   @IsOptional() @IsString() @Transform(clean) @MaxLength(100) q?: string;
+  // FIT-PLANS-02: the days the plan was written on, both ends counted, in the branch's time.
+  @IsOptional() @IsISO8601({ strict: true }) @Matches(DAY) from?: string;
+  @IsOptional() @IsISO8601({ strict: true }) @Matches(DAY) to?: string;
+  // Meal plans: calories a day. A plan whose meals have no figures is left out once either is given.
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(20000) minCalories?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(20000) maxCalories?: number;
+  // Workout plans: whether some exercise has a video link.
+  @IsOptional() @IsIn(["yes", "no"]) video?: "yes" | "no";
+}
+
+export class FitnessPlanFiguresDto {
+  @IsUUID() branchId!: string;
+  @IsIn(FITNESS_KINDS) kind!: FitnessKind;
+  @IsOptional() @Type(() => Number) @IsIn([7, 30, 90]) days?: number;
+}
+
+export class ImportFitnessLibraryDto {
+  @IsIn(FITNESS_KINDS) kind!: FitnessKind;
+  @IsBoolean() dryRun!: boolean;
+  // The CSV file's content as text (UTF-8). Columns: library-import.ts.
+  @IsString() @MaxLength(4_000_000) csv!: string;
 }
 
 export class MembersWithoutPlanDto extends PaginationDto {

@@ -24,6 +24,8 @@ import {
   CreateFitnessPlanDto,
   CreateFitnessTemplateDto,
   CreateMealDto,
+  FitnessPlanFiguresDto,
+  ImportFitnessLibraryDto,
   ListFitnessPlansDto,
   ListTemplatesDto,
   MembersWithoutPlanDto,
@@ -35,18 +37,22 @@ import {
 } from "./fitness.dto";
 import type {
   ExerciseResponse,
+  FitnessPlanFiguresResponse,
   FitnessPlanPageResponse,
   FitnessPlanResponse,
   FitnessTemplateResponse,
   FitnessTemplateSummary,
+  ImportFitnessLibraryResponse,
   MealResponse,
   MemberAppFitnessPlan,
   MemberFitnessPlansResponse,
   MembersWithoutPlanPageResponse,
   PackageFitnessTemplatesResponse,
 } from "./fitness.response";
+import { LibraryImportService } from "./library-import.service";
 import { FitnessLibraryService } from "./library.service";
 import { PackageTemplatesService } from "./package-templates.service";
+import { PlanFiguresService } from "./plan-figures.service";
 import { FitnessPlansService } from "./plans.service";
 
 // FIT-PLANS-01. The library and the templates are read by anybody who works with plans; the services check that. A
@@ -111,6 +117,24 @@ export class MealsController {
   }
 }
 
+// FIT-PLANS-02: exercises or meals from a CSV file; needs the import permission as well, like every other import.
+@Controller("fitness/library")
+export class FitnessLibraryImportController {
+  constructor(private readonly files: LibraryImportService) {}
+
+  @Post("import")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission("fitness.library.manage", "import.run", {
+    scope: "branch",
+  })
+  importLibrary(
+    @CurrentStaff() actor: StaffContext,
+    @Body() dto: ImportFitnessLibraryDto,
+  ): Promise<ImportFitnessLibraryResponse> {
+    return this.files.importLibrary(actor, dto);
+  }
+}
+
 @Controller("fitness/templates")
 export class FitnessTemplatesController {
   constructor(private readonly library: FitnessLibraryService) {}
@@ -153,7 +177,10 @@ export class FitnessTemplatesController {
 
 @Controller("fitness/plans")
 export class FitnessPlansController {
-  constructor(private readonly plans: FitnessPlansService) {}
+  constructor(
+    private readonly plans: FitnessPlansService,
+    private readonly planFigures: PlanFiguresService,
+  ) {}
 
   @Get()
   list(
@@ -170,6 +197,15 @@ export class FitnessPlansController {
     @Query() q: MembersWithoutPlanDto,
   ): Promise<MembersWithoutPlanPageResponse> {
     return this.plans.without(actor, q);
+  }
+
+  // FIT-PLANS-02.
+  @Get("figures")
+  figures(
+    @CurrentStaff() actor: StaffContext,
+    @Query() q: FitnessPlanFiguresDto,
+  ): Promise<FitnessPlanFiguresResponse> {
+    return this.planFigures.figures(actor, q);
   }
 
   @Get(":id")

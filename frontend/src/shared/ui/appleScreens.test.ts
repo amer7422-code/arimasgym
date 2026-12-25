@@ -69,6 +69,7 @@ const NUMBERS_TYPED_AT_ONCE: Readonly<Record<string, number>> = {
 /** Ticks that choose several from a list, agree to a step or narrow a list. Turning something on or off is a switch. */
 const TICKS_THAT_CHOOSE: Readonly<Record<string, number>> = {
   "features/hr/ShiftRotationPage.tsx": 1,
+  "features/leads/LeadsPage.tsx": 1,
   "features/members/ExpiringSubscriptionsPage.tsx": 1,
   "features/members/FollowUpsPage.tsx": 1,
   "features/members/SubscriptionsPanel.tsx": 1,

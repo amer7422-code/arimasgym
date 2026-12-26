@@ -28,8 +28,8 @@ jobs:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/gym_pictures
       OUT_DIR: ${{ github.workspace }}/pictures-run
       IDS_FILE: ${{ github.workspace }}/pictures-run/ids.json
-      PICTURES_DIR: ${{ github.workspace }}/pictures-tasks
-      SHOTS_FILE: shots-tasks.json
+      PICTURES_DIR: ${{ github.workspace }}/pictures-shifts
+      SHOTS_FILE: shots-shifts.json
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,6 +62,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f pictures-tasks
-          git commit -m "chore: pictures of the team tasks"
+          git add -f pictures-shifts
+          git commit -m "chore: pictures of the shift requests"
           git push origin HEAD:trial/section-pictures

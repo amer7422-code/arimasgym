@@ -179,11 +179,17 @@ async function shoot(size) {
           shot.hash
             .replace("PTMEMBER", ids.members[7])
             .replace("MEMBER", ids.members[0])
+            .replace("OMARFILE", ids.omarProfile)
             .replace("EMPLOYEE", ids.saraProfile),
         );
         await settle(page);
         for (const [kind, a, b] of shot.steps) {
           if (kind === "choose") await page.locator(`main select[name="${a}"]`).selectOption(b);
+          // A field of the window that is open, by its name; a choice by its place in the list.
+          else if (kind === "pick") await page.locator(`[name="${a}"]`).last().selectOption({ index: b });
+          else if (kind === "fill") await page.locator(`[name="${a}"]`).last().fill(b);
+          // The first date field of the page, so many days from today.
+          else if (kind === "date") await page.locator(a).first().fill(new Date(Date.now() + b * 86400000).toISOString().slice(0, 10));
           else if (kind === "bell") await page.locator('button[aria-expanded][aria-label*="الإشعارات"]').first().click();
           else await (kind === "in" ? press(page, b, a) : press(page, a));
           await settle(page);

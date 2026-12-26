@@ -229,7 +229,7 @@ export const shortDate = (
     day: "numeric",
     month: "long",
     timeZone,
-  });
+  }).replace(/ /g, "\u00a0");
 
 /** "الصباحية، الأحد 27 ديسمبر، من 8:00 ص إلى 4:00 م" */
 export const shiftText = (

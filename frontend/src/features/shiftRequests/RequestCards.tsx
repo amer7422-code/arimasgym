@@ -73,7 +73,7 @@ const askedOn = (
   one: { createdAt: string; timeZone: string },
   isArabic: boolean,
 ) =>
-  `${isArabic ? "سُجّل في" : "recorded"} ${shortDate(one.createdAt, one.timeZone, isArabic)}`;
+  `${isArabic ? "سُجّل\u00a0في" : "recorded"}\u00a0${shortDate(one.createdAt, one.timeZone, isArabic)}`;
 
 const note = (label: string, text: string | null) =>
   text ? [{ label, text }] : [];

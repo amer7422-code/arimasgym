@@ -63,7 +63,7 @@ export default function TargetPanel({
   return (
     <Panel>
       <section aria-label={title} className="space-y-4">
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex items-center gap-4">
           {progress && words && (
             <ProgressRing
               centre={percentText(progress.percent, isArabic)}
@@ -74,7 +74,14 @@ export default function TargetPanel({
             />
           )}
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-black">{title}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <h2 className="text-lg font-black">{title}</h2>
+              {words && (
+                <StatusBadge status={words.key} tone={words.tone}>
+                  {say(words, isArabic)}
+                </StatusBadge>
+              )}
+            </div>
             <p className="mt-1 text-sm text-slate-500">
               {target
                 ? [
@@ -84,11 +91,6 @@ export default function TargetPanel({
                 : p("لا هدف لهذا الشهر.", "No target for this month.")}
             </p>
           </div>
-          {words && (
-            <StatusBadge status={words.key} tone={words.tone}>
-              {say(words, isArabic)}
-            </StatusBadge>
-          )}
         </div>
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {figures.map((figure) => (

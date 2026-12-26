@@ -171,6 +171,12 @@ export default function TargetsPage({ isArabic, onOpenSettings }: Props) {
     !data.branch?.target &&
     !mine?.target &&
     !data.sellers.some((row) => row.target);
+  // Nothing written and nothing sold, as in a month to come: rows of zeros would say nothing more.
+  const blank =
+    nothing &&
+    [data.branch, mine, ...data.sellers].every(
+      (row) => !row || Number(row.sold.total) === 0,
+    );
 
   const cash = (amount: string, row: TargetRow) => (
     <bdi className="whitespace-nowrap tabular-nums">
@@ -399,10 +405,15 @@ export default function TargetsPage({ isArabic, onOpenSettings }: Props) {
                   }
                   description={
                     data.can.manage
-                      ? p(
-                          "اكتب هدف الفرع ثم هدف كل بائع، أو انسخ أهداف الشهر السابق.",
-                          "Write the branch's target, then each seller's, or copy the month before.",
-                        )
+                      ? data.can.copy && isShown(layout, "buttons", "copy")
+                        ? p(
+                            "اكتب هدف الفرع ثم هدف كل بائع، أو انسخ أهداف الشهر السابق.",
+                            "Write the branch's target, then each seller's, or copy the month before.",
+                          )
+                        : p(
+                            "اكتب هدف الفرع ثم هدف كل بائع.",
+                            "Write the branch's target, then each seller's.",
+                          )
                       : p(
                           "يظهر الهدف هنا بعد أن تكتبه الإدارة.",
                           "The target shows here once the management writes it.",
@@ -412,7 +423,7 @@ export default function TargetsPage({ isArabic, onOpenSettings }: Props) {
                   title={p("لا أهداف لهذا الشهر", "No targets for this month")}
                 />
               )}
-              {mine && (
+              {mine && !blank && (
                 <TargetPanel
                   daysLeft={data.daysLeft}
                   isArabic={isArabic}
@@ -422,7 +433,7 @@ export default function TargetsPage({ isArabic, onOpenSettings }: Props) {
                   title={p("هدفي", "My target")}
                 />
               )}
-              {data.branch && (
+              {data.branch && !blank && (
                 <TargetPanel
                   daysLeft={data.daysLeft}
                   isArabic={isArabic}
@@ -435,7 +446,7 @@ export default function TargetsPage({ isArabic, onOpenSettings }: Props) {
                   )}
                 />
               )}
-              {data.can.seeSellers && (
+              {data.can.seeSellers && !blank && (
                 <div className="rounded-ui-card border border-border-default bg-surface p-2 sm:p-4">
                   {data.branch?.target && Number(data.sellersTarget) > 0 && (
                     <p className="px-2 pb-3 text-sm text-slate-500">

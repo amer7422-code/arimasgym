@@ -174,11 +174,13 @@ export const branchWords = (name: string, isArabic: boolean): string =>
 
 export const localeOf = (isArabic: boolean) => (isArabic ? "ar-EG" : "en-GB");
 
+/** The amount and its currency hold together inside an Arabic sentence, as they do alone. */
 export const money = (
   amount: string,
   currency: string,
   isArabic: boolean,
-): string => formatCurrency(amount, currency, localeOf(isArabic));
+): string =>
+  `\u2068${formatCurrency(amount, currency, localeOf(isArabic))}\u2069`;
 
 export const percentText = (percent: number, isArabic: boolean): string =>
   `${formatNumber(percent, localeOf(isArabic))}%`;

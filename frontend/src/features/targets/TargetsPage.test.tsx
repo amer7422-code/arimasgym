@@ -236,6 +236,29 @@ describe("TARGETS-01 sales targets page", () => {
     expect(next?.disabled).toBe(true);
   });
 
+  it("shows no rows of zeros for a month with no target and no sale", async () => {
+    const empty = (one: typeof branch) => ({
+      ...one,
+      target: null,
+      progress: null,
+      sold: { ...one.sold, total: "0.00", counted: "0.00" },
+    });
+    mocks.apiRequest.mockImplementation(async (url: string) =>
+      url.startsWith("/targets/history")
+        ? history
+        : {
+            ...page,
+            branch: empty(branch),
+            sellers: [empty(sara), empty(huda)],
+            sellersTarget: "0.00",
+          },
+    );
+    const container = await show(<TargetsPage isArabic />);
+    expect(container.textContent).toContain("لا أهداف لهذا الشهر");
+    expect(container.textContent).not.toContain("هدف فرع الرياض");
+    expect(container.querySelector("table")).toBeNull();
+  });
+
   it("sends only the targets that changed, and takes a comma", async () => {
     await show(<TargetsPage isArabic />);
     await press("تحديد الأهداف");

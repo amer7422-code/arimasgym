@@ -369,7 +369,7 @@ export default function ReportListsPage({
     header,
     cell: (row) => (
       <span>
-        {money(row[key].amount, row.currency)}{" "}
+        <bdi>{money(row[key].amount, row.currency)}</bdi>{" "}
         <span className="text-xs text-slate-500">({row[key].count})</span>
       </span>
     ),
@@ -398,7 +398,7 @@ export default function ReportListsPage({
       header: p("الإجمالي", "Total"),
       cell: (row) => (
         <span className="block min-w-28 font-bold">
-          {money(row.total, row.currency)}
+          <bdi>{money(row.total, row.currency)}</bdi>
           <LevelBar
             kind="compare"
             max={most(row.currency)}

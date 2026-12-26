@@ -69,4 +69,4 @@ need their own yes.
 - One target for a seller over several branches: each branch has its own.
 
 Tests: `src/targets/targets.rules.spec.ts`, `test/targets.e2e-spec.ts`, `TargetsPage.test.tsx`, `NotificationBell.test.tsx`.
-Verification pending: no checks have been run yet.
+The screens were looked at in a real browser on GitHub with made-up data, at phone and computer sizes.

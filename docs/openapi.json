@@ -27788,7 +27788,7 @@
     "/hr/shifts/settings": {
       "get": {
         "operationId": "getHrAttendanceSettings",
-        "summary": "A branch's attendance grace minutes and planner week start",
+        "summary": "A branch's attendance grace minutes, planner week start and limits of permits and swaps",
         "tags": [
           "HR"
         ],
@@ -27867,7 +27867,7 @@
       },
       "put": {
         "operationId": "updateHrAttendanceSettings",
-        "summary": "Change a branch's attendance grace minutes or week start",
+        "summary": "Change a branch's attendance grace minutes, week start or limits of permits and swaps",
         "tags": [
           "HR"
         ],
@@ -40094,7 +40094,9 @@
                 "CONTRACT",
                 "PAYROLL",
                 "INVITE_OVERRIDE",
-                "EXPENSE"
+                "EXPENSE",
+                "SHIFT_SWAP",
+                "TIME_PERMIT"
               ]
             }
           },
@@ -54969,6 +54971,1100 @@
           }
         }
       }
+    },
+    "/hr/shift-requests": {
+      "get": {
+        "operationId": "get_hr_shift_requests",
+        "summary": "SHIFT-SWAP-01: the branch's swaps for whoever approves swaps, and its permits for whoever approves permits",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "closed"
+              ],
+              "default": "open"
+            },
+            "description": "closed: decided, withdrawn or run out, of the last 90 days"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftRequestsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/shift-requests/me": {
+      "get": {
+        "operationId": "get_hr_shift_requests_me",
+        "summary": "SHIFT-SWAP-01: the caller's own shifts, what colleagues ask of them, and what they asked",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.requests.create"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyShiftRequestsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/shift-requests/colleagues": {
+      "get": {
+        "operationId": "get_hr_shift_requests_colleagues",
+        "summary": "SHIFT-SWAP-01: whom the caller can ask about one of their shifts, and which shifts both can exchange",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.requests.create"
+        ],
+        "parameters": [
+          {
+            "name": "shiftId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwapColleaguesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/shift-swaps": {
+      "post": {
+        "operationId": "post_hr_shift_swaps",
+        "summary": "SHIFT-SWAP-01: asks a colleague to exchange a shift or to cover it",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.requests.create"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSwapDto"
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftSwapResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key was used with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/shift-swaps/{id}/answer": {
+      "post": {
+        "operationId": "post_hr_shift_swaps_by_id_answer",
+        "summary": "SHIFT-SWAP-01: the colleague agrees or declines, and may step back until a manager decides",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.requests.create"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerSwapDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftSwapResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/shift-swaps/{id}/approve": {
+      "post": {
+        "operationId": "post_hr_shift_swaps_by_id_approve",
+        "summary": "SHIFT-SWAP-01: a manager who is neither of the two approves, and the plan changes",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.swaps.approve"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveShiftRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftSwapResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/shift-swaps/{id}/reject": {
+      "post": {
+        "operationId": "post_hr_shift_swaps_by_id_reject",
+        "summary": "SHIFT-SWAP-01: a manager who is neither of the two refuses, with a reason",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.swaps.approve"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectShiftRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftSwapResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/shift-swaps/{id}/cancel": {
+      "post": {
+        "operationId": "post_hr_shift_swaps_by_id_cancel",
+        "summary": "SHIFT-SWAP-01: the one who asked withdraws while it waits",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftSwapResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/time-permits": {
+      "post": {
+        "operationId": "post_hr_time_permits",
+        "summary": "SHIFT-SWAP-01: asks for a permit in one's own shift; for another person it needs hr.permits.approve and is approved at once",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePermitDto"
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimePermitResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key was used with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/time-permits/{id}/approve": {
+      "post": {
+        "operationId": "post_hr_time_permits_by_id_approve",
+        "summary": "SHIFT-SWAP-01: approves somebody else's permit; its time is not counted as late or early leave",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.permits.approve"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveShiftRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimePermitResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/time-permits/{id}/reject": {
+      "post": {
+        "operationId": "post_hr_time_permits_by_id_reject",
+        "summary": "SHIFT-SWAP-01: refuses somebody else's permit, with a reason",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.permits.approve"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectShiftRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimePermitResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/time-permits/{id}/cancel": {
+      "post": {
+        "operationId": "post_hr_time_permits_by_id_cancel",
+        "summary": "SHIFT-SWAP-01: one's own while it waits, or an approved one of somebody else with hr.permits.approve",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimePermitResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -55350,7 +56446,8 @@
               "pos",
               "reports",
               "staffUsers",
-              "tasks"
+              "tasks",
+              "shiftRequests"
             ]
           },
           "photo": {
@@ -55454,6 +56551,7 @@
               "reports",
               "staffUsers",
               "tasks",
+              "shiftRequests",
               null
             ]
           }
@@ -71068,7 +72166,11 @@
               "feedback.assigned",
               "tasks.assigned",
               "tasks.due",
-              "tasks.overdue"
+              "tasks.overdue",
+              "shifts.asked",
+              "shifts.answered",
+              "shifts.swap_waiting",
+              "shifts.permit_waiting"
             ]
           },
           "category": {
@@ -71191,7 +72293,8 @@
                 "expenses",
                 "people",
                 "feedback",
-                "tasks"
+                "tasks",
+                "shifts"
               ]
             },
             "description": "Alert kinds the reader receives somewhere; empty means no bell."
@@ -71418,7 +72521,8 @@
               "expenses",
               "people",
               "feedback",
-              "tasks"
+              "tasks",
+              "shifts"
             ]
           },
           "mode": {
@@ -71477,7 +72581,8 @@
               "expenses",
               "people",
               "feedback",
-              "tasks"
+              "tasks",
+              "shifts"
             ]
           },
           "mode": {
@@ -71547,7 +72652,8 @@
                     "expenses",
                     "people",
                     "feedback",
-                    "tasks"
+                    "tasks",
+                    "shifts"
                   ]
                 },
                 "enabled": {
@@ -71596,7 +72702,8 @@
                 "expenses",
                 "people",
                 "feedback",
-                "tasks"
+                "tasks",
+                "shifts"
               ]
             }
           },
@@ -71905,6 +73012,30 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 6
+          },
+          "permitMaxMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 5,
+            "maximum": 720,
+            "description": "SHIFT-SWAP-01: the longest permit staff may ask for, in minutes; null for no limit"
+          },
+          "permitsPerMonth": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 31,
+            "description": "SHIFT-SWAP-01: how many permits one person may ask for in a month; null for no limit"
+          },
+          "swapNoticeHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 336,
+            "description": "SHIFT-SWAP-01: how many hours before the shift a swap may still be asked for; 0 until it starts"
           }
         }
       },
@@ -72043,7 +73174,10 @@
           "branchId",
           "lateGraceMinutes",
           "earlyLeaveGraceMinutes",
-          "weekStartsOn"
+          "weekStartsOn",
+          "permitMaxMinutes",
+          "permitsPerMonth",
+          "swapNoticeHours"
         ],
         "properties": {
           "branchId": {
@@ -72058,16 +73192,40 @@
           },
           "weekStartsOn": {
             "type": "integer"
+          },
+          "permitMaxMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 5,
+            "maximum": 720,
+            "description": "SHIFT-SWAP-01: the longest permit staff may ask for, in minutes; null for no limit"
+          },
+          "permitsPerMonth": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 31,
+            "description": "SHIFT-SWAP-01: how many permits one person may ask for in a month; null for no limit"
+          },
+          "swapNoticeHours": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 336,
+            "description": "SHIFT-SWAP-01: how many hours before the shift a swap may still be asked for; 0 until it starts"
           }
         }
       },
       "AttendanceDailyResponse": {
         "type": "object",
-        "description": "One row per employee shift, per day of unplanned attendance and per day of approved leave, with status (ON_LEAVE on leave without a clock-in), late, early leave, overtime and worked minutes, plus counts"
+        "description": "One row per employee shift, per day of unplanned attendance and per day of approved leave, with status (ON_LEAVE on leave without a clock-in), late, early leave, overtime and worked minutes, plus counts. Each row lists its approved permits, and late and early leave are counted from the times they leave (SHIFT-SWAP-01)"
       },
       "MyAttendanceResponse": {
         "type": "object",
-        "description": "The caller's own day rows at every branch"
+        "description": "The caller's own day rows at every branch, with the approved permits of each day (SHIFT-SWAP-01)"
       },
       "StaffCodeResponse": {
         "type": "object",
@@ -76657,7 +77815,9 @@
               "CONTRACT",
               "PAYROLL",
               "INVITE_OVERRIDE",
-              "EXPENSE"
+              "EXPENSE",
+              "SHIFT_SWAP",
+              "TIME_PERMIT"
             ]
           },
           "status": {
@@ -76799,7 +77959,8 @@
                   "attendance",
                   "payroll",
                   "leads",
-                  "expenses"
+                  "expenses",
+                  "shiftRequests"
                 ]
               },
               "memberId": {
@@ -76865,7 +78026,9 @@
               "CONTRACT",
               "PAYROLL",
               "INVITE_OVERRIDE",
-              "EXPENSE"
+              "EXPENSE",
+              "SHIFT_SWAP",
+              "TIME_PERMIT"
             ],
             "properties": {
               "SUBSCRIPTION_TRANSFER": {
@@ -76899,6 +78062,14 @@
               "EXPENSE": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "SHIFT_SWAP": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "TIME_PERMIT": {
+                "type": "integer",
+                "minimum": 0
               }
             },
             "description": "Requests waiting for this staff member's decision, per type, whatever the tab"
@@ -76919,7 +78090,9 @@
                 "CONTRACT",
                 "PAYROLL",
                 "INVITE_OVERRIDE",
-                "EXPENSE"
+                "EXPENSE",
+                "SHIFT_SWAP",
+                "TIME_PERMIT"
               ]
             },
             "description": "The types this staff member can see"
@@ -88565,6 +89738,975 @@
         "properties": {
           "done": {
             "type": "boolean"
+          }
+        }
+      },
+      "ShiftSwapResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "branchName",
+          "timeZone",
+          "kind",
+          "status",
+          "problem",
+          "requester",
+          "colleague",
+          "shift",
+          "colleagueShift",
+          "reason",
+          "answeredAt",
+          "answerNote",
+          "decidedByName",
+          "decidedAt",
+          "decisionNote",
+          "cancelledAt",
+          "createdAt",
+          "can"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SWAP",
+              "COVER"
+            ],
+            "description": "COVER: the colleague takes the shift and gives none"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "WAITING_COLLEAGUE",
+              "WAITING_MANAGER",
+              "APPROVED",
+              "DECLINED",
+              "REJECTED",
+              "CANCELLED"
+            ]
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "EXPIRED",
+              "CHANGED",
+              null
+            ],
+            "description": "Why an open request can no longer be approved: a shift started, or the plan changed"
+          },
+          "requester": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "employeeProfileId",
+              "fullName",
+              "userId"
+            ],
+            "properties": {
+              "employeeProfileId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "fullName": {
+                "type": "string"
+              },
+              "userId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            }
+          },
+          "colleague": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "employeeProfileId",
+              "fullName",
+              "userId"
+            ],
+            "properties": {
+              "employeeProfileId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "fullName": {
+                "type": "string"
+              },
+              "userId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            }
+          },
+          "shift": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "workDate",
+              "startsAt",
+              "endsAt"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "workDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "startsAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "description": "As it was when it was asked about"
+          },
+          "colleagueShift": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "workDate",
+              "startsAt",
+              "endsAt"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "workDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "startsAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "answeredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "answerNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "can": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "accept",
+              "decline",
+              "approve",
+              "reject",
+              "cancel"
+            ],
+            "properties": {
+              "accept": {
+                "type": "boolean"
+              },
+              "decline": {
+                "type": "boolean"
+              },
+              "approve": {
+                "type": "boolean"
+              },
+              "reject": {
+                "type": "boolean"
+              },
+              "cancel": {
+                "type": "boolean"
+              }
+            },
+            "description": "What the caller may do now"
+          }
+        }
+      },
+      "TimePermitResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "branchName",
+          "timeZone",
+          "kind",
+          "status",
+          "employee",
+          "shift",
+          "fromAt",
+          "toAt",
+          "minutes",
+          "reason",
+          "requestedByName",
+          "decidedByName",
+          "decidedAt",
+          "decisionNote",
+          "cancelledByName",
+          "cancelledAt",
+          "createdAt",
+          "can"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LATE",
+              "EARLY",
+              "OUT"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED"
+            ]
+          },
+          "employee": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "employeeProfileId",
+              "fullName",
+              "userId"
+            ],
+            "properties": {
+              "employeeProfileId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "fullName": {
+                "type": "string"
+              },
+              "userId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            }
+          },
+          "shift": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "workDate",
+              "startsAt",
+              "endsAt"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "workDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "startsAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "endsAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "fromAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "toAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledByName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancelledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "can": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "approve",
+              "reject",
+              "cancel"
+            ],
+            "properties": {
+              "approve": {
+                "type": "boolean"
+              },
+              "reject": {
+                "type": "boolean"
+              },
+              "cancel": {
+                "type": "boolean"
+              }
+            },
+            "description": "What the caller may do now"
+          }
+        }
+      },
+      "MyShiftRequestsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "employeeProfileId",
+          "fullName",
+          "branches",
+          "shifts",
+          "asked",
+          "swaps",
+          "permits"
+        ],
+        "properties": {
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "timeZone",
+                "permitMaxMinutes",
+                "permitsPerMonth",
+                "permitsThisMonth",
+                "swapNoticeHours"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "timeZone": {
+                  "type": "string"
+                },
+                "permitMaxMinutes": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "permitsPerMonth": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "permitsThisMonth": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Waiting and approved ones of this month"
+                },
+                "swapNoticeHours": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "shifts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "employeeProfileId",
+                "branchId",
+                "templateId",
+                "workDate",
+                "name",
+                "color",
+                "startsAt",
+                "endsAt",
+                "breakMinutes",
+                "kind",
+                "overtimeAllowed",
+                "onLeave",
+                "openSwapId",
+                "permits"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "employeeProfileId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "branchId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "templateId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "workDate": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "endsAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "breakMinutes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "STRICT",
+                    "FLEXIBLE"
+                  ]
+                },
+                "overtimeAllowed": {
+                  "type": "boolean"
+                },
+                "onLeave": {
+                  "type": "boolean"
+                },
+                "openSwapId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "permits": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "kind",
+                      "status",
+                      "fromAt",
+                      "toAt"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "LATE",
+                          "EARLY",
+                          "OUT"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "PENDING",
+                          "APPROVED"
+                        ]
+                      },
+                      "fromAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "toAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "description": "The last 7 days and the next 28"
+          },
+          "asked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShiftSwapResponse"
+            },
+            "description": "What a colleague asked of the caller and still waits"
+          },
+          "swaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShiftSwapResponse"
+            }
+          },
+          "permits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimePermitResponse"
+            }
+          }
+        }
+      },
+      "SwapColleaguesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "shiftId",
+          "colleagues"
+        ],
+        "properties": {
+          "shiftId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "colleagues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "employeeProfileId",
+                "fullName",
+                "title",
+                "obstacle",
+                "shifts"
+              ],
+              "properties": {
+                "employeeProfileId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "fullName": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "obstacle": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "NOT_PLACED",
+                    "ON_LEAVE",
+                    "BUSY",
+                    null
+                  ],
+                  "description": "Why they cannot cover the shift; null when they can"
+                },
+                "shifts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "employeeProfileId",
+                      "branchId",
+                      "templateId",
+                      "workDate",
+                      "name",
+                      "color",
+                      "startsAt",
+                      "endsAt",
+                      "breakMinutes",
+                      "kind",
+                      "overtimeAllowed"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "employeeProfileId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "branchId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "templateId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "workDate": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "color": {
+                        "type": "string"
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "endsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "breakMinutes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "STRICT",
+                          "FLEXIBLE"
+                        ]
+                      },
+                      "overtimeAllowed": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "description": "Their shifts that both can exchange"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ShiftRequestsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "approvesSwaps",
+          "approvesPermits",
+          "swaps",
+          "permits"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approvesSwaps": {
+            "type": "boolean"
+          },
+          "approvesPermits": {
+            "type": "boolean"
+          },
+          "swaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShiftSwapResponse"
+            },
+            "description": "Empty for whoever does not approve swaps"
+          },
+          "permits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimePermitResponse"
+            },
+            "description": "Empty for whoever does not approve permits"
+          }
+        }
+      },
+      "CreateSwapDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "shiftId",
+          "colleagueId"
+        ],
+        "properties": {
+          "shiftId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "One of the caller's own shifts that has not started"
+          },
+          "colleagueId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The colleague's employee profile"
+          },
+          "colleagueShiftId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The colleague's shift to take in exchange; left out, the colleague only covers"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300,
+            "description": "Required unless the screen's settings say otherwise"
+          }
+        }
+      },
+      "AnswerSwapDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accept"
+        ],
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          }
+        }
+      },
+      "CreatePermitDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "shiftId",
+          "kind"
+        ],
+        "properties": {
+          "shiftId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LATE",
+              "EARLY",
+              "OUT"
+            ]
+          },
+          "fromAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When they leave, for EARLY and OUT"
+          },
+          "toAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When they arrive or are back, for LATE and OUT"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300,
+            "description": "Required unless the screen's settings say otherwise"
+          }
+        }
+      },
+      "ApproveShiftRequestDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 300
+          }
+        }
+      },
+      "RejectShiftRequestDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
           }
         }
       }

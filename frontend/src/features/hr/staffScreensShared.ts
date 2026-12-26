@@ -1,4 +1,4 @@
-import type { AttendanceEvent, AttendanceLeave, DayStatus, LeaveBalance, LeaveRequest, LeaveType, PlanEmployee, PlannedShift } from './hrShared';
+import type { AttendanceEvent, AttendanceLeave, DayStatus, LeaveBalance, LeaveRequest, LeaveType, PermitMark, PlanEmployee, PlannedShift } from './hrShared';
 import type { MyPayslip } from './payrollShared';
 import type { Assignment, StaffDocument, Warning } from '../people/peopleShared';
 
@@ -25,7 +25,7 @@ export type StaffScreenSettings = {
 
 export type FileSection<T> = { hidden: boolean; data: T | null };
 export type AttendanceSummary = { days: number; present: number; absent: number; onLeave: number; lateDays: number; lateMinutes: number; earlyLeaveDays: number; workedMinutes: number };
-export type FileAttendanceRow = { branchId: string; workDate: string; shift: PlannedShift | null; status: DayStatus; leave: AttendanceLeave | null; firstIn: string | null; lastOut: string | null; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number; workedMinutes: number; events: AttendanceEvent[] };
+export type FileAttendanceRow = { branchId: string; workDate: string; shift: PlannedShift | null; status: DayStatus; leave: AttendanceLeave | null; permits: PermitMark[]; firstIn: string | null; lastOut: string | null; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number; workedMinutes: number; events: AttendanceEvent[] };
 export type FilePlacement = { id: string; branchId: string; branchName: string; title: string | null; isPrimary: boolean; startsOn: string; endsOn: string | null };
 export type FileContractVersion = { id: string; version: number; status: string; startsOn: string; endsOn: string | null; employmentType: string; compensationAmount?: string | null; compensationCurrency?: string | null; compensationFrequency?: string | null; submittedById: string | null; submittedAt: string | null; approvedAt: string | null };
 export type FileContract = { id: string; contractNumber: string; contractType: string; status: string; currentVersion: number; versions: FileContractVersion[] };

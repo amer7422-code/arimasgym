@@ -336,6 +336,8 @@ model Branch {
   memberFitnessPlans                 MemberFitnessPlan[]
   memberFeedback                     MemberFeedback[]
   staffTasks                         StaffTask[]
+  shiftSwapRequests                  ShiftSwapRequest[]
+  timePermits                        TimePermit[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -472,6 +474,9 @@ model EmployeeProfile {
   warnings              EmployeeWarning[]
   trainingAssignments   TrainingAssignment[]
   jobApplications       JobApplicant[]
+  swapsAsked            ShiftSwapRequest[]             @relation("SwapRequester")
+  swapsReceived         ShiftSwapRequest[]             @relation("SwapColleague")
+  timePermits           TimePermit[]
 
   @@map("employee_profiles")
 }
@@ -638,6 +643,9 @@ model EmployeeShift {
   branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
   template        ShiftTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
 
+  swapRequests       ShiftSwapRequest[] @relation("SwapShift")
+  colleagueSwapsWith ShiftSwapRequest[] @relation("SwapColleagueShift")
+
   @@index([employeeProfileId, startsAt])
   @@index([branchId, workDate])
   @@index([templateId])
@@ -698,12 +706,96 @@ model AttendanceSettings {
   earlyLeaveGraceMinutes Int      @default(10) @map("early_leave_grace_minutes") @db.SmallInt
   // 6 = Saturday, the first day of the planner's week.
   weekStartsOn           Int      @default(6) @map("week_starts_on") @db.SmallInt
+  // SHIFT-SWAP-01: limits on what staff ask for themselves; null means no limit.
+  permitMaxMinutes       Int?     @map("permit_max_minutes") @db.SmallInt
+  permitsPerMonth        Int?     @map("permits_per_month") @db.SmallInt
+  // How long before the shift a swap may still be asked for; 0 = until it starts.
+  swapNoticeHours        Int      @default(0) @map("swap_notice_hours") @db.SmallInt
   updatedById            String?  @map("updated_by_id") @db.Uuid
   updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
   @@map("attendance_settings")
+}
+
+// SHIFT-SWAP-01: a staff member asks a colleague to exchange shifts (kind SWAP) or to take one over (COVER). The colleague
+// answers, then a manager who is neither of them decides; approving moves the shifts to their new owners. The shifts'
+// names and times are copied. A shift the planner removes leaves its id empty, and the request can no longer be approved.
+// status: WAITING_COLLEAGUE, WAITING_MANAGER, APPROVED, DECLINED (by the colleague), REJECTED or CANCELLED.
+model ShiftSwapRequest {
+  id                     String    @id @default(uuid()) @db.Uuid
+  branchId               String    @map("branch_id") @db.Uuid
+  kind                   String    @db.VarChar(5)
+  requesterId            String    @map("requester_id") @db.Uuid
+  colleagueId            String    @map("colleague_id") @db.Uuid
+  shiftId                String?   @map("shift_id") @db.Uuid
+  shiftName              String    @map("shift_name") @db.VarChar(80)
+  shiftOn                DateTime  @map("shift_on") @db.Date
+  shiftStartsAt          DateTime  @map("shift_starts_at") @db.Timestamptz(6)
+  shiftEndsAt            DateTime  @map("shift_ends_at") @db.Timestamptz(6)
+  colleagueShiftId       String?   @map("colleague_shift_id") @db.Uuid
+  colleagueShiftName     String?   @map("colleague_shift_name") @db.VarChar(80)
+  colleagueShiftOn       DateTime? @map("colleague_shift_on") @db.Date
+  colleagueShiftStartsAt DateTime? @map("colleague_shift_starts_at") @db.Timestamptz(6)
+  colleagueShiftEndsAt   DateTime? @map("colleague_shift_ends_at") @db.Timestamptz(6)
+  // The start of the earlier shift: nothing is decided after it.
+  expiresAt              DateTime  @map("expires_at") @db.Timestamptz(6)
+  reason                 String?   @db.VarChar(300)
+  status                 String    @default("WAITING_COLLEAGUE") @db.VarChar(17)
+  requestedById          String    @map("requested_by_id") @db.Uuid
+  answeredAt             DateTime? @map("answered_at") @db.Timestamptz(6)
+  answerNote             String?   @map("answer_note") @db.VarChar(300)
+  decidedById            String?   @map("decided_by_id") @db.Uuid
+  decidedAt              DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote           String?   @map("decision_note") @db.VarChar(300)
+  cancelledAt            DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  requester      EmployeeProfile @relation("SwapRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  colleague      EmployeeProfile @relation("SwapColleague", fields: [colleagueId], references: [id], onDelete: Restrict)
+  shift          EmployeeShift?  @relation("SwapShift", fields: [shiftId], references: [id], onDelete: SetNull)
+  colleagueShift EmployeeShift?  @relation("SwapColleagueShift", fields: [colleagueShiftId], references: [id], onDelete: SetNull)
+
+  @@index([branchId, status, expiresAt])
+  @@index([requesterId, createdAt])
+  @@index([colleagueId, status, expiresAt])
+  @@index([shiftId])
+  @@index([colleagueShiftId])
+  @@map("shift_swap_requests")
+}
+
+// SHIFT-SWAP-01: a permit to arrive late (LATE, from the start of the shift), leave early (EARLY, to its end) or go out and
+// come back (OUT), decided by someone other than the employee. Approved permits move the times that lateness and early
+// leave are counted from. Rows are never deleted. status: PENDING, APPROVED, REJECTED or CANCELLED.
+model TimePermit {
+  id                String    @id @default(uuid()) @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  kind              String    @db.VarChar(5)
+  workDate          DateTime  @map("work_date") @db.Date
+  shiftName         String    @map("shift_name") @db.VarChar(80)
+  shiftStartsAt     DateTime  @map("shift_starts_at") @db.Timestamptz(6)
+  shiftEndsAt       DateTime  @map("shift_ends_at") @db.Timestamptz(6)
+  fromAt            DateTime  @map("from_at") @db.Timestamptz(6)
+  toAt              DateTime  @map("to_at") @db.Timestamptz(6)
+  reason            String?   @db.VarChar(300)
+  status            String    @default("PENDING") @db.VarChar(9)
+  requestedById     String    @map("requested_by_id") @db.Uuid
+  decidedById       String?   @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote      String?   @map("decision_note") @db.VarChar(300)
+  cancelledById     String?   @map("cancelled_by_id") @db.Uuid
+  cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, status, workDate])
+  @@index([employeeProfileId, workDate])
+  @@map("time_permits")
 }
 
 // SET-DEBT-06: what the door does with a member who owes money, per branch. BLOCK is the old F-37 rule and the

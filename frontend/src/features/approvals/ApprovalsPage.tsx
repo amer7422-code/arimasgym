@@ -239,6 +239,8 @@ function words(ar: boolean) {
     PAYROLL: ['مسير رواتب', 'Payroll'],
     INVITE_OVERRIDE: ['تجاوز حد الدعوات', 'Invitation limit override'],
     EXPENSE: ['مصروف', 'Expense'],
+    SHIFT_SWAP: ['تبديل وردية', 'Shift swap'],
+    TIME_PERMIT: ['إذن', 'Time permit'],
   };
   const statuses: Record<ApprovalStatus, [string, string]> = {
     PENDING: ['معلق', 'Pending'],
@@ -249,7 +251,7 @@ function words(ar: boolean) {
   return {
     crumb: p('لوحة التحكم › مركز الموافقات', 'Dashboard › Approvals center'),
     title: p('مركز الموافقات', 'Approvals center'),
-    description: p('كل الطلبات التي تنتظر موافقة في مكان واحد: تحويل وإلغاء الاشتراكات، الإجازات، تصحيح الحضور، العقود والرواتب.', 'Every request waiting for an approval, in one place: subscription transfers and cancels, leave, attendance corrections, contracts and payroll.'),
+    description: p('كل الطلبات التي تنتظر موافقة في مكان واحد: تحويل وإلغاء الاشتراكات، الإجازات، تبديل الورديات والأذونات، تصحيح الحضور، العقود والرواتب.', 'Every request waiting for an approval, in one place: subscription transfers and cancels, leave, shift swaps and permits, attendance corrections, contracts and payroll.'),
     tabs: p('حالة الطلبات', 'Request status'),
     filters: p('البحث والتصفية', 'Search and filters'),
     search: p('ابحث بالاسم أو رقم الطلب', 'Search by name or request number'),

@@ -46,6 +46,8 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Fitness | `FITNESS_LIBRARY_IMPORTED` | meal or exercise | Successful CSV import into the library (FIT-PLANS-02) |
 | Care | `FEEDBACK_CREATED`, `FEEDBACK_UPDATED`, `FEEDBACK_ASSIGNED`, `FEEDBACK_NOTE_ADDED`, `FEEDBACK_STATUS_CHANGED`, `FEEDBACK_RATED` | member_feedback | A complaint or suggestion and its steps, without its words (CARE-01) |
 | Team | `TASK_CREATED`, `TASK_UPDATED`, `TASK_ASSIGNED`, `TASK_NOTE_ADDED`, `TASK_STATUS_CHANGED` | staff_task | A team task and its steps, without its words (TASKS-01) |
+| Staff shifts | `HR_SHIFT_SWAP_REQUESTED`, `HR_SHIFT_SWAP_ACCEPTED`, `HR_SHIFT_SWAP_DECLINED`, `HR_SHIFT_SWAP_APPROVED`, `HR_SHIFT_SWAP_REJECTED`, `HR_SHIFT_SWAP_CANCELLED` | shift_swap_request | A shift exchanged or covered between two colleagues, without its reason (SHIFT-SWAP-01) |
+| Staff shifts | `HR_TIME_PERMIT_REQUESTED`, `HR_TIME_PERMIT_APPROVED`, `HR_TIME_PERMIT_REJECTED`, `HR_TIME_PERMIT_CANCELLED` | time_permit | A permit to arrive late, leave early or go out, without its reason (SHIFT-SWAP-01) |
 
 ## 4. Current event-delivery architecture
 

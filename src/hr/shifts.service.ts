@@ -88,6 +88,10 @@ export interface AttendanceSettingsResponse {
   lateGraceMinutes: number;
   earlyLeaveGraceMinutes: number;
   weekStartsOn: number;
+  // SHIFT-SWAP-01: null means no limit.
+  permitMaxMinutes: number | null;
+  permitsPerMonth: number | null;
+  swapNoticeHours: number;
 }
 
 const TEMPLATE_SELECT = {
@@ -96,11 +100,11 @@ const TEMPLATE_SELECT = {
 } as const;
 type TemplateRow = Prisma.ShiftTemplateGetPayload<{ select: typeof TEMPLATE_SELECT }>;
 
-const SHIFT_SELECT = {
+export const SHIFT_SELECT = {
   id: true, employeeProfileId: true, branchId: true, templateId: true, workDate: true, name: true, color: true,
   startsAt: true, endsAt: true, breakMinutes: true, kind: true, overtimeAllowed: true,
 } as const;
-type ShiftRow = Prisma.EmployeeShiftGetPayload<{ select: typeof SHIFT_SELECT }>;
+export type ShiftRow = Prisma.EmployeeShiftGetPayload<{ select: typeof SHIFT_SELECT }>;
 
 export function toShiftResponse(row: ShiftRow): PlannedShiftResponse {
   return {
@@ -352,6 +356,9 @@ export class ShiftsService {
       lateGraceMinutes: row?.lateGraceMinutes ?? 10,
       earlyLeaveGraceMinutes: row?.earlyLeaveGraceMinutes ?? 10,
       weekStartsOn: row?.weekStartsOn ?? 6,
+      permitMaxMinutes: row?.permitMaxMinutes ?? null,
+      permitsPerMonth: row?.permitsPerMonth ?? null,
+      swapNoticeHours: row?.swapNoticeHours ?? 0,
     };
   }
 
@@ -363,13 +370,19 @@ export class ShiftsService {
         ...(dto.lateGraceMinutes !== undefined ? { lateGraceMinutes: dto.lateGraceMinutes } : {}),
         ...(dto.earlyLeaveGraceMinutes !== undefined ? { earlyLeaveGraceMinutes: dto.earlyLeaveGraceMinutes } : {}),
         ...(dto.weekStartsOn !== undefined ? { weekStartsOn: dto.weekStartsOn } : {}),
+        ...(dto.permitMaxMinutes !== undefined ? { permitMaxMinutes: dto.permitMaxMinutes } : {}),
+        ...(dto.permitsPerMonth !== undefined ? { permitsPerMonth: dto.permitsPerMonth } : {}),
+        ...(dto.swapNoticeHours !== undefined ? { swapNoticeHours: dto.swapNoticeHours } : {}),
         updatedById: actor.userId,
       };
       await tx.attendanceSettings.upsert({ where: { branchId: dto.branchId }, create: { branchId: dto.branchId, ...data }, update: data });
       const result = await this.settingsOf(tx, dto.branchId);
       await this.audit.record({
         action: 'HR_ATTENDANCE_SETTINGS_UPDATED', entity: 'branch', entityId: dto.branchId, branchId: dto.branchId,
-        data: { lateGraceMinutes: result.lateGraceMinutes, earlyLeaveGraceMinutes: result.earlyLeaveGraceMinutes, weekStartsOn: result.weekStartsOn },
+        data: {
+          lateGraceMinutes: result.lateGraceMinutes, earlyLeaveGraceMinutes: result.earlyLeaveGraceMinutes, weekStartsOn: result.weekStartsOn,
+          permitMaxMinutes: result.permitMaxMinutes, permitsPerMonth: result.permitsPerMonth, swapNoticeHours: result.swapNoticeHours,
+        },
       }, tx);
       return result;
     });

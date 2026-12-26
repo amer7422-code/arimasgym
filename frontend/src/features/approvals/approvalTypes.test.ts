@@ -15,6 +15,12 @@ describe('approvals center routes', () => {
     expect(actionPath({ type: 'EXPENSE', id: 'e-1' }, 'approve')).toBe('/expenses/e-1/approve');
     expect(needsIdempotencyKey({ type: 'EXPENSE' }, 'approve')).toBe(true);
     expect(linkRoute({ kind: 'expenses' })).toBe('#/finance/expenses');
+    // SHIFT-SWAP-01: whoever asked withdraws on the page itself.
+    expect(actionPath({ type: 'SHIFT_SWAP', id: 'w-1' }, 'approve')).toBe('/hr/shift-swaps/w-1/approve');
+    expect(actionPath({ type: 'TIME_PERMIT', id: 'p-1' }, 'reject')).toBe('/hr/time-permits/p-1/reject');
+    expect(actionPath({ type: 'SHIFT_SWAP', id: 'w-1' }, 'withdraw')).toBeNull();
+    expect(needsIdempotencyKey({ type: 'TIME_PERMIT' }, 'approve')).toBe(false);
+    expect(linkRoute({ kind: 'shiftRequests' })).toBe('#/hr/requests');
   });
 
   it('opens the screen that shows the request in full, and keys the approvals that move money', () => {

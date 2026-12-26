@@ -63,6 +63,8 @@ const ENTRIES = {
   shiftTemplates: { icon: CalendarRange, tone: '#5d73cc' },
   shiftRotation: { icon: Repeat, tone: '#726cc9' },
   staffLeaves: { icon: CalendarPlus, tone: '#1a8f6b' },
+  // SHIFT-SWAP-01: shift swaps and time permits.
+  shiftRequests: { icon: Handshake, tone: '#bd5833' },
   payroll: { icon: Banknote, tone: '#398f43' },
   staffReports: { icon: Activity, tone: '#9e7115' },
   // HR-PEOPLE-09: hiring, staff documents, warnings, training and announcements.

@@ -323,6 +323,28 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       stepsFirst: { ar: 'منع إنهاء المهمة قبل خطواتها', en: 'No finishing before the steps are done' },
     },
   },
+  // SHIFT-SWAP-01: a kind of request switched off here is refused by the server too.
+  shiftRequests: {
+    title: { ar: 'تخصيص طلبات الورديات', en: 'Customise shift requests' },
+    description: { ar: 'يسري على كل الموظفين، ولكل خطوة صلاحيتها أيضاً. إيقاف نوع يمنع طلبه، وتبقى الطلبات السابقة. حدود الأذونات ومهلة التبديل في «الحضور والورديات».', en: 'Applies to all staff, and each step keeps its own permission. Switching a kind off stops new requests; earlier ones stay. The limits of permits and the notice for swaps are in Attendance and shifts.' },
+    fields: {
+      reason: { ar: 'سبب الطلب', en: 'Reason of the request' },
+    },
+    buttons: {
+      swap: { ar: 'تبديل وردية بوردية', en: 'A shift for a shift' },
+      cover: { ar: 'زميل يغطي الوردية', en: 'A colleague covers the shift' },
+      permitLate: { ar: 'إذن تأخير', en: 'Late arrival permit' },
+      permitEarly: { ar: 'إذن خروج مبكر', en: 'Early leave permit' },
+      permitOut: { ar: 'إذن خروج مؤقت', en: 'Going out permit' },
+      permitForOthers: { ar: 'إذن يكتبه المدير لموظف', en: 'A permit written by a manager' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      history: { ar: 'السجل', en: 'History' },
+      myAttendance: { ar: 'البطاقة في صفحة «حضوري»', en: 'The card in "My attendance"' },
+      planner: { ar: 'الزر في مخطط الأسبوع', en: 'The button in the weekly planner' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

@@ -32,6 +32,7 @@ import { EmployeesModule } from './hr/employees.module';
 import { StaffTeamsModule } from './hr/teams.module';
 import { StaffShiftsModule } from './hr/shifts.module';
 import { LeavesModule } from './hr/leaves.module';
+import { ShiftRequestsModule } from './hr/requests/shift-requests.module';
 import { PeopleModule } from './hr/people/people.module';
 import { FitnessModule } from './fitness/fitness.module';
 import { FeedbackModule } from './feedback/feedback.module';
@@ -75,6 +76,7 @@ import { ServicesModule } from './services/services.module';
     StaffTeamsModule,
     StaffShiftsModule,
     LeavesModule,
+    ShiftRequestsModule,
     PeopleModule,
     PayrollModule,
     ExpensesModule,

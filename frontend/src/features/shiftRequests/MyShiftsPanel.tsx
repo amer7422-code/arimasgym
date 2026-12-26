@@ -119,7 +119,7 @@ export default function MyShiftsPanel({
             ))}
           </span>
         </span>
-        <span className="flex flex-wrap items-center gap-2">
+        <span className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {shift.onLeave && (
             <StatusBadge status="ON_LEAVE" tone="info">
               {p("إجازة", "On leave")}

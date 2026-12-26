@@ -251,7 +251,7 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
     case 'shifts.answered':
     case 'shifts.swap_waiting':
     case 'shifts.permit_waiting':
-      return [{ id: 'shiftRequests', label: isArabic ? 'فتح طلبات الورديات' : 'Open shift requests', route: '#/hr/requests', icon: Handshake }];
+      return [{ id: 'shiftRequests', label: isArabic ? 'فتح طلبات الورديات' : 'Open shift requests', route: '#/hr/requests', icon: Timer }];
     // HR-PEOPLE-09.
     case 'people.new_applicants':
     case 'people.documents_expiring':

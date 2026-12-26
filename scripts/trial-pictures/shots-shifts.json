@@ -10,7 +10,7 @@
   {"name": "09-decline", "who": "sara", "hash": "#/hr/requests", "steps": [["click", "أعتذر"]]},
   {"name": "10-past", "who": "sara", "hash": "#/hr/requests", "steps": [["click", "ورديات آخر 7 أيام"]], "scrollTo": "ورديات آخر 7 أيام"},
   {"name": "11-waiting", "who": "manager", "hash": "#/hr/requests", "steps": []},
-  {"name": "12-approve", "who": "manager", "hash": "#/hr/requests", "steps": [["in", "تبديل وردية", "موافقة"]]},
+  {"name": "12-approve", "who": "manager", "hash": "#/hr/requests", "steps": [["in", "دورة تدريبية في الصباح", "موافقة"]]},
   {"name": "13-reject", "who": "manager", "hash": "#/hr/requests", "steps": [["in", "إذن خروج مبكر", "رفض"]]},
   {"name": "14-history", "who": "manager", "hash": "#/hr/requests", "steps": [["click", "السجل"]]},
   {"name": "15-staff-permit", "who": "manager", "hash": "#/hr/requests", "steps": [["click", "إذن لموظف"], ["pick", "shift", 1]]},

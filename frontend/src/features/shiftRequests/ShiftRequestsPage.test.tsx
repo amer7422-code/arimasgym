@@ -377,7 +377,7 @@ describe("Shift requests: my side", () => {
     expect(document.querySelector('[role="tab"]')).toBeNull();
     expect(page()).toContain("تنتقل إليك");
     expect(page()).toContain("تنتقل إلى هدى");
-    expect(page()).toContain("سُجّل في 20 ديسمبر");
+    expect(page()).toContain("سُجّل\u00a0في\u00a020\u00a0ديسمبر");
     mocks.askConfirm.mockResolvedValue(true);
     await click(button("أوافق"));
     mocks.askText.mockResolvedValue("  لدي التزام ");

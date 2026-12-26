@@ -198,6 +198,7 @@ export const dayText = (day: string, isArabic: boolean): string =>
     timeZone: "UTC",
   });
 
+/** The two times stay on one line: a long line breaks before them, not between them. */
 export function timesText(
   from: string,
   to: string,
@@ -206,8 +207,8 @@ export function timesText(
 ): string {
   const time = (at: string) => formatTime(at, localeOf(isArabic), timeZone);
   return isArabic
-    ? `من\u00a0${time(from)} إلى\u00a0${time(to)}`
-    : `${time(from)} to\u00a0${time(to)}`;
+    ? `من\u00a0${time(from)}\u00a0إلى\u00a0${time(to)}`
+    : `${time(from)}\u00a0to\u00a0${time(to)}`;
 }
 
 /** A shift in a list to choose from, short enough for a phone: "الأحد، 27 ديسمبر: المساء، 02:00 م" */

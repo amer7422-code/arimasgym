@@ -336,6 +336,7 @@ model Branch {
   memberFitnessPlans                 MemberFitnessPlan[]
   memberFeedback                     MemberFeedback[]
   staffTasks                         StaffTask[]
+  salesTargets                       SalesTarget[]
   shiftSwapRequests                  ShiftSwapRequest[]
   timePermits                        TimePermit[]
 
@@ -448,6 +449,7 @@ model User {
   feedbackAbout                               MemberFeedback[]                           @relation("FeedbackAbout")
   feedbackAssigned                            MemberFeedback[]                           @relation("FeedbackAssignee")
   tasksAssigned                               StaffTask[]                                @relation("TaskAssignee")
+  salesTargets                                SalesTarget[]                              @relation("TargetSeller")
 
   @@map("users")
 }
@@ -4464,4 +4466,30 @@ model StaffTaskEvent {
 
   @@index([taskId, createdAt])
   @@map("staff_task_events")
+}
+
+// ---------- TARGETS-01: sales targets ----------
+// What one branch (sellerId null) or one of its sellers should sell in one calendar month. month is its first day. counts
+// is held by a CHECK constraint, and two partial unique indexes keep one target for each branch and each seller in a month.
+// What was sold is never stored: it is counted from the invoices.
+model SalesTarget {
+  id          String   @id @default(uuid()) @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  sellerId    String?  @map("seller_id") @db.Uuid
+  month       DateTime @db.Date
+  amount      Decimal  @db.Decimal(12, 2)
+  currency    String   @db.Char(3)
+  counts      String   @default("ALL") @db.VarChar(13)
+  note        String?  @db.VarChar(300)
+  createdById String   @map("created_by_id") @db.Uuid
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  seller User?  @relation("TargetSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, month])
+  @@index([sellerId, month])
+  @@map("sales_targets")
 }

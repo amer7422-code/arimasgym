@@ -24,6 +24,7 @@ import {
   Sparkles,
   Ticket,
   TimerOff,
+  TrendingUp,
   UserX,
   Wallet,
   XCircle,
@@ -55,6 +56,11 @@ const STATUS_SYMBOLS: Record<string, LucideIcon> = {
   TODO: Clock3,
   IN_PROGRESS: Hourglass,
   URGENT: AlertTriangle,
+  // TARGETS-01: a sales target.
+  REACHED: CheckCircle2,
+  ON_TRACK: TrendingUp,
+  BEHIND: Hourglass,
+  MISSED: XCircle,
   // SHIFT-SWAP-01: a swap waits for the colleague, then for a manager; or the colleague said no.
   WAITING_COLLEAGUE: Hourglass,
   WAITING_MANAGER: Hourglass,

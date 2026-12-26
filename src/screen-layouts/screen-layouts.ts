@@ -356,6 +356,28 @@ export const SCREENS = {
       planner: { default: 'SHOWN' },
     },
   },
+  // TARGETS-01: monthly sales targets (#/targets). TargetsService enforces the two fields, and branchForSellers (off until the
+  // owner turns it on): every seller then sees the branch's target beside their own. The rest is display only.
+  targets: {
+    manage: 'role.manage',
+    fields: {
+      counts: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      note: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      copy: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      parts: { default: 'SHOWN' },
+      pace: { default: 'SHOWN' },
+      history: { default: 'SHOWN' },
+      withoutTarget: { default: 'SHOWN' },
+      dashboardCard: { default: 'SHOWN' },
+      employeeFile: { default: 'SHOWN' },
+      branchForSellers: { default: 'HIDDEN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

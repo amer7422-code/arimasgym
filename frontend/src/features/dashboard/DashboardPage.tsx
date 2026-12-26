@@ -20,6 +20,7 @@ import { useServiceQuickActions } from '../services/useServiceQuickActions';
 import { useRenewalsQuickAction } from './useRenewalsQuickAction';
 import DashboardGlobalSearch, { type DashboardSearchRequest } from './DashboardGlobalSearch';
 import InstalmentsOverdueBanner from './InstalmentsOverdueBanner';
+import TargetGlance from '../targets/TargetGlance';
 import { rememberReportList } from '../reports/reportListChoice';
 import { goToTasks } from '../tasks/tasksShared';
 import DashboardActionCard from './DashboardActionCard';
@@ -387,6 +388,9 @@ export default function DashboardPage({ isArabic, onNavigate, onAddExpense }: Pr
 
       {/* SUB-INST-01: the overdue-instalments warning bar, while the subscription settings turn it on. */}
       <InstalmentsOverdueBanner isArabic={isArabic} locale={locale} onReview={reviewOverdue} />
+
+      {/* TARGETS-01: this month's target, once one is written. */}
+      <TargetGlance isArabic={isArabic} />
 
       {widgetShown('shortcuts') && (
         <section {...widgetDrag.itemProps('shortcuts')} aria-label={widgetLabels.shortcuts} className={reorderFrame} style={orderOf('shortcuts')}>

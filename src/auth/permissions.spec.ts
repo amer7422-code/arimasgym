@@ -45,6 +45,7 @@ import {
 import { FeedbackController, MemberAppFeedbackController, MemberFileFeedbackController } from '../feedback/feedback.controller';
 import { TasksController } from '../team-tasks/tasks.controller';
 import { ShiftRequestsController, ShiftSwapsController, TimePermitsController } from '../hr/requests/shift-requests.controller';
+import { TargetsController } from '../targets/targets.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -99,6 +100,7 @@ const CONTROLLERS = [
   ShiftRequestsController,
   ShiftSwapsController,
   TimePermitsController,
+  TargetsController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -588,6 +590,11 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'TimePermitsController.approve': { kind: 'permission', permissions: ['hr.permits.approve'] },
   'TimePermitsController.reject': { kind: 'permission', permissions: ['hr.permits.approve'] },
   'TimePermitsController.cancel': { kind: 'staff' },
+  // TARGETS-01: whoever reads gets their own target, or everybody's; the service decides.
+  'TargetsController.month': { kind: 'staff' },
+  'TargetsController.history': { kind: 'staff' },
+  'TargetsController.set': { kind: 'permission', permissions: ['target.manage'] },
+  'TargetsController.copy': { kind: 'permission', permissions: ['target.manage'] },
   'ServiceSalesController.sellFreezeDays': { kind: 'permission', permissions: ['service.sell'] },
   'ServiceBookingsController.availability': { kind: 'permission', permissions: ['service.booking.manage'] },
   'ServiceBookingsController.create': { kind: 'permission', permissions: ['service.booking.manage'] },
@@ -630,6 +637,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'feedback.create', 'feedback.read', 'feedback.manage', 'notify.feedback',
     'task.create', 'task.read', 'task.manage', 'notify.tasks',
     'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',
+    'target.own', 'notify.targets',
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete', 'service.booking.refund',
@@ -644,6 +652,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'service.booking.read', 'service.booking.manage', 'service.booking.complete',
     'feedback.create', 'notify.feedback',
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
+    'target.own', 'notify.targets',
   ],
   ACCOUNTANT: [
     'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',

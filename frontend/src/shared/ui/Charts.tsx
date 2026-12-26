@@ -44,6 +44,9 @@ type BarSeriesProps = {
   isArabic: boolean;
 };
 
+/** Up to this many bars, the axis names each of them. */
+const NAMED_BARS = 7;
+
 /** Bars over time. In Arabic the first one stands on the right. Fewer than two bars, or nothing but zeros, draw nothing. */
 export function BarSeries({
   bars,
@@ -95,12 +98,10 @@ export function BarSeries({
     pick(next);
   }
 
+  // A few bars have their own name each, under the bar; many have the first, the middle and the last.
+  const few = bars.length <= NAMED_BARS;
   const middle = bars[Math.floor((bars.length - 1) / 2)];
-  const ends = [
-    bars[0],
-    bars.length > 4 ? middle : undefined,
-    bars[bars.length - 1],
-  ];
+  const named = few ? bars : [bars[0], middle, bars[bars.length - 1]];
 
   return (
     <figure className="bar-chart">
@@ -155,8 +156,12 @@ export function BarSeries({
           ))}
         </div>
       </div>
-      <div aria-hidden="true" className="bar-chart-axis">
-        {ends.map((bar) => bar && <span key={bar.key}>{bar.short}</span>)}
+      <div
+        aria-hidden="true"
+        className="bar-chart-axis"
+        data-few={few || undefined}
+      >
+        {named.map((bar) => bar && <span key={bar.key}>{bar.short}</span>)}
       </div>
     </figure>
   );

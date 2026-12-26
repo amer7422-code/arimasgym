@@ -19,11 +19,12 @@ describe("sales targets (e2e)", () => {
   let phone = 500;
 
   const as = (token: string) => {
-    const send = (method: "get" | "put" | "post", url: string) =>
-      request(app.getHttpServer())
-        [method](url)
+    const send = (method: "get" | "put" | "post", url: string) => {
+      const server = request(app.getHttpServer());
+      return server[method](url)
         .set("Authorization", `Bearer ${token}`)
         .set("Idempotency-Key", idem());
+    };
     return {
       get: (url: string) => send("get", url),
       put: (url: string, body: object) => send("put", url).send(body),

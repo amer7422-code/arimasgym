@@ -17,6 +17,7 @@ import {
 } from './staffScreensShared';
 import { FileDocuments, FileTraining, FileWarnings } from '../people/EmployeeFileRecords';
 import PermitMarks from '../shiftRequests/PermitMarks';
+import EmployeeTarget from '../targets/EmployeeTarget';
 
 // HR-SCREENS-06: one page per employee. The overview, then each tab the club shows (Settings > staff screens) and the
 // reader may read in the employee's branches; the server decides both, so a tab missing here is missing there too.
@@ -124,6 +125,8 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
           {e.account && <div className="sm:col-span-2"><dt className="text-slate-500">{pick('التصنيف', 'Classifications')}</dt><dd className="font-semibold">{e.account.classifications.length === 0 ? '—' : e.account.classifications.map((c) => words(CLASSIFICATION_LABELS[c], isArabic, c)).join('، ')}</dd></div>}
           {file.can.editAccount && <p className="text-xs text-slate-500 sm:col-span-2">{pick('تعديل الاسم والهاتف والصورة والأدوار وكلمة المرور من قائمة الموظفين.', 'Name, phone, photo, roles and password are edited from the staff list.')}</p>}
         </dl>}
+        {/* TARGETS-01: what they sold, beside their targets. */}
+        {tab === 'overview' && <EmployeeTarget isArabic={isArabic} userId={e.userId} />}
 
         {tab === 'employment' && file.employment.data && <EmploymentTab
           busy={busy} canManage={file.can.manageEmployment} employeeId={e.id} isArabic={isArabic} onAct={act}

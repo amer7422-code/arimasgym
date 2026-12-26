@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LayoutPanelTop, PanelsTopLeft, RefreshCw, Repeat, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
-import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, Timer, TimerOff, TrendingUp, Boxes, ClipboardList, Award, Briefcase, HeartPulse, CheckCircle2 } from './solidGlyphs';
+import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, Timer, TimerOff, TrendingUp, Boxes, ClipboardList, Award, Briefcase, HeartPulse, CheckCircle2, Target } from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the
@@ -66,6 +66,8 @@ const ENTRIES = {
   // SHIFT-SWAP-01: shift swaps and time permits.
   shiftRequests: { icon: Timer, tone: '#bd5833' },
   payroll: { icon: Banknote, tone: '#398f43' },
+  // TARGETS-01: monthly sales targets.
+  targets: { icon: Target, tone: '#5e8a21' },
   staffReports: { icon: Activity, tone: '#9e7115' },
   // HR-PEOPLE-09: hiring, staff documents, warnings, training and announcements.
   people: { icon: Briefcase, tone: '#5d73cc' },

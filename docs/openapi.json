@@ -56065,6 +56065,316 @@
           }
         }
       }
+    },
+    "/targets": {
+      "get": {
+        "operationId": "get_targets",
+        "summary": "TARGETS-01: a month's targets and what was sold of them: one's own with target.own, everybody's with target.read",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "description": "The branch's current month when left out"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesTargetsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_targets",
+        "summary": "TARGETS-01: writes, changes or takes off targets of this month or a month to come",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "target.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTargetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesTargetsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/targets/history": {
+      "get": {
+        "operationId": "get_targets_history",
+        "summary": "TARGETS-01: target and sales month by month, for the branch or for one seller",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sellerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The branch itself when left out"
+          },
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 12,
+              "default": 6
+            },
+            "description": "This month included"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesTargetHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/targets/copy": {
+      "post": {
+        "operationId": "post_targets_copy",
+        "summary": "TARGETS-01: copies the targets of the month before for whoever has none yet",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "target.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyTargetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopySalesTargetsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -56447,7 +56757,8 @@
               "reports",
               "staffUsers",
               "tasks",
-              "shiftRequests"
+              "shiftRequests",
+              "targets"
             ]
           },
           "photo": {
@@ -56552,6 +56863,7 @@
               "staffUsers",
               "tasks",
               "shiftRequests",
+              "targets",
               null
             ]
           }
@@ -72170,7 +72482,12 @@
               "shifts.asked",
               "shifts.answered",
               "shifts.swap_waiting",
-              "shifts.permit_waiting"
+              "shifts.permit_waiting",
+              "targets.reached",
+              "targets.behind",
+              "targets.branch_reached",
+              "targets.branch_behind",
+              "targets.not_set"
             ]
           },
           "category": {
@@ -72247,6 +72564,16 @@
             "type": "integer",
             "minimum": 0,
             "description": "tasks.due: how many of count passed their day"
+          },
+          "percent": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "targets.*: how much of the target is sold, in whole percent (TARGETS-01)"
+          },
+          "daysLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "targets.*: the days left in the month, today included (TARGETS-01)"
           }
         }
       },
@@ -72294,7 +72621,8 @@
                 "people",
                 "feedback",
                 "tasks",
-                "shifts"
+                "shifts",
+                "targets"
               ]
             },
             "description": "Alert kinds the reader receives somewhere; empty means no bell."
@@ -72522,7 +72850,8 @@
               "people",
               "feedback",
               "tasks",
-              "shifts"
+              "shifts",
+              "targets"
             ]
           },
           "mode": {
@@ -72582,7 +72911,8 @@
               "people",
               "feedback",
               "tasks",
-              "shifts"
+              "shifts",
+              "targets"
             ]
           },
           "mode": {
@@ -72653,7 +72983,8 @@
                     "people",
                     "feedback",
                     "tasks",
-                    "shifts"
+                    "shifts",
+                    "targets"
                   ]
                 },
                 "enabled": {
@@ -72703,7 +73034,8 @@
                 "people",
                 "feedback",
                 "tasks",
-                "shifts"
+                "shifts",
+                "targets"
               ]
             }
           },
@@ -90707,6 +91039,562 @@
             "type": "string",
             "minLength": 3,
             "maxLength": 300
+          }
+        }
+      },
+      "SalesTargetRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "seller",
+          "sells",
+          "target",
+          "currency",
+          "sold",
+          "progress",
+          "previous"
+        ],
+        "properties": {
+          "seller": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "description": "Null is the branch itself"
+          },
+          "sells": {
+            "type": "boolean",
+            "description": "False for somebody who cannot sell here any more: their target can be taken off, not given for a new month"
+          },
+          "target": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "amount",
+              "counts",
+              "note",
+              "updatedAt"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$"
+              },
+              "counts": {
+                "type": "string",
+                "enum": [
+                  "ALL",
+                  "SUBSCRIPTIONS",
+                  "SHOP",
+                  "SERVICES"
+                ]
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "currency": {
+            "type": "string"
+          },
+          "sold": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "total",
+              "counted",
+              "subscriptions",
+              "shop",
+              "services",
+              "others"
+            ],
+            "properties": {
+              "total": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$"
+              },
+              "counted": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$",
+                "description": "What the target counts; every sale when there is no target"
+              },
+              "subscriptions": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d+\\.\\d{2}$"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "shop": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d+\\.\\d{2}$"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "services": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "amount",
+                  "count"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d+\\.\\d{2}$"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "others": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "currency",
+                    "amount"
+                  ],
+                  "properties": {
+                    "currency": {
+                      "type": "string"
+                    },
+                    "amount": {
+                      "type": "string",
+                      "pattern": "^\\d+\\.\\d{2}$"
+                    }
+                  }
+                },
+                "description": "Counted sales in another currency, never added to the target"
+              }
+            }
+          },
+          "progress": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "percent",
+              "remaining",
+              "expected",
+              "perDay"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "NOT_STARTED",
+                  "ON_TRACK",
+                  "BEHIND",
+                  "REACHED",
+                  "MISSED"
+                ]
+              },
+              "percent": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Whole percent, never rounded up: 100 means reached"
+              },
+              "remaining": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$"
+              },
+              "expected": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$",
+                "description": "What an even pace would have sold by the end of yesterday"
+              },
+              "perDay": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d+\\.\\d{2}$",
+                "description": "What each day left has to sell; null once reached, or when no day is left"
+              }
+            },
+            "description": "Null without a target"
+          },
+          "previous": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "target",
+              "sold"
+            ],
+            "properties": {
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d+\\.\\d{2}$"
+              },
+              "sold": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$"
+              }
+            },
+            "description": "The month before"
+          }
+        }
+      },
+      "SalesTargetsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "branchName",
+          "currency",
+          "month",
+          "today",
+          "daysInMonth",
+          "daysLeft",
+          "branch",
+          "mine",
+          "sellers",
+          "sellersTarget",
+          "can"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "daysInMonth": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "daysLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Today included; 0 for a month that is over"
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalesTargetRow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the caller may not see the branch's target"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalesTargetRow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own; null for somebody who does not sell here"
+          },
+          "sellers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesTargetRow"
+            },
+            "description": "Everybody's, only with target.read or target.manage"
+          },
+          "sellersTarget": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "The sellers' targets together; null when the caller does not see them"
+          },
+          "can": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "manage",
+              "copy",
+              "seeSellers"
+            ],
+            "properties": {
+              "manage": {
+                "type": "boolean"
+              },
+              "copy": {
+                "type": "boolean"
+              },
+              "seeSellers": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "SalesTargetHistoryResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "sellerId",
+          "months"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sellerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "month",
+                "currency",
+                "target",
+                "counts",
+                "sold",
+                "percent",
+                "status"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^\\d+\\.\\d{2}$"
+                },
+                "counts": {
+                  "type": "string",
+                  "enum": [
+                    "ALL",
+                    "SUBSCRIPTIONS",
+                    "SHOP",
+                    "SERVICES"
+                  ]
+                },
+                "sold": {
+                  "type": "string",
+                  "pattern": "^\\d+\\.\\d{2}$"
+                },
+                "percent": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "NOT_STARTED",
+                    "ON_TRACK",
+                    "BEHIND",
+                    "REACHED",
+                    "MISSED",
+                    null
+                  ]
+                }
+              }
+            },
+            "description": "The oldest first"
+          }
+        }
+      },
+      "CopySalesTargetsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "copied",
+          "skipped"
+        ],
+        "properties": {
+          "copied": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Left out: they have a target already, do not sell here any more, or the branch's currency changed"
+          }
+        }
+      },
+      "SetTargetsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "month",
+          "targets"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "This month, or up to 12 months ahead"
+          },
+          "targets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "Only the ones that change, one entry for each seller",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sellerId",
+                "amount"
+              ],
+              "properties": {
+                "sellerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid",
+                  "description": "Null is the branch's own target"
+                },
+                "amount": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                  "description": "More than zero, in the branch's currency; null takes the target off"
+                },
+                "counts": {
+                  "type": "string",
+                  "enum": [
+                    "ALL",
+                    "SUBSCRIPTIONS",
+                    "SHOP",
+                    "SERVICES"
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                }
+              }
+            }
+          }
+        }
+      },
+      "CopyTargetsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "month"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
           }
         }
       }

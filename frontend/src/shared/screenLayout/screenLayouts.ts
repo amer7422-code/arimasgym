@@ -324,6 +324,30 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
     },
   },
   // SHIFT-SWAP-01: a kind of request switched off here is refused by the server too.
+  // TARGETS-01.
+  targets: {
+    title: { ar: 'تخصيص أهداف المبيعات', en: 'Customise sales targets' },
+    description: { ar: 'يسري على كل الموظفين. من يكتب الأهداف ومن يراها كلها يُحدد من الأدوار.', en: 'Applies to all staff. Who writes the targets and who sees them all is set in Roles.' },
+    fields: {
+      counts: { ar: 'ما يُحسب في الهدف', en: 'What counts toward the target' },
+      note: { ar: 'ملاحظة الهدف', en: 'Note on the target' },
+    },
+    neverRequired: ['counts', 'note'],
+    buttons: {
+      copy: { ar: 'نسخ أهداف الشهر السابق', en: 'Copy the month before' },
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      parts: { ar: 'الاشتراكات والمتجر والخدمات كل على حدة', en: 'Subscriptions, shop and services apart' },
+      pace: { ar: 'المقارنة بأيام الشهر والمطلوب كل يوم', en: 'The comparison with the days of the month' },
+      history: { ar: 'آخر ستة أشهر', en: 'The last six months' },
+      withoutTarget: { ar: 'من يبيع وليس له هدف', en: 'Sellers without a target' },
+      dashboardCard: { ar: 'البطاقة في لوحة التحكم', en: 'The card on the dashboard' },
+      employeeFile: { ar: 'البطاقة في ملف الموظف', en: 'The card in the employee file' },
+      branchForSellers: { ar: 'هدف الفرع لكل بائع', en: 'The branch target for every seller' },
+    },
+  },
   shiftRequests: {
     title: { ar: 'تخصيص طلبات الورديات', en: 'Customise shift requests' },
     description: { ar: 'يسري على كل الموظفين، ولكل خطوة صلاحيتها أيضاً. إيقاف نوع يمنع طلبه، وتبقى الطلبات السابقة. حدود الأذونات ومهلة التبديل في «الحضور والورديات».', en: 'Applies to all staff, and each step keeps its own permission. Switching a kind off stops new requests; earlier ones stay. The limits of permits and the notice for swaps are in Attendance and shifts.' },

@@ -255,6 +255,12 @@ export const PERMISSIONS = [
   'task.read',
   'task.manage',
   'notify.tasks',
+  // SHIFT-SWAP-01 (owner asked for the section on 2026-12-26): shift swaps and time permits. Everybody on the staff asks for
+  // themselves and answers a colleague; a manager decides, and nobody decides their own.
+  'hr.requests.create',
+  'hr.swaps.approve',
+  'hr.permits.approve',
+  'notify.shifts',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -441,6 +447,10 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'task.read': 'BRANCH',
   'task.manage': 'BRANCH',
   'notify.tasks': 'BRANCH',
+  'hr.requests.create': 'BRANCH',
+  'hr.swaps.approve': 'BRANCH',
+  'hr.permits.approve': 'BRANCH',
+  'notify.shifts': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -492,6 +502,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'task.read',
     'task.manage',
     'notify.tasks',
+    'hr.requests.create',
+    'hr.swaps.approve',
+    'hr.permits.approve',
+    'notify.shifts',
     'lead.assign',
     'member.read',
     'member.contact.read',
@@ -594,9 +608,11 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.feedback',
     'task.create',
     'notify.tasks',
+    'hr.requests.create',
+    'notify.shifts',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks'],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 

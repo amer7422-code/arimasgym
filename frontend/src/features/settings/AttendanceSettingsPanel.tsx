@@ -19,9 +19,14 @@ import {
 // missing, so the attendance page showed the values without a way to change them. No database change.
 //
 // Linked to the rest of HR: the attendance records judge late and early leave with these minutes, the planner and
-// rotation start their week on this day, and the two buttons open shift templates and leave.
+// rotation start their week on this day, and the buttons open shift templates, leave and shift requests.
+//
+// SHIFT-SWAP-01 adds the branch's limits of permits (empty = no limit) and how long before the shift a swap is asked for.
 
-export type AttendanceSettingsLink = "shiftTemplates" | "staffLeaves";
+export type AttendanceSettingsLink =
+  | "shiftTemplates"
+  | "staffLeaves"
+  | "shiftRequests";
 
 type Props = {
   isArabic: boolean;
@@ -31,7 +36,11 @@ type Draft = {
   lateGraceMinutes: string;
   earlyLeaveGraceMinutes: string;
   weekStartsOn: number;
+  permitMaxMinutes: string;
+  permitsPerMonth: string;
+  swapNoticeHours: string;
 };
+type LimitKey = "permitMaxMinutes" | "permitsPerMonth" | "swapNoticeHours";
 
 const MAX_MINUTES = 120;
 
@@ -81,6 +90,49 @@ export default function AttendanceSettingsPanel({ isArabic, onOpen }: Props) {
     };
   }, [branchId]);
 
+  const limits: {
+    key: LimitKey;
+    label: string;
+    help: string;
+    min: number;
+    max: number;
+    optional: boolean;
+  }[] = [
+    {
+      key: "permitMaxMinutes",
+      label: pick("أطول إذن (دقائق)", "Longest permit (minutes)"),
+      help: pick(
+        "اتركه فارغاً إن لم يكن له حد.",
+        "Leave it empty for no limit.",
+      ),
+      min: 5,
+      max: 720,
+      optional: true,
+    },
+    {
+      key: "permitsPerMonth",
+      label: pick("أذونات كل موظف في الشهر", "Permits a person a month"),
+      help: pick(
+        "اتركه فارغاً إن لم يكن له حد. ما يكتبه المدير لا يُمنع.",
+        "Leave it empty for no limit. A manager can still write more.",
+      ),
+      min: 0,
+      max: 31,
+      optional: true,
+    },
+    {
+      key: "swapNoticeHours",
+      label: pick("مهلة طلب التبديل (ساعات)", "Notice for a swap (hours)"),
+      help: pick(
+        "أقل وقت بين طلب التبديل وبداية الوردية.",
+        "The least time between asking and the start of the shift.",
+      ),
+      min: 0,
+      max: 336,
+      optional: false,
+    },
+  ];
+
   function change<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((d) => (d ? { ...d, [key]: value } : d));
     setSaved(false);
@@ -99,6 +151,21 @@ export default function AttendanceSettingsPanel({ isArabic, onOpen }: Props) {
       );
       return;
     }
+    const wrong = limits.find(
+      (limit) => limitValue(draft[limit.key], limit) === undefined,
+    );
+    if (wrong) {
+      setError(
+        pick(
+          `${wrong.label}: اكتب رقماً من ${wrong.min} إلى ${wrong.max}.`,
+          `${wrong.label}: enter a number from ${wrong.min} to ${wrong.max}.`,
+        ),
+      );
+      return;
+    }
+    const [longest, monthly, notice] = limits.map(
+      (limit) => limitValue(draft[limit.key], limit) ?? null,
+    );
     setSaving(true);
     setError(null);
     try {
@@ -107,6 +174,9 @@ export default function AttendanceSettingsPanel({ isArabic, onOpen }: Props) {
         lateGraceMinutes: late,
         earlyLeaveGraceMinutes: early,
         weekStartsOn: draft.weekStartsOn,
+        permitMaxMinutes: longest,
+        permitsPerMonth: monthly,
+        swapNoticeHours: notice ?? 0,
       };
       setDraft(
         toDraft(
@@ -278,6 +348,36 @@ export default function AttendanceSettingsPanel({ isArabic, onOpen }: Props) {
               ))}
             </select>
           </label>
+          <div className="space-y-3 border-t border-slate-100 pt-4">
+            <h3 className="font-extrabold">
+              {pick("تبديل الورديات والأذونات", "Shift swaps and permits")}
+            </h3>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {limits.map((limit) => (
+                <label className="block text-sm" key={limit.key}>
+                  <span className="block font-bold">{limit.label}</span>
+                  <span className="mb-1 block text-xs text-slate-500">
+                    {limit.help}
+                  </span>
+                  <Stepper>
+                    <input
+                      className="form-control w-full tabular-nums"
+                      inputMode="numeric"
+                      max={limit.max}
+                      min={limit.min}
+                      name={limit.key}
+                      onChange={(e) => change(limit.key, e.target.value)}
+                      placeholder={
+                        limit.optional ? pick("بلا حد", "No limit") : undefined
+                      }
+                      type="number"
+                      value={draft[limit.key]}
+                    />
+                  </Stepper>
+                </label>
+              ))}
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             <button
               className="primary-button"
@@ -338,6 +438,24 @@ export default function AttendanceSettingsPanel({ isArabic, onOpen }: Props) {
               {pick("الإجازات وأنواعها", "Leave and leave types")}
             </button>
           )}
+          {[
+            "hr.requests.create",
+            "hr.swaps.approve",
+            "hr.permits.approve",
+          ].some((p) => auth.hasPermission(p)) && (
+            <button
+              className="secondary-button"
+              onClick={() => onOpen("shiftRequests")}
+              type="button"
+            >
+              <AppIcon
+                className="grid h-5 w-5 place-items-center"
+                iconClassName="h-4 w-4"
+                name="shiftRequests"
+              />
+              {pick("طلبات الورديات", "Shift requests")}
+            </button>
+          )}
         </div>
       )}
     </section>
@@ -349,7 +467,22 @@ function toDraft(s: AttendanceSettings): Draft {
     lateGraceMinutes: String(s.lateGraceMinutes),
     earlyLeaveGraceMinutes: String(s.earlyLeaveGraceMinutes),
     weekStartsOn: s.weekStartsOn,
+    permitMaxMinutes: s.permitMaxMinutes?.toString() ?? "",
+    permitsPerMonth: s.permitsPerMonth?.toString() ?? "",
+    swapNoticeHours: String(s.swapNoticeHours),
   };
+}
+
+/** The number, null when an optional one is empty, or undefined when it is not a number in the range. */
+function limitValue(
+  value: string,
+  limit: { min: number; max: number; optional: boolean },
+): number | null | undefined {
+  const text = value.trim();
+  if (text === "") return limit.optional ? null : undefined;
+  if (!/^\d+$/.test(text)) return undefined;
+  const n = Number(text);
+  return n >= limit.min && n <= limit.max ? n : undefined;
 }
 
 function minutes(value: string): number | null {

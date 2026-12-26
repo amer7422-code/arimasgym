@@ -44,6 +44,10 @@ export const ALERT_SECTIONS: Readonly<Record<KnownNotificationKind, string>> = {
   "tasks.assigned": "tasks",
   "tasks.due": "tasks",
   "tasks.overdue": "tasks",
+  "shifts.asked": "shiftRequests",
+  "shifts.answered": "shiftRequests",
+  "shifts.swap_waiting": "shiftRequests",
+  "shifts.permit_waiting": "shiftRequests",
 };
 
 /** Unread alerts for each page. A page with none is left out, so no icon ever shows a zero. */

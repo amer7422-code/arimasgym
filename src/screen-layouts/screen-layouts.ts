@@ -335,6 +335,27 @@ export const SCREENS = {
       stepsFirst: { default: 'HIDDEN' },
     },
   },
+  // SHIFT-SWAP-01: shift swaps and time permits (#/hr/requests). The services enforce the reason and refuse a kind of
+  // request whose button is hidden, so hiding one switches it off for a staff app too. The columns are display only.
+  shiftRequests: {
+    manage: 'role.manage',
+    fields: {
+      reason: { modes: FIELD_MODES, default: 'REQUIRED' },
+    },
+    buttons: {
+      swap: { default: 'SHOWN' },
+      cover: { default: 'SHOWN' },
+      permitLate: { default: 'SHOWN' },
+      permitEarly: { default: 'SHOWN' },
+      permitOut: { default: 'SHOWN' },
+      permitForOthers: { default: 'SHOWN' },
+    },
+    columns: {
+      history: { default: 'SHOWN' },
+      myAttendance: { default: 'SHOWN' },
+      planner: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

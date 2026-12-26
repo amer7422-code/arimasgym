@@ -15,6 +15,7 @@ import {
   Matches,
   Max,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -96,6 +97,10 @@ export class UpdateAttendanceSettingsDto {
   @IsOptional() @IsInt() @Min(0) @Max(120) lateGraceMinutes?: number;
   @IsOptional() @IsInt() @Min(0) @Max(120) earlyLeaveGraceMinutes?: number;
   @IsOptional() @IsInt() @Min(0) @Max(6) weekStartsOn?: number;
+  // SHIFT-SWAP-01: limits on what staff ask for themselves. null means no limit.
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt() @Min(5) @Max(720) permitMaxMinutes?: number | null;
+  @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt() @Min(0) @Max(31) permitsPerMonth?: number | null;
+  @IsOptional() @IsInt() @Min(0) @Max(336) swapNoticeHours?: number;
 }
 
 export class AttendanceDailyQueryDto {

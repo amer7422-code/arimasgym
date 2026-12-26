@@ -55,6 +55,10 @@ const STATUS_SYMBOLS: Record<string, LucideIcon> = {
   TODO: Clock3,
   IN_PROGRESS: Hourglass,
   URGENT: AlertTriangle,
+  // SHIFT-SWAP-01: a swap waits for the colleague, then for a manager; or the colleague said no.
+  WAITING_COLLEAGUE: Hourglass,
+  WAITING_MANAGER: Hourglass,
+  DECLINED: CircleSlash,
   INACTIVE: PauseCircle,
   BLOCKED: Ban,
   PENDING: Hourglass,

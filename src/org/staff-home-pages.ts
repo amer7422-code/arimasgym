@@ -16,6 +16,7 @@ export const STAFF_HOME_PAGES = [
   'reports',
   'staffUsers',
   'tasks',
+  'shiftRequests',
 ] as const;
 
 export type StaffHomePage = (typeof STAFF_HOME_PAGES)[number];

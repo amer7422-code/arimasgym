@@ -38,7 +38,12 @@ export type NotificationKind =
   | 'feedback.assigned'
   | 'tasks.assigned'
   | 'tasks.due'
-  | 'tasks.overdue';
+  | 'tasks.overdue'
+  // SHIFT-SWAP-01: shift swaps and time permits.
+  | 'shifts.asked'
+  | 'shifts.answered'
+  | 'shifts.swap_waiting'
+  | 'shifts.permit_waiting';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.

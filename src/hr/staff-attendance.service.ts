@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { buildDayRows, MATCH_AFTER_MS, MATCH_BEFORE_MS, type DayStatus, type EventLike, type ShiftLike } from './shift-math';
 import { assertRange, employeesAt, inBranchScope, ShiftsService, toShiftResponse, type PlanEmployee, type PlannedShiftResponse } from './shifts.service';
 import { approvedLeaveDays, type LeaveDay } from './leave-days';
+import { approvedPermits, toPermitMark, type PermitMark } from './permits';
 import { deriveStaffCodeKey, issueStaffCode, verifyStaffCode } from './staff-code';
 import type { AttendanceDailyQueryDto, CreateAttendanceCorrectionDto, RecordAttendanceDto, ScanStaffCodeDto } from './shifts.dto';
 
@@ -45,6 +46,8 @@ export interface AttendanceDayResponse {
   shift: PlannedShiftResponse | null;
   status: AttendanceDayStatus;
   leave: AttendanceLeave | null;
+  // SHIFT-SWAP-01: approved permits of the day; lateness and early leave are counted after them.
+  permits: PermitMark[];
   firstIn: string | null;
   lastOut: string | null;
   lateMinutes: number;
@@ -66,8 +69,8 @@ export interface AttendanceStats {
   pendingCorrections: number;
 }
 
-function emptyDay(): Pick<AttendanceDayResponse, 'firstIn' | 'lastOut' | 'lateMinutes' | 'earlyLeaveMinutes' | 'overtimeMinutes' | 'workedMinutes' | 'events'> {
-  return { firstIn: null, lastOut: null, lateMinutes: 0, earlyLeaveMinutes: 0, overtimeMinutes: 0, workedMinutes: 0, events: [] };
+function emptyDay(): Pick<AttendanceDayResponse, 'permits' | 'firstIn' | 'lastOut' | 'lateMinutes' | 'earlyLeaveMinutes' | 'overtimeMinutes' | 'workedMinutes' | 'events'> {
+  return { permits: [], firstIn: null, lastOut: null, lateMinutes: 0, earlyLeaveMinutes: 0, overtimeMinutes: 0, workedMinutes: 0, events: [] };
 }
 
 // A day without a clock-in on approved leave shows as leave; a day the person came in anyway keeps what happened.
@@ -235,20 +238,26 @@ export class StaffAttendanceService {
       for (const p of extra) known.set(p.id, { employeeProfileId: p.id, employeeNo: p.employeeNo, fullName: p.fullName, userId: p.userId, hasPhoto: Boolean(p.user?.staffPhoto), title: null });
     }
     const people = q.employeeProfileId ? [...known.values()].filter((e) => e.employeeProfileId === q.employeeProfileId) : [...known.values()];
-    const leaveDays = await approvedLeaveDays(this.prisma, people.map((p) => p.employeeProfileId), q.from, q.to);
+    const peopleIds = people.map((p) => p.employeeProfileId);
+    const [leaveDays, permits] = await Promise.all([
+      approvedLeaveDays(this.prisma, peopleIds, q.from, q.to),
+      approvedPermits(this.prisma, peopleIds, q.from, q.to),
+    ]);
     const rows: AttendanceDayResponse[] = [];
     for (const employee of people) {
       const own = shiftRows.filter((s) => s.employeeProfileId === employee.employeeProfileId);
       const shiftLikes: (ShiftLike & { row: (typeof own)[number] })[] = own.map((s) => ({ ...s, workDate: fromDbDate(s.workDate), row: s }));
       const events: (EventLike & { source: AttendanceSource })[] = eventRows.filter((e) => e.employeeProfileId === employee.employeeProfileId);
       const leaves = new Map(leaveDays.filter((l) => l.employeeProfileId === employee.employeeProfileId).map((l) => [l.date, l]));
+      const allowed = permits.filter((p) => p.employeeProfileId === employee.employeeProfileId && p.branchId === q.branchId);
       const seen = new Set<string>();
-      for (const day of buildDayRows(shiftLikes, events, { lateMinutes: settings.lateGraceMinutes, earlyLeaveMinutes: settings.earlyLeaveGraceMinutes }, now, (t) => todayIn(branch.timezone, t))) {
+      for (const day of buildDayRows(shiftLikes, events, { lateMinutes: settings.lateGraceMinutes, earlyLeaveMinutes: settings.earlyLeaveGraceMinutes }, now, (t) => todayIn(branch.timezone, t), allowed)) {
         if (day.workDate < q.from || day.workDate > q.to) continue;
         seen.add(day.workDate);
         const shift = day.shift ? shiftLikes.find((s) => s.id === day.shift?.id)?.row ?? null : null;
         rows.push({
           employee, workDate: day.workDate, shift: shift ? toShiftResponse(shift) : null, ...withLeave(day.status, leaves.get(day.workDate)),
+          permits: shift ? allowed.filter((p) => p.fromAt < shift.endsAt && p.toAt > shift.startsAt).map(toPermitMark) : [],
           firstIn: day.firstIn?.toISOString() ?? null, lastOut: day.lastOut?.toISOString() ?? null,
           lateMinutes: day.lateMinutes, earlyLeaveMinutes: day.earlyLeaveMinutes, overtimeMinutes: day.overtimeMinutes, workedMinutes: day.workedMinutes,
           events: day.events.map((e) => toEvent(e as EventLike & { source: AttendanceSource })),
@@ -304,7 +313,10 @@ export class StaffAttendanceService {
         orderBy: { occurredAt: 'asc' },
       }),
     ]);
-    const leaveDays = await approvedLeaveDays(this.prisma, [profile.id], from, to);
+    const [leaveDays, permits] = await Promise.all([
+      approvedLeaveDays(this.prisma, [profile.id], from, to),
+      approvedPermits(this.prisma, [profile.id], from, to),
+    ]);
     const leaves = new Map(leaveDays.map((l) => [l.date, l]));
     const seenBranchIds = [...new Set([...shiftRows, ...eventRows].map((r) => r.branchId))];
     const rows: MyAttendanceResponse['rows'] = [];
@@ -314,11 +326,13 @@ export class StaffAttendanceService {
       const events = eventRows.filter((e) => e.branchId === branchId);
       const timeZone = own[0]?.branch.timezone ?? events[0]?.branch.timezone ?? 'UTC';
       const shiftLikes = own.map((s) => ({ ...s, workDate: fromDbDate(s.workDate), row: s }));
-      for (const day of buildDayRows(shiftLikes, events, { lateMinutes: settings.lateGraceMinutes, earlyLeaveMinutes: settings.earlyLeaveGraceMinutes }, now, (t) => todayIn(timeZone, t))) {
+      const allowed = permits.filter((p) => p.branchId === branchId);
+      for (const day of buildDayRows(shiftLikes, events, { lateMinutes: settings.lateGraceMinutes, earlyLeaveMinutes: settings.earlyLeaveGraceMinutes }, now, (t) => todayIn(timeZone, t), allowed)) {
         if (day.workDate < from || day.workDate > to) continue;
         const shift = day.shift ? shiftLikes.find((s) => s.id === day.shift?.id)?.row ?? null : null;
         rows.push({
           branchId, workDate: day.workDate, shift: shift ? toShiftResponse(shift) : null, ...withLeave(day.status, leaves.get(day.workDate)),
+          permits: shift ? allowed.filter((p) => p.fromAt < shift.endsAt && p.toAt > shift.startsAt).map(toPermitMark) : [],
           firstIn: day.firstIn?.toISOString() ?? null, lastOut: day.lastOut?.toISOString() ?? null,
           lateMinutes: day.lateMinutes, earlyLeaveMinutes: day.earlyLeaveMinutes, overtimeMinutes: day.overtimeMinutes, workedMinutes: day.workedMinutes,
           events: day.events.map((e) => toEvent(e as EventLike & { source: AttendanceSource })),

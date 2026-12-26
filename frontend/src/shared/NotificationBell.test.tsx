@@ -371,6 +371,11 @@ describe('notification centre linked to the app', () => {
     expect(notificationCopy({ ...tasks, kind: 'tasks.overdue', lateCount: undefined, urgentCount: 1 }, true, NOW).body).toBe('يوجد 5 مضى موعدها في فرع الخرطوم، منها 1 عاجلة.');
     expect(notificationCopy({ ...tasks, kind: 'tasks.assigned', lateCount: undefined }, false, NOW).body).toBe('5 at الخرطوم not done yet.');
     expect(notificationActions(tasks, true).map((a) => a.route)).toEqual(['#/hr/tasks']);
+    // SHIFT-SWAP-01: how many wait, never who is away or why.
+    const swaps: NotificationItem = { ...leads, key: 'shifts.asked:b1:1', kind: 'shifts.asked', count: 2 };
+    expect(notificationCopy(swaps, true, NOW)).toMatchObject({ title: 'زملاء ينتظرون ردك', body: 'عدد طلبات تبديل الورديات الموجهة إليك في فرع الخرطوم: 2.' });
+    expect(notificationCopy({ ...swaps, kind: 'shifts.permit_waiting' }, false, NOW).body).toBe('Permit requests at الخرطوم: 2.');
+    expect(notificationActions({ ...swaps, kind: 'shifts.swap_waiting' }, true).map((a) => a.route)).toEqual(['#/hr/requests']);
     expect(notificationCopy(stock, true, NOW)).toMatchObject({ title: 'مخزون منخفض', body: '3 منتجات في فرع الخرطوم نفد أو وصل إلى حد إعادة الطلب، منها 1 نفد تماماً.' });
     expect(notificationCopy(failed, false, NOW)).toMatchObject({ title: 'WhatsApp messages not sent' });
     expect(notificationActions(followUps, true).map((a) => a.route)).toEqual(['#/club/follow-ups']);

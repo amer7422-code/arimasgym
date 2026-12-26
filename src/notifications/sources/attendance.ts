@@ -1,8 +1,10 @@
 import { todayIn, toDbDate } from '../../common/dates';
+import { approvedPermits } from '../../hr/permits';
+import { dueTimes } from '../../hr/shift-math';
 import { DAY_PATTERN, MS_PATTERN, UUID_PATTERN, type NotificationCard, type NotificationSource } from './types';
 
 // HR-SHIFTS-03: per branch and day, staff whose strict shift started past the grace minutes without a clock-in, or
-// who clocked in late; and per branch, attendance corrections waiting for a decision (keyed by the newest one).
+// who clocked in late (after any permit to arrive late, SHIFT-SWAP-01); and per branch, attendance corrections waiting for a decision (keyed by the newest one).
 export const staffAttendanceSource: NotificationSource = {
   id: 'attendance',
   receiveKind: 'attendance',
@@ -26,11 +28,14 @@ export const staffAttendanceSource: NotificationSource = {
           },
           select: { employeeProfileId: true, occurredAt: true },
         });
+        const permits = (await approvedPermits(prisma, [...new Set(shifts.map((s) => s.employeeProfileId))], today, today)).filter((p) => p.branchId === branch.id);
         const late = shifts.filter((s) => {
+          const due = dueTimes(s, permits.filter((p) => p.employeeProfileId === s.employeeProfileId)).startsAt.getTime() + grace * 60_000;
+          if (due >= now.getTime()) return false;
           const firstIn = events
             .filter((e) => e.employeeProfileId === s.employeeProfileId && e.occurredAt.getTime() >= s.startsAt.getTime() - 4 * 3_600_000 && e.occurredAt <= s.endsAt)
             .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())[0];
-          return !firstIn || firstIn.occurredAt.getTime() > s.startsAt.getTime() + grace * 60_000;
+          return !firstIn || firstIn.occurredAt.getTime() > due;
         });
         const people = new Set(late.map((s) => s.employeeProfileId));
         if (people.size > 0) {

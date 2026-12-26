@@ -16,6 +16,7 @@ import {
   type EmployeeFile, type FileContract,
 } from './staffScreensShared';
 import { FileDocuments, FileTraining, FileWarnings } from '../people/EmployeeFileRecords';
+import PermitMarks from '../shiftRequests/PermitMarks';
 
 // HR-SCREENS-06: one page per employee. The overview, then each tab the club shows (Settings > staff screens) and the
 // reader may read in the employee's branches; the server decides both, so a tab missing here is missing there too.
@@ -147,6 +148,7 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
               <StatusBadge status={r.status} tone={STATUS_LABELS[r.status].tone}>{isArabic ? STATUS_LABELS[r.status].ar : STATUS_LABELS[r.status].en}</StatusBadge>
               <span dir="ltr">{clock(r.firstIn)} – {clock(r.lastOut)}</span>
               {r.lateMinutes > 0 && <span className="text-amber-700">{pick(`تأخير ${r.lateMinutes} د`, `${r.lateMinutes} min late`)}</span>}
+              <PermitMarks isArabic={isArabic} permits={r.permits} />
             </li>)}
           </ul>
         </div>}

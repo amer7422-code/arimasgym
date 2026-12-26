@@ -23,7 +23,7 @@ const item = (extra: Partial<ApprovalItem> = {}): ApprovalItem => ({
   actions: { approve: true, reject: true, withdraw: false }, rejectNeedsNote: true, ...extra,
 });
 
-const pending = { SUBSCRIPTION_TRANSFER: 0, SUBSCRIPTION_CANCEL: 1, LEAVE: 0, ATTENDANCE_CORRECTION: 0, CONTRACT: 0, PAYROLL: 0, INVITE_OVERRIDE: 0, EXPENSE: 0 };
+const pending = { SUBSCRIPTION_TRANSFER: 0, SUBSCRIPTION_CANCEL: 1, LEAVE: 0, ATTENDANCE_CORRECTION: 0, CONTRACT: 0, PAYROLL: 0, INVITE_OVERRIDE: 0, EXPENSE: 0, SHIFT_SWAP: 0, TIME_PERMIT: 0 };
 let answer: ApprovalsResponse;
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;

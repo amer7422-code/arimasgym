@@ -78,7 +78,7 @@ describe('notification centre linked to the app (e2e)', () => {
     expect(failed?.key).toBe(`whatsapp.messages_failed:${Date.parse(ids.failedAt as string)}`);
     expect(followUps).toMatchObject({ key: `members.follow_up_due:${ids.a}:${today}`, category: 'messages', count: 1 });
     expect(stock).toMatchObject({ key: `stock.low:${ids.b}:${today}`, category: 'store', count: 2, outCount: 1 });
-    expect(body.receiving).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock', 'payroll', 'contracts', 'bookings', 'expenses', 'people', 'feedback', 'tasks']);
+    expect(body.receiving).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock', 'payroll', 'contracts', 'bookings', 'expenses', 'people', 'feedback', 'tasks', 'shifts']);
     expect(JSON.stringify(body)).not.toMatch(/Hana|\+249|Water|Protein/);
   });
 
@@ -88,8 +88,8 @@ describe('notification centre linked to the app (e2e)', () => {
     // The accountant in Beta can open stock but not follow-ups.
     const accountant = (await list(tok.accountantB).expect(200)).body;
     expect(kinds(accountant.items as Item[])).toEqual(['stock.low']);
-    expect(accountant.receiving).toEqual(['cash', 'stock', 'tasks']);
-    expect((await list(tok.trainerA).expect(200)).body).toEqual({ items: [], unreadCount: 0, truncated: false, receiving: ['feedback', 'tasks'] });
+    expect(accountant.receiving).toEqual(['cash', 'stock', 'tasks', 'shifts']);
+    expect((await list(tok.trainerA).expect(200)).body).toEqual({ items: [], unreadCount: 0, truncated: false, receiving: ['feedback', 'tasks', 'shifts'] });
   });
 
   it('follows the new switches in Roles and the employee exceptions', async () => {
@@ -98,7 +98,7 @@ describe('notification centre linked to the app (e2e)', () => {
     const prefs = await http().put(`/staff/${ids.receptionistA}/notification-preferences`).set('Authorization', `Bearer ${tok.owner}`)
       .send({ preferences: [{ kind: 'followups', mode: 'ON' }, { kind: 'stock', mode: 'OFF' }] }).expect(200);
     const items = prefs.body.items as { kind: string; mode: string; receives: boolean }[];
-    expect(items.map((i) => i.kind)).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock', 'payroll', 'contracts', 'bookings', 'expenses', 'people', 'feedback', 'tasks']);
+    expect(items.map((i) => i.kind)).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock', 'payroll', 'contracts', 'bookings', 'expenses', 'people', 'feedback', 'tasks', 'shifts']);
     expect(items.find((i) => i.kind === 'followups')).toMatchObject({ mode: 'ON', receives: true });
     expect(items.find((i) => i.kind === 'stock')).toMatchObject({ mode: 'OFF', receives: false });
     expect(kinds((await list(tok.receptionistA).expect(200)).body.items as Item[])).toEqual(['members.follow_up_due']);

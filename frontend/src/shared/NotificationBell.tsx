@@ -47,7 +47,11 @@ export type KnownNotificationKind =
   | 'feedback.assigned'
   | 'tasks.assigned'
   | 'tasks.due'
-  | 'tasks.overdue';
+  | 'tasks.overdue'
+  | 'shifts.asked'
+  | 'shifts.answered'
+  | 'shifts.swap_waiting'
+  | 'shifts.permit_waiting';
 
 export type NotificationKind = KnownNotificationKind | (string & {});
 
@@ -118,7 +122,7 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
     case 'subscriptions': return item.kind.startsWith('subscriptions.');
     case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.') || item.kind.startsWith('feedback.');
     case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('payroll.');
-    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.');
+    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.');
     case 'messages': return item.kind.startsWith('whatsapp.');
     case 'services': return item.kind.startsWith('bookings.');
     case 'store': return item.kind.startsWith('stock.');
@@ -162,6 +166,10 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'tasks.assigned': CheckCircle2,
   'tasks.due': CheckCircle2,
   'tasks.overdue': Hourglass,
+  'shifts.asked': Handshake,
+  'shifts.answered': Handshake,
+  'shifts.swap_waiting': Handshake,
+  'shifts.permit_waiting': Clock3,
 };
 
 export function notificationIcon(item: NotificationItem): LucideIcon {
@@ -238,6 +246,12 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
     case 'tasks.due':
     case 'tasks.overdue':
       return [{ id: 'tasks', label: isArabic ? 'فتح مهام الفريق' : 'Open team tasks', route: '#/hr/tasks', icon: CheckCircle2 }];
+    // SHIFT-SWAP-01.
+    case 'shifts.asked':
+    case 'shifts.answered':
+    case 'shifts.swap_waiting':
+    case 'shifts.permit_waiting':
+      return [{ id: 'shiftRequests', label: isArabic ? 'فتح طلبات الورديات' : 'Open shift requests', route: '#/hr/requests', icon: Handshake }];
     // HR-PEOPLE-09.
     case 'people.new_applicants':
     case 'people.documents_expiring':
@@ -471,6 +485,32 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'شكاوى ومقترحات مسندة إليك', body: `يوجد ${n} في فرع ${branch} تنتظر ردك${more}.`, time: `آخرها ${when}` }
         : { title: 'Complaints and suggestions given to you', body: `${n} at ${branch} waiting for your answer${more}.`, time: `Latest ${when}` };
+    }
+    // SHIFT-SWAP-01: how many, never who is away or why.
+    case 'shifts.asked':
+    case 'shifts.answered':
+    case 'shifts.swap_waiting':
+    case 'shifts.permit_waiting': {
+      const n = item.count ?? 0;
+      const when = relativeTime(item.at, now, isArabic);
+      if (item.kind === 'shifts.asked') {
+        return isArabic
+          ? { title: 'زملاء ينتظرون ردك', body: `عدد طلبات تبديل الورديات الموجهة إليك في فرع ${branch}: ${n}.`, time: `آخرها ${when}` }
+          : { title: 'Colleagues waiting for your answer', body: `Shift swap requests for you at ${branch}: ${n}.`, time: `Latest ${when}` };
+      }
+      if (item.kind === 'shifts.answered') {
+        return isArabic
+          ? { title: 'وصل رد على طلبات ورديتك', body: `عدد الردود في آخر 3 أيام في فرع ${branch}: ${n}.`, time: `آخرها ${when}` }
+          : { title: 'Your shift requests were answered', body: `Answers in the last 3 days at ${branch}: ${n}.`, time: `Latest ${when}` };
+      }
+      if (item.kind === 'shifts.swap_waiting') {
+        return isArabic
+          ? { title: 'تبديل ورديات بانتظار موافقتك', body: `اتفق عليها الموظفون في فرع ${branch}، وعددها ${n}.`, time: `آخرها ${when}` }
+          : { title: 'Shift swaps waiting for you', body: `Agreed between staff at ${branch}: ${n}.`, time: `Latest ${when}` };
+      }
+      return isArabic
+        ? { title: 'أذونات بانتظار موافقتك', body: `عدد طلبات الإذن في فرع ${branch}: ${n}.`, time: `آخرها ${when}` }
+        : { title: 'Permits waiting for you', body: `Permit requests at ${branch}: ${n}.`, time: `Latest ${when}` };
     }
     // TASKS-01: team tasks. The words of a task stay on its page.
     case 'tasks.assigned':

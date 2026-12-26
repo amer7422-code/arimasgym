@@ -1,0 +1,62 @@
+HTTP 404 phone GET /hr/shift-requests/me
+HTTP 404 computer GET /hr/shift-requests/me
+MEASURE computer 26-no-file {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 138x36","button \"تنتظر القرار4\" 128x36","button \"السجل\" 75x36"],"smallCount":3,"tallest":900}
+MEASURE phone 26-no-file {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":844}
+MEASURE computer 27-settings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1442}
+MEASURE phone 27-settings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1348}
+MEASURE computer 28-settings-limits {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1422}
+MEASURE phone 28-settings-limits {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1519}
+MEASURE computer 11-waiting {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 128x36","button \"تنتظر القرار3\" 135x36","button \"السجل\" 75x36"],"smallCount":3,"tallest":1109}
+MEASURE phone 11-waiting {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1889}
+STEP FAILED computer 12-approve: no button "موافقة" in تبديل وردية
+MEASURE computer 12-approve {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 128x36","button \"تنتظر القرار3\" 135x36","button \"السجل\" 75x36"],"smallCount":3,"tallest":1109}
+STEP FAILED phone 12-approve: no button "موافقة" in تبديل وردية
+MEASURE phone 12-approve {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1889}
+MEASURE computer 13-reject {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 128x36","button \"تنتظر القرار3\" 135x36","button \"السجل\" 75x36"],"smallCount":3,"tallest":1109}
+MEASURE phone 13-reject {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1889}
+MEASURE computer 14-history {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 128x36","button \"تنتظر القرار3\" 128x36","button \"السجل\" 81x36"],"smallCount":3,"tallest":1085}
+MEASURE phone 14-history {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1805}
+MEASURE computer 15-staff-permit {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 128x36","button \"تنتظر القرار3\" 135x36","button \"السجل\" 75x36"],"smallCount":3,"tallest":1109}
+MEASURE phone 15-staff-permit {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1889}
+MEASURE computer 16-staff-permit-times {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 128x36","button \"تنتظر القرار3\" 135x36","button \"السجل\" 75x36"],"smallCount":3,"tallest":1109}
+MEASURE phone 16-staff-permit-times {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1889}
+MEASURE computer 17-manager-own {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 138x36","button \"تنتظر القرار3\" 128x36","button \"السجل\" 75x36"],"smallCount":3,"tallest":937}
+MEASURE phone 17-manager-own {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1309}
+MEASURE computer 18-planner {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":986}
+MEASURE phone 18-planner {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1315}
+MEASURE computer 19-attendance {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1349}
+STEP FAILED computer 21-employee: no button "الحضور"
+MEASURE phone 19-attendance {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2356}
+MEASURE computer 21-employee {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"عرض ملف العميل\" 101x32","button \"عرض ملف العميل\" 101x32"],"smallCount":6,"tallest":3632}
+STEP FAILED phone 21-employee: no button "الحضور"
+MEASURE phone 21-employee {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"عرض ملف العميل\" 101x32","button \"عرض ملف العميل\" 101x32"],"smallCount":6,"tallest":6494}
+MEASURE computer 22-approvals {"sideways":0,"out":[],"small":["button \"معلق4\" 95x36","button \"معتمد\" 72x36","button \"مرفوض\" 82x36","button \"ملغية\" 67x36","button \"الطلب\" 52x16","button \"طلب بواسطة\" 88x16","button \"التاريخ\" 52x16"],"smallCount":7,"tallest":1120}
+MEASURE phone 22-approvals {"sideways":0,"out":[],"small":["button \"الطلب\" 52x16","button \"طلب بواسطة\" 59x32","button \"التاريخ\" 52x16"],"smallCount":3,"tallest":2861}
+MEASURE computer 24-bell-manager {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"عرض ملف العميل\" 101x32","button \"عرض ملف العميل\" 101x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":3632}
+MEASURE phone 24-bell-manager {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"عرض ملف العميل\" 101x32","button \"عرض ملف العميل\" 101x32","button \"الكل11\" 101x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":15,"tallest":6494}
+MEASURE computer 01-mine {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي1\" 164x36"],"smallCount":1,"tallest":1733}
+MEASURE computer 02-swap {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي1\" 164x36","button \"وردية بوردية\" 115x36","button \"زميل يغطيها\" 111x36"],"smallCount":3,"tallest":1733}
+MEASURE phone 01-mine {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2679}
+MEASURE phone 02-swap {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2679}
+MEASURE computer 03-swap-filled {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي1\" 164x36","button \"وردية بوردية\" 115x36","button \"زميل يغطيها\" 111x36"],"smallCount":3,"tallest":1733}
+MEASURE phone 03-swap-filled {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2679}
+MEASURE computer 04-swap-refused {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي1\" 164x36","button \"وردية بوردية\" 115x36","button \"زميل يغطيها\" 111x36"],"smallCount":3,"tallest":1733}
+MEASURE phone 04-swap-refused {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2679}
+MEASURE computer 05-cover {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي1\" 164x36","button \"وردية بوردية\" 106x36","button \"زميل يغطيها\" 118x36"],"smallCount":3,"tallest":1733}
+MEASURE phone 05-cover {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2679}
+MEASURE computer 06-permit {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي1\" 164x36"],"smallCount":1,"tallest":1733}
+MEASURE phone 06-permit {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2679}
+MEASURE computer 07-permit-refused {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي1\" 164x36"],"smallCount":1,"tallest":1733}
+MEASURE computer 08-agree {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي1\" 164x36"],"smallCount":1,"tallest":1733}
+MEASURE phone 07-permit-refused {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2679}
+MEASURE computer 09-decline {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي1\" 164x36"],"smallCount":1,"tallest":1733}
+MEASURE phone 08-agree {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2679}
+MEASURE computer 10-past {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي1\" 164x36"],"smallCount":1,"tallest":1939}
+MEASURE phone 09-decline {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2679}
+MEASURE computer 20-my-attendance {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2245}
+MEASURE phone 10-past {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":3113}
+MEASURE computer 23-bell-staff {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"عرض ملف العميل\" 101x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":2748}
+MEASURE phone 20-my-attendance {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2503}
+MEASURE phone 23-bell-staff {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"عرض ملف العميل\" 101x32","button \"الكل10\" 102x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":15,"tallest":4484}
+MEASURE computer 25-trainer {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 138x36"],"smallCount":1,"tallest":1197}
+MEASURE phone 25-trainer {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2059}

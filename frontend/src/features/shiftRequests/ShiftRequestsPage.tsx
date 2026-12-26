@@ -330,25 +330,20 @@ export default function ShiftRequestsPage({ isArabic, onOpenSettings }: Props) {
     auth.hasPermission("hr.shifts.read") &&
     isShown(layout, "buttons", "permitForOthers");
 
-  const list = (data: BranchShiftRequests, empty: [string, string]) =>
-    data.swaps.length + data.permits.length === 0 ? (
-      <EmptyState
-        description={empty[1]}
-        icon={<AppIcon name="shiftRequests" variant="tile" />}
-        title={empty[0]}
-      />
-    ) : (
+  const cards = (swaps: Swap[], permits: Permit[]) =>
+    swaps.length + permits.length > 0 && (
       <ul className="grid gap-3 lg:grid-cols-2">
-        {data.swaps.map((swap) => (
+        {swaps.map((swap) => (
           <SwapCard
             busy={busyId === swap.id}
             isArabic={isArabic}
             key={swap.id}
             onAct={(one, action) => void onSwapAct(one, action)}
             swap={swap}
+            userId={auth.user?.id ?? null}
           />
         ))}
-        {data.permits.map((permit) => (
+        {permits.map((permit) => (
           <PermitCard
             busy={busyId === permit.id}
             isArabic={isArabic}
@@ -359,6 +354,38 @@ export default function ShiftRequestsPage({ isArabic, onOpenSettings }: Props) {
         ))}
       </ul>
     );
+  // What the reader decides comes first; what still waits for somebody else is apart, under its own words.
+  const list = (data: BranchShiftRequests, empty: [string, string]) => {
+    if (data.swaps.length + data.permits.length === 0)
+      return (
+        <EmptyState
+          description={empty[1]}
+          icon={<AppIcon name="shiftRequests" variant="tile" />}
+          title={empty[0]}
+        />
+      );
+    const later = data.swaps.filter(
+      (swap) => swap.status === "WAITING_COLLEAGUE" && !swap.problem,
+    );
+    return (
+      <div className="space-y-6">
+        {cards(
+          data.swaps.filter((swap) => !later.includes(swap)),
+          [...data.permits].sort(
+            (a, b) => Number(b.can.approve) - Number(a.can.approve),
+          ),
+        )}
+        {later.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="font-extrabold">
+              {p("تنتظر رد الزميل أولاً", "Waiting for the colleague first")}
+            </h2>
+            {cards(later, [])}
+          </section>
+        )}
+      </div>
+    );
+  };
   const loading = !error && (
     <LoadingState label={p("جارٍ التحميل…", "Loading…")} />
   );
@@ -372,6 +399,62 @@ export default function ShiftRequestsPage({ isArabic, onOpenSettings }: Props) {
       title={p("اختر فرعاً أولاً", "Choose a branch first")}
     />
   );
+
+  const body =
+    tab === "mine" ? (
+      noFile ? (
+        <EmptyState
+          description={p(
+            "تظهر وردياتك هنا بعد أن يكمل المدير ملفك.",
+            "Your shifts show here once a manager completes your file.",
+          )}
+          icon={<AppIcon name="staffUsers" variant="tile" />}
+          title={p(
+            "حسابك غير مرتبط بملف موظف",
+            "Your account has no employee file",
+          )}
+        />
+      ) : mine ? (
+        <MyShiftsPanel
+          busyId={busyId}
+          isArabic={isArabic}
+          layout={layout}
+          mine={mine}
+          now={Date.now()}
+          userId={auth.user?.id ?? null}
+          onPermit={(shift) => setOpen({ kind: "permit", shift })}
+          onPermitAct={(one, action) => void onPermitAct(one, action)}
+          onSwap={(shift) => setOpen({ kind: "swap", shift })}
+          onSwapAct={(one, action) => void onSwapAct(one, action)}
+        />
+      ) : (
+        loading
+      )
+    ) : !branchId ? (
+      needsBranch
+    ) : tab === "waiting" ? (
+      waiting ? (
+        list(waiting, [
+          p("لا طلبات تنتظر", "Nothing waits"),
+          p(
+            "يظهر هنا كل طلب تبديل أو إذن فور إرساله.",
+            "Each swap or permit shows here as soon as it is sent.",
+          ),
+        ])
+      ) : (
+        loading
+      )
+    ) : history ? (
+      list(history, [
+        p("لا طلبات سابقة", "No earlier requests"),
+        p(
+          "يحفظ السجل طلبات آخر 90 يوماً.",
+          "The history keeps the last 90 days.",
+        ),
+      ])
+    ) : (
+      loading
+    );
 
   return (
     <div className="flex flex-col gap-5">
@@ -401,32 +484,35 @@ export default function ShiftRequestsPage({ isArabic, onOpenSettings }: Props) {
         title={p("طلبات الورديات", "Shift requests")}
       />
 
-      <Tabs
-        idBase="shift-requests"
-        items={[
-          {
-            id: "mine",
-            label: p("ورديتي وطلباتي", "My shifts and requests"),
-            count: toAnswer || undefined,
-            hidden: !asks,
-          },
-          {
-            id: "waiting",
-            label: p("تنتظر القرار", "Waiting"),
-            count: toDecide || undefined,
-            hidden: !approves,
-          },
-          {
-            id: "history",
-            label: p("السجل", "History"),
-            hidden: !historyShown,
-          },
-        ]}
-        label={p("أقسام الطلبات", "Parts of the requests")}
-        onChange={setChosen}
-        value={tab}
-        variant="pill"
-      />
+      {/* One part alone needs no switch. */}
+      {approves && (
+        <Tabs
+          idBase="shift-requests"
+          items={[
+            {
+              id: "mine",
+              label: p("ورديتي وطلباتي", "My shifts and requests"),
+              count: toAnswer || undefined,
+              hidden: !asks,
+            },
+            {
+              id: "waiting",
+              label: p("تنتظر القرار", "Waiting"),
+              count: toDecide || undefined,
+              hidden: !approves,
+            },
+            {
+              id: "history",
+              label: p("السجل", "History"),
+              hidden: !historyShown,
+            },
+          ]}
+          label={p("أقسام الطلبات", "Parts of the requests")}
+          onChange={setChosen}
+          value={tab}
+          variant="pill"
+        />
+      )}
 
       {error && (
         <InlineAlert
@@ -439,61 +525,13 @@ export default function ShiftRequestsPage({ isArabic, onOpenSettings }: Props) {
         />
       )}
 
-      <TabPanel idBase="shift-requests" value={tab}>
-        {tab === "mine" ? (
-          noFile ? (
-            <EmptyState
-              description={p(
-                "تظهر وردياتك هنا بعد أن يكمل المدير ملفك.",
-                "Your shifts show here once a manager completes your file.",
-              )}
-              icon={<AppIcon name="staffUsers" variant="tile" />}
-              title={p(
-                "حسابك غير مرتبط بملف موظف",
-                "Your account has no employee file",
-              )}
-            />
-          ) : mine ? (
-            <MyShiftsPanel
-              busyId={busyId}
-              isArabic={isArabic}
-              layout={layout}
-              mine={mine}
-              now={Date.now()}
-              onPermit={(shift) => setOpen({ kind: "permit", shift })}
-              onPermitAct={(one, action) => void onPermitAct(one, action)}
-              onSwap={(shift) => setOpen({ kind: "swap", shift })}
-              onSwapAct={(one, action) => void onSwapAct(one, action)}
-            />
-          ) : (
-            loading
-          )
-        ) : !branchId ? (
-          needsBranch
-        ) : tab === "waiting" ? (
-          waiting ? (
-            list(waiting, [
-              p("لا طلبات تنتظر", "Nothing waits"),
-              p(
-                "يظهر هنا كل طلب تبديل أو إذن فور إرساله.",
-                "Each swap or permit shows here as soon as it is sent.",
-              ),
-            ])
-          ) : (
-            loading
-          )
-        ) : history ? (
-          list(history, [
-            p("لا طلبات سابقة", "No earlier requests"),
-            p(
-              "يحفظ السجل طلبات آخر 90 يوماً.",
-              "The history keeps the last 90 days.",
-            ),
-          ])
-        ) : (
-          loading
-        )}
-      </TabPanel>
+      {approves ? (
+        <TabPanel idBase="shift-requests" value={tab}>
+          {body}
+        </TabPanel>
+      ) : (
+        body
+      )}
 
       {open?.kind === "swap" && (
         <SwapForm

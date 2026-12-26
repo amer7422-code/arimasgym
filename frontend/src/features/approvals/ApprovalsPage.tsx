@@ -8,7 +8,7 @@ import { FilterBar, SearchField } from '../../shared/ui/SearchField';
 import { TabPanel, Tabs } from '../../shared/ui/Tabs';
 import Modal from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/Toast';
-import { formatCurrency, formatDate } from '../../shared/formatters';
+import { formatAmount, formatCurrency, formatDate } from '../../shared/formatters';
 import { registerRefresher } from '../../shared/liveSync/syncStore';
 import { newIdempotencyKey } from '../hr/hrShared';
 import {
@@ -26,8 +26,11 @@ type Props = { isArabic: boolean };
 type Filters = { type: ApprovalType | ''; q: string; from: string; to: string };
 const EMPTY: Filters = { type: '', q: '', from: '', to: '' };
 
-// Dates and amounts inside an Arabic line keep their own left-to-right order.
-const keepOrder = (text: string) => text.replace(/\d{4}-\d{2}-\d{2}(?: → \d{4}-\d{2}-\d{2})?|-?[\d,.]+ [A-Z]{3}\b/g, '\u2066$&\u2069');
+// Dates, times and amounts inside an Arabic line keep their own left-to-right order, and an amount reads 10,000.00.
+const keepOrder = (text: string) => text.replace(
+  /\d{4}-\d{2}-\d{2}(?: → \d{4}-\d{2}-\d{2})?|\d{2}:\d{2} → \d{2}:\d{2}|(-?[\d,.]+)( [A-Z]{3})\b/g,
+  (all: string, amount?: string, currency?: string) => `\u2066${amount && currency ? formatAmount(amount) + currency : all}\u2069`,
+);
 
 export default function ApprovalsPage({ isArabic }: Props) {
   const w = words(isArabic);

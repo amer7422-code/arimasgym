@@ -344,6 +344,10 @@ describe("Shift requests: my side", () => {
     await click(button("إذن"));
     expect(page()).toContain("المتبقي لك هذا الشهر: 2.");
     await fill("reason", "بنك");
+    await fill("to", "17:00");
+    await click(button("إرسال الطلب"));
+    // The club's clock, with the hour and its half on one line.
+    expect(page()).toMatch(/اكتب وقتاً بعد 0?8:00[\u00a0\u202f]ص وقبل 0?4:00[\u00a0\u202f]م\./);
     await fill("to", "11:00");
     await click(button("إرسال الطلب"));
     expect(posts()).toEqual([]);
@@ -369,6 +373,11 @@ describe("Shift requests: my side", () => {
     await mount(<ShiftRequestsPage isArabic />);
     expect(page()).toContain("زملاء ينتظرون ردك");
     expect(page()).toContain("موعد عائلي");
+    // One part alone has no switch, and what comes to the reader says so.
+    expect(document.querySelector('[role="tab"]')).toBeNull();
+    expect(page()).toContain("تنتقل إليك");
+    expect(page()).toContain("تنتقل إلى هدى");
+    expect(page()).toContain("سُجّل في 20 ديسمبر");
     mocks.askConfirm.mockResolvedValue(true);
     await click(button("أوافق"));
     mocks.askText.mockResolvedValue("  لدي التزام ");
@@ -440,6 +449,22 @@ describe("Shift requests: the manager's side", () => {
       ["/hr/shift-swaps/w1/approve", {}],
       ["/hr/time-permits/p1/reject", { note: "ضغط العمل" }],
     ]);
+  });
+
+  it("puts what still waits for the colleague after what waits for the manager", async () => {
+    waiting = {
+      ...waiting,
+      swaps: [{ ...swap, reason: "ينتظر الزميل", can: none }, ...waiting.swaps],
+    };
+    await mount(<ShiftRequestsPage isArabic />);
+    const text = page();
+    expect(text.indexOf("كشف طبي للسيارة")).toBeGreaterThan(-1);
+    expect(text.indexOf("تنتظر رد الزميل أولاً")).toBeGreaterThan(
+      text.indexOf("كشف طبي للسيارة"),
+    );
+    expect(text.indexOf("ينتظر الزميل")).toBeGreaterThan(
+      text.indexOf("تنتظر رد الزميل أولاً"),
+    );
   });
 
   it("reads the history only when its tab opens", async () => {

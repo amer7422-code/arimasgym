@@ -12,7 +12,8 @@ import {
   type ShiftPlan,
 } from "../hr/hrShared";
 import PermitForm from "./PermitForm";
-import { timesText, type Permit } from "./shiftRequestsShared";
+import { formatTime } from "../../shared/formatters";
+import { localeOf, shiftText, type Permit } from "./shiftRequestsShared";
 
 // SHIFT-SWAP-01: a manager writes a permit for a staff member: the day, then whose shift, then the times. It reads the
 // branch's plan, so it shows only to whoever sees the planner.
@@ -118,7 +119,9 @@ export default function PermitForStaff({
           helpText={
             plan && shifts.length === 0
               ? p("لا ورديات في هذا اليوم.", "No shifts on this day.")
-              : undefined
+              : shift && plan
+                ? shiftText(shift, plan.timeZone, isArabic)
+                : undefined
           }
           label={p("الموظف وورديته", "Staff member and shift")}
           name="shift"
@@ -129,7 +132,7 @@ export default function PermitForStaff({
           <option value="">{p("اختر…", "Choose…")}</option>
           {shifts.map((one) => (
             <option key={one.id} value={one.id}>
-              {`${nameOf(one.employeeProfileId)?.fullName ?? ""} · ${one.name} · ${timesText(one.startsAt, one.endsAt, plan?.timeZone ?? "UTC", isArabic)}`}
+              {`${nameOf(one.employeeProfileId)?.fullName ?? ""}: ${one.name}${isArabic ? "، " : ", "}${formatTime(one.startsAt, localeOf(isArabic), plan?.timeZone)}`}
             </option>
           ))}
         </SelectField>

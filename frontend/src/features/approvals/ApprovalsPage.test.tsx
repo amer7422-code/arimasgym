@@ -72,6 +72,16 @@ describe('Approvals center', () => {
     expect(post?.[1].headers['Idempotency-Key']).toBeTruthy();
   });
 
+  it('keeps the times of a permit in their order and writes an amount as 10,000.00', async () => {
+    answer = { ...answer, items: [
+      item({ id: 'a1', type: 'TIME_PERMIT', detail: 'الصباح · 2026-12-27 · 10:00 → 11:00' }),
+      item({ id: 'a2', type: 'EXPENSE', detail: '6000.00 SDG · مطبعة النيل' }),
+    ] };
+    const view = await render();
+    expect(view.textContent).toContain('\u206610:00 → 11:00\u2069');
+    expect(view.textContent).toContain('\u20666,000.00 SDG\u2069');
+  });
+
   it('asks for a reason before a rejection that needs one', async () => {
     const view = await render();
     await act(async () => { button(view, 'رفض')?.click(); });

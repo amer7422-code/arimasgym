@@ -4,7 +4,7 @@ import { EmptyState } from '../../shared/ui/Primitives';
 import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
-import { CalendarRange, Eraser, Handshake, Wand2 } from '../../shared/ui/solidGlyphs';
+import { CalendarRange, Eraser, Timer, Wand2 } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatTime } from '../../shared/formatters';
@@ -138,7 +138,7 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
           <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="shiftPlanner" />{pick('مخطط الأسبوع', 'Weekly planner')}</h1>
           <p className="mt-2 text-sm text-slate-500">{pick('اختر خلايا أو صفوفاً أو أياماً كاملة، ثم طبّق عليها وردية.', 'Pick cells, whole rows or whole days, then apply a shift to them.')}</p>
         </div>
-        {showRequests && <button className="secondary-button" onClick={() => { window.location.hash = REQUESTS_ROUTE; }} type="button"><Handshake className="h-4 w-4" />{pick('طلبات الورديات', 'Shift requests')}</button>}
+        {showRequests && <button className="secondary-button" onClick={() => { window.location.hash = REQUESTS_ROUTE; }} type="button"><Timer className="h-4 w-4" />{pick('طلبات الورديات', 'Shift requests')}</button>}
         {weekFrom && <div className="flex items-center gap-2">
           <button aria-label={pick('الأسبوع السابق', 'Previous week')} className="icon-button" disabled={loading} onClick={() => { setSelected(new Set()); setWeekFrom(addDaysIso(weekFrom, -7)); }} type="button"><ChevronRight className="h-5 w-5 ltr:rotate-180" /></button>
           <span className="text-sm font-bold" dir="ltr">{weekFrom} → {addDaysIso(weekFrom, 6)}</span>

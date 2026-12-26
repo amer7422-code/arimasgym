@@ -1,0 +1,48 @@
+MEASURE computer 01-owner {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":1299}
+MEASURE phone 01-owner {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":2616}
+MEASURE computer 02-set {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":1542}
+MEASURE phone 02-set {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":2616}
+MEASURE computer 03-set-refused {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":1564}
+MEASURE phone 03-set-refused {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":2616}
+MEASURE computer 04-seller-months {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":1299}
+MEASURE phone 04-seller-months {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":2616}
+MEASURE computer 05-month-before {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":1217}
+MEASURE phone 05-month-before {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":2426}
+MEASURE computer 06-next-month-empty {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":1482}
+MEASURE phone 06-next-month-empty {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":2641}
+MEASURE computer 07-later-month {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":1217}
+MEASURE phone 07-later-month {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الهدف\" 51x16","button \"المحقق\" 57x16","button \"النسبة\" 53x16"],"smallCount":4,"tallest":2434}
+MEASURE computer 16-owner-dashboard {"sideways":0,"out":[],"small":["button \"فتح المصروفات\" 88x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"عرض ملف العميل\" 101x32"],"smallCount":6,"tallest":3759}
+MEASURE phone 16-owner-dashboard {"sideways":0,"out":[],"small":["button \"فتح المصروفات\" 88x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"عرض ملف العميل\" 101x32"],"smallCount":6,"tallest":6534}
+MEASURE computer 17-sellers-report {"sideways":0,"out":[],"small":["button \"الأقساط\" 83x36","button \"الأعضاء الغائبون\" 133x36","button \"الاستردادات\" 108x36","button \"مقارنة البائعين\" 133x36","button \"الاشتراكات المباعة\" 148x36","button \"هذا الفرع\" 94x36","button \"كل فروعي\" 95x36","button \"البائع\" 44x16"],"smallCount":12,"tallest":900}
+MEASURE phone 17-sellers-report {"sideways":0,"out":[],"small":["button \"البائع\" 44x16","button \"الاشتراكات\" 75x16","button \"المتجر\" 50x16","button \"الخدمات\" 63x16","button \"الإجمالي\" 61x16"],"smallCount":5,"tallest":1852}
+MEASURE computer 18-employee {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":900}
+MEASURE phone 18-employee {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1291}
+MEASURE computer 19-settings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1158}
+MEASURE phone 19-settings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1349}
+MEASURE computer 15-manager {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1248}
+MEASURE phone 15-manager {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1663}
+MEASURE computer 08-sara {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1034}
+MEASURE phone 08-sara {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1313}
+MEASURE computer 09-sara-month-before {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":916}
+MEASURE phone 09-sara-month-before {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1027}
+STEP FAILED computer 10-sara-bell: locator.scrollIntoViewIfNeeded: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByText('هدفك').last()
+
+MEASURE computer 10-sara-bell {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":2762}
+MEASURE computer 11-sara-dashboard {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32"],"smallCount":6,"tallest":2762}
+STEP FAILED phone 10-sara-bell: locator.scrollIntoViewIfNeeded: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByText('هدفك').last()
+
+MEASURE phone 10-sara-bell {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32","button \"الكل11\" 101x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":16,"tallest":4498}
+MEASURE phone 11-sara-dashboard {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32"],"smallCount":6,"tallest":4498}
+MEASURE computer 12-omar-reached {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":916}
+MEASURE computer 13-omar-bell {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":2762}
+MEASURE phone 12-omar-reached {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1047}
+MEASURE computer 14-omar-dashboard {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32"],"smallCount":6,"tallest":2762}
+MEASURE phone 13-omar-bell {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32","button \"الكل10\" 102x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":16,"tallest":4498}
+MEASURE phone 14-omar-dashboard {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32"],"smallCount":6,"tallest":4498}
+MEASURE computer 20-trainer {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1404}
+MEASURE phone 20-trainer {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2516}

@@ -11,6 +11,8 @@
 .progress-ring circle { fill: none; stroke-width: 6; }
 .progress-ring-track { stroke: color-mix(in srgb, var(--ring) 18%, transparent); }
 .progress-ring-value { stroke: var(--ring); stroke-linecap: round; }
+/* "123%" keeps clear of the ring around it. */
+.progress-ring[data-long]::after { font-size: 0.6875rem; letter-spacing: -0.02em; }
 .progress-ring::after {
   content: attr(data-centre);
   position: absolute;
@@ -120,11 +122,12 @@
 /* The numbers of the scale stand at the end of their lines, where reading ends. */
 .bar-chart-line { position: absolute; inset-inline: 0; inset-block-end: var(--at, 0%); border-block-start: 1px solid rgb(60 60 67 / 0.15); }
 .bar-chart-line::after { content: attr(data-label); position: absolute; inset-inline-end: 0; inset-block-end: 0.0625rem; color: var(--color-slate-500, #62748e); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
-.bar-chart-bars { position: absolute; inset-block: 0; inset-inline: 0 3rem; display: flex; align-items: flex-end; gap: 2px; border-radius: 0.375rem; cursor: pointer; touch-action: pan-y; }
+.bar-chart-bars { position: absolute; inset-block: 0; inset-inline: 0 3rem; display: flex; align-items: flex-end; justify-content: space-around; gap: 2px; border-radius: 0.375rem; cursor: pointer; touch-action: pan-y; }
 .bar-chart-bars[data-many] { gap: 0; }
 .bar-chart-bar { flex: 1 1 0; min-width: 1px; max-width: 2.5rem; block-size: max(var(--share, 0%), 2px); border-radius: 0.25rem 0.25rem 0 0; background: var(--chart); }
 .bar-chart-bars[data-picking] .bar-chart-bar:not([data-picked]) { background: color-mix(in srgb, var(--chart) 40%, transparent); }
 .bar-chart-bar[data-hidden], .bar-chart-bars[data-picking] .bar-chart-bar[data-hidden]:not([data-picked]) { background: repeating-linear-gradient(135deg, rgb(118 118 128 / 0.22) 0 3px, transparent 3px 7px); }
+.bar-chart-axis[data-few] > span { flex: 1 1 0; min-width: 0; text-align: center; }
 .bar-chart-axis { display: flex; justify-content: space-between; margin-block-start: 0.375rem; padding-inline-end: 3rem; color: var(--color-slate-500, #62748e); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
 
 /* The parts of a whole. The same five colours in the same order everywhere, each named beside the bar. */

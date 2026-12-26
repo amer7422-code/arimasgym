@@ -1,9 +1,9 @@
 MEASURE phone 21-employee {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":971}
 MEASURE computer 21-employee {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":900}
-HTTP 404 computer GET /hr/shift-requests/me
 HTTP 404 phone GET /hr/shift-requests/me
-MEASURE computer 26-no-file {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 138x36","button \"تنتظر القرار4\" 128x36","button \"السجل\" 75x36"],"smallCount":3,"tallest":900}
+HTTP 404 computer GET /hr/shift-requests/me
 MEASURE phone 26-no-file {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":844}
+MEASURE computer 26-no-file {"sideways":0,"out":[],"small":["button \"ورديتي وطلباتي\" 138x36","button \"تنتظر القرار4\" 128x36","button \"السجل\" 75x36"],"smallCount":3,"tallest":900}
 MEASURE computer 27-settings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1442}
 MEASURE phone 27-settings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1348}
 MEASURE computer 28-settings-limits {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1422}

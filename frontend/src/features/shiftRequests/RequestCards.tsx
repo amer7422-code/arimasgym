@@ -45,15 +45,15 @@ function Card({
 }) {
   return (
     <li className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <span className="person-name">
+      <div className="flex items-start justify-between gap-2">
+        <span className="person-name min-w-0">
           <Monogram id={person.id} name={person.name} />
           <span>
             <span className="block font-bold">{person.name}</span>
             <span className="block text-xs text-slate-500">{kind}</span>
           </span>
         </span>
-        {badge}
+        <span className="shrink-0">{badge}</span>
       </div>
       {children}
       {notes.map((note) => (

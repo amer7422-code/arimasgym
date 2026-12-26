@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { formatTime } from "../../shared/formatters";
 import {
   fieldRequired,
   fieldShown,
@@ -19,7 +20,7 @@ import {
 } from "../hr/hrShared";
 import { send, stepKeys } from "../inventory/inventoryShared";
 import {
-  clockAt,
+  localeOf,
   PERMIT_KINDS,
   permitTimes,
   reasonMissing,
@@ -80,18 +81,22 @@ export default function PermitForm({
   const longest = limits?.permitMaxMinutes ?? null;
   const tooLong = !wrong && longest !== null && times.minutes > longest;
   const noReason = reasonMissing(layout, reason);
-  const inShift = [
-    clockAt(shift.startsAt, timeZone),
-    clockAt(shift.endsAt, timeZone),
-  ];
+  const [opens, closes] = [shift.startsAt, shift.endsAt].map((at) =>
+    formatTime(at, localeOf(isArabic), timeZone),
+  );
   const timeProblem =
     refused === 0
       ? undefined
       : wrong
-        ? p(
-            `اكتب وقتاً بين ${inShift[0]} و${inShift[1]}، وأقصر من الوردية.`,
-            `Write a time between ${inShift[0]} and ${inShift[1]}, shorter than the shift.`,
-          )
+        ? kind === "OUT"
+          ? p(
+              `اكتب وقت الخروج ثم وقت العودة، بعد ${opens} وقبل ${closes}.`,
+              `Write when they leave and then when they are back, after ${opens} and before ${closes}.`,
+            )
+          : p(
+              `اكتب وقتاً بعد ${opens} وقبل ${closes}.`,
+              `Write a time after ${opens} and before ${closes}.`,
+            )
         : tooLong
           ? p(
               `أطول إذن في هذا الفرع ${durationText(longest, true)}.`,
@@ -141,7 +146,7 @@ export default function PermitForm({
       onClose={onClose}
       title={
         person
-          ? p(`إذن لـ${person}`, `Permit for ${person}`)
+          ? p(`إذن: ${person}`, `Permit: ${person}`)
           : p("طلب إذن", "Ask for a permit")
       }
     >

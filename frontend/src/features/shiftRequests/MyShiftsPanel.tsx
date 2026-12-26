@@ -1,3 +1,4 @@
+import { formatDate } from "../../shared/formatters";
 import type { ScreenLayout } from "../../shared/screenLayout/screenLayouts";
 import AppIcon from "../../shared/ui/AppIcon";
 import { Button, StatusBadge } from "../../shared/ui/Controls";
@@ -35,6 +36,8 @@ type Props = {
   isArabic: boolean;
   busyId: string | null;
   now: number;
+  /** The reader's own account, so a card can say "you". */
+  userId: string | null;
   onSwap: (shift: MyShift) => void;
   onPermit: (shift: MyShift) => void;
   onSwapAct: (swap: Swap, action: SwapAction) => void;
@@ -47,6 +50,7 @@ export default function MyShiftsPanel({
   isArabic,
   busyId,
   now,
+  userId,
   onSwap,
   onPermit,
   onSwapAct,
@@ -95,7 +99,16 @@ export default function MyShiftsPanel({
               {showBranch && branch ? ` · ${branch.name}` : ""}
             </span>
             <span className="block text-sm text-slate-500">
-              {dayText(shift.workDate, isArabic)}
+              {/* The tile beside it shows the date, so only a screen reader hears it here. */}
+              <span aria-hidden="true">
+                {formatDate(`${shift.workDate}T00:00:00Z`, localeOf(isArabic), {
+                  weekday: "long",
+                  timeZone: "UTC",
+                })}
+              </span>
+              <span className="sr-only">
+                {dayText(shift.workDate, isArabic)}
+              </span>
               {isArabic ? "، " : ", "}
               {timesText(shift.startsAt, shift.endsAt, zone, isArabic)}
             </span>
@@ -156,6 +169,7 @@ export default function MyShiftsPanel({
                 key={swap.id}
                 onAct={onSwapAct}
                 showBranch={showBranch}
+                userId={userId}
                 swap={swap}
               />
             ))}
@@ -206,6 +220,7 @@ export default function MyShiftsPanel({
                 key={swap.id}
                 onAct={onSwapAct}
                 showBranch={showBranch}
+                userId={userId}
                 swap={swap}
               />
             ))}
@@ -241,6 +256,7 @@ export default function MyShiftsPanel({
                   key={one.swap.id}
                   onAct={onSwapAct}
                   showBranch={showBranch}
+                  userId={userId}
                   swap={one.swap}
                 />
               ) : (

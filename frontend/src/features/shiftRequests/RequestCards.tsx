@@ -1,15 +1,14 @@
 import type { ReactNode } from "react";
-import { formatDate } from "../../shared/formatters";
 import { Button, StatusBadge } from "../../shared/ui/Controls";
 import { Monogram } from "../../shared/ui/Shapes";
 import { durationText } from "../hr/hrShared";
 import {
-  localeOf,
   PERMIT_KINDS,
   PERMIT_STATUSES,
   permitText,
   say,
   shiftText,
+  shortDate,
   SWAP_KINDS,
   swapState,
   type Permit,
@@ -69,6 +68,13 @@ function Card({
   );
 }
 
+// The day it was written, said in words: the card also shows the day of the shift.
+const askedOn = (
+  one: { createdAt: string; timeZone: string },
+  isArabic: boolean,
+) =>
+  `${isArabic ? "سُجّل في" : "recorded"} ${shortDate(one.createdAt, one.timeZone, isArabic)}`;
+
 const note = (label: string, text: string | null) =>
   text ? [{ label, text }] : [];
 
@@ -77,13 +83,20 @@ export function SwapCard({
   isArabic,
   busy,
   showBranch,
+  userId,
   onAct,
 }: Common & {
   swap: Swap;
+  /** The reader's own account, so the card can say "you". */
+  userId?: string | null;
   onAct: (swap: Swap, action: SwapAction) => void;
 }) {
   const p = (ar: string, en: string) => (isArabic ? ar : en);
   const state = swapState(swap);
+  const takes = (person: Swap["requester"]) =>
+    userId && person.userId === userId
+      ? p("تنتقل إليك", "You take")
+      : p(`تنتقل إلى ${person.fullName}`, `${person.fullName} takes`);
   const labels: [SwapAction, string, "primary" | "secondary" | "tertiary"][] = [
     ["accept", p("أوافق", "I agree"), "primary"],
     ["decline", p("أعتذر", "I decline"), "secondary"],
@@ -114,6 +127,7 @@ export function SwapCard({
       kind={[
         say(SWAP_KINDS[swap.kind], isArabic),
         ...(showBranch ? [swap.branchName] : []),
+        askedOn(swap, isArabic),
       ].join(" · ")}
       notes={[
         ...note(p("السبب:", "Reason:"), swap.reason),
@@ -140,10 +154,7 @@ export function SwapCard({
       <dl className="grid gap-2 text-sm sm:grid-cols-2">
         <div className="rounded-xl bg-slate-50 p-3">
           <dt className="text-xs text-slate-500">
-            {p(
-              `تنتقل إلى ${swap.colleague.fullName}`,
-              `${swap.colleague.fullName} takes`,
-            )}
+            {takes(swap.colleague)}
           </dt>
           <dd className="font-semibold">
             {shiftText(swap.shift, swap.timeZone, isArabic)}
@@ -152,10 +163,7 @@ export function SwapCard({
         {swap.colleagueShift && (
           <div className="rounded-xl bg-slate-50 p-3">
             <dt className="text-xs text-slate-500">
-              {p(
-                `تنتقل إلى ${swap.requester.fullName}`,
-                `${swap.requester.fullName} takes`,
-              )}
+              {takes(swap.requester)}
             </dt>
             <dd className="font-semibold">
               {shiftText(swap.colleagueShift, swap.timeZone, isArabic)}
@@ -214,10 +222,7 @@ export function PermitCard({
       kind={[
         say(PERMIT_KINDS[permit.kind], isArabic),
         ...(showBranch ? [permit.branchName] : []),
-        formatDate(permit.createdAt, localeOf(isArabic), {
-          dateStyle: "medium",
-          timeZone: permit.timeZone,
-        }),
+        askedOn(permit, isArabic),
       ].join(" · ")}
       notes={[
         ...note(p("السبب:", "Reason:"), permit.reason),

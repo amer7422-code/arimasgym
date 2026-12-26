@@ -20,6 +20,7 @@ import {
   reasonMissing,
   requestError,
   say,
+  shiftChoice,
   shiftText,
   swapKindsShown,
   type MyShift,
@@ -99,6 +100,7 @@ export default function SwapForm({
       ? colleagues.filter((one) => one.shifts.length > 0)
       : colleagues;
   const colleague = listed.find((one) => one.employeeProfileId === colleagueId);
+  const theirShift = colleague?.shifts.find((one) => one.id === theirShiftId);
   const missing = {
     colleague: !colleague,
     theirShift: kind === "SWAP" && !theirShiftId,
@@ -245,6 +247,9 @@ export default function SwapForm({
                   "اختر الوردية التي ستأخذها.",
                   "Choose the shift you take.",
                 )}
+                helpText={
+                  theirShift && shiftText(theirShift, timeZone, isArabic)
+                }
                 label={p("الوردية التي تأخذها", "The shift you take")}
                 name="colleagueShift"
                 onChange={(e) => setTheirShiftId(e.target.value)}
@@ -254,7 +259,7 @@ export default function SwapForm({
                 <option value="">{p("اختر وردية…", "Choose a shift…")}</option>
                 {colleague.shifts.map((one) => (
                   <option key={one.id} value={one.id}>
-                    {shiftText(one, timeZone, isArabic)}
+                    {shiftChoice(one, timeZone, isArabic)}
                   </option>
                 ))}
               </SelectField>

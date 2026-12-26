@@ -14,12 +14,13 @@ export function formatDate(
   return new Intl.DateTimeFormat(latinDigitLocale(locale), options).format(new Date(value));
 }
 
+/** The hour and its ص / م stay on one line: the space between them does not break. */
 export function formatTime(value: string, locale: string, timeZone?: string): string {
   const options: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', ...(timeZone ? { timeZone } : {}) };
   try {
-    return new Intl.DateTimeFormat(latinDigitLocale(locale), options).format(new Date(value));
+    return new Intl.DateTimeFormat(latinDigitLocale(locale), options).format(new Date(value)).replace(/ /g, '\u00a0');
   } catch {
-    return new Intl.DateTimeFormat(latinDigitLocale(locale), { hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+    return new Intl.DateTimeFormat(latinDigitLocale(locale), { hour: '2-digit', minute: '2-digit' }).format(new Date(value)).replace(/ /g, '\u00a0');
   }
 }
 

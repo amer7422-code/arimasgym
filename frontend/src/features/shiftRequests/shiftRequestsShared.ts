@@ -162,7 +162,7 @@ export const SWAP_STATUSES: Record<SwapStatus, Words & { tone: Tone }> = {
 };
 export const PERMIT_STATUSES: Record<PermitStatus, Words & { tone: Tone }> = {
   PENDING: { ar: "ينتظر القرار", en: "Waiting", tone: "warning" },
-  APPROVED: { ar: "معتمد", en: "Approved", tone: "success" },
+  APPROVED: { ar: "تمت الموافقة", en: "Approved", tone: "success" },
   REJECTED: { ar: "مرفوض", en: "Refused", tone: "danger" },
   CANCELLED: { ar: "ملغى", en: "Cancelled", tone: "neutral" },
 };
@@ -206,9 +206,29 @@ export function timesText(
 ): string {
   const time = (at: string) => formatTime(at, localeOf(isArabic), timeZone);
   return isArabic
-    ? `من ${time(from)} إلى ${time(to)}`
-    : `${time(from)} to ${time(to)}`;
+    ? `من\u00a0${time(from)} إلى\u00a0${time(to)}`
+    : `${time(from)} to\u00a0${time(to)}`;
 }
+
+/** A shift in a list to choose from, short enough for a phone: "الأحد، 27 ديسمبر: المساء، 02:00 م" */
+export const shiftChoice = (
+  shift: RequestShift,
+  timeZone: string,
+  isArabic: boolean,
+): string =>
+  `${dayText(shift.workDate, isArabic)}: ${shift.name}${isArabic ? "، " : ", "}${formatTime(shift.startsAt, localeOf(isArabic), timeZone)}`;
+
+/** "26 ديسمبر": the day something was asked, on the club's clock. */
+export const shortDate = (
+  at: string,
+  timeZone: string,
+  isArabic: boolean,
+): string =>
+  formatDate(at, localeOf(isArabic), {
+    day: "numeric",
+    month: "long",
+    timeZone,
+  });
 
 /** "الصباحية، الأحد 27 ديسمبر، من 8:00 ص إلى 4:00 م" */
 export const shiftText = (

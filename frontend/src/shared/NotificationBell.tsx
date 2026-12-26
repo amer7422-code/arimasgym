@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2 } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
@@ -51,7 +51,12 @@ export type KnownNotificationKind =
   | 'shifts.asked'
   | 'shifts.answered'
   | 'shifts.swap_waiting'
-  | 'shifts.permit_waiting';
+  | 'shifts.permit_waiting'
+  | 'targets.reached'
+  | 'targets.behind'
+  | 'targets.branch_reached'
+  | 'targets.branch_behind'
+  | 'targets.not_set';
 
 export type NotificationKind = KnownNotificationKind | (string & {});
 
@@ -71,6 +76,9 @@ export type NotificationItem = {
   urgentCount?: number;
   // tasks.due: how many of count passed their day (TASKS-01).
   lateCount?: number;
+  // targets.*: how much of the target is sold, in whole percent, and the days left with today (TARGETS-01).
+  percent?: number;
+  daysLeft?: number;
   memberId?: string;
   memberName?: string;
   planName?: string;
@@ -121,7 +129,7 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
   switch (filter) {
     case 'subscriptions': return item.kind.startsWith('subscriptions.');
     case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.') || item.kind.startsWith('feedback.');
-    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('payroll.');
+    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('payroll.') || item.kind.startsWith('targets.');
     case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.');
     case 'messages': return item.kind.startsWith('whatsapp.');
     case 'services': return item.kind.startsWith('bookings.');
@@ -170,6 +178,11 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'shifts.answered': Handshake,
   'shifts.swap_waiting': Handshake,
   'shifts.permit_waiting': Clock3,
+  'targets.reached': Target,
+  'targets.behind': Target,
+  'targets.branch_reached': Target,
+  'targets.branch_behind': Target,
+  'targets.not_set': Target,
 };
 
 export function notificationIcon(item: NotificationItem): LucideIcon {
@@ -252,6 +265,13 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
     case 'shifts.swap_waiting':
     case 'shifts.permit_waiting':
       return [{ id: 'shiftRequests', label: isArabic ? 'فتح طلبات الورديات' : 'Open shift requests', route: '#/hr/requests', icon: Timer }];
+    // TARGETS-01.
+    case 'targets.reached':
+    case 'targets.behind':
+    case 'targets.branch_reached':
+    case 'targets.branch_behind':
+    case 'targets.not_set':
+      return [{ id: 'targets', label: isArabic ? 'فتح أهداف المبيعات' : 'Open sales targets', route: '#/targets', icon: Target }];
     // HR-PEOPLE-09.
     case 'people.new_applicants':
     case 'people.documents_expiring':
@@ -512,6 +532,31 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
         ? { title: 'أذونات بانتظار موافقتك', body: `عدد طلبات الإذن في فرع ${branch}: ${n}.`, time: `آخرها ${when}` }
         : { title: 'Permits waiting for you', body: `Permit requests at ${branch}: ${n}.`, time: `Latest ${when}` };
     }
+    // TARGETS-01: a percentage and the days left. The amounts stay on the page, for whoever may see them.
+    case 'targets.reached':
+    case 'targets.branch_reached': {
+      const percent = `${item.percent ?? 100}%`;
+      const own = item.kind === 'targets.reached';
+      return isArabic
+        ? { title: own ? 'تحقق هدفك لهذا الشهر' : 'تحقق هدف الفرع لهذا الشهر', body: `${own ? 'بلغت مبيعاتك' : 'بلغت المبيعات'} ${percent} من الهدف في فرع ${branch}.`, time: 'هذا الشهر' }
+        : { title: own ? 'You reached your target' : 'The branch reached its target', body: `${own ? 'Your sales are' : 'Sales are'} ${percent} of this month's target at ${branch}.`, time: 'This month' };
+    }
+    case 'targets.behind':
+    case 'targets.branch_behind': {
+      const percent = `${item.percent ?? 0}%`;
+      const own = item.kind === 'targets.behind';
+      const days = item.daysLeft ?? 0;
+      const left = days <= 1
+        ? (isArabic ? 'اليوم آخر يوم' : 'Today is the last day')
+        : (isArabic ? `بقي ${days === 2 ? 'يومان' : days <= 10 ? `${days} أيام` : `${days} يوماً`}` : `${days} days left`);
+      return isArabic
+        ? { title: own ? 'مبيعاتك أقل من المتوقع لهدف الشهر' : 'مبيعات الفرع أقل من المتوقع لهدف الشهر', body: `تحقق ${percent} من ${own ? 'هدفك' : 'الهدف'} في فرع ${branch}.`, time: left }
+        : { title: own ? 'Your sales are behind the target' : 'The branch is behind its target', body: `${percent} of ${own ? 'your target' : 'the target'} is sold at ${branch}.`, time: left };
+    }
+    case 'targets.not_set':
+      return isArabic
+        ? { title: 'أهداف هذا الشهر لم تُكتب', body: `كان لفرع ${branch} أهداف في الشهر السابق، وليس له أهداف هذا الشهر بعد.`, time: 'هذا الشهر' }
+        : { title: "This month's targets are not written", body: `${branch} had targets last month and has none for this month yet.`, time: 'This month' };
     // TASKS-01: team tasks. The words of a task stay on its page.
     case 'tasks.assigned':
     case 'tasks.due':

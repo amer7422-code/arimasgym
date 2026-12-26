@@ -54,6 +54,7 @@ const FitnessPage = lazyScreen(() => import('./features/fitness/FitnessPage'));
 const FeedbackPage = lazyScreen(() => import('./features/feedback/FeedbackPage'));
 const TasksPage = lazyScreen(() => import('./features/tasks/TasksPage'));
 const ShiftRequestsPage = lazyScreen(() => import('./features/shiftRequests/ShiftRequestsPage'));
+const TargetsPage = lazyScreen(() => import('./features/targets/TargetsPage'));
 const ExpensesPage = lazyScreen(() => import('./features/expenses/ExpensesPage'));
 const ReportListsPage = lazyScreen(() => import('./features/reports/ReportListsPage'));
 const EmployeeFilePage = lazyScreen(() => import('./features/hr/EmployeeFilePage'));
@@ -97,7 +98,7 @@ import { paintBrowserBar } from './shared/appearance';
 import { APP_NAME, windowTitle } from './shared/windowTitle';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'shiftRequests' | 'payroll' | 'people' | 'fitness' | 'feedback' | 'tasks' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'targets' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'shiftRequests' | 'payroll' | 'people' | 'fitness' | 'feedback' | 'tasks' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 // UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
@@ -125,6 +126,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   reports: '#/reports',
   // REP-LISTS-01.
   reportLists: '#/reports/lists',
+  // TARGETS-01.
+  targets: '#/targets',
   attendanceAnalytics: '#/attendance/analytics',
   import: '#/club/import',
   administration: '#/system/administration',
@@ -528,6 +531,8 @@ function DashboardShell() {
   // CARE-01: whoever records cases opens the page too, for the ones they recorded or were given.
   const canOpenFeedback = ['feedback.create', 'feedback.read', 'feedback.manage'].some((p) => auth.hasPermission(p));
   // TASKS-01: everybody who writes tasks or is given them; the page shows each person what is theirs.
+  // TARGETS-01: one's own target, everybody's, or writing them.
+  const canOpenTargets = ['target.own', 'target.read', 'target.manage'].some((p) => auth.hasPermission(p));
   const canOpenTasks = ['task.create', 'task.read', 'task.manage'].some((p) => auth.hasPermission(p));
   // SHIFT-SWAP-01: whoever asks for a swap or a permit, and whoever decides one.
   const canOpenShiftRequests = ['hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve'].some((p) => auth.hasPermission(p));
@@ -600,6 +605,7 @@ function DashboardShell() {
   const showingApprovals = activeSection === 'approvals' && canOpenApprovals;
   const showingReports = activeSection === 'reports' && canOpenReports;
   const showingReportLists = activeSection === 'reportLists' && canOpenReports;
+  const showingTargets = activeSection === 'targets' && canOpenTargets;
   const showingAttendanceAnalytics = activeSection === 'attendanceAnalytics' && canOpenAttendanceAnalytics;
   const showingImport = activeSection === 'import' && canOpenImport;
   const showingAdministration = activeSection === 'administration' && canOpenAdministration;
@@ -700,6 +706,7 @@ function DashboardShell() {
       items: [
         { id: 'reports', label: isArabic ? 'التقارير' : 'Reports', icon: 'reports', allowed: canOpenReports },
         { id: 'reportLists', label: isArabic ? 'قوائم التقارير' : 'Report lists', icon: 'reports', allowed: canOpenReports },
+        { id: 'targets', label: isArabic ? 'أهداف المبيعات' : 'Sales targets', icon: 'targets', allowed: canOpenTargets },
         { id: 'attendanceAnalytics', label: isArabic ? 'تحليلات الحضور' : 'Attendance analytics', icon: 'reports', allowed: canOpenAttendanceAnalytics },
       ],
     },
@@ -846,6 +853,7 @@ function DashboardShell() {
         approvals: canOpenApprovals,
         reports: canOpenReports,
         reportLists: canOpenReports,
+        targets: canOpenTargets,
         attendanceAnalytics: canOpenAttendanceAnalytics,
         import: canOpenImport,
         administration: canOpenAdministration,
@@ -903,7 +911,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenPeople, canOpenFitness, canOpenFeedback, canOpenTasks, canOpenShiftRequests, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
+  }, [canOpenTargets, canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenPeople, canOpenFitness, canOpenFeedback, canOpenTasks, canOpenShiftRequests, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
 
   // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
   // when their role may open it. A link to any other screen is left alone.
@@ -926,13 +934,14 @@ function DashboardShell() {
       staffUsers: canOpenUsers,
       tasks: canOpenTasks,
       shiftRequests: canOpenShiftRequests,
+      targets: canOpenTargets,
     };
     const section = auth.user.defaultHomePage as DashboardSection | null | undefined;
     if (!section || !homeAccess[section]) return;
     const hash = window.location.hash;
     if (hash && hash !== DASHBOARD_SECTION_HASHES.home) return;
     window.location.hash = DASHBOARD_SECTION_HASHES[section];
-  }, [auth.user, canOpenReception, canOpenMembers, canOpenMemberCreate, canOpenSubscriptions, canOpenFollowUps, canOpenExpiring, canOpenLeads, canOpenCash, canOpenInvoices, canOpenPos, canOpenReports, canOpenUsers, canOpenTasks, canOpenShiftRequests]);
+  }, [auth.user, canOpenReception, canOpenMembers, canOpenMemberCreate, canOpenSubscriptions, canOpenFollowUps, canOpenExpiring, canOpenLeads, canOpenCash, canOpenInvoices, canOpenPos, canOpenReports, canOpenUsers, canOpenTasks, canOpenShiftRequests, canOpenTargets]);
 
   function toggleSidebarPin() {
     const next = !sidebarPinned;
@@ -969,6 +978,12 @@ function DashboardShell() {
   // REP-LISTS-01: the same, for the report lists.
   function openReportListSettings() {
     rememberSettingsView('finance', 'reportListsLayout');
+    navigate('administration');
+  }
+
+  // TARGETS-01: the same, for the sales targets.
+  function openTargetsSettings() {
+    rememberSettingsView('finance', 'targetsLayout');
     navigate('administration');
   }
 
@@ -1052,6 +1067,7 @@ function DashboardShell() {
       invoices: 'finance',
       reports: 'insights',
       reportLists: 'insights',
+      targets: 'insights',
       audit: 'system',
       approvals: 'system',
       administration: 'system',
@@ -1280,6 +1296,10 @@ function DashboardShell() {
                 onOpenReports={() => navigate('reports')}
                 onOpenSettings={auth.hasPermission('role.manage') && canOpenAdministration ? openReportListSettings : undefined}
               />
+            </Suspense>
+          ) : showingTargets ? (
+            <Suspense fallback={<PageSkeleton />}>
+              <TargetsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenSettings={auth.hasPermission('role.manage') && canOpenAdministration ? openTargetsSettings : undefined} />
             </Suspense>
           ) : showingAttendanceAnalytics ? (
             <Suspense fallback={<PageSkeleton />}><AttendanceAnalyticsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>

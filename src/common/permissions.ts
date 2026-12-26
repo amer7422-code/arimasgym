@@ -261,6 +261,12 @@ export const PERMISSIONS = [
   'hr.swaps.approve',
   'hr.permits.approve',
   'notify.shifts',
+  // TARGETS-01 (owner asked for the section on 2026-12-26): monthly sales targets. A seller reads their own; the branch's and
+  // everybody's are the owner's until granted, like report.sales.all, and so is writing them.
+  'target.own',
+  'target.read',
+  'target.manage',
+  'notify.targets',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -451,6 +457,10 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'hr.swaps.approve': 'BRANCH',
   'hr.permits.approve': 'BRANCH',
   'notify.shifts': 'BRANCH',
+  'target.own': 'BRANCH',
+  'target.read': 'BRANCH',
+  'target.manage': 'BRANCH',
+  'notify.targets': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -506,6 +516,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'hr.swaps.approve',
     'hr.permits.approve',
     'notify.shifts',
+    'target.own',
+    'notify.targets',
     'lead.assign',
     'member.read',
     'member.contact.read',
@@ -610,6 +622,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.tasks',
     'hr.requests.create',
     'notify.shifts',
+    'target.own',
+    'notify.targets',
   ],
   ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts'],
   TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts'],

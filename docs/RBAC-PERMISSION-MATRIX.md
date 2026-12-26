@@ -148,6 +148,9 @@
 | `hr.requests.create` (ask a colleague to exchange or cover one's own shift, answer a colleague, ask for a permit in one's own shift; SHIFT-SWAP-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `hr.swaps.approve` (approve or refuse a swap both people agreed on, never one's own; SHIFT-SWAP-01) | ✓ | ✓ | — | — | — | — |
 | `hr.permits.approve` (approve, refuse or cancel somebody else's permit, and write one for them, approved at once; SHIFT-SWAP-01) | ✓ | ✓ | — | — | — | — |
+| `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
+| `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
+| `target.manage` (write, change, copy and take off sales targets, and read them all; TARGETS-01) | ✓ | — | — | — | — | — |
 | `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.complete` (mark any booking done or no-show, and record a completed trainer session of any member; SRV-02, TRN-SESS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
@@ -156,6 +159,7 @@
 | `notify.feedback` (receive new and late complaints and suggestions with `feedback.read`, and one's own cases with `feedback.create`; CARE-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `notify.tasks` (receive one's own tasks with `task.create`, and the branch's overdue ones with `task.read`; TASKS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.shifts` (receive what a colleague asks and the answers with `hr.requests.create`, the swaps waiting with `hr.swaps.approve`, and the permits waiting with `hr.permits.approve`; SHIFT-SWAP-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
@@ -257,6 +261,9 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /hr/time-permits` (SHIFT-SWAP-01) | Staff authentication, idempotent; one's own shift with `hr.requests.create`, waits for a decision. Another person's shift: `hr.permits.approve` at the branch, approved at once |
 | `POST /hr/time-permits/:id/approve`, `/reject` (SHIFT-SWAP-01) | `hr.permits.approve`, branch in scope; never one's own; a refusal needs a reason |
 | `POST /hr/time-permits/:id/cancel` (SHIFT-SWAP-01) | Own waiting permit: staff authentication. An approved one of somebody else: `hr.permits.approve` |
+| `GET /targets` (TARGETS-01) | Staff authentication, branch in scope, and one of `target.own`, `target.read`, `target.manage`; in the service one's own row, the branch's with `target.read`, `target.manage` or `report.view` (or the setting that opens it to every seller), everybody's with `target.read` or `target.manage` |
+| `GET /targets/history` (TARGETS-01) | The same; another seller's months only with `target.read` or `target.manage` |
+| `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead |
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |

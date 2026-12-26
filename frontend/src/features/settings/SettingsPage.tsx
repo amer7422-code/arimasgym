@@ -23,7 +23,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'shiftRequests' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -151,11 +151,13 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
     },
     {
       id: 'finance', icon: 'cash',
-      ar: ['الإدارة المالية', 'المصروفات وقوائم التقارير'], en: ['Finance', 'Expenses and report lists'],
+      ar: ['الإدارة المالية', 'المصروفات وقوائم التقارير وأهداف المبيعات'], en: ['Finance', 'Expenses, report lists and sales targets'],
       items: [
         { id: 'expenses', view: 'expenses', icon: 'expenses', allowed: access.expenses ?? false, ar: ['المصروفات', 'التشغيل وحد الموافقة والحقول الإلزامية والفئات'], en: ['Expenses', 'On or off, approval limit, required fields and categories'] },
         // REP-LISTS-01: same permission as the other sales and money screens (role.manage).
         { id: 'reportListsLayout', view: 'reportListsLayout', icon: 'reports', allowed: access.salesLayout, ar: ['تخصيص قوائم التقارير', 'إظهار وإخفاء كل قائمة وزر التنزيل وهاتف العضو'], en: ['Customise the report lists', 'Show or hide each list, the download button and the member phone'] },
+        // TARGETS-01.
+        { id: 'targetsLayout', view: 'targetsLayout', icon: 'targets', allowed: access.salesLayout, ar: ['تخصيص أهداف المبيعات', 'أجزاء الصفحة، وما يُكتب مع الهدف، ومن يرى هدف الفرع'], en: ['Customise sales targets', 'The parts of the page, what is written with a target, and who sees the branch target'] },
       ],
     },
     {
@@ -298,6 +300,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'inventoryLayout' && access.salesLayout && <ScreenLayoutPanel icon="inventory" isArabic={isArabic} screen="inventory" />}
           {view === 'invoicesLayout' && access.salesLayout && <ScreenLayoutPanel icon="invoices" isArabic={isArabic} screen="invoices" />}
           {view === 'reportListsLayout' && access.salesLayout && <ScreenLayoutPanel icon="reports" isArabic={isArabic} screen="reportLists" />}
+          {view === 'targetsLayout' && access.salesLayout && <ScreenLayoutPanel icon="targets" isArabic={isArabic} screen="targets" />}
           {view === 'memberEntry' && access.memberEntry && <MemberEntrySettingsPanel canOpenPolicies={access.policies} canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'notificationCenter' && access.notificationCenter && <NotificationSettingsPanel canOpenRoles={access.roles} canOpenSubscriptionSettings={access.subscriptionSettings ?? false} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}

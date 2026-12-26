@@ -376,6 +376,13 @@ describe('notification centre linked to the app', () => {
     expect(notificationCopy(swaps, true, NOW)).toMatchObject({ title: 'زملاء ينتظرون ردك', body: 'عدد طلبات تبديل الورديات الموجهة إليك في فرع الخرطوم: 2.' });
     expect(notificationCopy({ ...swaps, kind: 'shifts.permit_waiting' }, false, NOW).body).toBe('Permit requests at الخرطوم: 2.');
     expect(notificationActions({ ...swaps, kind: 'shifts.swap_waiting' }, true).map((a) => a.route)).toEqual(['#/hr/requests']);
+    // TARGETS-01: a percentage and the days left, never an amount.
+    const target: NotificationItem = { ...leads, key: 'targets.behind:t1', kind: 'targets.behind', count: undefined, percent: 62, daysLeft: 5 };
+    expect(notificationCopy(target, true, NOW)).toEqual({ title: 'مبيعاتك أقل من المتوقع لهدف الشهر', body: 'تحقق 62% من هدفك في فرع الخرطوم.', time: 'بقي 5 أيام' });
+    expect(notificationCopy({ ...target, daysLeft: 1 }, true, NOW).time).toBe('اليوم آخر يوم');
+    expect(notificationCopy({ ...target, kind: 'targets.branch_reached', percent: 104 }, false, NOW).body).toBe("Sales are 104% of this month's target at الخرطوم.");
+    expect(notificationCopy({ ...target, kind: 'targets.not_set', branchName: 'فرع الرياض' }, true, NOW).body).toBe('كان لفرع الرياض أهداف في الشهر السابق، وليس له أهداف هذا الشهر بعد.');
+    expect(notificationActions(target, true).map((a) => a.route)).toEqual(['#/targets']);
     expect(notificationCopy(stock, true, NOW)).toMatchObject({ title: 'مخزون منخفض', body: '3 منتجات في فرع الخرطوم نفد أو وصل إلى حد إعادة الطلب، منها 1 نفد تماماً.' });
     expect(notificationCopy(failed, false, NOW)).toMatchObject({ title: 'WhatsApp messages not sent' });
     expect(notificationActions(followUps, true).map((a) => a.route)).toEqual(['#/club/follow-ups']);

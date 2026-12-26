@@ -14,6 +14,7 @@ import { incomingTransfersSource } from './stock-transfers';
 import { subscriptionsSource } from './subscriptions';
 import { transferFirstPendingSource, transferPendingSource } from './transfers';
 import { cancelFirstPendingSource, cancelPendingSource } from './cancels';
+import { branchTargetSource, ownTargetSource, targetsNotSetSource } from './targets';
 import { branchTasksSource, ownTasksSource } from './tasks';
 import type { NotificationSource } from './types';
 import { whatsappDisconnectedSource, whatsappFailedSource } from './whatsapp';
@@ -36,6 +37,9 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   branchFeedbackSource,
   ownTasksSource,
   branchTasksSource,
+  ownTargetSource,
+  branchTargetSource,
+  targetsNotSetSource,
   subscriptionsSource,
   transferFirstPendingSource,
   transferPendingSource,

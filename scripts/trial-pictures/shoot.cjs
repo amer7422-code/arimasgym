@@ -12,6 +12,7 @@ const WHO = {
   owner: ["+249900000001", "trial-owner-pass-1"],
   manager: ["+249900000002", STAFF],
   sara: ["+249900000003", STAFF],
+  omar: ["+249900000004", STAFF],
   coach: ["+249900000005", STAFF],
 };
 const SIZES = {

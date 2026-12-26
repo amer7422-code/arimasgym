@@ -1,0 +1,22 @@
+[
+  {"name": "01-owner", "who": "owner", "hash": "#/targets", "steps": []},
+  {"name": "02-set", "who": "owner", "hash": "#/targets", "steps": [["click", "تحديد الأهداف"]]},
+  {"name": "03-set-refused", "who": "owner", "hash": "#/targets", "steps": [["click", "تحديد الأهداف"], ["fill", "amount-branch", "0"], ["click", "حفظ الأهداف"]]},
+  {"name": "04-seller-months", "who": "owner", "hash": "#/targets", "steps": [["in", "سارة خالد", "الأشهر السابقة"]]},
+  {"name": "05-month-before", "who": "owner", "hash": "#/targets", "steps": [["click", "الشهر السابق"]]},
+  {"name": "06-next-month-empty", "who": "owner", "hash": "#/targets", "steps": [["click", "الشهر التالي"]]},
+  {"name": "07-later-month", "who": "owner", "hash": "#/targets", "steps": [["click", "الشهر التالي"], ["click", "الشهر التالي"]]},
+  {"name": "08-sara", "who": "sara", "hash": "#/targets", "steps": []},
+  {"name": "09-sara-month-before", "who": "sara", "hash": "#/targets", "steps": [["click", "الشهر السابق"]]},
+  {"name": "10-sara-bell", "who": "sara", "hash": "#/", "steps": [["bell"]], "scrollTo": "هدفك"},
+  {"name": "11-sara-dashboard", "who": "sara", "hash": "#/", "steps": [], "scrollTo": "هدفي هذا الشهر"},
+  {"name": "12-omar-reached", "who": "omar", "hash": "#/targets", "steps": []},
+  {"name": "13-omar-bell", "who": "omar", "hash": "#/", "steps": [["bell"]], "scrollTo": "هدفك"},
+  {"name": "14-omar-dashboard", "who": "omar", "hash": "#/", "steps": [], "scrollTo": "هدفي هذا الشهر"},
+  {"name": "15-manager", "who": "manager", "hash": "#/targets", "steps": []},
+  {"name": "16-owner-dashboard", "who": "owner", "hash": "#/", "steps": [], "scrollTo": "هدف الفرع هذا الشهر"},
+  {"name": "17-sellers-report", "who": "owner", "hash": "#/targets", "steps": [["click", "مقارنة البائعين"]]},
+  {"name": "18-employee", "who": "owner", "hash": "#/hr/employees/EMPLOYEE", "steps": [], "scrollTo": "المبيعات والأهداف في هذا الفرع"},
+  {"name": "19-settings", "who": "owner", "hash": "#/system/administration", "steps": [["click", "الإدارة المالية"], ["click", "تخصيص أهداف المبيعات"]]},
+  {"name": "20-trainer", "who": "coach", "hash": "#/targets", "steps": []}
+]

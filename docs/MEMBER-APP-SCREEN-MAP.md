@@ -1,5 +1,8 @@
 # ARIMAS GYM — Member App Screen Map
 
+> **Freshness notice — 29 December 2026:** The current audited main baseline is `6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. This map remains a proposed native-client screen inventory; API existence does not mean a Flutter/native Member App exists or is deployed. Verify each API and OTP provider configuration against current code and environment evidence before describing a member workflow as available.
+
+
 **Document ID:** DOC-010 · **Baseline:** `main @ ba72bb65b92f78789d67a86696c1c57d04733ff8`  
 **Status:** Member API exists; Flutter/mobile client is not present in this repository.
 

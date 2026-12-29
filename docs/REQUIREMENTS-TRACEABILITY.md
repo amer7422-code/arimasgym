@@ -1,11 +1,41 @@
 # ARIMAS GYM — Requirements Traceability Matrix
 
+
+## 2026-12-29 current audit delta
+
+**Current main baseline:** `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`  
+**Evidence:** read-only code/documentation/PR and selected production metadata audit. Main CI run `#2601` was reported successful on this exact SHA. CI success establishes only the checks in that run; it does not prove production deployment, migration application, complete business acceptance or device behavior.
+
+The requirement rows in §2 retain their earlier baseline and must not be treated as freshly revalidated merely because this document has a newer addendum. The following delta records the current verified findings and the evidence still required:
+
+| Requirement area | Current state | Traceability consequence / missing evidence |
+|---|---|---|
+| Employee web application | Current source is `frontend/` (React, TypeScript, Vite, Tailwind CSS v4); build output is served from `admin-v2/` at `/admin/`. | Replace older claims that `admin/` vanilla JS is the current source. Verify each screen/action against API, permission and browser test evidence; source presence alone does not prove production availability. |
+| Core finance / ledger | Central `LedgerService` remains the ledger writer. POS flow includes atomic sale, inventory, invoice, payment and audit handling with idempotency controls. | Preserve a single ledger path. Trace each business event to journal posting and reconciliation tests; do not infer full inventory accounting from POS atomicity. |
+| Inventory accounting | Inventory asset, purchase-receipt posting, COGS, and accounting for counts/transfers remain incomplete/deferred under INV-01. | Mark these accounting requirements PARTIAL / NEEDS EVIDENCE, not IMPLEMENTED. Required links: approved posting contract, migration, service, journal tests and reconciliation evidence. |
+| Payroll / HR | Payroll approval and payment locks exist; concurrency around payroll and cash sessions needs stronger proof. Commissions, leave and advances remain incomplete. | Separate existing controls from missing HR workflows. Link race tests and per-capability acceptance evidence before closure. |
+| Financial reporting | Historical-period trial balance, tax application, external refund settlement and unified revenue/collection/profit definitions remain incomplete or need evidence. | Do not use a single “reports implemented” status. Trace each metric and accounting period to its source records and reconciliation tests. |
+| Period controls | A period-close path can bypass the intended REVIEW state. | Trace state transition guards across API/jobs/UI and add negative tests proving REVIEW cannot be skipped. |
+| Payment date semantics | UTC filtering can misclassify branch-local business-day boundaries. | Trace timezone source, date conversion and boundary tests; report semantics must use the branch's approved local day. |
+| Authorization / privacy | Member balance/detail scope mismatch, financial/KIOSK disclosure risk and debtor history after member transfer require reconciliation. | Link route × role × branch × resource policy and negative tests; confirm historical journal rows are not lost from authorized debtor reporting after transfer. |
+| Production migration/deployment | Main `6fa1b61c` was ahead of the observed production deployment `4c848e39`. Production PostgreSQL 18.7 had 93 applied migrations through `20261225050000_exp_01_expenses`; INV-01 migration `20261225070000_inv_01_costs_suppliers_purchases_transfers` was unapplied at the audit point. | Keep code, CI, deployed commit and applied migration state as separate evidence dimensions. No production migration or deploy is implied. |
+
+### Traceability rules for this delta
+
+- A requirement is **implemented** only when the required product layers and workflow are present in the identified artifact; it is **verified** only when the required evidence exists on the exact SHA/environment.
+- API presence, a UI control, a PR, a green CI run, a migration file, or a deployment record alone does not prove the complete requirement.
+- For every row, preserve separate links to requirement, API/operation, permission/audience, data owner/model, screen/action, test, CI SHA/run, and deployment/migration evidence where applicable.
+- Historical rows in §2 are not silently upgraded or downgraded by this addendum. Reconcile each row from the canonical feature catalog and current code before treating this matrix as a complete current traceability baseline.
+- No new parallel feature, API, permission or screen registry is created here; this matrix links to the canonical maps.
+
+---
+
 **Document ID:** DOC-007  
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Historical row baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389` (05 December 2026; current delta is recorded above)  
 **Sources:** `docs/MASTER-FEATURE-CATALOG.md`, `docs/SYSTEM-INTEGRATION-MATRIX.md`, `docs/DATABASE-RELATIONSHIP-MAP.md`, `docs/openapi.json`, RBAC/screen/action catalogs, source and tests  
 **Purpose:** map each feature requirement to implementation evidence and make missing API/UI/permission/model/test links visible. This is a traceability record, not a claim that planned features are implemented.
 
-> **Freshness warning:** the baseline SHA shown above is historical. Treat rows and linked test references as a snapshot only; refresh each requirement against the exact current main SHA and current canonical feature/API/permission sources before using this matrix as current acceptance evidence.
+> **Freshness warning:** the original matrix rows are a 05 December 2026 snapshot. The 29 December audit delta above records selected current findings, not a complete row-by-row refresh. Reconcile each row against current canonical catalogs and exact-head evidence before treating the matrix as current acceptance evidence.
 
 ## 1. Status and evidence vocabulary
 

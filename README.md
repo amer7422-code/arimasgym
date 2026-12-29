@@ -30,7 +30,7 @@
 | Harness Architecture | تصميم بيئة العمل المنضبطة حول الوكلاء | الادعاء بوجود أتمتة runtime غير منفذة |
 | Agent Context Handoff | سجل تسليم السياق والقرارات والأدلة | منح تفويض جديد أو استبدال مصدر الحقيقة |
 | Feature Specs / API Contracts / Permission Matrix / Workflows | تفاصيل وظيفة أو عقد محدد | إعادة تعريف النظام بأكمله |
-| MAIN Reconciliation / Feature Catalog / Backlog / Traceability | الحالة والفجوات والربط بين المتطلبات والتنفيذ | استبدال مواصفات المنتج أو أدلة التحقق |
+| MAIN Reconciliation / Backlog / Traceability | سجلات حالة وتتبّع؛ بعض النسخ الحالية ذات baselines تاريخية وتحتاج إلى refresh على SHA حديث | إثبات الحالة الحالية دون مطابقة حديثة |
 | CI / Test / Release Evidence | ما تم التحقق منه على SHA وبيئة محددين | منح موافقة المالك |
 
 هذه البنية هدف حوكمة موحد؛ لا تعني أن كل سجل مذكور مكتمل أو حاضر حالياً. تبقى EEP-001 وAGENTS v2 مقترحتين حتى اعتماد المالك.
@@ -43,9 +43,9 @@
 | [`docs/HARNESS-ENGINEERING-ARCHITECTURE.md`](docs/HARNESS-ENGINEERING-ARCHITECTURE.md) | حوكمة Harness Engineering للوكلاء: الصلاحيات، التنفيذ، التحقق، الإصلاح والتسليم |
 | [`docs/EEP-001-v1.2.md`](docs/EEP-001-v1.2.md) | معيار الهندسة والجودة والتنفيذ والتسليم — v1.2 مقترحة، ومطابقة v1.1 الأصلية معلقة |
 | [`docs/FINANCIAL-ARCHITECTURE.md`](docs/FINANCIAL-ARCHITECTURE.md) | تصميم الفواتير والإشعارات الدائنة وتوزيع الدفعات (غير مبني بعد) |
-| [`docs/BLUEPRINT-v1.md`](docs/BLUEPRINT-v1.md) | المعمارية المستهدفة: تدقيق كل مجال (مبني/جزئي/ناقص)، الربط مع arimasgym-platform، الأولويات، قرارات المالك |
+| [`docs/BLUEPRINT-v1.md`](docs/BLUEPRINT-v1.md) | مراجعة وتوصيات معمارية تاريخية على baseline ديسمبر 2026؛ لا تثبت الحالة الحالية |
 | [`docs/SCOPE.md`](docs/SCOPE.md) | النطاق المعتمد والقرارات وسجل التنفيذ |
-| [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | 50 ميزة مقابل المنافسين والمشاريع المفتوحة، مع الحالة |
+| [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | مصفوفة تاريخية للمقارنة والتخطيط؛ حالات التنفيذ فيها غير مرجع حالي |
 | [`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md) | المشاريع مفتوحة المصدر وتراخيصها |
 | [`docs/AGENT-CONTEXT-HANDOFF.md`](docs/AGENT-CONTEXT-HANDOFF.md) | قالب تسليم السياق والقرارات والأدلة بين المبرمجين والوكلاء |
 | [`docs/plan/`](docs/plan/) و[`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md) | خطة المالك ومطابقتها |

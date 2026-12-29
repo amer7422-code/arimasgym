@@ -16,7 +16,7 @@
 2. **[Master System Execution Specification v1.2.1](docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md):** دستور المنتج والمعمارية والنطاق وقواعد المجالات الأساسية.
 3. **[EEP-001 v1.2](docs/EEP-001-v1.2.md):** مسودة مقترحة لمعيار طريقة اكتشاف العمل وتنفيذه والتحقق منه ومراجعته وتسليمه؛ لا تصبح معياراً نافذاً إلا بعد استعادة أصل v1.1 ومطابقته واعتماد المالك.
 4. **مواصفات المجالات والوظائف والعقود:** تحدد سلوك الوظيفة وواجهات API والبيانات والصلاحيات والتكاملات في نطاقها.
-5. **الحالة والأدلة:** [MAIN Reconciliation](docs/MAIN-RECONCILIATION-v1.2.1.md) و[Execution Backlog](docs/EXECUTION-BACKLOG-v1.2.1.md) و[Requirements Traceability](docs/REQUIREMENTS-TRACEABILITY.md) سجلات ذات baselines تاريخية؛ يجب تحديثها على SHA حديث قبل اعتمادها كحالة حالية أو سجل عمل مباشر.
+5. **الحالة والأدلة:** [MAIN Reconciliation](docs/MAIN-RECONCILIATION-v1.2.1.md) و[Execution Backlog](docs/EXECUTION-BACKLOG-v1.2.1.md) و[Requirements Traceability](docs/REQUIREMENTS-TRACEABILITY.md) تحتوي إضافات تدقيق بتاريخ 29 ديسمبر 2026 على `main @ 6fa1b61`؛ أما الجداول التفصيلية القديمة فتبقى تاريخية حتى إتمام مطابقة صف-بصف على SHA حديث.
 6. **أدلة التحقق والإصدار:** نتائج CI والاختبارات على SHA محدد، ثم سجلات النشر والتحقق الإنتاجي كلٌ على حدة.
 
 ### فهرس الوثائق الأساسية
@@ -30,7 +30,7 @@
 | Harness Architecture | تصميم بيئة العمل المنضبطة حول الوكلاء | الادعاء بوجود أتمتة runtime غير منفذة |
 | Agent Context Handoff | سجل تسليم السياق والقرارات والأدلة | منح تفويض جديد أو استبدال مصدر الحقيقة |
 | Feature Specs / API Contracts / Permission Matrix / Workflows | تفاصيل وظيفة أو عقد محدد | إعادة تعريف النظام بأكمله |
-| MAIN Reconciliation / Backlog / Traceability | سجلات حالة وتتبّع؛ بعض النسخ الحالية ذات baselines تاريخية وتحتاج إلى refresh على SHA حديث | إثبات الحالة الحالية دون مطابقة حديثة |
+| MAIN Reconciliation / Backlog / Traceability | إضافات تدقيق 29 ديسمبر 2026 على `main @ 6fa1b61` مع جداول تاريخية لم تُحدّث صفاً بصف | إثبات اكتمال كل المتطلبات أو حالة الإنتاج دون أدلة مستقلة |
 | CI / Test / Release Evidence | ما تم التحقق منه على SHA وبيئة محددين | منح موافقة المالك |
 
 هذه البنية خريطة مقترحة لاختصاص الوثائق وليست بذاتها قرار اعتماد. لا تعني أن كل سجل مذكور مكتمل أو حاضر حالياً. تبقى EEP-001 وAGENTS v2 مقترحتين حتى اعتماد المالك.
@@ -48,6 +48,9 @@
 | [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | مصفوفة تاريخية للمقارنة والتخطيط؛ حالات التنفيذ فيها غير مرجع حالي |
 | [`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md) | المشاريع مفتوحة المصدر وتراخيصها |
 | [`docs/AGENT-CONTEXT-HANDOFF.md`](docs/AGENT-CONTEXT-HANDOFF.md) | قالب تسليم السياق والقرارات والأدلة بين المبرمجين والوكلاء |
+| [`docs/MAIN-RECONCILIATION-v1.2.1.md`](docs/MAIN-RECONCILIATION-v1.2.1.md) | سجل المطابقة: إضافة تدقيق 29 ديسمبر 2026، مع لقطة تاريخية مفصولة بوضوح |
+| [`docs/EXECUTION-BACKLOG-v1.2.1.md`](docs/EXECUTION-BACKLOG-v1.2.1.md) | سجل تخطيط تاريخي مع إضافة مهام التدقيق الحالية والاعتماديات |
+| [`docs/REQUIREMENTS-TRACEABILITY.md`](docs/REQUIREMENTS-TRACEABILITY.md) | مصفوفة التتبع التاريخية مع دلتا تدقيق حديثة ومتطلبات الأدلة |
 | [`docs/plan/`](docs/plan/) و[`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md) | خطة المالك ومطابقتها |
 
 ## المكدس

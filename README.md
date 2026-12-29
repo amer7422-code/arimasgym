@@ -18,6 +18,7 @@
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | المعمارية كاملة: الوحدات، نموذج البيانات، الصلاحيات، الدفتر، قواعد الدخول |
 | [`docs/HARNESS-ENGINEERING-ARCHITECTURE.md`](docs/HARNESS-ENGINEERING-ARCHITECTURE.md) | حوكمة Harness Engineering للوكلاء: الصلاحيات، التنفيذ، التحقق، الإصلاح والتسليم |
+| [`docs/EEP-001-v1.2.md`](docs/EEP-001-v1.2.md) | معيار التميز الهندسي وجودة المنتج والابتكار والحوكمة — مسودة v1.2 |
 | [`docs/FINANCIAL-ARCHITECTURE.md`](docs/FINANCIAL-ARCHITECTURE.md) | تصميم الفواتير والإشعارات الدائنة وتوزيع الدفعات (غير مبني بعد) |
 | [`docs/BLUEPRINT-v1.md`](docs/BLUEPRINT-v1.md) | المعمارية المستهدفة: تدقيق كل مجال (مبني/جزئي/ناقص)، الربط مع arimasgym-platform، الأولويات، قرارات المالك |
 | [`docs/SCOPE.md`](docs/SCOPE.md) | النطاق المعتمد والقرارات وسجل التنفيذ |

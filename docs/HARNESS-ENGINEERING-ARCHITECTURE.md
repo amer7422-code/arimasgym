@@ -101,7 +101,7 @@ Self-repair never means widening the task, suppressing a failing test, weakening
 - Local checks must be labelled **LOCAL ONLY**; CI checks must include workflow/run ID, exact head SHA, conclusion and available counts.
 - Do not claim a check passed if it was skipped, unavailable, stale or not run.
 - Report untested behavior, flaky checks, environment limitations and missing test coverage.
-- A feature moves through `PLANNED → DESIGNED → IMPLEMENTED → VERIFIED`; implementation is not verification.
+- Track engineering progress as `PLANNED → DESIGNED → IMPLEMENTED → INTEGRATED → VERIFIED`, separately from owner decision (`PROPOSED` / `OWNER-APPROVED`) and availability (`ENABLED` / `DISABLED` / `BLOCKED` / `NOT APPLICABLE`). `MISSING` and `PARTIAL` are completeness indicators, not lifecycle stages. Implementation is not verification, and verification is not release or production enablement.
 - Acceptance should cover, where relevant: normal and alternate paths, authorization and branch scope, validation, concurrency, idempotency, failure and recovery, manual override, audit, financial invariants and operational support.
 - Tests must use disposable/local resources and must never access production data unless separately and explicitly authorized.
 - Never weaken required checks or fabricate evidence to obtain a green result.

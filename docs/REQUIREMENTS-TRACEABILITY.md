@@ -5,6 +5,8 @@
 **Sources:** `docs/MASTER-FEATURE-CATALOG.md`, `docs/SYSTEM-INTEGRATION-MATRIX.md`, `docs/DATABASE-RELATIONSHIP-MAP.md`, `docs/openapi.json`, RBAC/screen/action catalogs, source and tests  
 **Purpose:** map each feature requirement to implementation evidence and make missing API/UI/permission/model/test links visible. This is a traceability record, not a claim that planned features are implemented.
 
+> **Freshness warning:** the baseline SHA shown above is historical. Treat rows and linked test references as a snapshot only; refresh each requirement against the exact current main SHA and current canonical feature/API/permission sources before using this matrix as current acceptance evidence.
+
 ## 1. Status and evidence vocabulary
 
 - **IMPLEMENTED:** current backend and/or UI exists as described in the scope column.

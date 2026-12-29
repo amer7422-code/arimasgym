@@ -313,3 +313,26 @@ describe('roles and permissions (e2e)', () => {
   });
 
 });
+  it('keeps every role-administration route organization-only', async () => {
+    await auth(tok.owner).put('/roles/BRANCH_MANAGER/permissions', {
+      branchId: ids.b1,
+      changes: [{ permission: 'role.manage', granted: true }],
+      reason: 'A branch grant must not satisfy organization scope',
+    }).expect(422);
+
+    await auth(tok.manager).get('/roles').expect(403);
+    await auth(tok.manager).get('/roles/permissions').expect(403);
+    await auth(tok.manager).get('/roles/permissions/history?role=TRAINER').expect(403);
+    await auth(tok.manager).put('/roles/TRAINER/permissions', {
+      changes: [{ permission: 'member.read', granted: true }],
+      reason: 'Must remain owner-only',
+    }).expect(403);
+    await auth(tok.manager).post('/roles/TRAINER/permissions/reset', { reason: 'Must remain owner-only' }).expect(403);
+    await auth(tok.manager).post('/roles', { name: 'Branch role', baseRole: 'TRAINER' }).expect(403);
+    await auth(tok.manager).post(`/roles/${ids.trainer}/clone`, { name: 'Branch clone' }).expect(403);
+    await auth(tok.manager).patch(`/roles/${ids.trainer}`, { name: 'Branch rename' }).expect(403);
+    await auth(tok.manager).del(`/roles/${ids.trainer}`).expect(403);
+
+    await auth(tok.owner).get('/roles').expect(200);
+  });
+

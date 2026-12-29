@@ -175,7 +175,7 @@ Standing owner rule (24 Dec 2026): "اجعل كل الشاشات المستقب�
 
 ## 15. Unified lifecycle and status integrity
 
-Do not maintain a second definition of the capability lifecycle/status taxonomy in this operating agreement. EEP-001 v1.2 proposes the three-axis model and remains unadopted; until the owner adopts it, treat that model as a proposal rather than a binding repository rule. The Master Specification's L0–L5 levels remain the canonical verification-evidence scale. Regardless of taxonomy, never infer implementation, verification, availability, merge, release or deployment from another status. Record exact artifact/version, branch/SHA and evidence for every status claim; update existing canonical records rather than creating parallel registries.
+Do not maintain a second definition of the capability lifecycle/status taxonomy in this operating agreement. EEP-001 v1.2 proposes the three-axis model and remains unadopted; until the owner adopts it, treat that model as a proposal rather than a binding repository rule. Until adoption and a coordinated Master Specification update, use the current feature-status vocabulary in Master Specification Part 6. The Master Specification's L0–L5 levels remain the canonical verification-evidence scale. Regardless of taxonomy, never infer implementation, verification, availability, merge, release or deployment from another status. Record exact artifact/version, branch/SHA and evidence for every status claim; update existing canonical records rather than creating parallel registries.
 
 ## 16. Change impact and dependency control
 

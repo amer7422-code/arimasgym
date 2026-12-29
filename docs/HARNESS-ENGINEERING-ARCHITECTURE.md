@@ -102,7 +102,7 @@ Self-repair never means widening the task, suppressing a failing test, weakening
 - Local checks must be labelled **LOCAL ONLY**; CI checks must include workflow/run ID, exact head SHA, conclusion and available counts.
 - Do not claim a check passed if it was skipped, unavailable, stale or not run.
 - Report untested behavior, flaky checks, environment limitations and missing test coverage.
-- The proposed three-axis status model is defined in EEP-001 v1.2; do not duplicate or independently redefine its values here. EEP-001 remains unadopted, so the model is not binding until owner adoption. Implementation, verification, release and production enablement must always be reported as distinct facts.
+- The proposed three-axis status model is defined in EEP-001 v1.2; do not duplicate or independently redefine its values here. EEP-001 remains unadopted, so the model is not binding until owner adoption. Until adoption and a coordinated Master Specification update, feature records retain the current status vocabulary in Master Specification Part 6. Implementation, verification, release and production enablement must always be reported as distinct facts.
 - Acceptance should cover, where relevant: normal and alternate paths, authorization and branch scope, validation, concurrency, idempotency, failure and recovery, manual override, audit, financial invariants and operational support.
 - Tests must use disposable/local resources and must never access production data unless separately and explicitly authorized.
 - Never weaken required checks or fabricate evidence to obtain a green result.

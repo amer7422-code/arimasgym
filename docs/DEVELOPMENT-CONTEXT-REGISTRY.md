@@ -71,7 +71,7 @@ Keep these facts independent:
 - production migration state;
 - production verification and operational availability.
 
-Do not compress them into one Done/Complete label. Use L0–L5 only as defined by the Master Specification. If the proposed EEP three-axis model is referenced, identify it as proposed until owner adoption. A merged change is not necessarily deployed; a deployed commit is not proof of correct production behavior; a green CI run is not owner approval.
+Do not compress them into one Done/Complete label. Use the current feature-status vocabulary in Master Specification Part 6 until an owner-approved EEP adoption and coordinated Master update. Use L0–L5 only as defined by the Master Specification. If the proposed EEP three-axis model is referenced, identify it as proposed until owner adoption. A merged change is not necessarily deployed; a deployed commit is not proof of correct production behavior; a green CI run is not owner approval.
 
 ## 5. Registry maintenance and freshness
 

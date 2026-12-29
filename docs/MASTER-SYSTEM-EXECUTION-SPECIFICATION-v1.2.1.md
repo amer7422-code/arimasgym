@@ -64,7 +64,7 @@ Organization and branches; identity and staff; members and leads; plans and subs
 SaaS tenant administration, SaaS subscription billing, tenant provisioning and platform-wide SaaS invoices belong to `arimasgym-platform`, not this repository.
 
 ## 2.3 Phased delivery
-EEP-001 v1.2 proposes a three-axis capability status model (engineering progress, owner decision and availability), with MISSING/PARTIAL as completeness indicators. Because EEP-001 remains unadopted, this taxonomy is a proposal until the owner approves it; do not treat it as an independently binding status contract. The verification levels L0–L5 defined below remain the canonical evidence-maturity scale. A capability may be implemented but not integrated, tested at L4 but not yet verified at L5, or verified but not enabled. Never promote a status without exact-artifact evidence.
+EEP-001 v1.2 proposes a three-axis capability status model (engineering progress, owner decision and availability), with MISSING/PARTIAL as completeness indicators. Because EEP-001 remains unadopted, this taxonomy is a proposal until the owner approves it; do not treat it as an independently binding status contract. Until an owner-approved adoption is accompanied by a coordinated update to this specification, the feature-status vocabulary in Part 6 remains the current repository vocabulary. The verification levels L0–L5 defined below remain the canonical evidence-maturity scale. A capability may be implemented but not integrated, tested at L4 but not yet verified at L5, or verified but not enabled. Never promote a status without exact-artifact evidence.
 
 ---
 
@@ -152,7 +152,7 @@ Every feature has a stable Feature ID and a specification containing:
 Trace each requirement as:
 Requirement → Feature → Domain → Database → Service → API → Event → UI Action → Permission → Test → Acceptance.
 
-Statuses: PLANNED, MISSING, PARTIAL, IMPLEMENTED, INTEGRATED, TESTED, VERIFIED, BLOCKED, NOT APPLICABLE. VERIFIED requires evidence at all applicable layers.
+Current feature-spec status vocabulary: PLANNED, MISSING, PARTIAL, IMPLEMENTED, INTEGRATED, TESTED, VERIFIED, BLOCKED, NOT APPLICABLE. VERIFIED requires evidence at all applicable layers. These labels remain the current vocabulary while EEP-001's three-axis model is unadopted. Adoption of that model requires an explicit owner decision and a coordinated update to this section and dependent catalogs; do not silently translate or mix the two models.
 
 ---
 

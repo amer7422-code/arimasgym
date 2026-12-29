@@ -110,7 +110,7 @@ Self-repair never means widening the task, suppressing a failing test, weakening
 
 Use the owner's latest explicit instruction and owner-approved decisions as the overall authority. Apply the relevant source by concern rather than treating every document as one flat ranking:
 - Product scope, architecture and system behavior: Master Specification and scoped owner-approved ADRs.
-- Mission permissions, operation grants and verification authorization: `AGENTS.md` and the owner's current mission-specific grant.
+- Mission permissions, operation grants and verification authorization: the owner's current explicit instructions and any adopted repository policy; `AGENTS.md` v2 is a proposed operating agreement and is not binding until owner adoption.
 - Engineering method and quality evidence: EEP-001 once adopted.
 - Harness design and handoff format: this document and `docs/AGENT-CONTEXT-HANDOFF.md`.
 - Feature/API/data/permission/workflow details: their canonical domain contracts, within the product authority above.

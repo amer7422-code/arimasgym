@@ -331,3 +331,12 @@ flowchart TD
 | 8 | بوابات الدفع والأجهزة والطباعة والعمل دون اتصال | P5 |
 | 9 | التسويق والولاء والموقع العام | P6 |
 | 10 | مراجعة أمنية مستقلة واختبار تحمّل | قبل أي ادعاء بالجاهزية للإنتاج |
+
+
+## 17. Harness Engineering and controlled agent work
+
+The repository's agent operating model is defined in [Harness Engineering Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), with the reusable handoff template in [Agent Context and Change Handoff](AGENT-CONTEXT-HANDOFF.md) and the repository-wide rules in `/AGENTS.md`.
+
+Harness Engineering is a governance and verification model around coding agents, not a claim that a runtime agent orchestrator, autonomous repair service or centralized agent audit platform is currently implemented. Agents operate per mission with explicit capability grants; read/analyze/propose are distinct from file edits, commits, pushes, PR operations, merge, deployment, migrations and production access. The owner retains every merge decision and all reserved sensitive/production approvals.
+
+A mission records its baseline SHA, scope, decisions, actions, exact validation evidence, untested areas, risks and handoff. Existing CI evidence is inspected by default; local checks or CI runs require the authorization stated in `AGENTS.md`. Implementation and verification remain separate states.

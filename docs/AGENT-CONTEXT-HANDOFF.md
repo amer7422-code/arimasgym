@@ -91,17 +91,10 @@ State the evidence, consequence and single decision needed from the owner. A han
 
 ## 5. EEP-001 delivery alignment
 
-For material work, map the handoff to the applicable EEP-001 clauses: requirements traceability (39), business invariants and transaction/concurrency/recovery (40), integration and feature lifecycle (41), data/privacy (42), operational readiness/capacity/cost (43), and the delivery report/Definition of Done (35–36). Mark a clause not applicable only with a short reason. EEP-001 v1.2 remains proposed pending clause-by-clause reconciliation with the original v1.1 source and owner adoption. Clause 41 also requires progressive-delivery status, Essential/Optional dependencies, truthful Available/Coming Soon/Integration Pending/Unavailable presentation, and evidence that unavailable operations cannot be invoked.
+For material work, the handoff may reference applicable EEP-001 v1.2 proposals: traceability (39), business invariants and transaction/concurrency/recovery (40), integration and feature lifecycle (41), data/privacy (42), operational readiness/capacity/cost (43), and delivery/Definition of Done (35–36). EEP-001 remains proposed pending source reconciliation and owner adoption; these clauses are not independently binding until adopted. Clause 41 proposes Essential/Optional dependency classification, truthful availability labels and evidence that unavailable operations cannot be invoked.
 ## 6. Status dimensions, document ownership and source freshness
 
-Do not use one status field to imply approval, implementation, verification and availability. Record these independently:
-
-- **Engineering progress:** PLANNED / DESIGNED / IMPLEMENTED / INTEGRATED / VERIFIED.
-- **Owner decision:** PROPOSED / OWNER-APPROVED.
-- **Availability:** ENABLED / DISABLED / BLOCKED / NOT APPLICABLE.
-- **Completeness indicators:** MISSING / PARTIAL, where useful; these are not lifecycle stages.
-
-Each handoff must name the canonical owner document(s) changed and dependent documents synchronized; do not create a parallel registry. Every statement about current implementation must identify the inspected repository, branch and exact SHA. Distinguish main truth, branch state, PR state, CI evidence, deployment state and production verification. Historical documents and PR statuses must be labelled with their date/baseline and rechecked before use. A newer document date alone is not evidence of freshness.
+Do not use one status field to imply approval, implementation, verification and availability. The proposed three-axis taxonomy is defined in EEP-001 v1.2; do not duplicate its values in this template, and do not treat it as binding before owner adoption. Each handoff must name the canonical owner document(s) changed and dependent documents synchronized; do not create a parallel registry. Every statement about current implementation must identify the inspected repository, branch and exact SHA. Distinguish main truth, branch state, PR state, CI evidence, deployment state and production verification. Historical documents and PR statuses must be labelled with their date/baseline and rechecked before use. A newer document date alone is not evidence of freshness.
 
 ## 7. Explicit verification boundary
 

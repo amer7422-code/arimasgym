@@ -223,9 +223,11 @@ describe('staff payroll (e2e)', () => {
         data: { role: 'ACCOUNTANT', branchId: ids.b2, permission, granted: true, updatedById: ids.ownerUser },
       });
     }
-    await prisma.rolePermissionSetting.create({
-      data: { role: 'BRANCH_MANAGER', branchId: ids.b1, permission: 'hr.payroll.disburse', granted: true, updatedById: ids.ownerUser },
-    });
+    for (const permission of ['hr.payroll.read', 'hr.payroll.disburse'] as const) {
+      await prisma.rolePermissionSetting.create({
+        data: { role: 'BRANCH_MANAGER', branchId: ids.b1, permission, granted: true, updatedById: ids.ownerUser },
+      });
+    }
 
     const calculated = (await as(tok.managerB).post('/hr/payroll/periods/calculate', {
       branchId: ids.b2, year: year2, month: month2,

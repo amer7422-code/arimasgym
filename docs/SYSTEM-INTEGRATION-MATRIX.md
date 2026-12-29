@@ -1,6 +1,24 @@
 # ARIMAS GYM — System Integration Matrix
 
-> **Freshness notice — 29 December 2026:** The current audited source baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`; the detailed matrix below retains its earlier baseline and is not a complete current integration audit. In particular, current employee UI source is `frontend/` (React + TypeScript + Vite + Tailwind CSS v4), with build output in `admin-v2/` served at `/admin/`; any plain-JavaScript `admin/` description is legacy. Outbox/inbox persistence and worker lifecycle primitives must not be described as an active external event publisher. Reconcile each integration against code, OpenAPI, permissions, tests and production configuration before claiming it is live.
+> **Freshness notice — 29 December 2026:** Current audited source baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. The detailed rows below retain their earlier baseline; the current registered integration delta is summarized immediately below. Current employee UI source is `frontend/` and build output is served from `admin-v2/` at `/admin/`. Outbox/inbox primitives do not prove an active external publisher.
+
+## Current integration registration delta — main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec
+
+**Composition root:** `src/app.module.ts` blob `b4bd834acb86edf523972ed202013b1e8850fdd7`; **OpenAPI:** `docs/openapi.json` blob `396e7d0f323c5b2208ec2f70ba45610278cf0ac6`. The complete module registration is owned by [DOMAIN-RELATIONSHIP-MAP §1.1](./DOMAIN-RELATIONSHIP-MAP.md). Current integrations absent from the older table include:
+
+| Capability | Current backend integration | Current staff UI / client surface | Boundary that must not be overstated |
+|---|---|---|---|
+| Catalog / inventory / POS | CatalogModule, PosModule; InventoryService is the stock writer | Products, Categories, Inventory, POS and Orders React pages | Sale atomicity does not complete inventory accounting |
+| Procurement | PurchasingModule, ExpensesModule | Inventory/purchases workspace | INV-01 production migration and inventory-to-GL accounting are separate |
+| Configurable RBAC | RolesModule, request-time permission resolution in AuthGuard | Roles workspace | No client-side permission check replaces backend route/resource enforcement |
+| HR | Employee contracts, profiles, teams, shifts, attendance, leave, payroll and staff screens modules | HR shifts, attendance, leaves, payroll, employee file and reports | Commissions, advances and payroll concurrency remain gaps |
+| Services | ServicesModule | Services and Bookings pages; member APIs | Not general class scheduling or proof of Flutter delivery |
+| WhatsApp | WhatsappModule with template/account/consent/message/automation APIs | WhatsApp settings, accounts, templates, messages and automations | Provider configuration and external delivery are runtime facts, not route facts |
+| Notifications | NotificationsModule, staff alert APIs and Member-owned notification inbox APIs | Notification bell; member API | In-app notification persistence/read state is not outbound provider delivery |
+| Approvals / period controls | ApprovalsModule, FinancialPeriodService | Approvals and finance period API | Financial REVIEW bypass risk remains open |
+| Screen layout / dashboard customization | ScreenLayoutsModule, DashboardCustomizationModule | Settings and dashboard preferences | Visibility must be checked against current permission and screen settings |
+
+**Event boundary:** Outbox/Inbox and worker-heartbeat/dead-letter primitives are present. Do not describe a supervised external event dispatcher, provider delivery or consumer receipt as live without exact runtime/production evidence.
 
 
 **Document ID:** DOC-004  

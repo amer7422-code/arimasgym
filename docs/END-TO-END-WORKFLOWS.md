@@ -23,6 +23,24 @@
 
 ## 2. Implemented workflows
 
+## 2.1 Current-main workflow additions — main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec
+
+The earlier WF-001…WF-011 descriptions are retained as workflow specifications, not proof that every current workflow has been re-executed. The following additional workflow families are present in the current main code/API surface; detailed transaction, race, recovery and acceptance rules remain owned by their feature specifications and domain services.
+
+| Workflow family | Current entry points / owner | Cross-domain effects | Known acceptance / release boundary |
+|---|---|---|---|
+| POS sale, cancellation and held-order recovery | `src/pos/PosService`; `frontend/src/features/store/*`; `/pos/*` | Catalog stock, Finance/Ledger, invoice/payment, audit, idempotency and held-order claims | Inventory-to-GL asset/COGS accounting remains incomplete; held-order concurrency/recovery requires exact test evidence |
+| Product catalog and stock | `src/catalog/*`; `/catalog/*`, `/inventory/*` | Product/barcode/image, stock movements, thresholds and reporting | Operational stock capability is not full inventory accounting |
+| Supplier purchase and branch stock transfer | `src/purchasing/*`; `/purchases/*`, `/stock-transfers/*` | Inventory service plus expense/payment paths | Purchase receipt, COGS, inventory asset and count/transfer ledger treatment remain partial; production migration state is separate |
+| Expense lifecycle | `src/finance/expenses.service.ts`; `/expenses/*`; EXP-01 | Approval, audit and LedgerService posting | Do not infer all expense attachments/recurrence or reporting semantics are complete |
+| Financial period lifecycle | `src/finance/financial-period.service.ts`; `/finance/periods/*` | Period status and financial posting controls | REVIEW bypass risk is open; preserve as a financial-control defect |
+| Employee shifts and attendance | `src/hr/shifts.service.ts`, `staff-attendance.service.ts`; `/hr/shifts/*`, `/hr/attendance/*` | Staff schedules, attendance events/corrections, payroll inputs | Staff attendance must remain separate from member access/check-in |
+| Employee leave | `src/hr/leaves.service.ts`; `/hr/leaves/*` | Leave types, allowance/balance, requests and approvals | Advances are not part of this workflow |
+| Payroll | `src/hr/payroll.service.ts`; `/hr/payroll/*` | Calculation, review, approval, payslips and LedgerService disbursement | Payroll/cash-session concurrency evidence remains insufficient; commissions remain absent |
+| Services and bookings | `src/services/*`; `/services/*`, `/service-bookings/*`, `/member/services/*` | Package service balances, specialist availability, booking, payment/refund and member self-service API | General classes/waitlists and native member app are not implied |
+| WhatsApp messaging and automation | `src/whatsapp/*`; `/whatsapp/*` | Consent, templates, accounts, queue, automation and outbox integration | A persisted message/outbox row is not proof of provider delivery or successful recipient receipt |
+| Roles and permission settings | `src/roles/*`, `src/auth/staff-loader.ts`; `/roles/*` | Role settings are resolved into request-time staff scope | Owner-level role management and route × role × branch negative tests remain security-sensitive |
+
 ### WF-001 — Staff authentication and session lifecycle
 
 - **Actors:** OWNER, BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT, TRAINER, KIOSK.

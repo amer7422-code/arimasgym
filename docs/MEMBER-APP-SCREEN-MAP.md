@@ -6,6 +6,8 @@
 **Document ID:** DOC-010 · **Baseline:** `main @ ba72bb65b92f78789d67a86696c1c57d04733ff8`  
 **Status:** Member API exists; Flutter/mobile client is not present in this repository.
 
+> **Current API delta:** member notification inbox and service-booking endpoints exist on main. Their presence does not mean a native app or production delivery provider exists.
+
 ## 1. Current member API
 
 - `POST /member/auth/otp/request`: phone input; generic `sent_if_member` response prevents member enumeration.
@@ -14,6 +16,8 @@
 - `GET /member/me`: member number/name/phone, home branch, home-currency balance and up to 10 non-cancelled subscription summaries.
 - `GET /member/me/qr`: signed single-use QR; 60-second TTL.
 - `GET /member/me/visits`: latest 50 allowed/OK visits.
+- Notifications: `GET /member/notifications`, `GET /member/notifications/unread-count`, `PATCH /member/notifications/read-all`, `PATCH /member/notifications/{id}/read`.
+- Services/bookings: `GET /member/services`, `GET /member/services/{id}/specialists`, `GET /member/services/{id}/availability`, `GET /member/service-bookings`, `POST /member/service-bookings`, `POST /member/service-bookings/{id}/cancel`.
 
 OTP TTL is 5 minutes, max attempts 5, max 5 requests per phone/hour plus HTTP throttling. Production sender is disabled until a real provider is approved and configured.
 
@@ -29,8 +33,8 @@ OTP TTL is 5 minutes, max attempts 5, max 5 requests per phone/hour plus HTTP th
 | MAPP-006 | Profile | `GET /member/me` | Read-only profile summary | API only; no profile-update endpoint |
 | MAPP-007 | Subscription summary | `GET /member/me` | Plan, dates, state, remaining sessions, branch access | Partial API data; no member renewal/freeze API |
 | MAPP-008 | Payments / receipts | None | No member payment/receipt API | Not implemented |
-| MAPP-009 | Schedule / booking | None | No scheduling/booking/waitlist API | Not implemented |
-| MAPP-010 | Notifications / support | None | No production notification provider/member messaging API | Not implemented |
+| MAPP-009 | Services / booking | `GET /member/services*`, `GET /member/service-bookings`, `POST /member/service-bookings`, cancel | Service discovery, specialists, availability and member booking/cancellation; no general classes/waitlist API is implied | Member API exists; no Flutter screen/client |
+| MAPP-010 | Notifications / support | `/member/notifications*` | Member inbox, unread count, mark read/read all; support/messaging workflow is separate | Notification API exists; no Flutter screen/client; outbound delivery/provider readiness remains unverified |
 
 ## 3. Security and UX requirements for Flutter
 

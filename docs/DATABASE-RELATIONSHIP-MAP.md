@@ -9,9 +9,30 @@
 **Migration set reviewed:** `20261204000000_init`, `20261204170000_auth_refresh_tokens`, `20261204180000_operations_finance`, `20261205120000_invoices_credit_notes_allocations`, `20261206100000_staff_password_change_required`, `20261206110000_revoke_legacy_refresh_sessions`  
 **Last reviewed:** 2026-12-07
 
-> This is the current physical model, not a proposed future SaaS schema. Cardinalities and FK actions below are read from Prisma relation fields and migrations. SQL-only triggers/checks are listed separately because Prisma does not express all of them.
+> The detailed model/FK inventory below was generated from an older schema baseline and is not the complete current physical model. The exact current Prisma schema is `prisma/schema.prisma` at `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec` (blob `30e4cba6ea111d2e44336a117d26050b7fb2c3d9`). Use §1.1 for current domain-family additions; re-read the schema and migrations for exact cardinality, indexes and SQL-only constraints before any schema work. This is not a proposed future SaaS schema.
 
 ## 1. Database invariants
+
+## 1.1 Current schema-family reconciliation — main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec
+
+The following model families are present in the current Prisma schema. This is a navigation summary, not a replacement for exact fields, relation cardinalities, indexes, constraints or migration SQL.
+
+| Domain family | Current Prisma model examples |
+|---|---|
+| Organization and branch operations | BranchOpeningHours, BranchClosure, PlanType, PlanBranchPrice, FinancialPeriod |
+| Identity and configurable RBAC | PermissionCatalog, CustomRole, RolePermissionSetting, RolePermissionChange |
+| HR profiles and employment | EmployeeProfile, EmploymentPeriod, EmploymentPlacement, StaffPhoto, StaffTeam, StaffTeamMember, EmployeeContract, EmployeeContractVersion |
+| Staff scheduling, attendance and leave | ShiftTemplate, EmployeeShift, EmployeeAttendanceEvent, EmployeeAttendanceCorrection, AttendanceSettings, LeaveType, LeaveAllowance, LeaveRequest |
+| Payroll and HR presentation | PayrollSettings, PayrollPeriod, PayrollSlip, PayrollSlipLine, StaffScreenSettings |
+| Member care and notifications | MemberFollowUp, MemberHealthProfile, MemberPhoto, MemberNotification, StaffNotificationRead, StaffNotificationPreference, NotificationSettings |
+| Product catalog and inventory | ProductUnit, ProductCategory, Product, ProductUnitOption, ProductBarcode, ProductImage, ProductStock, StockMovement |
+| POS and held-order recovery | PosSale, PosSaleAttemptVoid, PosHeldOrder |
+| WhatsApp | WhatsappTemplate, WhatsappSettings, WhatsappAccount, WhatsappSessionEntry, WhatsappConsent, WhatsappMessage, WhatsappAutomation |
+| Services and bookings | ServiceCategory, Service, ServiceBranchPrice, PlanServiceInclusion, SubscriptionServiceBalance, ServiceUse, ServiceSettings, ServiceSpecialist, ServiceBooking, ServiceSale |
+| Expenses and procurement | ExpenseCategory, ExpenseSettings, Expense, Supplier, Purchase, PurchaseLine, StockTransfer, StockTransferLine |
+| Durable events and workers | OutboxEvent, OutboxConsumerDelivery, ConsumerInbox, WorkerHeartbeat |
+
+**Environment boundary:** model/migration presence on main does not prove that production has the same schema. The 29 December audit snapshot recorded 93 production migrations applied through EXP-01 and INV-01 unapplied. Re-check production migration metadata before any release decision; this document authorizes no migration.
 
 - PostgreSQL is the operational source of persisted state; Prisma Client is generated from `prisma/schema.prisma`.
 - One organization with multiple branches; no `tenant_id` and no PostgreSQL RLS in this version. Branch isolation is enforced by backend permission/scope checks.
@@ -52,7 +73,7 @@
 | `UsedQrNonce` | `used_qr_nonces` | `nonce     String   @id` | — |
 | `AuditLog` | `audit_logs` | `id          String   @id @default(uuid()) @db.Uuid` | `@@index([entity, entityId])`<br>`@@index([createdAt])` |
 
-The model inventory above contains all current Prisma models. The following infrastructure tables are not conventional business aggregates: `OtpChallenge`, `IdempotencyKey`, `UsedQrNonce`, and `BranchCounter`.
+The historical model inventory above reflects its earlier baseline and is not exhaustive for current main. The following infrastructure tables are not conventional business aggregates: `OtpChallenge`, `IdempotencyKey`, `UsedQrNonce`, and `BranchCounter`.
 
 ## 3. Foreign-key relationship inventory
 

@@ -28,19 +28,61 @@
 | STORE-ORDERS | Store › Orders (`#/store/orders`) | `order.read`; cancel `pos.cancel` | `GET /pos/sales`, `GET /pos/sales/{id}`, `POST /pos/sales/{id}/cancel` | Card «إدارة الطلبات», search by invoice/receipt/member, status and date filters, list (customer or «زبون عابر», cashier, payment, total, status), order dialog with lines, discount and payment; whole-sale cancellation with reason showing credit note and refund receipt | Implemented (APP-007 phase 3) |
 | STORE-CATEGORIES | Store › Categories (`#/store/categories`) | `product.read`; add/edit/delete `category.manage` | `/catalog/categories*` | Card «إدارة الفئات», add section, search, nested list with edit and delete (archive when empty) | Implemented (APP-007 slice 1) |
 
-## React migration status
+## Current main route inventory — source-verified
 
-- UI-04 Reception: React workspace merged and deployed in PR #96.
-- UI-05 Members, subscription lifecycle and payment collection: React workflows merged in PRs #100 and #103. The legacy Members tab retirement is still Draft PR #107; production fallback remains active.
-- UI-06 Leads: Draft PR #108; CI run 518 passed. Legacy tab remains active.
-- UI-07 Cash & payments: Draft PR #109; CI run 544 passed. Legacy tab remains active.
-- UI-08 Invoices: Draft PR #110; CI run 561 passed. Legacy tab remains active; invoice issuance and credit-note issuance are not exposed without approved backend write contracts.
-- UI-09 Audit log: Draft PR #111; CI run 563 passed. Legacy tab remains active.
-- UI-10 Reports: Draft PR #112; CI run 571 passed. Legacy tab remains active.
-- UI-11 Member import: Draft PR #113; CI run 572 passed. Legacy tab remains active.
-- UI-12 Administration: Draft PR #114; CI run 594 passed. Legacy administration tab remains active.
-- MEM-PKG-04 Slice 1 Membership Policies: OWNER-only React registry workspace is implemented on PR #173; CI run 49108904495 passed. This feature-branch extension is not yet merged into main.
-- All migration PRs remain Draft. No legacy screen has been removed from production. Cutover requires full CI, permission/branch regression, browser coverage and explicit approval.
+**Source:** `frontend/src/App.tsx` blob `1a5477282d71be290f1cb0a0d3be4bafb0336d47` on main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec. The application declares 47 static section routes plus two dynamic route patterns: member profile and employee file. This is a route/component inventory, not proof that every role can see every route or that production serves this exact build. Permission visibility is computed in the application; the backend remains authoritative.
+
+| Section key | Current route | React component | Source file |
+|---|---|---|---|
+| `home` | `#/` | `DashboardPage` | `frontend/src/features/dashboard/DashboardPage.tsx` |
+| `reception` | `#/reception` | `ReceptionPage` | `frontend/src/features/reception/ReceptionPage.tsx` |
+| `members` | `#/members` | `MembersPage` | `frontend/src/features/members/MembersPage.tsx` |
+| `memberCreate` | `#/members/new` | `AddMemberPage` | `frontend/src/features/members/AddMemberPage.tsx` |
+| `followUps` | `#/club/follow-ups` | `FollowUpsPage` | `frontend/src/features/members/FollowUpsPage.tsx` |
+| `expiring` | `#/club/expiring` | `ExpiringSubscriptionsPage` | `frontend/src/features/members/ExpiringSubscriptionsPage.tsx` |
+| `subscriptionSettings` | `#/plans/subscription-settings` | `SubscriptionSettingsPage` | `frontend/src/features/packages/SubscriptionSettingsPage.tsx` |
+| `subscriptions` | `#/subscriptions` | `SubscriptionsRegisterPage` | `frontend/src/features/subscriptions/SubscriptionsRegisterPage.tsx` |
+| `plans` | `#/plans` | `PackagesPage` | `frontend/src/features/packages/PackagesPage.tsx` |
+| `packageCreate` | `#/plans/new` | `PackagesPage (create state)` | `frontend/src/features/packages/PackagesPage.tsx` |
+| `leads` | `#/leads` | `LeadsPage` | `frontend/src/features/leads/LeadsPage.tsx` |
+| `cash` | `#/finance/cash` | `CashPage` | `frontend/src/features/cash/CashPage.tsx` |
+| `expenses` | `#/finance/expenses` | `ExpensesPage` | `frontend/src/features/expenses/ExpensesPage.tsx` |
+| `invoices` | `#/finance/invoices` | `InvoicesPage` | `frontend/src/features/invoices/InvoicesPage.tsx` |
+| `audit` | `#/system/audit` | `AuditPage` | `frontend/src/features/audit/AuditPage.tsx` |
+| `approvals` | `#/system/approvals` | `ApprovalsPage` | `frontend/src/features/approvals/ApprovalsPage.tsx` |
+| `reports` | `#/reports` | `ReportsPage` | `frontend/src/features/reports/ReportsPage.tsx` |
+| `reportLists` | `#/reports/lists` | `ReportListsPage` | `frontend/src/features/reports/ReportListsPage.tsx` |
+| `attendanceAnalytics` | `#/attendance/analytics` | `AttendanceAnalyticsPage` | `frontend/src/features/attendance/AttendanceAnalyticsPage.tsx` |
+| `import` | `#/club/import` | `ImportPage` | `frontend/src/features/imports/ImportPage.tsx` |
+| `administration` | `#/system/administration` | `SettingsPage` | `frontend/src/features/settings/SettingsPage.tsx` |
+| `staffUsers` | `#/system/users` | `StaffDirectoryPage` | `frontend/src/features/staff/StaffDirectoryPage.tsx` |
+| `staffCreate` | `#/system/users/new` | `StaffCreatePage` | `frontend/src/features/staff/StaffCreatePage.tsx` |
+| `roles` | `#/system/roles` | `RolesPage` | `frontend/src/features/roles/RolesPage.tsx` |
+| `policies` | `#/system/membership-policies` | `MembershipPoliciesPage` | `frontend/src/features/membership-policies/MembershipPoliciesPage.tsx` |
+| `products` | `#/store/products` | `ProductsPage` | `frontend/src/features/store/ProductsPage.tsx` |
+| `categories` | `#/store/categories` | `CategoriesPage` | `frontend/src/features/store/CategoriesPage.tsx` |
+| `pos` | `#/store/pos` | `PosPage` | `frontend/src/features/store/PosPage.tsx` |
+| `orders` | `#/store/orders` | `OrdersPage` | `frontend/src/features/store/OrdersPage.tsx` |
+| `inventory` | `#/store/inventory` | `InventoryPage` | `frontend/src/features/inventory/InventoryPage.tsx` |
+| `whatsappTemplates` | `#/marketing/whatsapp/templates` | `WhatsappTemplatesPage` | `frontend/src/features/whatsapp/WhatsappTemplatesPage.tsx` |
+| `whatsappSettings` | `#/marketing/whatsapp/settings` | `WhatsappSettingsPage` | `frontend/src/features/whatsapp/WhatsappSettingsPage.tsx` |
+| `whatsappAccounts` | `#/marketing/whatsapp/accounts` | `WhatsappAccountsPage` | `frontend/src/features/whatsapp/WhatsappAccountsPage.tsx` |
+| `whatsappMessages` | `#/marketing/whatsapp/messages` | `WhatsappMessagesPage` | `frontend/src/features/whatsapp/WhatsappMessagesPage.tsx` |
+| `whatsappAutomations` | `#/marketing/whatsapp/automations` | `WhatsappAutomationsPage` | `frontend/src/features/whatsapp/WhatsappAutomationsPage.tsx` |
+| `shiftTemplates` | `#/hr/shifts` | `ShiftTemplatesPage` | `frontend/src/features/hr/ShiftTemplatesPage.tsx` |
+| `shiftPlanner` | `#/hr/shifts/planner` | `ShiftPlannerPage` | `frontend/src/features/hr/ShiftPlannerPage.tsx` |
+| `shiftRotation` | `#/hr/shifts/rotation` | `ShiftRotationPage` | `frontend/src/features/hr/ShiftRotationPage.tsx` |
+| `staffAttendance` | `#/hr/attendance` | `AttendancePage` | `frontend/src/features/hr/AttendancePage.tsx` |
+| `myAttendance` | `#/hr/attendance/me` | `MyAttendancePage` | `frontend/src/features/hr/MyAttendancePage.tsx` |
+| `staffLeaves` | `#/hr/leaves` | `LeavesPage` | `frontend/src/features/hr/LeavesPage.tsx` |
+| `payroll` | `#/hr/payroll` | `PayrollPage` | `frontend/src/features/hr/PayrollPage.tsx` |
+| `employeeFile` | `#/hr/employees/{employeeId}` | `EmployeeFilePage` | `frontend/src/features/hr/EmployeeFilePage.tsx` |
+| `staffReports` | `#/hr/reports` | `StaffReportsPage` | `frontend/src/features/hr/StaffReportsPage.tsx` |
+| `trainers` | `#/hr/trainers` | `TrainersPage` | `frontend/src/features/trainers/TrainersPage.tsx` |
+| `trainerWorkspace` | `#/hr/trainer` | `TrainerWorkspacePage` | `frontend/src/features/hr/TrainerWorkspacePage.tsx` |
+| `services` | `#/services` | `ServicesPage` | `frontend/src/features/services/ServicesPage.tsx` |
+| `serviceBookings` | `#/services/bookings` | `BookingsPage` | `frontend/src/features/services/BookingsPage.tsx` |
+| Dynamic member profile | `#/members/{memberId}` | `MembersPage` (profile state) | `frontend/src/features/members/MembersPage.tsx` |
 
 ## Pagination contract
 
@@ -66,18 +108,16 @@ The CI workflow runs:
 
 Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport. The policy workspace also has a dedicated Vitest component test for permission-gated loading and registry/detail rendering. PR #43 added explicit empty states and a browser regression across reception, members, leads and payments. Current main includes accessible retryable initial-load errors; PR #72 adds a Playwright regression verifying a 403 load failure can be retried across reception, members, leads, payments, invoices, audit, reports and administration.
 
-## Known gaps
+## Known gaps and release boundaries — main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec
 
-- **Superseded:** the previous two-route migration description (`/admin/` legacy JavaScript and `/admin-v2/` React) is not the current source/runtime description. The audited baseline serves the React build output from `admin-v2/` at `/admin/`; `frontend/` is the source. The detailed screen and PR rows above remain historical until individually reconciled.
-- Manual invoice issue and credit-note issue remain unavailable because no approved backend write contracts exist. Invoice printing from the immutable invoice detail API is implemented in main; server-generated PDF and date filters remain missing.
-- Payment detail displays active allocations and unallocated balance, with allocation/reversal actions; a separate cash-session allocation reconciliation view remains missing.
-- Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation. Multi-assignment staff editing is implemented and covered by Playwright.
-- The trial-balance screen reads the existing branch-scoped report API; the audit-log screen is read-only with backend-enforced branch scope.
-- Member app and staff app are not implemented as Flutter applications.
-- Scheduling/classes, personal training, POS, inventory/procurement, HR/payroll and device management are not present.
-- Per-form validation, offline and responsive viewport coverage still need systematic verification; initial screen-load errors now expose an accessible retry action. Empty states are explicit for reception, members, leads, payments, invoices, cash-session history, audit logs and trial balance.
-
-
+- Native Flutter Member and Staff Apps are not present; the React staff web application is a separate current surface.
+- Manual invoice issue and credit-note issue workflows remain unavailable through current UI/API write contracts; invoice list/detail/print are separate read workflows.
+- Inventory asset recognition, purchase-receipt posting, COGS and count/transfer accounting remain incomplete under INV-01 even though catalog, stock, POS, purchasing and transfer workflows exist.
+- Trainer commissions, staff advances, general class scheduling/waitlists, biometric/turnstile adapters and the fitness/nutrition feature branch are not established as delivered main capabilities.
+- WhatsApp templates/accounts/consent/messages/automations and notification APIs exist; production provider health, supervised external delivery and delivery guarantees must be verified separately.
+- Payroll-to-cash-session concurrency evidence, financial period REVIEW enforcement, branch-local payment date filtering, financial report definitions and member/debtor disclosure scope remain audit risks in MAIN-RECONCILIATION.
+- Per-form validation, responsive viewport, offline behavior and exhaustive route × role × branch acceptance are not proven by route presence or the existing browser suite.
+- Historical PR numbers and CI run references in earlier screen/action rows are not current delivery evidence. Re-check current PR, merge, CI, deployment and migration state independently.
 
 ## Cross-branch stale-response protection
 

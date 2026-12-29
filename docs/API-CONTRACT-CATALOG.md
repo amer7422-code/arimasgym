@@ -1,6 +1,42 @@
 # API Contract Catalog — Current Main
 
-> **Freshness notice — 29 December 2026:** The current audited source baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. The contract catalog's detailed endpoint descriptions retain their earlier source-inspection baseline and are not asserted to be a full row-by-row refresh on this SHA. The checked-in OpenAPI document plus controller/auth/permission implementation remain the contract evidence; CI run `#2601` passed on the stated main SHA, but that does not prove every client workflow or production deployment. Re-run the documented API drift verification only when explicitly authorized.
+> **Freshness notice — 29 December 2026:** Current audited baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. The detailed endpoint descriptions below retain an earlier inspection baseline; the current OpenAPI coverage and exceptions are summarized in the addendum immediately below. Controller/auth/permission implementation remains authoritative, and CI run `#2601` does not prove production deployment.
+
+## Current OpenAPI coverage snapshot — main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec
+
+**Exact contract artifact:** `docs/openapi.json` blob `396e7d0f323c5b2208ec2f70ba45610278cf0ac6`. The checked-in document contains **352 paths / 435 HTTP operations**, grouped as follows. This table is a count/index only; OpenAPI and the owning controller/DTO/guard remain the detailed contract sources.
+
+| OpenAPI tag | Operations |
+|---|---:|
+| Access | 14 |
+| Audit | 1 |
+| Authentication | 5 |
+| Catalog | 19 |
+| CRM | 18 |
+| Dashboard | 4 |
+| Dashboard customization | 2 |
+| Finance | 29 |
+| Health | 3 |
+| HR | 74 |
+| Imports | 1 |
+| Inventory | 10 |
+| Member App | 13 |
+| Members | 27 |
+| Membership Policies | 9 |
+| Organization | 32 |
+| Outbox | 3 |
+| Point of Sale | 11 |
+| Purchasing | 14 |
+| Reports | 13 |
+| Roles | 9 |
+| Services | 38 |
+| Subscriptions | 57 |
+| WhatsApp | 29 |
+| **Total** | **435** |
+
+**Response-schema audit of this exact OpenAPI artifact:** 420 success responses reference non-generic schemas; 10 operations intentionally return 204 with no body; five Financial Period operations still reference generic `SuccessPayload` (`GET/POST /finance/periods`, review, close and reopen). The previous blanket statement that no generic success placeholder remains is superseded. These five period operations are a schema-quality gap; do not invent response fields.
+
+**Important:** the older route table in §2 is a retained source-inspection snapshot, not a complete 435-operation current route inventory. For exact current paths, operation IDs, DTO schemas, permissions and responses, use `docs/openapi.json` and verify against controller/auth implementation.
 
 
 **Baseline used for source inspection:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
@@ -19,7 +55,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
-- **Responses:** all JSON success responses across the 84-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app (`MemberAppPackageCard`), branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs, imports and worker operations are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
+- **Responses:** see the current OpenAPI coverage snapshot above. On the 29 December main baseline, 420 success responses reference non-generic schemas, 10 operations intentionally return 204 without a body, and five Financial Period operations still use generic `SuccessPayload`. Do not claim complete endpoint-specific response coverage until those five are replaced and exact-head API verification passes. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 - Staff self-service is isolated at `PATCH /staff/me`; it accepts only `UpdateStaffDto` and requires `staff.self.update`. The administrative `PATCH /staff/{userId}` route requires `staff.manage` and refuses the caller's own account.
 

@@ -8,6 +8,17 @@
 
 The requirement rows in §2 retain their earlier baseline and must not be treated as freshly revalidated merely because this document has a newer addendum. The following delta records the current verified findings and the evidence still required:
 
+| POS / commerce (F-19, APP-007) | PosModule/PosService, sale/cancel/held-order APIs, React POS and Orders screens exist on main | POS workflow exists; inventory-to-GL asset/COGS/purchase accounting remains partial under INV-01; production availability is separate |
+| HR payroll (F-22, HR-PAYROLL-05) | Payroll module, settings, period calculate/review/approve/disburse APIs and PayrollPage exist | Payroll exists; trainer commissions remain absent; payroll/cash-session concurrency needs stronger evidence |
+| Staff leave and advances (F-25, HR-LEAVES-04) | Leave types, balances, requests, approval/reject/cancel APIs and LeavesPage exist | Leave workflow exists; staff advances remain absent |
+| WhatsApp and AI (F-28, WA-001…WA-009) | WhatsApp templates, accounts, consent, messages and automation APIs/UI exist | WhatsApp domain is partial; contextual AI is not implemented on main; provider/worker delivery must be verified |
+| Employee attendance (F-34, HR-SHIFTS-03) | Staff shift templates/plans, attendance scan/events/corrections and reports exist | Employee timekeeping is distinct from member check-in; payroll and correction acceptance remain separate |
+| Notifications and messaging (F-35, NOTIF-HUB-01, NOTIF-RBAC-01) | Staff notification center, preferences, member notification inbox APIs and WhatsApp message controls exist | In-app alert/inbox APIs are not proof of external email/SMS/WhatsApp delivery |
+| Inventory / procurement (F-49, INV-01) | Catalog, stock, suppliers, purchases, stock transfers and product-profit routes exist | Inventory asset recognition, purchase-receipt posting, COGS and count/transfer accounting remain incomplete; production INV-01 migration was unapplied at audit point |
+| Branch operations (F-52/F-53) | Branch hours/closures and plan branch-price APIs/models are present on main | Do not rely on old feature-branch-only notes; production migration/deployment evidence remains distinct |
+| Services and bookings (SRV-01…SRV-04) | Service catalog, package inclusions, specialist, staff/member booking and member notification APIs exist | This does not establish general class scheduling/waitlists or a native Flutter app |
+| Configurable RBAC (SEC-RBAC-01) | Custom roles and role permission settings/history endpoints exist; AuthGuard resolves settings on every request | Verify route × role × branch × resource and negative path; owner-only role management remains sensitive |
+| Financial periods (FIN-PERIOD-01) | Financial period API/service is present | A REVIEW-state bypass risk remains open; do not claim the period control complete |
 | Requirement area | Current state | Traceability consequence / missing evidence |
 |---|---|---|
 | Employee web application | Current source is `frontend/` (React, TypeScript, Vite, Tailwind CSS v4); build output is served from `admin-v2/` at `/admin/`. | Replace older claims that `admin/` vanilla JS is the current source. Verify each screen/action against API, permission and browser test evidence; source presence alone does not prove production availability. |

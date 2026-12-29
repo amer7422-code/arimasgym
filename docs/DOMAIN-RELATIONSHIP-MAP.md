@@ -13,14 +13,35 @@
 
 ## 1. Architectural boundaries
 
+## 1.1 Current module registration — main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec
+
+**Composition-root evidence:** `src/app.module.ts` blob `b4bd834acb86edf523972ed202013b1e8850fdd7`; core module definitions: `src/domain.modules.ts` blob `56e2af24d43e9953cd84a94902b22b3d08895933`. This list supersedes the older limited module inventory in §2 when describing current registration. Registration proves inclusion in the Nest application, not full feature acceptance or production enablement.
+
+| Area | Registered modules | Primary source ownership |
+|---|---|---|
+| Identity and organization | AuthModule, OrgModule, RolesModule, BrandingModule | `src/auth/*`, `src/org/*`, `src/roles/*`, `src/branding/*` |
+| Members and subscriptions | MembersModule, MemberAppModule, EnrollmentModule, MembershipPoliciesModule, SubscriptionsModule, MemberCareModule | `src/members/*`, `src/member-app/*`, `src/enrollment/*`, `src/membership-policies/*`, `src/subscriptions/*`, `src/member-care/*` |
+| Finance and controls | FinanceModule, ExpensesModule, ReportsModule, AuditModule, ApprovalsModule, ImportsModule | `src/finance/*`, `src/reports/*`, `src/audit/*`, `src/approvals/*`, `src/imports/*` |
+| Access and attendance | AttendanceModule, OutboxModule | `src/attendance/*`, `src/events/*` |
+| Commerce and procurement | CatalogModule, PosModule, PurchasingModule | `src/catalog/*`, `src/pos/*`, `src/purchasing/*` |
+| HR | EmployeeContractsModule, EmployeesModule, StaffTeamsModule, StaffShiftsModule, LeavesModule, PayrollModule, StaffScreensModule | `src/hr/*` |
+| Services and communication | ServicesModule, NotificationsModule, WhatsappModule | `src/services/*`, `src/notifications/*`, `src/whatsapp/*` |
+| UI configuration and experience | DashboardCustomizationModule, ScreenLayoutsModule | `src/dashboard-customization/*`, `src/screen-layouts/*` |
+
+**Important composition detail:** `src/domain.modules.ts` is not the full module registry by itself. `src/app.module.ts` imports the additional modules listed above. Do not use the former as the sole inventory.
+
 - One organization with multiple branches; no operational tenant model.
 - Modular monolith: domain modules are deployed as one NestJS application and share one PostgreSQL database.
 - Each module owns its domain writes. Cross-domain collaboration uses exported application services, not direct duplicate implementations.
 - Finance owns the journal and all postings pass through `LedgerService`.
 - Authentication and authorization are enforced in the backend. Branch scope is a domain constraint, not a frontend filter.
-- No event bus, outbox, queue, microservice boundary, Flutter app, POS, scheduling or HR module is claimed in the current module graph.
+- PostgreSQL outbox/inbox persistence and worker lifecycle primitives exist; do not describe them as an active external event bus or supervised publisher without runtime evidence.
+- POS, catalog/inventory, purchasing, expenses, HR, services/bookings, WhatsApp, notifications, approvals and configurable RBAC modules are registered in the current application composition root. The application remains a modular monolith; no microservice boundary or operational SaaS tenant layer is implied.
+- Member and staff APIs exist, but native Flutter clients are not present in the audited repository tree.
 
-## 2. Current module ownership
+## 2. Core module ownership snapshot
+
+> The table below records the core module definitions from `src/domain.modules.ts`; it is not the complete current application module list. Use §1.1 for all modules registered by `AppModule`.
 
 | Module | Controllers | Providers / services | Owns or coordinates | Explicit dependencies |
 |---|---|---|---|---|

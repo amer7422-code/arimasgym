@@ -1,6 +1,8 @@
 # Admin Action Catalog — Current Dashboard
 
-**Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
+> **Freshness notice — 29 December 2026:** The action rows below retain a historical baseline and contain old PR/CI status text; those labels are not current implementation, merge or deployment evidence. The current staff UI source is `frontend/` and its route inventory is in [DASHBOARD-SCREEN-MAP](./DASHBOARD-SCREEN-MAP.md) on `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. Current API contracts are in [openapi.json](./openapi.json); permission enforcement is in `src/common/permissions.ts`, `src/auth/*` and owning services. A complete action-by-action refresh remains open; do not use this table alone to approve a release or permission change.
+
+**Historical action baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
 **Companion:** `docs/DASHBOARD-SCREEN-MAP.md`  
 **Rule:** the Backend remains authoritative. The browser may validate for usability but cannot grant permission, decide branch access, or calculate financial truth.
 

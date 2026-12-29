@@ -1,5 +1,8 @@
 # API Contract Catalog — Current Main
 
+> **Freshness notice — 29 December 2026:** The current audited source baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. The contract catalog's detailed endpoint descriptions retain their earlier source-inspection baseline and are not asserted to be a full row-by-row refresh on this SHA. The checked-in OpenAPI document plus controller/auth/permission implementation remain the contract evidence; CI run `#2601` passed on the stated main SHA, but that does not prove every client workflow or production deployment. Re-run the documented API drift verification only when explicitly authorized.
+
+
 **Baseline used for source inspection:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
 **OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  

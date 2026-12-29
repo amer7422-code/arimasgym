@@ -24,8 +24,8 @@ The current implementation contains meaningful checks; the proposed tests are in
 - **Purchases:** the controller requires `purchase.read` + `expense.read` + `expense.record` for payment; the service checks the persisted purchase branch. Existing E2E proves cross-branch list/detail denial and successful payment, but not the full denied payment bundle.
 - **Inventory:** `InventoryService` asserts access to the branch of the query or persisted product ID. Existing tests cover stock branch isolation and hide cost from a receptionist, but direct product-cost endpoints need explicit negative proof.
 - **Stock transfers:** the service validates source and destination branches independently. Existing `test/purchasing.e2e-spec.ts` already covers source-side creation, destination receipt, unrelated-third-branch hiding/denial and state transitions; avoid duplicating those assertions without identifying a missing route.
-- **Service-use reversal:** the service checks the persisted branch and rejects a second reversal. Existing `test/services.e2e-spec.ts` proves a role without `service.reverse` is denied, but not wrong-branch direct-ID or duplicate reversal.
-- **Trainer-session reversal:** the service checks the persisted branch and uses a unique reversal key; a dedicated negative E2E assertion was not located.
+- **Service-use reversal:** the service checks the persisted branch and rejects a second reversal. Existing `test/services.e2e-spec.ts` covers missing permission, successful manager reversal, reason validation and duplicate reversal; wrong-branch direct-ID denial was not located.
+- **Trainer-session reversal:** the service checks the persisted branch and uses a unique reversal key. Existing `test/trainer-sessions.e2e-spec.ts` covers unauthorized roles, valid manager reversal, reason validation and duplicate reversal; wrong-branch direct-ID reversal was not located.
 - **POS manager recovery:** the manager route is `POST /pos/sales/attempts/resolve`, requires `pos.cancel` at branch scope, and the service checks the supplied branch against the persisted attempt. An attempt/branch mismatch returns 422; a caller without branch access is denied. General POS tests do not establish this exact manager-recovery boundary.
 
 ## 3. Ordered implementation proposals
@@ -40,7 +40,7 @@ Candidate existing files:
 
 | ID | Domain / route | Missing negative assertion to add or explicitly verify | Expected denial / invariant |
 |---|---|---|---|
-| P0-A01 | Roles — `/roles/**` | Create a branch manager with `role.manage` granted only at branch level; assert organization-scoped role reads and mutations remain denied, including role list/permission catalogue/history/role permission read-write/reset/create/clone/update/delete as applicable. Retain OWNER and allowed control cases. | 403 for branch-only grant; protected OWNER/KIOSK invariants unchanged. |
+| P0-A01 | Roles — `/roles/**` | Create a branch manager with `role.manage` granted only at branch level; assert organization-scoped role reads and mutations remain denied, including `GET /roles`, `GET /roles/permissions`, `GET /roles/permissions/history`, `PUT /roles/:role/permissions`, `POST /roles/:role/permissions/reset`, `POST /roles`, `POST /roles/:id/clone`, `PATCH /roles/:id` and `DELETE /roles/:id`. Retain OWNER and allowed control cases. | 403 for branch-only grant; protected OWNER/KIOSK invariants unchanged. |
 | P0-A02 | Payroll — `GET /hr/payroll/periods` | Branch-A payroll reader requests branch B. | 403; no period data returned. |
 | P0-A03 | Payroll — `GET /hr/payroll/periods/{id}` | Branch-A reader requests a period ID persisted in branch B. | 404 (resource hiding); no cross-branch period/slip data. |
 | P0-A04 | Payroll — `POST /hr/payroll/periods/{id}/slips/{slipId}/pay` | Branch-A disburser attempts to pay a slip in branch B; also attempt a slip ID belonging to a different period. | 404; no cash movement, payment, journal entry or status change. |
@@ -62,6 +62,7 @@ Candidate existing files:
 Candidate existing files:
 - `test/purchasing.e2e-spec.ts`
 - `test/catalog.e2e-spec.ts`
+- `test/inventory.e2e-spec.ts`
 - `test/services.e2e-spec.ts`
 - `test/pos.e2e-spec.ts`
 - `test/service-links.e2e-spec.ts`, `test/trainer-sessions.e2e-spec.ts`

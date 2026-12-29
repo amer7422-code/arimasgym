@@ -89,13 +89,13 @@ Stop before action when:
 State the evidence, consequence and single decision needed from the owner. A handoff never grants merge, deploy, migration or production authority.
 
 
-## 5. EEP-001 delivery alignment
+## 5. Applicable engineering standard
 
-For material work, the handoff may reference applicable EEP-001 v1.2 proposals: traceability (39), business invariants and transaction/concurrency/recovery (40), integration and feature lifecycle (41), data/privacy (42), operational readiness/capacity/cost (43), and delivery/Definition of Done (35–36). EEP-001 remains proposed pending source reconciliation and owner adoption; these clauses are not independently binding until adopted. Clause 41 proposes Essential/Optional dependency classification, truthful availability labels and evidence that unavailable operations cannot be invoked.
+When relevant, reference the applicable EEP-001 clauses for traceability, business invariants, integration and progressive delivery, data/privacy, operational readiness, and Definition of Done. EEP-001 v1.2 remains proposed pending source reconciliation and owner adoption; this handoff does not restate or independently enforce its requirements.
 ## 6. Status dimensions, document ownership and source freshness
 
 Do not use one status field to imply approval, implementation, verification and availability. The proposed three-axis taxonomy is defined in EEP-001 v1.2; do not duplicate its values in this template, and do not treat it as binding before owner adoption. Each handoff must name the canonical owner document(s) changed and dependent documents synchronized; do not create a parallel registry. Every statement about current implementation must identify the inspected repository, branch and exact SHA. Distinguish main truth, branch state, PR state, CI evidence, deployment state and production verification. Historical documents and PR statuses must be labelled with their date/baseline and rechecked before use. A newer document date alone is not evidence of freshness.
 
-## 7. Explicit verification boundary
+## 7. Authorization boundary
 
-EEP acceptance criteria describe evidence required; they do not authorize execution. Local lint, formatting, type checks, tests and manually dispatched workflows require the owner's explicit authorization under AGENTS.md. A push-triggered CI run also requires explicit authorization for the commit/push and its CI side effect. Report exact SHA and workflow/run evidence; otherwise mark verification pending.
+Verification and other operation permissions are governed by the owner's latest explicit instruction and the currently applicable repository operating rules, including `AGENTS.md`. This handoff records what was authorized and what evidence exists; it never grants permission to run checks, push, trigger CI, merge, deploy, migrate or access production.

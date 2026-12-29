@@ -2,7 +2,7 @@
 
 **Document ID:** ENG-HANDOFF-001  
 **Purpose:** Preserve verified engineering context between people, agents and sessions.  
-**Authority:** The owner's latest explicit instruction takes precedence. Follow `AGENTS.md` (v2 proposed) for operating permissions, `docs/HARNESS-ENGINEERING-ARCHITECTURE.md` for harness lifecycle, and `docs/EEP-001-v1.2.md` for engineering acceptance once adopted.
+**Authority:** The owner's latest explicit instruction and owner-approved decisions take precedence. The Master Specification owns product and architecture rules; `AGENTS.md` (v2 proposed) owns mission-level operating permissions; `docs/EEP-001-v1.2.md` (proposed) owns engineering method and acceptance once adopted; `docs/HARNESS-ENGINEERING-ARCHITECTURE.md` describes the harness lifecycle. This handoff template records context and evidence only; it never grants authority or changes a canonical rule.
 
 ## 1. Required handoff record
 

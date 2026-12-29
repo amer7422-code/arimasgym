@@ -417,6 +417,8 @@ Maintain these 12 living documents:
 11. `END-TO-END-WORKFLOWS.md`
 12. `REQUIREMENTS-TRACEABILITY.md`
 
+**Documentation freshness rule (29 December 2026):** the current recorded audit baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. Current audit deltas are recorded in MAIN Reconciliation, Execution Backlog and Requirements Traceability. A newer document date or audit notice does not refresh every row in the 12 catalogs; each map must identify its own inspected SHA and evidence before being used as current implementation, acceptance or production truth. Preserve one canonical owner per map and link between maps rather than copying their definitions.
+
 These are the product/domain registers; this list is not an exhaustive repository documentation index. Repository operating permissions, engineering method, harness design and agent handoff are separately defined by `AGENTS.md`, EEP-001, `docs/HARNESS-ENGINEERING-ARCHITECTURE.md` and `docs/AGENT-CONTEXT-HANDOFF.md`. Do not duplicate their governance rules in the domain registers.
 
 Execution phases:

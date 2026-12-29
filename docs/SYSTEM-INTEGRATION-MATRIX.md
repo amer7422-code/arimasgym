@@ -1,5 +1,8 @@
 # ARIMAS GYM — System Integration Matrix
 
+> **Freshness notice — 29 December 2026:** The current audited source baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`; the detailed matrix below retains its earlier baseline and is not a complete current integration audit. In particular, current employee UI source is `frontend/` (React + TypeScript + Vite + Tailwind CSS v4), with build output in `admin-v2/` served at `/admin/`; any plain-JavaScript `admin/` description is legacy. Outbox/inbox persistence and worker lifecycle primitives must not be described as an active external event publisher. Reconcile each integration against code, OpenAPI, permissions, tests and production configuration before claiming it is live.
+
+
 **Document ID:** DOC-004  
 **Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
 **Depends on:** DOC-002 Master Feature Catalog; DOC-003 Domain Relationship Map  

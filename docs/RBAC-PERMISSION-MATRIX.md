@@ -1,5 +1,8 @@
 # RBAC Permission Matrix
 
+> **Freshness notice — 29 December 2026:** The code remains the authority: `src/common/permissions.ts`, auth guards/decorators, role settings and service-level branch-scope checks. This matrix's dated table is a snapshot and has not been exhaustively reconciled against every current role/permission mutation path on `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. Do not use this table alone to approve access changes; verify exact route × role × branch × resource behavior and negative tests. Security changes require owner approval.
+
+
 **Version:** 1.1  
 **Date:** 2026-12-15 (SEC-RBAC-01 PR 1)  
 **Source of truth:** `src/common/permissions.ts`, `src/auth/auth.guard.ts`, controller decorators and service-level branch-scope checks.  

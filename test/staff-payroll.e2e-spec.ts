@@ -69,6 +69,7 @@ describe('staff payroll (e2e)', () => {
     tok.managerB = (await staffWithToken(app, prisma, '+249900007205', [{ role: 'BRANCH_MANAGER', branchId: ids.b2 }])).token;
     const accountantB = await staffWithToken(app, prisma, '+249900007206', [{ role: 'ACCOUNTANT', branchId: ids.b2 }]);
     tok.accountantB = accountantB.token;
+    ids.accountantBUserId = accountantB.userId;
     tok.accountantReviewerB = (await staffWithToken(app, prisma, '+249900007207', [{ role: 'ACCOUNTANT', branchId: ids.b2 }])).token;
     const coach = await staffWithToken(app, prisma, '+249900007204', [{ role: 'TRAINER', branchId: ids.b1 }]);
     tok.coach = coach.token;
@@ -209,7 +210,7 @@ describe('staff payroll (e2e)', () => {
     expect(closed.body).toMatchObject({ expectedCash: '2000.00', difference: '0.00' });
   });
   it('[P0-A02..A06] hides foreign payroll periods, enforces org approval and blocks self-payment', async () => {
-    const employee = await employ(accountantB.userId, 'Accountant Own Payslip', ids.b2);
+    const employee = await employ(ids.accountantBUserId, 'Accountant Own Payslip', ids.b2);
     await salary(employee, '750.00', 'SDG', 'PAY-TEST-BRANCH-001');
     // Grant only the branch-level permissions required to reach the protected payroll operations.
     // This ensures the self-payment assertion reaches PayrollService.paySlip rather than failing at the route guard.

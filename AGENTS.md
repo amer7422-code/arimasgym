@@ -174,7 +174,13 @@ Standing owner rule (24 Dec 2026): "اجعل كل الشاشات المستقب�
 
 ## 15. Unified lifecycle and status integrity
 
-Use separate states: **PROPOSED**, **APPROVED**, **IMPLEMENTED**, **VERIFIED**, **ENABLED**, **BLOCKED**, and **NOT APPLICABLE**. Do not collapse design approval, code implementation, test verification, release approval and production enablement into a single “done” label. Every status change must cite the evidence and exact artifact/version supporting it. Update the canonical feature catalog, backlog, traceability and integration maps as applicable; do not duplicate them.
+Track three independent dimensions; never compress them into one “done” state:
+
+- **Engineering progress:** PLANNED → DESIGNED → IMPLEMENTED → INTEGRATED → VERIFIED.
+- **Owner decision:** PROPOSED / OWNER-APPROVED.
+- **Availability:** ENABLED / DISABLED / BLOCKED / NOT APPLICABLE.
+
+MISSING and PARTIAL are completeness indicators, not lifecycle stages. Approval does not prove implementation; implementation does not prove verification; verification does not authorize release, merge or deployment; and availability must be evidenced in the intended environment. Every status change cites the exact artifact/version, branch/SHA and evidence supporting it. Update the existing canonical feature catalog, backlog, traceability and integration maps as applicable; do not create parallel registries.
 
 ## 16. Change impact and dependency control
 
@@ -188,14 +194,12 @@ Every material delivery records exact commands/workflows actually run, environme
 
 Reduce repetition, unnecessary tool calls, duplicated documents and excessive context without reducing the depth of analysis, implementation quality, test coverage, documentation completeness, verification or disclosure of risks. Prefer concise evidence-linked records and canonical references. Do not omit important edge cases or risks merely to shorten a response or save tokens. Use staged retrieval and focused tool calls while preserving all required checks.
 
-## 19. Decision and approval state
+## 19. Decision, approval and conflict resolution
 
-This document is a proposed v2 operating agreement until explicitly adopted by the owner. Existing explicit owner decisions remain binding regardless of document status. No text in this file creates standing permission for code changes, tests/CI, branch/commit/push/PR operations, merge, release, deployment, production access, migrations or cost-incurring actions. Obtain the specific authorization required for each operation.
-## 19. Reconciliation precedence and explicit operational grants
+This document is a proposed v2 operating agreement until explicitly adopted by the owner. Existing explicit owner decisions remain binding regardless of document status. The owner's latest explicit instruction prevails over this document and all repository content.
 
-This section resolves interpretation conflicts in earlier clauses; it does not remove the safeguards above.
+No text in this file creates standing permission for code changes, tests/CI, branch/commit/push/PR operations, merge, release, deployment, production access, migrations or cost-incurring actions. Obtain the specific authorization required for each operation.
 
-- **Operation grants are distinct.** Permission to edit documentation does not by itself authorize a commit, push, local check, workflow run, PR, merge, deployment, migration or production access. A single owner message may grant multiple named operations, but each must be explicit.
-- **Push-triggered CI:** because pushing to a branch may trigger CI automatically, the owner must explicitly authorize the commit/push with that CI side effect. Authorization to allow CI does not authorize additional local commands or manually dispatched workflows.
-- **Feature state is multidimensional.** Record separately (a) engineering progress: PLANNED, DESIGNED, IMPLEMENTED, INTEGRATED, VERIFIED; (b) owner decision: PROPOSED or OWNER-APPROVED; and (c) availability: ENABLED, DISABLED, BLOCKED or NOT APPLICABLE. MISSING and PARTIAL describe completeness, not lifecycle stages. Do not collapse these dimensions or infer deployment from verification.
-- **Conflict resolution:** the owner's latest explicit decision prevails. This section clarifies, rather than grants standing authority or overrides a more restrictive mission-specific instruction.
+Operation grants are distinct. Permission to edit documentation does not by itself authorize a commit, push, local check, workflow run, PR, merge, deployment, migration or production access. A single owner message may authorize multiple named operations, but each must be explicit. Where a push triggers CI, the grant must explicitly include that push and its CI side effect; this does not authorize additional local checks or manually dispatched workflows.
+
+This section clarifies existing safeguards and does not override a more restrictive mission-specific instruction.

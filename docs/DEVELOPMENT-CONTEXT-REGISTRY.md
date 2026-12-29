@@ -98,9 +98,30 @@ Do not compress them into one Done/Complete label. Use the current feature-statu
 | Branch / scope | Latest record | Verified baseline | Freshness and limits | Canonical links |
 |---|---|---|---|---|
 | main — repository-wide | BASELINE-20261229 | 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec | Main ref verified at bootstrap; current implementation claims remain limited to the dated 29 Dec audit scope | [Main Reconciliation](MAIN-RECONCILIATION-v1.2.1.md), [Requirements Traceability](REQUIREMENTS-TRACEABILITY.md) |
-| docs/harness-engineering-governance — governance docs | CHG-20261229-status-taxonomy-boundary | c57e272d932be1a208271503399eb89c1cd64de6 | Verified head before this registry entry; re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
+| docs/harness-engineering-governance — governance docs | CHG-20261229-current-catalog-reconciliation | be241d1c5398622ab5124f06f28a87ff6ec0907f | Verified branch head before this registry entry; the registry record commit follows it, so re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
 
 ### 6.2 Baseline notes
+
+### 6.3 Canonical map ownership — current documentation architecture
+
+| Artifact | Canonical responsibility | Evidence authority / update trigger |
+|---|---|---|
+| `MASTER-FEATURE-CATALOG.md` | Feature inventory and capability-level status | Update when feature scope/state changes; link exact code/API/UI/test evidence |
+| `REQUIREMENTS-TRACEABILITY.md` | Requirement-to-API/permission/data/screen/test/evidence links | Update when requirement coverage or acceptance evidence changes |
+| `DOMAIN-RELATIONSHIP-MAP.md` | Module/domain ownership and dependency direction | Reconcile against `src/app.module.ts`, `src/domain.modules.ts` and domain services |
+| `DATABASE-RELATIONSHIP-MAP.md` | Physical model relationships and constraints | Reconcile against `prisma/schema.prisma` and migration SQL; production state separately |
+| `API-CONTRACT-CATALOG.md` + `openapi.json` | Route/request/response/auth contract inventory | Controller, DTO, decorators, guards and exact checked-in OpenAPI artifact |
+| `RBAC-PERMISSION-MATRIX.md` | Permission semantics and role defaults/settings | `src/common/permissions.ts`, role settings, AuthGuard and service-level scope checks |
+| `EVENT-CATALOG.md` | Audit action and durable event/outbox contract | AuditService, event envelope, outbox/inbox handlers and delivery operations |
+| `SYSTEM-INTEGRATION-MATRIX.md` | Cross-domain/client/provider integration edges | AppModule registration plus exact API, UI, permission, test and runtime evidence |
+| `DASHBOARD-SCREEN-MAP.md` | Staff web route/screen inventory | `frontend/src/App.tsx` and page components |
+| `ADMIN-ACTION-CATALOG.md` | User-visible action-to-API/permission mapping | Screen components, API clients, controller decorators and negative tests |
+| `MEMBER-APP-SCREEN-MAP.md` / `STAFF-APP-SCREEN-MAP.md` | Future native-client requirements, separate from current web/API availability | Member/staff audience API plus actual native-client workspace evidence |
+| `END-TO-END-WORKFLOWS.md` | Cross-domain business workflow sequence and failure boundaries | Owning services, transactions, idempotency, audit, events and E2E evidence |
+| `MAIN-RECONCILIATION-v1.2.1.md` | Dated audit delta against exact main SHA | Source/PR/CI/deployment evidence for that audit point |
+| `EXECUTION-BACKLOG-v1.2.1.md` | Planned work and dependencies | Revalidate every task against current main/PR before execution |
+
+Do not create another registry for any responsibility above. This table defines document ownership, not implementation status.
 
 - The registry bootstrap records the branch head before this update to avoid a self-referential commit SHA. The new head must be read from Git after the authorized push.
 - MAIN-RECONCILIATION, EXECUTION-BACKLOG and REQUIREMENTS-TRACEABILITY have a 29 December audit addendum against main 6fa1b61. Their detailed historical rows are not a complete current refresh.
@@ -176,6 +197,29 @@ Do not compress them into one Done/Complete label. Use the current feature-statu
 - **What is usable now / what remains incomplete:** contributors have an explicit current-vs-proposed status boundary across the governance documents. Full row-by-row refresh of feature statuses remains separate work.
 - **Rollback, compensation or recovery:** documentation-only; revert the relevant docs commit if rejected.
 - **Next safe action / owner decision required:** continue the canonical catalog consistency review; owner approval is required before adopting the EEP status model or changing status semantics.
+
+---
+
+### CHG-20261229-current-catalog-reconciliation — Reconcile current feature, domain, API and screen maps
+
+- **Change ID / related Feature IDs:** CHG-20261229-current-catalog-reconciliation; affects F-19, F-22, F-25, F-28, F-34, F-35, F-49, F-52, F-53, SEC-RBAC-01, APP-007, INV-01, HR-PAYROLL-05, HR-LEAVES-04, HR-SHIFTS-03, SRV-01…SRV-04 and NOTIF-HUB-01.
+- **Objective and achieved outcome:** reconcile key stale current-state claims against main 6fa1b61 and provide explicit ownership and current evidence pointers for feature, module, database, API, integration, screen, member-app and workflow catalogs.
+- **Affected domains / workflows / screens / actions:** POS/catalog/inventory/purchasing, HR/payroll/leave/attendance, WhatsApp/notifications, services/bookings, configurable RBAC, financial periods, staff web routes, member notification/service APIs.
+- **Repository / branch / base branch:** amer7422-code/arimasgym; docs/harness-engineering-governance; base main.
+- **Baseline SHA / resulting head SHA:** baseline be241d1c5398622ab5124f06f28a87ff6ec0907f; the registry-record commit follows this catalog-update commit. Re-check the live branch head after the record is committed.
+- **PR and dependency state:** no PR created; no PR matching this branch was found at the previous live-state check. The branch is documentation-only relative to main and must not be treated as a product merge.
+- **Owner authorization and exact scope:** owner authorized documentation updates and commits on this existing branch, including automatic CI side effects if a configured trigger occurs. No new branch, PR, main change, merge, deployment, migration, database change or production-setting change.
+- **Implementation progress / owner decision / verification / availability:** 10 canonical maps updated; current route inventory derived from frontend/src/App.tsx; OpenAPI counts and response-schema exceptions calculated from the exact checked-in JSON; selected feature statuses corrected only where current source/API/UI evidence exists. No product runtime behavior changed. EEP-001 and AGENTS v2 remain proposed.
+- **Canonical documents and contracts changed or linked:** MASTER-FEATURE-CATALOG.md, DOMAIN-RELATIONSHIP-MAP.md, DATABASE-RELATIONSHIP-MAP.md, API-CONTRACT-CATALOG.md, SYSTEM-INTEGRATION-MATRIX.md, DASHBOARD-SCREEN-MAP.md, ADMIN-ACTION-CATALOG.md, MEMBER-APP-SCREEN-MAP.md, REQUIREMENTS-TRACEABILITY.md, END-TO-END-WORKFLOWS.md and this registry.
+- **Decision context and selected option:** preserve detailed historical tables but explicitly add current-main corrections and exact evidence baselines; do not duplicate product truth into a new registry. AppModule is the complete module composition root; domain.modules.ts is only the core module grouping. OpenAPI is the checked-in route contract artifact, while controllers/DTOs/guards remain runtime authority.
+- **Alternatives considered and why rejected:** wholesale replacement of historical maps was rejected because it would erase provenance and could imply full verification. A parallel current feature/screen/API registry was rejected because the existing canonical catalogs own those concerns.
+- **Consequences / risks if changed:** removing freshness boundaries could cause stale PR labels, missing-module claims, or old API counts to be treated as current. Treating route/module presence as completion would overstate acceptance and production readiness.
+- **Dependencies / constraints / next decision owner:** remaining row-by-row refresh of the Admin Action Catalog, RBAC negative coverage, physical database FK/trigger inventory, and exact per-feature test/deployment evidence is still required. Owner approval remains required for finance/security behavior changes.
+- **Tests and CI evidence:** no local checks or manual CI were run. No CI run was triggered by this branch push; no PR exists to trigger pull_request workflows. Main CI run #2601 is cited only as prior evidence for main SHA 6fa1b61, not as validation of these documentation commits.
+- **Checks not run and why:** no tests, lint, typecheck, API verification or workflow dispatch; mission scope authorizes documentation updates and commits, not manual checks.
+- **What is usable now / what remains incomplete:** corrected feature rows, 47 static staff UI routes plus two dynamic route patterns, current module-family and schema-family summaries, 435-operation OpenAPI coverage, current member notification/service APIs, and current workflow families are indexed. Full action-by-action, route-by-role, FK/trigger and per-feature acceptance refresh remains incomplete.
+- **Rollback, compensation or recovery:** documentation-only; revert the documentation commit(s) if the owner rejects the corrections. No runtime/schema/production effect.
+- **Next safe action / owner decision required:** continue detailed action/permission/test traceability and reconcile every remaining historical feature row against exact main evidence; re-check live branch/PR state before any subsequent write. No PR or merge is created by this record.
 
 ---
 

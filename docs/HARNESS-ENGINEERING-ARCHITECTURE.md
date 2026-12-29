@@ -3,7 +3,7 @@
 **Document ID:** ENG-HARNESS-001  
 **Status:** Documentation baseline / target architecture; runtime harness capabilities are not implied.  
 **Applies to:** Human contributors, coding agents, automated workflows and repository tooling.  
-**Authority:** This document is subordinate to the owner's latest explicit instructions and the shared working agreement in `/AGENTS.md`.
+**Authority:** This document is subordinate to the owner's latest explicit instructions, the proposed `AGENTS.md v2` operating agreement, and EEP-001 v1.2 once adopted. EEP-001 is currently a proposed standard pending source reconciliation and owner adoption.
 
 ## 1. Purpose
 
@@ -180,3 +180,12 @@ Track only where reliable data exists:
 - time to a verified outcome.
 
 Do not optimize speed at the expense of correctness, safety or owner authority.
+
+
+## 14. Relationship to EEP-001 v1.2 and AGENTS.md v2
+
+- `AGENTS.md` is the repository-level operating agreement and defines the concrete mission permissions, owner approval boundaries and collaboration rules.
+- `docs/EEP-001-v1.2.md` is the broader engineering excellence and product-quality standard. Its clauses 22–26 govern agent execution/review, clauses 35–36 govern acceptance and delivery evidence, and clauses 39–43 add traceability, invariants, integration lifecycle, data governance and operational readiness.
+- `docs/AGENT-CONTEXT-HANDOFF.md` is the reusable context handoff format.
+- These documents are complementary, not parallel constitutions. If the EEP and current system constitution conflict, the owner's latest decision and canonical system constitution prevail until the conflict is resolved.
+- EEP-001 v1.2 and AGENTS.md v2 remain proposed until their explicit adoption gates are satisfied. This harness document does not imply runtime orchestration exists.

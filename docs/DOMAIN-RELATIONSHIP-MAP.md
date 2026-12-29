@@ -1,5 +1,8 @@
 # ARIMAS GYM — Domain Relationship Map
 
+> **Freshness notice — 29 December 2026:** The current audited source baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. The ownership and dependency map below is a dated snapshot; it has not been fully regenerated from every current module and Prisma relation on that SHA. Treat current code, schema and migrations as authoritative where this map differs, and record any future map refresh here rather than creating a competing domain map.
+
+
 **Document ID:** DOC-003  
 **Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
 **Depends on:** DOC-002 Master Feature Catalog  

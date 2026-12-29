@@ -47,9 +47,9 @@ describe("inventory purchases and transfers (e2e)", () => {
   beforeAll(async () => {
     ({ app, prisma } = await createTestApp());
     await resetDatabase(prisma);
-    tok.owner = (
-      await staffWithToken(app, prisma, "+249900009701", [{ role: "OWNER" }])
-    ).token;
+    const owner = await staffWithToken(app, prisma, "+249900009701", [{ role: "OWNER" }]);
+    tok.owner = owner.token;
+    ids.ownerUser = owner.userId;
     const branch = async (code: string, name: string) =>
       (await as(tok.owner).post("/branches", { code, name }).expect(201)).body
         .id as string;

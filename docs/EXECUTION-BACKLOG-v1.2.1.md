@@ -1,13 +1,42 @@
 # ARIMAS GYM — EXECUTION BACKLOG
-## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 74024832d370cb186723c19401dba10f5f8bca05` (reconciled against current main on 2026-12-07)
+
+## Current audit addendum — 29 December 2026
+
+**Verified main baseline:** `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`  
+**Use:** This addendum is the current audit delta. The detailed task catalog below remains a 7 December 2026 planning snapshot and is not a live task registry until each task is revalidated against current main, current PRs and exact-head evidence. Do not inherit old DONE/IN PR labels as current without rechecking.
+
+### Current work items and dependencies
+
+| Work ID | Current finding | Required outcome / acceptance evidence | Governance |
+|---|---|---|---|
+| FIN-INV-GL-01 | Inventory asset, purchase-receipt posting, COGS, and count/transfer accounting are incomplete (INV-01 deferred). | Document account mapping and event/posting rules; prove purchase receipt, sale/COGS, adjustment, transfer and reversal reconciliation against the central LedgerService; preserve idempotency and audit history. | Financial design/implementation requires explicit owner approval. Keep the INV-01 migration unapplied until separately authorized. |
+| FIN-REP-01 | Revenue, collections and profit definitions are not fully consistent across reports; historical-period trial balance, tax and external refund settlement also need completion/evidence. | Publish one approved metric dictionary and period semantics; reconcile report totals to journal entries and payment records; test historical periods, tax and settlement states. | No financial policy changes without owner approval. |
+| SEC-DISC-01 | Member balance/detail scope mismatch, financial/KIOSK disclosure risks and post-transfer debtor-report history need reconciliation. | Verify route × role × branch × resource behavior; ensure historical journal balances remain visible only to authorized scopes after member transfer; add negative tests. | Security/privacy and financial-data changes require owner approval. |
+| FIN-PERIOD-01 | A period-close path can bypass the intended REVIEW state. | Define the allowed state machine and prove REVIEW cannot be skipped through API, job or alternate UI paths. | Financial control change requires owner approval. |
+| FIN-DATE-01 | Payment date filtering has UTC/local-business-day boundary risk. | Use branch-local date semantics consistently; test midnight, month boundary, DST where applicable, and stored UTC timestamps. | Report-only code changes still require normal review; financial semantics require owner approval. |
+| HR-PAY-01 | Payroll approval/payment locks exist, but payroll/cash-session concurrency evidence is insufficient; commissions, leave and advances remain incomplete. | Add concurrent approval/payment/cash-session tests and explicit acceptance for each remaining HR capability. | Payroll/money changes require owner approval and risk-based independent review. |
+| REL-DEPLOY-01 | Production is behind main; the INV-01 migration is unapplied; auto-deploy/deploy-hook behavior must not bypass owner approval. | Maintain ordered migration/deployment plan, verify target commit and migration state, and separate CI success from production verification. | No deployment, production setting or migration action without separate explicit owner approval. |
+| DOC-TRACE-01 | Several feature/API/integration/screen/backlog records retain older baselines or conflicting UI/PR states. | Refresh each canonical catalog against exact main SHA; keep one owner per map; link every claim to code, API, permission and test evidence. | Documentation-only; do not alter product behavior or close/merge PRs. |
+
+### Current integration constraints
+
+- The open PR inventory was 15 at the audit point. The stacked chain `#344 → #346 → #347 → #348 → #350 → #351 → #352` must retain dependency order. A passing CI run on an intermediate base is not proof of integration with main.
+- PR #345 (CI optimization) requires artifact-level review and comparison with #164 before adoption. PR #349's Docker/GHCR/deploy-hook approach is not production-ready and must not create automatic deployment authority.
+- The production target observed was Render `arimasgym`; latest successful deployment `4c848e39` was behind main `6fa1b61c`. Production PostgreSQL 18.7 had 93 applied migrations through `20261225050000_exp_01_expenses`; INV-01 migration `20261225070000_inv_01_costs_suppliers_purchases_transfers` remained unapplied. Treat these as dated evidence, not live state.
+- Existing task rows below retain historical status labels for provenance. Before execution, verify current PR ownership, code presence, tests, branch state, deployment state and owner approval. Do not recreate work already merged; do not infer completion from a PR or CI result.
+
+---
+
+## Historical planning snapshot — Version 1.2.1 (baseline 07 December 2026)
+
+**Historical baseline:** `main @ 74024832d370cb186723c19401dba10f5f8bca05` (reconciled on 2026-12-07; not current)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
 > Task paths are the current likely ownership paths based on the main tree. Confirm exact files before editing. “Files affected” is a scope map, not permission to rewrite them wholesale. Existing working functionality must be preserved.
 >
-> **Freshness warning:** this backlog is a historical planning snapshot based on `main @ 74024832d370cb186723c19401dba10f5f8bca05` and its 2026-12-07 reconciliation. PR states, implementation statuses, dependencies and file paths may have changed. Do not use it as the live task registry until reconciled against current main, current PRs and exact-head evidence.
+> **Historical-data warning:** all task status labels and dependency statements in this catalog are preserved from the 7 December 2026 snapshot. The current audit delta is above. Revalidate task ownership, implementation, PR state, dependencies, files and acceptance evidence against exact current heads before execution.
 
 ## 0. Delivery rules
 

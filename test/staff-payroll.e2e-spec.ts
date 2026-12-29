@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { addDays, todayIn, toDbDate } from '../src/common/dates';
 import type { PrismaService } from '../src/prisma/prisma.service';
-import { createTestApp, resetDatabase, staffWithToken } from './helpers';
+import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
 // HR-PAYROLL-05: monthly payroll. Calculated by one person, reviewed by another, approved by the owner after the month
 // ends (posted through LedgerService), each payslip paid once; automatic deductions for absence and unpaid leave;
@@ -25,7 +25,7 @@ describe('staff payroll (e2e)', () => {
   const as = (token: string) => ({
     get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
     post: (url: string, body: object = {}) => http().post(url).set('Authorization', `Bearer ${token}`).send(body),
-    put: (url: string, body: object = {}) => http().put(url).set('Authorization', `Bearer ${token}`).send(body),
+    put: (url: string, body: object = {}) => http().put(url).set('Authorization', `Bearer ${token}`).set('Idempotency-Key', idem()).send(body),
   });
 
   async function employ(userId: string | null, fullName: string, branchId: string): Promise<{ profile: string; period: string }> {

@@ -43,17 +43,17 @@
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | وصف معماري ولقطة مطابقة تاريخية؛ المرجع المستهدف هو Master Specification والحالة الحالية تُراجع مع الكود |
 | [`docs/HARNESS-ENGINEERING-ARCHITECTURE.md`](docs/HARNESS-ENGINEERING-ARCHITECTURE.md) | حوكمة Harness Engineering للوكلاء: الصلاحيات، التنفيذ، التحقق، الإصلاح والتسليم |
 | [`docs/EEP-001-v1.2.md`](docs/EEP-001-v1.2.md) | معيار الهندسة والجودة والتنفيذ والتسليم — v1.2 مقترحة، ومطابقة v1.1 الأصلية معلقة |
-| [`docs/FINANCIAL-ARCHITECTURE.md`](docs/FINANCIAL-ARCHITECTURE.md) | تصميم الفواتير والإشعارات الدائنة وتوزيع الدفعات (غير مبني بعد) |
+| [`docs/FINANCIAL-ARCHITECTURE.md`](docs/FINANCIAL-ARCHITECTURE.md) | تصميم تاريخي للفواتير والإشعارات الدائنة وتوزيع الدفعات على baseline 2026-12-05؛ لا يثبت حالة التنفيذ أو السياسة المالية الحالية |
 | [`docs/BLUEPRINT-v1.md`](docs/BLUEPRINT-v1.md) | مراجعة وتوصيات معمارية تاريخية على baseline ديسمبر 2026؛ لا تثبت الحالة الحالية |
-| [`docs/SCOPE.md`](docs/SCOPE.md) | النطاق المعتمد والقرارات وسجل التنفيذ |
-| [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | مصفوفة تاريخية للمقارنة والتخطيط؛ حالات التنفيذ فيها غير مرجع حالي |
+| [`docs/SCOPE.md`](docs/SCOPE.md) | خط أساس النطاق والقرارات المعتمدة تاريخياً في 2026-12-04؛ Master Specification هو مرجع النطاق الحالي |
+| [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | مقارنة سوقية تاريخية؛ حالات التنفيذ فيها ليست مرجعاً حالياً، والمرجع هو Master Feature Catalog |
 | [`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md) | المشاريع مفتوحة المصدر وتراخيصها |
 | [`docs/AGENT-CONTEXT-HANDOFF.md`](docs/AGENT-CONTEXT-HANDOFF.md) | قالب تسليم السياق والأدلة لكل مهمة بين المبرمجين والوكلاء |
 | [`docs/DEVELOPMENT-CONTEXT-REGISTRY.md`](docs/DEVELOPMENT-CONTEXT-REGISTRY.md) | الفهرس الموحد للتغييرات عبر الفروع والميزات؛ يربط السجلات والأدلة دون تكرار خرائط المنتج أو العقود |
 | [`docs/MAIN-RECONCILIATION-v1.2.1.md`](docs/MAIN-RECONCILIATION-v1.2.1.md) | سجل المطابقة: إضافة تدقيق 29 ديسمبر 2026، مع لقطة تاريخية مفصولة بوضوح |
 | [`docs/EXECUTION-BACKLOG-v1.2.1.md`](docs/EXECUTION-BACKLOG-v1.2.1.md) | سجل تخطيط تاريخي مع إضافة مهام التدقيق الحالية والاعتماديات |
 | [`docs/REQUIREMENTS-TRACEABILITY.md`](docs/REQUIREMENTS-TRACEABILITY.md) | مصفوفة التتبع التاريخية مع دلتا تدقيق حديثة ومتطلبات الأدلة |
-| [`docs/plan/`](docs/plan/) و[`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md) | خطة المالك ومطابقتها |
+| [`docs/plan/`](docs/plan/) و[`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md) | خطة المالك ومطابقة تاريخية بتاريخ 2026-12-04؛ لا تثبت حالة التنفيذ الحالية |
 
 ## خرائط المنتج والتكامل والتشغيل
 

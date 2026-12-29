@@ -38,7 +38,7 @@ Priority:
 | # | Family / operations | Count | Minimum negative cases to add or verify | Existing evidence located | Priority / gap |
 |---:|---|---:|---|---|---|
 | 1 | Dashboard customization settings | 3 | Non-OWNER with branch `staff.manage` is still denied by the OWNER service gate; caller cannot alter another role/user outside the intended setting scope; verify OWNER succeeds. | Controller/service source inspected; no dedicated E2E located. | P1 — add focused E2E for stricter service gate. |
-| 2 | POS manager recovery | 1 | Missing `pos.cancel`; manager lacks access to attempt branch; attempt key belongs to another branch; cashier/attempt identity mismatch; replay after final settlement is idempotent. | `test/pos.e2e-spec.ts` covers general POS role/branch denial; exact manager-recovery cross-cashier denial not confirmed. | P0 — add exact route E2E. |
+| 2 | POS manager recovery | 1 | Preserve the manager/cashier boundary, supplied-branch validation, cross-cashier resolution and replay safety. | `test/pos-sale-attempts.e2e-spec.ts` explicitly covers missing `pos.cancel`, manager from another branch, mismatched attempt/branch (`422`), authorized manager resolving another cashier's attempt, and sold/unsold replay invariants. | P0 — existing dedicated E2E coverage located; no new test proposed unless the route contract changes. |
 | 3 | Plans archive/unarchive and plan-service inclusion | 3 | Non-OWNER cannot archive/unarchive; branch manager cannot edit a plan in another branch; non-OWNER cannot manage organization-wide plan inclusions; a plan cannot include a service from another branch or a branch service in a global plan. | `test/services.e2e-spec.ts`, `test/plan-branch-prices.e2e-spec.ts`. | P1 — add explicit archive/unarchive OWNER denial if absent. |
 | 4 | Plan types | 3 | User without `plan.manage` cannot list; user with permission but not OWNER cannot create/update; OWNER can perform writes; inactive/unknown type cannot be used where prohibited. | Service source inspected; no dedicated plan-type E2E located. | P2 — create dedicated tests. |
 | 5 | Roles and permission administration | 9 | Branch-only `role.manage` does not satisfy organization-level access; non-OWNER denied; OWNER role cannot be altered; prevent deletion while holders remain; preserve history/audit on reset/clone/update. | `test/roles.e2e-spec.ts` covers non-OWNER denial, branch/organization settings and protected OWNER role. | P0 — verify every mutation route has a negative assertion. |
@@ -87,7 +87,6 @@ Priority:
 3. Leads and invite override workflows.
 4. Staff role preview and photo management.
 5. Services, categories, specialists, plans and booking workflows.
-6. POS manager recovery.
 
 ### P2 — organization configuration and lower-risk read/configuration boundaries
 1. Plan types.

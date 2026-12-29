@@ -207,7 +207,7 @@ describe('staff payroll (e2e)', () => {
     const closed = await as(tok.accountant).post(`/cash-sessions/${session.id}/close`, { countedCash: '2000.00' }).expect(200);
     expect(closed.body).toMatchObject({ expectedCash: '2000.00', difference: '0.00' });
   });
-  it('hides another branch payroll period and prevents an employee from paying their own slip', async () => {
+  it('[P0-A02..A06] hides foreign payroll periods, enforces org approval and blocks self-payment', async () => {
     const employee = await employ(accountantB.userId, 'Accountant Own Payslip', ids.b2);
     await salary(employee, '750.00', 'SDG', 'PAY-TEST-BRANCH-001');
     await prisma.rolePermissionSetting.create({
@@ -228,6 +228,12 @@ describe('staff payroll (e2e)', () => {
     }).expect(404);
 
     await as(tok.accountantB).post(`/hr/payroll/periods/${foreignPeriodId}/review`).expect(200);
+    await as(tok.owner).put('/roles/ACCOUNTANT/permissions', {
+      branchId: ids.b2,
+      changes: [{ permission: 'hr.payroll.approve', granted: true }],
+      reason: 'An organization-level approval cannot be granted to one branch',
+    }).expect(422);
+    await as(tok.accountantB).post(`/hr/payroll/periods/${foreignPeriodId}/approve`).expect(403);
     await as(tok.owner).post(`/hr/payroll/periods/${foreignPeriodId}/approve`).expect(200);
     const paymentsBefore = await prisma.journalEntry.count({ where: { sourceType: 'PAYROLL_PAYMENT' } });
     await as(tok.accountantB).post(`/hr/payroll/periods/${foreignPeriodId}/slips/${ownSlipId}/pay`, {

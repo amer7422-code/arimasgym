@@ -550,6 +550,13 @@ describe("inventory purchases and transfers (e2e)", () => {
     const linkedExpensesBefore = await prisma.expense.count({ where: { purchaseId: ids.purchase } });
     const journalBefore = await prisma.journalEntry.count();
 
+    // Ensure the foreign-branch request passes the endpoint permission bundle and reaches resource-scope lookup.
+    for (const permission of ['expense.read', 'expense.record'] as const) {
+      await prisma.rolePermissionSetting.create({
+        data: { role: 'BRANCH_MANAGER', branchId: ids.b, permission, granted: true, updatedById: ids.ownerUser },
+      });
+    }
+
     await as(tok.managerB).post(`/purchases/${ids.purchase}/payments`, {
       amount: "1", method: "BANK_TRANSFER", reference: "FOREIGN", spentOn: today,
     }).expect(404);

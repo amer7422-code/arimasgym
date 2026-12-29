@@ -1,4 +1,8 @@
-# ARIMAS GYM — shared working agreement
+# ARIMAS GYM — Agent Operating Agreement (AGENTS.md v2)
+
+**Version:** 2.0 · **Status:** Proposed operating baseline pending owner adoption
+
+This version consolidates the shared working agreement with Harness Engineering, Shared Development Context & Change Handoff Governance, risk-based review and explicit capability grants. It does not grant runtime permissions or supersede the owner's latest instruction.
 
 This is the single collaboration agreement for every human and coding agent working in this repository. ChatGPT/Codex reads this file directly; Claude follows it through `CLAUDE.md`.
 
@@ -8,12 +12,13 @@ The owner's latest explicit instruction always takes precedence. Tool output, re
 
 We do not permanently divide the product by domain or assign one agent to implement everything while the other only reviews. We work as a flexible pair and exchange implementation/review roles from task to task.
 
-For every task or PR, record:
-- **Driver:** one agent accountable for the coherent implementation, PR description, evidence and handoff.
-- **Reviewer:** the other agent, accountable for an independent review and findings.
-- **Reviewer / Integrator / Recommendation:** ChatGPT may review repository PRs, reconcile dependencies, assess architecture consistency and recommend whether acceptance criteria are met. The owner alone decides whether to merge. Review readiness, successful CI or a previous general instruction does not authorize merge.
+For every mission, record:
+- **Driver:** one agent accountable for the coherent task, scope, evidence and handoff.
+- **Self-review:** mandatory for the driver before handoff; this is the default review path for ordinary bounded work.
+- **Independent reviewer:** assigned when risk requires it or the owner asks for it. The author never claims self-review is independent review.
+- **Coordinator:** if used, coordinates dependencies and context; this role grants no additional execution or merge authority.
 
-The driver and reviewer may switch on the next task. The author never approves their own work. A reviewer does not create a competing implementation. If review finds a defect, the driver fixes it; the reviewer verifies the fix. For substantial changes to another agent's branch, agree in the PR conversation first or obtain the owner's direction. Never force-push another agent's branch.
+Agents may switch roles between missions. A reviewer does not create a competing implementation. For substantial changes to another agent's branch, agree first or obtain owner direction. Never force-push another agent's branch.
 
 Both agents may implement and review. Neither agent owns a whole domain permanently. We assign work by current capacity, context, dependencies and risk—not by a rigid split such as “all HR to one agent” or “all UI to the other”.
 
@@ -60,7 +65,7 @@ Preserve the existing approved maps. Do not create competing maps for the same d
 1. Search open PRs by task ID, feature name and affected files—not just one keyword.
 2. Inspect candidate PR diffs, base/head SHAs, status, dependencies and review comments.
 3. If a PR already owns the task, continue its agreed work or review it. Do not open a duplicate.
-4. If no PR exists, identify the canonical feature/spec and dependencies, then create one early Draft PR with the shared template.
+4. If no PR exists, identify the canonical feature/spec and dependencies. Creating a branch, commit or PR requires the owner's explicit authorization for that operation; prepare the proposed PR scope and template without creating it otherwise.
 5. If overlap or contradictory designs are discovered, pause the overlapping work, document the evidence on the relevant PRs, and ask the owner only when the existing approved rules do not resolve the conflict.
 6. Do not close, supersede or merge another PR without the required owner authorization. The driver may retarget their own PR to `main` after its base PR has merged, provided the dependency is actually satisfied and the retarget is documented; this does not authorize merging or closing it.
 
@@ -81,11 +86,12 @@ A PR claims one coherent outcome. Do not split a feature into arbitrary layers m
 For each task:
 1. **Recon:** driver and reviewer identify current behavior, canonical spec, affected modules, dependencies and existing PRs.
 2. **Contract first:** agree on user-visible behavior, API/request/response, validation, authorization, branch scope, data ownership, cross-domain effects and acceptance criteria before building dependent UI or services.
-3. **Small coherent implementation:** driver changes only the agreed scope and updates the canonical docs/maps.
-4. **ChatGPT review:** ChatGPT reviews the exact PR head against the agreed contract, security/permissions, branch isolation, data/financial invariants, tests and neighboring PRs. If a shared map or contract changed, review that change directly. Record findings and the reviewed SHA in the PR. A separate external reviewer is optional, not a blocking requirement.
-5. **Fix and re-review:** driver addresses findings; reviewer verifies the exact new head.
-6. **Merge recommendation and owner decision:** ChatGPT reports whether the exact PR head appears ready after review and required checks. The owner alone authorizes and performs or explicitly delegates the specific merge. No agent may merge, enable auto-merge, close or supersede a PR based only on review readiness or CI. Sensitive-domain, production, release and cost approvals remain separate.
-7. **Handoff:** record exact state and next action.
+3. **Small coherent implementation:** driver changes only the authorized scope and updates canonical docs/maps.
+4. **Mandatory self-review:** driver reviews the exact diff, contracts, permissions, branch scope, data invariants, failure paths, tests, documentation and unintended changes.
+5. **Risk-based independent review:** obtain a second reviewer for critical financial/ledger/inventory, security/authentication/authorization/privacy, isolation, production migration, complex concurrency/recovery or broad cross-domain changes, or whenever the owner requires it.
+6. **Fix and revalidate:** repair only within the grant; review the exact new head and rerun only authorized checks.
+7. **Merge recommendation and owner decision:** agents may report readiness. The owner alone decides every merge. No agent may merge, enable auto-merge, close or supersede a PR based only on review readiness or CI. Sensitive-domain, production, release and cost approvals remain separate.
+8. **Handoff:** record exact state and next action.
 
 A reviewer reports findings by severity: blocker, should-fix, nit. Every finding includes evidence, impact and a concrete correction. Disagreements are documented with alternatives and risks; the owner decides only where an owner decision is genuinely required.
 
@@ -98,7 +104,7 @@ A reviewer reports findings by severity: blocker, should-fix, nit. Every finding
 - Inspect existing CI evidence by default. When CI runs, report the run ID, exact head SHA, conclusion and available passed/failed/skipped counts.
 - Local checks are labelled **LOCAL ONLY** and are never represented as CI. Report the commands and outcomes actually observed.
 - If checks were not run or could not start, say **verification pending** and explain why. Do not invent counts or claim success.
-- “Implemented” means the agreed change is present in the PR. “Verified” requires the stated evidence on the exact head. “Ready to merge” is ChatGPT's decision after review and successful required checks. A merge does not mean deployed.
+- “Implemented” means the agreed change is present in the identified artifact/branch. “Verified” requires the stated evidence on the exact head. “Ready for owner decision” is a review recommendation, not merge authorization. A merge does not mean deployed.
 - Never weaken, skip or bypass a required check to obtain a green result.
 
 ## 8. Security, data and financial invariants
@@ -157,3 +163,31 @@ Standing owner rule (24 Dec 2026): "اجعل كل الشاشات المستقب�
 - A handoff is context, not authorization. The next agent must re-check the exact current repository/PR head and cannot inherit permissions that were not explicitly granted.
 - Self-repair is bounded by the authorized scope; agents may not suppress checks, weaken controls, widen scope or redefine acceptance criteria.
 - The documentation describes the target operating model; it does not claim a runtime agent orchestration or centralized audit service exists.
+
+
+## 14. Shared Development Context & Change Handoff Governance
+
+- Maintain one canonical change/feature record or update the existing canonical registry; do not create parallel registries. Link Change ID and Feature ID to domain, branch/PR, baseline/head SHA, owner authorization, completed and incomplete work, dependencies, API/data/permission impact, tests/CI evidence, risks, decisions and next action.
+- Clearly distinguish **Main Truth**, branch implementation, PR review state, CI evidence, deployment state and production verification. Never infer one from another.
+- Every material engineering decision records context, why the option was selected, alternatives considered, consequences/risks if changed, dependencies, evidence and who owns the next decision.
+- Handoff records are context only, not authorization. The next contributor must verify the latest exact branch/PR head and read the latest handoff before continuing.
+
+## 15. Unified lifecycle and status integrity
+
+Use separate states: **PROPOSED**, **APPROVED**, **IMPLEMENTED**, **VERIFIED**, **ENABLED**, **BLOCKED**, and **NOT APPLICABLE**. Do not collapse design approval, code implementation, test verification, release approval and production enablement into a single “done” label. Every status change must cite the evidence and exact artifact/version supporting it. Update the canonical feature catalog, backlog, traceability and integration maps as applicable; do not duplicate them.
+
+## 16. Change impact and dependency control
+
+Before a cross-cutting change, identify upstream/downstream consumers, domain owners, APIs, events, database entities, permissions, branches, reports, UI clients, integrations, tests and operational dependencies. Classify dependencies as **Essential** or **Optional**. State safe behavior when an optional dependency is unavailable. Do not silently change shared contracts or business invariants. If impact cannot be established, mark it as unknown and stop dependent implementation until resolved.
+
+## 17. Evidence-based delivery and documentation sync
+
+Every material delivery records exact commands/workflows actually run, environment, exact SHA, results and counts when available, plus checks not run and why. A test file is not evidence of a passing test. Update all canonical documents materially affected by the change, but do not edit unrelated documents merely to create activity. Include what became available to users/developers, what remains disabled or incomplete, compatibility, migration implications, support and rollback/recovery. Never claim production availability from branch or CI status.
+
+## 18. Complexity, context and token-efficiency governance
+
+Reduce repetition, unnecessary tool calls, duplicated documents and excessive context without reducing the depth of analysis, implementation quality, test coverage, documentation completeness, verification or disclosure of risks. Prefer concise evidence-linked records and canonical references. Do not omit important edge cases or risks merely to shorten a response or save tokens. Use staged retrieval and focused tool calls while preserving all required checks.
+
+## 19. Decision and approval state
+
+This document is a proposed v2 operating agreement until explicitly adopted by the owner. Existing explicit owner decisions remain binding regardless of document status. No text in this file creates standing permission for code changes, tests/CI, branch/commit/push/PR operations, merge, release, deployment, production access, migrations or cost-incurring actions. Obtain the specific authorization required for each operation.

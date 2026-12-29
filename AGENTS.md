@@ -188,7 +188,7 @@ Before a cross-cutting change, identify upstream/downstream consumers, domain ow
 
 ## 17. Evidence-based delivery and documentation sync
 
-Every material delivery records exact commands/workflows actually run, environment, exact SHA, results and counts when available, plus checks not run and why. A test file is not evidence of a passing test. Update all canonical documents materially affected by the change, but do not edit unrelated documents merely to create activity. Include what became available to users/developers, what remains disabled or incomplete, compatibility, migration implications, support and rollback/recovery. Never claim production availability from branch or CI status.
+Every material delivery records exact commands/workflows actually run, environment, exact SHA, results and counts when available, plus checks not run and why. A test file is not evidence of a passing test. Follow the document hierarchy and single-owner rule in `docs/EEP-001-v1.2.md`: update the canonical owner document first, then only materially affected dependent documents and existing traceability/status records. Do not edit unrelated documents merely to create activity or create parallel registries. Include what became available to users/developers, what remains disabled or incomplete, compatibility, migration implications, support and rollback/recovery. Progressive delivery, Coming Soon and Integration Pending must follow EEP clause 41; none overrides permissions, essential dependencies or business invariants. Never claim production availability from branch or CI status.
 
 ## 18. Complexity, context and token-efficiency governance
 

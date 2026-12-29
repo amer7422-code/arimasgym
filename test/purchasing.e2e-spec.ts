@@ -44,6 +44,29 @@ describe("inventory purchases and transfers (e2e)", () => {
     ...over,
   });
 
+  const transferSnapshot = async (transferId: string) => ({
+    transfer: await prisma.stockTransfer.findUnique({
+      where: { id: transferId },
+      include: { lines: { orderBy: { lineNo: "asc" } } },
+    }),
+    stocks: await prisma.productStock.findMany({
+      where: { productId: { in: [ids.water, ids.waterB] } },
+      orderBy: { productId: "asc" },
+    }),
+    movements: await prisma.stockMovement.findMany({
+      where: { transferId },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
+    audit: await prisma.auditLog.findMany({
+      where: { entity: "stock_transfer", entityId: transferId },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
+    outbox: await prisma.outboxEvent.findMany({
+      where: { aggregateId: transferId },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
+  });
+
   beforeAll(async () => {
     ({ app, prisma } = await createTestApp());
     await resetDatabase(prisma);
@@ -451,17 +474,20 @@ describe("inventory purchases and transfers (e2e)", () => {
       as(token).post(`/stock-transfers/${sent.id}/receive`, {
         lines: [{ lineNo: 1, toProductId: ids.waterB, ...over }],
       });
+    const beforeDeniedReceive = await transferSnapshot(sent.id);
     await receive({ openingQuantity: "2" }, tok.manager).expect(404);
+    expect(await transferSnapshot(sent.id)).toEqual(beforeDeniedReceive);
     await receive({}).expect(409);
     await receive({ toProductId: ids.water }).expect(400);
-    expect(
-      (await receive({ openingQuantity: "2" }).expect(200)).body,
-    ).toMatchObject({
+    const received = await receive({ openingQuantity: "2" }).expect(200);
+    expect(received.body).toMatchObject({
       status: "RECEIVED",
       lines: [{ toProductId: ids.waterB }],
     });
     expect(await stock(ids.waterB)).toEqual({ quantity: "7", cost: "110.5" });
+    const afterReceive = await transferSnapshot(sent.id);
     await receive({}).expect(409);
+    expect(await transferSnapshot(sent.id)).toEqual(afterReceive);
   });
 
   it("gives refused goods back to the branch that sent them", async () => {
@@ -475,14 +501,21 @@ describe("inventory purchases and transfers (e2e)", () => {
         .expect(201)
     ).body;
     expect((await stock(ids.water)).quantity).toBe("16");
+    const beforeDeniedCancel = await transferSnapshot(sent.id);
     await as(tok.managerC)
       .post(`/stock-transfers/${sent.id}/cancel`, { reason: "not mine" })
       .expect(404);
+    expect(await transferSnapshot(sent.id)).toEqual(beforeDeniedCancel);
     await as(tok.managerB)
       .post(`/stock-transfers/${sent.id}/cancel`, { reason: "not ordered" })
       .expect(200);
     expect(await stock(ids.water)).toEqual({ quantity: "20", cost: "110.5" });
     expect((await stock(ids.waterB)).quantity).toBe("7");
+    const afterCancel = await transferSnapshot(sent.id);
+    await as(tok.managerB)
+      .post(`/stock-transfers/${sent.id}/cancel`, { reason: "again" })
+      .expect(409);
+    expect(await transferSnapshot(sent.id)).toEqual(afterCancel);
   });
 
   it("counts the shelves once, whatever is sold while somebody counts", async () => {

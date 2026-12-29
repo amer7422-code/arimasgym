@@ -417,6 +417,8 @@ Maintain these 12 living documents:
 11. `END-TO-END-WORKFLOWS.md`
 12. `REQUIREMENTS-TRACEABILITY.md`
 
+These are the product/domain registers; this list is not an exhaustive repository documentation index. Repository operating permissions, engineering method, harness design and agent handoff are separately defined by `AGENTS.md`, EEP-001, `docs/HARNESS-ENGINEERING-ARCHITECTURE.md` and `docs/AGENT-CONTEXT-HANDOFF.md`. Do not duplicate their governance rules in the domain registers.
+
 Execution phases:
 - Phase 0: read-only repository audit.
 - Phase 1: product/domain blueprint and feature catalog.

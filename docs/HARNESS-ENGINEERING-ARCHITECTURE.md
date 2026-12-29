@@ -189,3 +189,14 @@ Do not optimize speed at the expense of correctness, safety or owner authority.
 - `docs/AGENT-CONTEXT-HANDOFF.md` is the reusable context handoff format.
 - These documents are complementary, not parallel constitutions. If the EEP and current system constitution conflict, the owner's latest decision and canonical system constitution prevail until the conflict is resolved.
 - EEP-001 v1.2 and AGENTS.md v2 remain proposed until their explicit adoption gates are satisfied. This harness document does not imply runtime orchestration exists.
+## 15. Status dimensions and verification authorization
+
+For cross-document consistency, track three independent dimensions:
+
+- **Engineering progress:** PLANNED, DESIGNED, IMPLEMENTED, INTEGRATED, VERIFIED.
+- **Owner decision:** PROPOSED or OWNER-APPROVED.
+- **Availability:** ENABLED, DISABLED, BLOCKED or NOT APPLICABLE.
+
+MISSING and PARTIAL are completeness indicators, not lifecycle states. This model supplements the simpler factual labels in §8; use the labels there to qualify claims and use the three dimensions for feature/change tracking. No status implies merge, release, deployment or production verification.
+
+EEP acceptance criteria specify required evidence, not permission to run checks. Local verification commands and manually triggered CI/workflows require explicit owner authorization under AGENTS.md. A commit/push that triggers CI requires explicit authorization for that push and side effect. Inspect existing evidence by default and report exact SHA/run details.

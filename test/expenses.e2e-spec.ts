@@ -170,6 +170,10 @@ describe('expenses (e2e)', () => {
   });
   it('[P0-A07..A09] enforces expense separation of duties and hides foreign direct IDs', async () => {
     await as(tok.owner).put('/expenses/settings', { branchId: ids.b1, enabled: true, approvalLimit: '0' }).expect(200);
+    const pending = (await as(tok.manager).post('/expenses', expense({ amount: '45.00' })).expect(201)).body;
+    expect(pending.status).toBe('PENDING');
+
+    // Grant decision permissions only after recording, otherwise a permitted recorder can post immediately.
     await as(tok.owner).put('/roles/BRANCH_MANAGER/permissions', {
       branchId: ids.b1,
       changes: [{ permission: 'expense.approve', granted: true }],
@@ -183,9 +187,6 @@ describe('expenses (e2e)', () => {
       ],
       reason: 'Exercise persisted-resource branch isolation',
     }).expect(200);
-
-    const pending = (await as(tok.manager).post('/expenses', expense({ amount: '45.00' })).expect(201)).body;
-    expect(pending.status).toBe('PENDING');
     const journalBefore = await prisma.journalEntry.count({ where: { sourceType: 'EXPENSE' } });
 
     await as(tok.manager).post(`/expenses/${pending.id}/approve`, { note: 'Self approval must fail' }).expect(403);

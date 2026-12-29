@@ -183,6 +183,7 @@ describe('expenses (e2e)', () => {
       branchId: ids.b2,
       changes: [
         { permission: 'expense.approve', granted: true },
+        { permission: 'expense.record', granted: true },
         { permission: 'expense.reverse', granted: true },
       ],
       reason: 'Exercise persisted-resource branch isolation',

@@ -144,7 +144,7 @@ A feature must not be described as production-ready solely because CI passes. Re
 - Decide and test the OTP delivery provider before enabling member OTP in production.
 - **Superseded migration plan:** the earlier proposal to introduce a separate `/admin-v2/` route and retain the legacy `/admin/` route is no longer the current source/runtime description. The audited main baseline uses `frontend/` as the React source and serves its `admin-v2/` build output at `/admin/`. Reconcile any remaining screen migration or legacy-retirement work against current code and deployment evidence.
 - Build Flutter member/staff apps only against approved API contracts and permission matrices.
-- Scheduling, POS, inventory, procurement, HR, device bridge and AI remain planned, not implemented.
+- **Current-scope correction:** POS sale flows exist and coordinate inventory, invoice, payment and audit effects; this does not mean the full inventory/procurement accounting lifecycle is complete. Inventory asset recognition, purchase-receipt posting, COGS, and count/transfer accounting remain incomplete/deferred under INV-01. Payroll approval/payment locks exist, while commissions, leave and advances remain incomplete. Scheduling, device bridge and advanced AI runtime capabilities must be checked against their own current contracts and evidence; do not classify all POS, inventory or HR work as wholly unimplemented.
 - Backup/restore, deployment identity, production smoke tests and monitoring remain release gates.
 
 ## 7. Maintenance

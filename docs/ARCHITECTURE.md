@@ -335,7 +335,7 @@ flowchart TD
 
 ## 17. Harness Engineering and controlled agent work
 
-The repository's agent operating model is defined in [Harness Engineering Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), with the reusable handoff template in [Agent Context and Change Handoff](AGENT-CONTEXT-HANDOFF.md) and the repository-wide rules in `/AGENTS.md`.
+The repository's agent operating model is defined in `/AGENTS.md` (v2 proposed), [Harness Engineering Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), and the reusable [Agent Context and Change Handoff](AGENT-CONTEXT-HANDOFF.md). The broader engineering quality and delivery standard is [EEP-001 v1.2](EEP-001-v1.2.md), currently proposed pending reconciliation with the full v1.1 source and owner adoption.
 
 Harness Engineering is a governance and verification model around coding agents, not a claim that a runtime agent orchestrator, autonomous repair service or centralized agent audit platform is currently implemented. Agents operate per mission with explicit capability grants; read/analyze/propose are distinct from file edits, commits, pushes, PR operations, merge, deployment, migrations and production access. The owner retains every merge decision and all reserved sensitive/production approvals.
 

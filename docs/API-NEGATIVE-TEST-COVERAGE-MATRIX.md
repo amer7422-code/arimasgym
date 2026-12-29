@@ -113,5 +113,5 @@ The first implementation wave should add only the missing assertions in existing
 
 - **Completed:** 29-family negative-test design covering all 168 operations; priority order; minimum role/branch/resource/state/separation-of-duties/idempotency dimensions; existing test evidence and gaps recorded.
 - **Still open:** exact mapping of each operation to a named test case/describe block; implementation of missing tests; execution and CI evidence; 43-route negative-test gap completion; OpenAPI `x-branch-scope` metadata generation/annotation.
-- **Next safe action:** review [API-NEGATIVE-TEST-IMPLEMENTATION-PROPOSAL.md](./API-NEGATIVE-TEST-IMPLEMENTATION-PROPOSAL.md) and decide whether to authorize P0-A through P0-H as test-only implementation. No test code, authorization behavior, PR or merge is authorized by this design document.
+- **Next safe action:** review [API-NEGATIVE-TEST-P0-IMPLEMENTATION-PROPOSAL.md](./API-NEGATIVE-TEST-P0-IMPLEMENTATION-PROPOSAL.md) and decide whether to authorize Proposal A or Proposal B in SEC-API-TEST-P0-004 as test-only implementation. No test code, authorization behavior, PR or merge is authorized by this design document.
 

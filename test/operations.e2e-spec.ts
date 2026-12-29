@@ -1246,7 +1246,7 @@ describe('gym operations (e2e)', () => {
       const hiddenFromOtherBranch = await as(otherBranchManager.token)
         .get(`/audit-logs?entity=member&entityId=${res.body.id}&page=1&pageSize=10`)
         .expect(200);
-      expect(hiddenFromOtherBranch).toMatchObject({ total: 0, page: 1, pageSize: 10, items: [] });
+      expect(hiddenFromOtherBranch.body).toMatchObject({ total: 0, page: 1, pageSize: 10, items: [] });
 
       const visibleToHomeBranch = await as(tok.manager)
         .get(`/audit-logs?entity=member&entityId=${res.body.id}&page=1&pageSize=10`)

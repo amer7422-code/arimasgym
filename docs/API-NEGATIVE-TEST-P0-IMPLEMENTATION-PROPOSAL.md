@@ -26,7 +26,7 @@ The current implementation contains meaningful checks; the proposed tests are in
 - **Stock transfers:** the service validates source and destination branches independently. Existing `test/purchasing.e2e-spec.ts` already covers source-side creation, destination receipt, unrelated-third-branch hiding/denial and state transitions; avoid duplicating those assertions without identifying a missing route.
 - **Service-use reversal:** the service checks the persisted branch and rejects a second reversal. Existing `test/services.e2e-spec.ts` covers missing permission, successful manager reversal, reason validation and duplicate reversal; wrong-branch direct-ID denial was not located.
 - **Trainer-session reversal:** the service checks the persisted branch and uses a unique reversal key. Existing `test/trainer-sessions.e2e-spec.ts` covers unauthorized roles, valid manager reversal, reason validation and duplicate reversal; wrong-branch direct-ID reversal was not located.
-- **POS manager recovery:** the manager route is `POST /pos/sales/attempts/resolve`, requires `pos.cancel` at branch scope, and the service checks the supplied branch against the persisted attempt. An attempt/branch mismatch returns 422; a caller without branch access is denied. General POS tests do not establish this exact manager-recovery boundary.
+- **POS manager recovery:** the manager route is `POST /pos/sales/attempts/resolve`, requires `pos.cancel` at branch scope, and the service checks the supplied branch against the persisted attempt. The dedicated `test/pos-sale-attempts.e2e-spec.ts` already proves denial without `pos.cancel`, denial to a manager from another branch, `422` for a supplied-branch/attempt mismatch, and successful same-branch manager recovery of another cashier's attempt, including sold/unsold idempotency invariants. This route is therefore excluded from new P0 test work; retain the existing suite as regression coverage.
 
 ## 3. Ordered implementation proposals
 
@@ -64,7 +64,7 @@ Candidate existing files:
 - `test/catalog.e2e-spec.ts`
 - `test/inventory.e2e-spec.ts`
 - `test/services.e2e-spec.ts`
-- `test/pos.e2e-spec.ts`
+- `test/pos-sale-attempts.e2e-spec.ts` (evidence-only; no additional test proposed)
 - `test/service-links.e2e-spec.ts`, `test/trainer-sessions.e2e-spec.ts`
 
 | ID | Domain / route | Missing negative assertion to add or explicitly verify | Expected denial / invariant |
@@ -75,16 +75,15 @@ Candidate existing files:
 | P0-B04 | Stock transfers — list/receive/cancel | Review existing assertions before adding anything. Add only any uncovered source-branch vs destination-branch list/detail/receive/cancel boundary; retain the existing third-branch denial and allowed destination receive. | Source/destination authorization remains independent; unrelated third branch cannot read or mutate. |
 | P0-B05 | Service-use reversal — `POST /service-uses/{id}/reverse` | Branch-B manager with `service.reverse` attempts a branch-A use ID. Retain the existing duplicate-reversal assertion. | Wrong branch hidden/denied; duplicate reversal returns conflict; service balance changes once only. |
 | P0-B06 | Trainer-session reversal — `POST /trainer-sessions/{id}/reverse` | Extend `test/trainer-sessions.e2e-spec.ts` with wrong-branch direct-ID reversal and a session whose linked member/subscription does not match the requested branch; existing cases already cover missing permission, valid reversal and duplicate reversal. | 403/404/409 according to case; entitlement/session consumption restored at most once. |
-| P0-B07 | POS manager recovery — `POST /pos/sales/attempts/resolve` | User without `pos.cancel` denied; manager without access to the supplied branch denied; attempt persisted in another branch while a different branch is supplied returns 422; authorized same-branch manager can resolve another cashier's attempt. | No duplicate sale/invoice/payment/stock/ledger effects; resolution and audit are bound to cashier, key and branch. |
 
-**Existing coverage to preserve:** stock-transfer E2E already includes a source manager creating a transfer, a destination manager receiving it, a source manager being denied receipt, and an unrelated third branch being denied read/cancel. Do not add redundant tests for those exact cases unless the route-to-case review reveals a missing operation or fixture weakness.
+**Existing coverage to preserve:** stock-transfer E2E already includes a source manager creating a transfer, a destination manager receiving it, a source manager being denied receipt, and an unrelated third branch being denied read/cancel. The dedicated POS manager-recovery suite already covers permission denial, branch denial, attempt/branch mismatch, cross-cashier resolution and sold/unsold replay. Do not add redundant tests for these exact cases unless the route-to-case review reveals a missing operation or fixture weakness.
 
 ## 4. Proposed delivery order and review gates
 
 The two proposals are **independent, test-only changes**, not stacked implementation instructions:
 
 1. **Proposal A first:** role administration, payroll branch/resource isolation, expense separation of duties and purchase-payment permission bundle.
-2. **Proposal B second:** inventory direct-ID/cost boundaries, any genuinely missing transfer case, service reversals and POS manager recovery.
+2. **Proposal B second:** inventory direct-ID/cost boundaries, any genuinely missing transfer case and service reversals. POS manager recovery is already covered and is excluded from new test scope.
 
 For each proposal:
 - One executor may add the tests and perform the authorized self-review; request a second reviewer for financial/stock changes because they are high risk.

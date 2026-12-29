@@ -407,6 +407,29 @@ Do not create another registry for any responsibility above. This table defines 
 
 ---
 
+### CHG-20261229-pos-recovery-evidence-reconciliation — Correct P0 test scope from existing E2E evidence
+
+- **Change ID / related Feature IDs:** CHG-20261229-pos-recovery-evidence-reconciliation; SEC-API-TEST-MATRIX-003; SEC-API-TEST-P0-004; SEC-API-SCOPE-002; POS-RECOVERY-01; INV-01; PUR-01; HR-PAYROLL-05; EXP-01.
+- **Objective and achieved outcome:** reconcile the P0 negative-test plan and API/UI traceability with the exact existing POS manager-recovery E2E evidence, preventing duplicate test work and correcting the route-level coverage claim.
+- **Affected domains / workflows / screens / actions:** POS cashier self-recovery; POS manager recovery for another cashier; P0 test proposal B; branch-scope reconciliation; API/UI action traceability.
+- **Repository / branch / base branch:** amer7422-code/arimasgym; docs/harness-engineering-governance; base main.
+- **Baseline SHA / resulting head SHA:** baseline before this documentation correction `086d4cca9a6d780f4eaf2412c8ad40fcfb3976f1`; matrix evidence correction `8fc8b077704b1a44be0958e32522594caa73289e`; canonical P0 proposal correction `4b1d82c26bdbe51997cae37365dd56f013c67e08`; API scope evidence correction `273340aaf119d55e4806f688832da86b1996be20`; API/UI traceability correction `dc69c3efdd6a6296a8b85c2694efaf0209a5edac`; this registry entry follows these commits.
+- **PR and dependency state:** no PR created; no open PR for this branch found at the live-state check. Branch was 147 commits ahead and 0 behind main before this registry update.
+- **Owner authorization and exact scope:** documentation-only source/test evidence reconciliation and commits on the existing branch. No test files, application code, permissions, guards, services, OpenAPI artifact, DB, migrations, PR, main, deployment or production settings were changed.
+- **Implementation progress / owner decision / verification / availability (separate):** inspected `test/pos-sale-attempts.e2e-spec.ts`. Its manager-recovery case verifies denial without `pos.cancel`, denial for a manager from another branch, `422` when the supplied branch does not match the persisted attempt, successful same-branch manager resolution of another cashier's attempt, and the sold/unsold resolution invariants. The POS manager-recovery operation is therefore already covered and was removed from the new P0 implementation gap list. The cashier-own route remains separately traced. Existing trainer-session E2E evidence was also confirmed to cover unauthorized receptionist/trainer reversal, valid manager reversal, reason validation, duplicate reversal and closed-subscription state; the remaining proposed gap is wrong-branch direct-ID reversal.
+- **Canonical documents changed or linked:** `docs/API-NEGATIVE-TEST-COVERAGE-MATRIX.md` (POS family row and P1 queue); `docs/API-NEGATIVE-TEST-P0-IMPLEMENTATION-PROPOSAL.md` (POS manager recovery excluded from new work); `docs/API-BRANCH-SCOPE-RECONCILIATION.md` (source/test evidence); `docs/API-UI-AUTHORIZATION-TRACEABILITY.md` (separate cashier-own and manager recovery route rows); this registry entry.
+- **Decision context and selected option:** retain POS manager recovery as a protected P0 behavior with existing E2E regression evidence, but do not schedule duplicate tests. Keep the separate route for cashier self-recovery distinct from manager recovery. Retain only the genuinely missing trainer-session wrong-branch direct-ID assertion in the P0 plan.
+- **Alternatives considered and why rejected:** adding another POS manager recovery E2E was rejected because the dedicated existing suite already covers the route's role, branch, cross-cashier and replay boundaries. Treating the generic `test/pos.e2e-spec.ts` suite as the evidence was rejected because the specific test is in `test/pos-sale-attempts.e2e-spec.ts`.
+- **Consequences / risks if changed:** failing to remove the duplicate POS test would waste effort and risk conflicting fixture assertions; failing to distinguish the cashier-own route from manager recovery would leave the API/UI traceability incomplete.
+- **Dependencies / constraints / next decision owner:** Proposal A and the remaining Proposal B tests still require explicit owner authorization before test-file edits. Test execution and CI require separate approval. Financial and inventory test changes warrant a second reviewer under the high-risk review policy.
+- **Tests and CI evidence (exact SHA, run ID, environment):** source and existing E2E assertions inspected only. No tests were executed and no CI run was requested.
+- **Checks not run and why:** no tests, lint, typecheck, CI or OpenAPI generation were run; this was documentation-only evidence reconciliation.
+- **What is usable now / what remains incomplete:** the P0 proposal no longer schedules duplicate POS manager-recovery tests; the API/UI trace distinguishes the cashier-own and manager routes. Wrong-branch direct-ID tests for payroll, expenses, service reversals and trainer-session reversal, the purchase payment permission bundle, and inventory cost/count boundaries remain proposed. Implementation and execution remain unauthorized.
+- **Rollback, compensation or recovery:** documentation-only; revert the matrix/proposal/scope/trace updates and this registry entry if rejected. No runtime or data effect.
+- **Next safe action / owner decision required:** owner to authorize Proposal A or Proposal B as a specific test-only implementation scope. No test code or test execution is authorized by this documentation correction.
+
+---
+
 ## 7. Change-entry template
 
 Copy for each new material change and update the branch/feature index to point to the newest entry.

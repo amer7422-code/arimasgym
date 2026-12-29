@@ -311,7 +311,7 @@ Do not create another registry for any responsibility above. This table defines 
 - **Checks not run and why:** no tests, lint, typecheck, API verification or manual CI workflow was run; the current authorization scope permits documentation work and commits, not manual checks. No runtime code or OpenAPI artifact was changed.
 - **What is usable now / what remains incomplete:** one source-owned classification for all 43 permission-empty staff operations; corrected branch-schedule scope; and an explicit 41/43 route-policy test coverage finding. Some route families still lack a dedicated negative E2E case located during this pass; the 199-route branch-scope metadata review and complete route × role × branch × resource test map remain incomplete.
 - **Rollback, compensation or recovery:** documentation-only; revert the API catalog and registry commits if rejected. No runtime/schema/production effect.
-- **Next safe action / owner decision required:** after separate approval, add the two screen-layout handlers to the route-policy test registry; continue with the remaining 156 staff operations missing branch-scope metadata and reconcile negative E2E coverage. No code authorization change, PR or merge is implied.
+- **Next safe action / owner decision required:** after separate approval, add the two screen-layout handlers to the route-policy test registry; continue with the remaining 168 staff operations missing branch-scope metadata and reconcile negative E2E coverage. No code authorization change, PR or merge is implied.
 
 ---
 

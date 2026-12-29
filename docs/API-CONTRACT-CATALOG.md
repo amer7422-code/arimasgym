@@ -104,9 +104,11 @@ The current `src/auth/permissions.spec.ts` explicitly classifies **41 of these 4
 
 **Cross-layer UI/action/test mapping:** see [API-UI-AUTHORIZATION-TRACEABILITY.md](./API-UI-AUTHORIZATION-TRACEABILITY.md). That companion owns the UI/action crosswalk and located negative-test evidence for these 43 operations; this catalog remains the sole owner of the route classification and API metadata inventory.
 
-## 1.2 Remaining route-scope metadata queue
+## 1.2 Route-scope metadata reconciliation status
 
-The same OpenAPI artifact has 199 of 407 staff operations without an `x-branch-scope` extension. Of the 43 permission-empty operations above, 31 also lack this extension and now have source-level scope rationales; the other 12 already carried a scope extension. Therefore, **168 staff operations without a scope extension remain outside this 43-operation queue** and still require route-by-route scope reconciliation. An absent extension is not proof of absent runtime scope. Do not duplicate the route inventory in the RBAC matrix; this API catalog remains the owner of route-level metadata and evidence.
+The current OpenAPI artifact has 199 of 407 staff operations without an `x-branch-scope` extension. Of these, 31 are among the 43 permission-empty operations classified in §1.1, and the remaining **168 operations are now source-classified** in [API-BRANCH-SCOPE-RECONCILIATION.md](./API-BRANCH-SCOPE-RECONCILIATION.md). All 168 carry a non-empty `x-required-permissions` array; their controller-level or method-level permission declarations were mapped to branch, organization or mixed/resource-derived scope. Selected service checks were also inspected for OWNER-only exceptions, direct-resource boundaries, HR placements, financial records, bookings and stock-transfer sides.
+
+This closes the **source-level classification queue**, not the OpenAPI metadata gap itself: no `x-branch-scope` extension was added to `docs/openapi.json`, and no runtime code was changed. An absent extension is not proof of absent runtime scope. Exhaustive per-operation service call-chain proof and the route × role × branch × resource negative-test matrix remain open. The API Contract Catalog remains the canonical route inventory; the companion reconciliation document owns the scope findings for this 168-operation subset.
 
 ## 1. Contract status
 

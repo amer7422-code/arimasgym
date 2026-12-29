@@ -384,6 +384,29 @@ Do not create another registry for any responsibility above. This table defines 
 
 ---
 
+### CHG-20261229-p0-authorization-negative-test-plan — Refine P0 test proposal and canonical ownership
+
+- **Change ID / related Feature IDs:** CHG-20261229-p0-authorization-negative-test-plan; SEC-API-TEST-MATRIX-003; SEC-API-TEST-P0-004; SEC-API-SCOPE-002; SEC-RBAC-01; EXP-01; PUR-01; INV-01; HR-PAYROLL-05; POS-RECOVERY-01; SRV-01/SRV-02/SRV-03; SUB-TRANSFER-02.
+- **Objective and achieved outcome:** prepare an ordered, source-grounded P0 negative-test implementation proposal from the 29-family matrix; consolidate overlapping proposal drafts and identify one canonical plan.
+- **Affected domains / workflows / screens / actions:** roles/RBAC, payroll, expenses, purchasing/payment, inventory cost/count, stock transfers, service-use reversal, trainer-session reversal, POS manager recovery, subscription entitlements and booking payment/refund.
+- **Repository / branch / base branch:** amer7422-code/arimasgym; docs/harness-engineering-governance; base main.
+- **Baseline and resulting commits:** baseline at proposal review `2e6420d1bb38e9a983cfdd9a6960d7fcf87e8c46`; canonical proposal source `API-NEGATIVE-TEST-P0-IMPLEMENTATION-PROPOSAL.md` was added in commit `2e6420d1bb38e9a983cfdd9a6960d7fcf87e8c46`; duplicate proposal redirect commit `2d764869573c09cb792655bb6f54a24cdb39ceec`; matrix canonical-link commit `5fe0346044249985c40f5a15ff13aea11d638eba`; this registry entry follows these commits.
+- **PR and dependency state:** no PR created; no open PR for this branch found at the live-state check. Branch was 135 commits ahead and 0 behind main before this registry update.
+- **Owner authorization and exact scope:** documentation-only review, creation, consolidation and commits on the existing branch. No test files, application code, permissions, decorators, guards, services, OpenAPI artifact, DB, migrations, PR, main, deployment or production settings were changed.
+- **Implementation progress / owner decision / verification / availability (separate):** the 29-family matrix covers 168 operations and records family-level evidence and known gaps. The canonical P0 proposal identifies observed source protections, distinguishes them from runtime test proof, and defines two small test-only proposals: A (roles, payroll, expenses, purchase payment) and B (inventory, stock transfers, service reversals, POS recovery). It explicitly avoids duplicating stock-transfer assertions already present and corrects the interpretation of the expense test's “wrong branch” reason string. The broader `API-NEGATIVE-TEST-IMPLEMENTATION-PROPOSAL.md` is now a historical redirect and must not be treated as a second backlog.
+- **Canonical documents changed or linked:** `docs/API-NEGATIVE-TEST-COVERAGE-MATRIX.md`; canonical `docs/API-NEGATIVE-TEST-P0-IMPLEMENTATION-PROPOSAL.md`; historical redirect `docs/API-NEGATIVE-TEST-IMPLEMENTATION-PROPOSAL.md`; this registry entry.
+- **Decision context and selected option:** retain one detailed P0 plan with exact missing assertions and expected denial/invariant; mark the overlapping general packet plan as superseded. Split implementation into two test-only proposals to keep changes reviewable and avoid duplicate stock-transfer coverage.
+- **Alternatives considered and why rejected:** retaining two active P0 backlogs was rejected because it would create duplicate ownership and conflicting acceptance criteria. Broadly adding tests for already-covered stock-transfer behavior was rejected; only uncovered source/destination boundaries should be added. Combining test and runtime fixes was rejected because a failing test must first be reported and reviewed separately.
+- **Consequences / risks if changed:** if source-level protections are presented as runtime proof, authorization assurance will be overstated. If the two proposal documents are both treated as active, test work may duplicate fixtures/assertions or diverge in scope.
+- **Dependencies / constraints / next decision owner:** owner must explicitly authorize Proposal A or Proposal B as test-only implementation. Test execution and CI require separate approval. A second reviewer is recommended for financial and stock-related test changes under the high-risk review policy. Any runtime fix, PR, merge, migration or deployment requires separate approval.
+- **Tests and CI evidence (exact SHA, run ID, environment):** inspected test sources and describe/it blocks in roles, payroll, expenses, purchasing, inventory, POS recovery, services, service links, subscription actions, bookings and trainer sessions. No tests were executed and no CI run was requested.
+- **Checks not run and why:** no tests, lint, typecheck, CI, OpenAPI generation or runtime calls were run; this was a documentation-only proposal pass and execution is not authorized.
+- **What is usable now / what remains incomplete:** one canonical P0 implementation plan is ready for owner decision. Test code, test execution, CI evidence, exact full 168-operation test-case linkage and the earlier 43-route negative-test gap remain open.
+- **Rollback, compensation or recovery:** documentation-only; revert the canonical proposal link, redirect and registry entry if rejected. No runtime or data effect.
+- **Next safe action / owner decision required:** approve Proposal A or Proposal B for test-only implementation, and separately approve targeted test/CI execution. No test code or runtime change is authorized by this proposal.
+
+---
+
 ## 7. Change-entry template
 
 Copy for each new material change and update the branch/feature index to point to the newest entry.

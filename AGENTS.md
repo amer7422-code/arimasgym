@@ -174,13 +174,7 @@ Standing owner rule (24 Dec 2026): "اجعل كل الشاشات المستقب�
 
 ## 15. Unified lifecycle and status integrity
 
-Track three independent dimensions; never compress them into one “done” state:
-
-- **Engineering progress:** PLANNED → DESIGNED → IMPLEMENTED → INTEGRATED → VERIFIED.
-- **Owner decision:** PROPOSED / OWNER-APPROVED.
-- **Availability:** ENABLED / DISABLED / BLOCKED / NOT APPLICABLE.
-
-MISSING and PARTIAL are completeness indicators, not lifecycle stages. Use the Master Specification's L0–L5 levels only to classify verification evidence; they do not replace the lifecycle dimensions above. Approval does not prove implementation; implementation does not prove verification; verification does not authorize release, merge or deployment; and availability must be evidenced in the intended environment. Every status change cites the exact artifact/version, branch/SHA and evidence supporting it. Update the existing canonical feature catalog, backlog, traceability and integration maps as applicable; do not create parallel registries.
+Do not maintain a second definition of the capability lifecycle/status taxonomy in this operating agreement. EEP-001 v1.2 proposes the three-axis model and remains unadopted; until the owner adopts it, treat that model as a proposal rather than a binding repository rule. The Master Specification's L0–L5 levels remain the canonical verification-evidence scale. Regardless of taxonomy, never infer implementation, verification, availability, merge, release or deployment from another status. Record exact artifact/version, branch/SHA and evidence for every status claim; update existing canonical records rather than creating parallel registries.
 
 ## 16. Change impact and dependency control
 
@@ -188,7 +182,7 @@ Before a cross-cutting change, identify upstream/downstream consumers, domain ow
 
 ## 17. Evidence-based delivery and documentation sync
 
-Every material delivery records exact commands/workflows actually run, environment, exact SHA, results and counts when available, plus checks not run and why. A test file is not evidence of a passing test. Follow the document hierarchy and single-owner rule in `docs/EEP-001-v1.2.md`: update the canonical owner document first, then only materially affected dependent documents and existing traceability/status records. Do not edit unrelated documents merely to create activity or create parallel registries. Include what became available to users/developers, what remains disabled or incomplete, compatibility, migration implications, support and rollback/recovery. Progressive delivery, Coming Soon and Integration Pending must follow EEP clause 41; none overrides permissions, essential dependencies or business invariants. Never claim production availability from branch or CI status.
+Every material delivery records exact commands/workflows actually run, environment, exact SHA, results and counts when available, plus checks not run and why. A test file is not evidence of a passing test. Follow the document hierarchy and single-owner rule in `docs/EEP-001-v1.2.md`: update the canonical owner document first, then only materially affected dependent documents and existing traceability/status records. Do not edit unrelated documents merely to create activity or create parallel registries. Include what became available to users/developers, what remains disabled or incomplete, compatibility, migration implications, support and rollback/recovery. Progressive delivery, Coming Soon and Integration Pending are specified in proposed EEP clause 41. Until EEP-001 is adopted, treat that clause as proposed guidance, not an independently binding rule; follow the owner's explicit decisions and current feature/API/permission contracts. No delivery label overrides permissions, essential dependencies or business invariants. Never claim production availability from branch or CI status.
 
 ## 18. Complexity, context and token-efficiency governance
 

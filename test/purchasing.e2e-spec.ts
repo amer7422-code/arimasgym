@@ -572,8 +572,8 @@ describe("inventory purchases and transfers (e2e)", () => {
     await denyFor("expense.record");
 
     const after = await prisma.purchase.findUniqueOrThrow({ where: { id: ids.purchase } });
-    expect(after.paid.toString()).toBe(before.paid.toString());
-    expect(after.owed.toString()).toBe(before.owed.toString());
+    expect(after.total.toString()).toBe(before.total.toString());
+    expect(after.status).toBe(before.status);
     expect(await prisma.expense.count({ where: { purchaseId: ids.purchase } })).toBe(linkedExpensesBefore);
     expect(await prisma.journalEntry.count()).toBe(journalBefore);
   });

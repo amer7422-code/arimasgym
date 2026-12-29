@@ -14,7 +14,7 @@
 # PART 0 — AUTHORITY, SCOPE AND NON-NEGOTIABLE RULES
 
 ## 0.1 Authority
-This is the single current product, architecture, integration and execution constitution for ARIMAS GYM. Older plans remain historical or supporting references only where they do not conflict with this document. Any material exception requires an Architecture Decision Record (ADR).
+This is the canonical product, architecture, integration and system-behavior constitution for ARIMAS GYM. It owns product scope, domain boundaries, architecture and non-negotiable business rules. Engineering method, quality workflow, verification evidence and delivery governance are governed by EEP-001; mission-level agent permissions and operation-specific authorization are governed by `AGENTS.md` and the owner's latest explicit instructions. These companion documents must apply this constitution rather than redefine product behavior. Older plans remain historical or supporting references only where they do not conflict with this document. Any material architectural or product-rule exception requires an owner-approved Architecture Decision Record (ADR) and the corresponding update to this specification.
 
 ## 0.2 Product boundary
 ARIMAS GYM is one organization with one owner and multiple branches. It is not a multi-tenant SaaS core. Do not add `tenant_id`, tenant isolation, tenant billing or SaaS control-plane assumptions to its operational schema.
@@ -69,6 +69,8 @@ A capability may be planned, partial, implemented, integrated, tested or verifie
 ---
 
 # PART 3 — REPOSITORY GOVERNANCE
+
+This part records repository-level invariants and source-control constraints. It is not a substitute for the mission-specific permission and verification rules in `AGENTS.md`, nor for the engineering lifecycle and quality method in EEP-001. Where an operational action is restricted, follow the more specific owner authorization boundary.
 
 - Primary repository: `amer7422-code/arimasgym`.
 - Stable reference branch: `main`.
@@ -430,6 +432,9 @@ Execution phases:
 Each phase has deliverables, dependencies, tests, evidence and a gate. Do not start a dependent phase before its gate is satisfied, except explicitly parallelized work with documented interfaces and mocks.
 
 ## Verification levels
+
+These are the canonical product/feature verification levels. EEP-001 may define required engineering practices and evidence for reaching a level, but must not introduce a competing level system. Running checks remains subject to the separate authorization rules in `AGENTS.md`.
+
 - L0 DOCUMENTED.
 - L1 UI PRESENT.
 - L2 API PRESENT.

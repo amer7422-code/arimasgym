@@ -48,7 +48,7 @@ Before starting or continuing a task, inspect:
 4. open PRs, their base/head commits, dependencies, reviews and latest handoffs;
 5. relevant reconciliation documents and PR discussions.
 
-PRs #168 and #169 are currently unmerged Draft proposals, not official sources of truth. They may be consulted as review material, but their conclusions become authoritative only if accepted through the repository's normal review/merge process. Re-check their state before relying on them.
+PRs #168 and #169 were closed without being merged (both remained Draft proposals at closure, as last verified on 2026-12-29). They are historical review material, not open work or official sources of truth. Their conclusions become authoritative only if independently adopted through the repository's normal owner-approved process. Re-check GitHub state before relying on either PR.
 
 `docs/EXECUTION-BACKLOG-v1.2.1.md` is a historical planning/index artifact and may contain stale statuses. Do not treat it as the sole current task registry or trust its PR status without checking GitHub and the canonical feature spec.
 

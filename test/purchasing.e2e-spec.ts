@@ -545,7 +545,7 @@ describe("inventory purchases and transfers (e2e)", () => {
       actions: { pay: false },
     });
   });
-  it("hides foreign purchases and enforces every permission in the supplier-payment bundle", async () => {
+  it("[P0-A10..A11] hides foreign purchases and enforces the supplier-payment permission bundle", async () => {
     const before = await prisma.purchase.findUniqueOrThrow({ where: { id: ids.purchase } });
     const linkedExpensesBefore = await prisma.expense.count({ where: { purchaseId: ids.purchase } });
     const journalBefore = await prisma.journalEntry.count();

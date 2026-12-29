@@ -16,9 +16,9 @@
 - ARIMAS GYM is a single-organization, multi-branch operational system. It is not a multi-tenant SaaS core; do not add `tenant_id` to operational models.
 - NestJS services and PostgreSQL are authoritative for business rules, money, membership lifecycle, permissions, branch scope and access decisions.
 - `LedgerService` is the only financial journal posting path. Monetary values use decimal-safe representations and currency is never silently mixed.
-- The current Admin Console is `admin/index.html` + `admin/app.js` + `admin/styles.css`. React/Vite/Tailwind is an approved migration direction, not yet the live Admin implementation.
+- **Historical UI statement — superseded:** the source inventory on this document's older baseline described `admin/index.html` + `admin/app.js` + `admin/styles.css` as current. On the audited baseline `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`, the current employee UI source is `frontend/` (React + TypeScript + Vite + Tailwind CSS v4); build output is in `admin-v2/` and is served at `/admin/`. This source fact does not by itself prove production deployment.
 - Member-facing API routes exist, but no Flutter member application is present in the repository tree reviewed for this baseline. No Flutter staff application is present.
-- Source inventory reviewed: `src/*`, `prisma/schema.prisma`, `docs/openapi.json`, `admin/*`, current screen/action/API catalogs and tests.
+- The original source inventory (`admin/*`) belongs to the older baseline. For current UI source, use `frontend/`; for the delivered build directory, use `admin-v2/` served at `/admin/`. Backend, schema, API, permission and test facts still require their own exact-SHA evidence.
 - Status is capability-specific. A feature may have a working API and still be partial because its required UI, provider, operational controls or acceptance evidence is missing.
 
 ### Status vocabulary
@@ -49,7 +49,7 @@
 | F-11 | CSV import with dry run | Imports | `src/imports/*`, CSV validation/dry-run flow | Import screen | N/A | N/A | Imported records must follow normal service/ledger rules | IMPLEMENTED for CSV; XLSX not native |
 | F-12 | Arabic/English localization | Experience | Current Admin is Arabic RTL; English/LTR coverage not implemented | Arabic current UI | Future localization | Future localization | Currency/date formatting must remain locale-safe | PARTIAL |
 | F-13 | Member self-service application | Member Experience | `src/member-app/*`: OTP, profile, QR and visits APIs; no Flutter client | N/A | API only; app absent | N/A | Reads member entitlement/access state; cannot grant access | PARTIAL |
-| F-14 | Staff web console | Staff Experience | `admin/*` current operational console; reception, members, leads, finance, invoices, reports and administration | Current web console | N/A | Web console is the staff interface | Uses backend permission and branch scope | IMPLEMENTED for current API surface |
+| F-14 | Staff web console | Staff Experience | Current employee UI source is `frontend/` (React + TypeScript + Vite + Tailwind CSS v4), built to `admin-v2/` and served at `/admin/`; screen-level completion remains subject to current route/API/permission/test evidence | Current web console | N/A | Web console is the staff interface; Flutter staff app is separate future scope | Uses backend permission and branch scope | IMPLEMENTED as a web application; individual workflow completeness must be revalidated |
 | F-15 | Renewal reminders and follow-up messaging | Notifications | No notification delivery engine/provider found | Future preferences/status | Future preferences | Future task inbox | Must not be treated as payment/access confirmation | PLANNED |
 | F-16 | Trainer profiles and personal training | Training | Completed trainer sessions (TRN-SESS-01); trainers page with load, moving members, session list and comparison (TRN-TEAM-01); no trainer profile | Trainers, trainer workspace, member file | Future booking | Future trainer schedule | Sessions may consume entitlement/payment and require audit | PARTIAL |
 | F-17 | Nutrition plans | Training & Wellness | No nutrition domain implementation found | Future | Future | Future | No clinical or nutrition decision authority currently | PLANNED |
@@ -142,7 +142,7 @@ A feature must not be described as production-ready solely because CI passes. Re
 - Resolve REP-001 currency-safe summary/KPI contracts before using mixed-currency totals.
 - Complete EVT-001 event definitions before introducing outbox, queues or notification automation.
 - Decide and test the OTP delivery provider before enabling member OTP in production.
-- Build React incrementally at `/admin-v2/`; retain `/admin/` until feature parity and rollback criteria pass.
+- **Superseded migration plan:** the earlier proposal to introduce a separate `/admin-v2/` route and retain the legacy `/admin/` route is no longer the current source/runtime description. The audited main baseline uses `frontend/` as the React source and serves its `admin-v2/` build output at `/admin/`. Reconcile any remaining screen migration or legacy-retirement work against current code and deployment evidence.
 - Build Flutter member/staff apps only against approved API contracts and permission matrices.
 - Scheduling, POS, inventory, procurement, HR, device bridge and AI remain planned, not implemented.
 - Backup/restore, deployment identity, production smoke tests and monitoring remain release gates.

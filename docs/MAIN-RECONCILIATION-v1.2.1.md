@@ -1,10 +1,51 @@
 # ARIMAS GYM — MAIN REPOSITORY RECONCILIATION
-## Baseline: main @ 42267311d232f35e338c13bfbe625a967edcf389
-**Date:** 05 December 2026  
+
+
+## Current audit addendum — 29 December 2026
+
+**Current source baseline:** `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`  
+**Audit mode:** static/read-only source, documentation, PR and selected production metadata review. No source, database, migration, production setting, deployment or PR was changed by this audit. No live device or full interactive UI session was exercised.  
+**CI evidence:** main CI run `517? NOT USED` is not asserted here. The verified full CI run on this exact main SHA is run `#2601`, reported successful on 28 December 2026. A successful CI run is not production acceptance.
+
+### Current architecture and delivery facts
+
+- The current employee UI source is `frontend/` (React + TypeScript + Vite + Tailwind CSS v4); build output is served from `admin-v2/` under `/admin/`. Older descriptions of `admin/app.js` as the current UI are historical.
+- Finance continues to use the central `LedgerService`; POS flows include atomic sale/inventory/invoice/payment/audit handling and idempotency protections. Payroll approval and payment locks exist. These facts do not close the accounting and concurrency gaps below.
+- The current production target was observed as Render service `arimasgym`, with the latest successful deployment at `4c848e39`, behind main `6fa1b61c`. The Neon production database was PostgreSQL 18.7; 93 migrations were recorded as applied through `20261225050000_exp_01_expenses`. The INV-01 migration `20261225070000_inv_01_costs_suppliers_purchases_transfers` was not applied at the audit point. This is a read-only snapshot, not authorization to migrate or deploy.
+- The production migration state and main branch are therefore not interchangeable. A green main/PR CI result does not prove that a migration is applied in production or that the deployed service runs that commit.
+
+### Verified gaps and risks to carry forward
+
+| Area | Current audit finding | Required treatment |
+|---|---|---|
+| Inventory accounting | Inventory asset recognition, purchase-receipt posting, COGS, and accounting for counts/transfers are incomplete; this was already recognized as deferred by INV-01. | Keep as an explicit finance/accounting release dependency; do not claim inventory-to-GL completion. |
+| Financial reporting | Historical-period trial balance, tax application, external refund settlement and consistent revenue/collection/profit definitions remain incomplete or require evidence. | Define accounting/report semantics and acceptance evidence before closing related work. |
+| Payroll / HR | Payroll approval/payment locks exist, but payroll-to-cash-session concurrency needs stronger proof; commissions, leave and advances remain incomplete. | Add race/concurrency coverage and keep missing HR capabilities separate from delivered payroll controls. |
+| Period controls | A period-close path can bypass the intended REVIEW state. | Treat as a financial control defect requiring owner-approved correction and regression tests. |
+| Payment reporting | A payment date filter uses UTC behavior that can misclassify local business-day reporting. | Define branch-local date semantics and add boundary tests. |
+| Scope / disclosure | Member balance/detail scope mismatch and financial/KIOSK disclosure risks were identified; debtor reporting after member transfer also needs branch/journal-history reconciliation. | Keep as authorization/privacy/reporting risks; do not mark complete based on route presence alone. |
+| Delivery controls | Render deployment/migration behavior and the proposed Docker/GHCR auto-deploy path require review; a deploy hook must not bypass explicit owner deployment approval. | No deploy, production migration or production-setting change without separate explicit owner authorization. |
+
+### PR and integration snapshot
+
+At the audit point, 15 PRs were open. The material stacked delivery chain remains `#344 → #346 → #347 → #348 → #350 → #351 → #352`; preserve its dependency order and reconcile each head against its actual base. PR #345's CI optimization requires artifact-level review and comparison with #164. PR #349's Docker/GHCR path is not production-ready and its deploy-hook behavior must not be treated as authorized automatic deployment. Other open feature PRs are candidates, not main implementation evidence. Recheck live PR state before acting.
+
+### Evidence and limitations
+
+This addendum supersedes the old snapshot as the latest recorded reconciliation baseline, but does not retroactively refresh every historical row below. The detailed sections that follow preserve the 5 December 2026 snapshot for provenance; they must not be read as current inventory unless a row is explicitly supported by the 29 December addendum or rechecked on the exact main SHA. Production metadata was inspected read-only; no production business data was changed. The audit did not run new tests or CI.
+
+---
+
+## Historical baseline — main @ 42267311d232f35e338c13bfbe625a967edcf389 (05 December 2026)
+
+> All sections below this marker preserve the original 5 December 2026 audit snapshot. Historical PR numbers, API/UI inventories, CI results, model lists, and backlog references are not current facts unless independently reconfirmed above or on a newer exact SHA.
+
+## Historical baseline: main @ 42267311d232f35e338c13bfbe625a967edcf389
+**Historical snapshot date:** 05 December 2026  
 **Purpose:** Evidence-based comparison of canonical specification v1.2.1 against the current main branch.  
 **Repository:** `amer7422-code/arimasgym`
 
-> This is a source/CI/documentation audit, not a production runtime audit. No production database, deployed UI session, local worktree or live device was inspected. “Present in code” does not automatically mean operationally verified in production.
+> Historical snapshot only. Current audit status and the scope of the 29 December review are recorded in the addendum below; do not use this original snapshot as current implementation or PR state.
 >
 > **Freshness warning:** this report is a historical snapshot of `main` at `42267311d232f35e338c13bfbe625a967edcf389`. It is not the current main state. Re-run reconciliation against the exact current main SHA and refresh all code, UI, CI, PR and deployment facts before using it for delivery decisions.
 

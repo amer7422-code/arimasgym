@@ -53,6 +53,25 @@
 | [`docs/REQUIREMENTS-TRACEABILITY.md`](docs/REQUIREMENTS-TRACEABILITY.md) | مصفوفة التتبع التاريخية مع دلتا تدقيق حديثة ومتطلبات الأدلة |
 | [`docs/plan/`](docs/plan/) و[`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md) | خطة المالك ومطابقتها |
 
+## خرائط المنتج والتكامل والتشغيل
+
+هذه روابط إلى الوثائق الحية الاثنتي عشرة المحددة في Master Specification. كل وثيقة تملك اختصاصها؛ لا تُنشئ نسخة موازية من أي خريطة أو سجل:
+
+- [Master Feature Catalog](docs/MASTER-FEATURE-CATALOG.md)
+- [Domain Relationship Map](docs/DOMAIN-RELATIONSHIP-MAP.md)
+- [System Integration Matrix](docs/SYSTEM-INTEGRATION-MATRIX.md)
+- [Database Relationship Map](docs/DATABASE-RELATIONSHIP-MAP.md)
+- [API Contract Catalog](docs/API-CONTRACT-CATALOG.md)
+- [Event Catalog](docs/EVENT-CATALOG.md)
+- [Dashboard Screen Map](docs/DASHBOARD-SCREEN-MAP.md)
+- [Member App Screen Map](docs/MEMBER-APP-SCREEN-MAP.md)
+- [Staff App Screen Map](docs/STAFF-APP-SCREEN-MAP.md)
+- [RBAC Permission Matrix](docs/RBAC-PERMISSION-MATRIX.md)
+- [End-to-End Workflows](docs/END-TO-END-WORKFLOWS.md)
+- [Requirements Traceability](docs/REQUIREMENTS-TRACEABILITY.md)
+
+> **حالة المطابقة:** أُضيفت إلى الوثائق ذات الصلة تنبيهات baseline بتاريخ 29 ديسمبر 2026. وجود التنبيه لا يعني أن كل صف أو مسار أو شاشة أُعيد تدقيقها؛ راجع نطاق كل وثيقة وإضافة التدقيق الحالية قبل اتخاذ قرار تنفيذ.
+
 ## المكدس
 
 Node 22 · NestJS 11.2.12 · TypeScript 5.9.3 · Prisma 6.19.3 · PostgreSQL 18 (Neon في الإنتاج، ونفس الإصدار في CI). كل الإصدارات مثبتة بالضبط في `package.json` و`package-lock.json`.

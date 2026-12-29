@@ -315,6 +315,29 @@ Do not create another registry for any responsibility above. This table defines 
 
 ---
 
+### CHG-20261229-api-ui-authz-traceability — Map the 43 permission-empty staff API operations to UI, scope and tests
+
+- **Change ID / related Feature IDs:** CHG-20261229-api-ui-authz-traceability; SEC-RBAC-01; API-001; all feature domains represented by the 43 operations.
+- **Objective and achieved outcome:** connect each of the 43 staff-authenticated OpenAPI operations with empty `x-required-permissions` metadata to its current React screen/action consumer or explicitly record that no direct consumer was verified; record runtime permission, branch/resource ownership boundary and located test evidence.
+- **Affected domains / workflows / screens / actions:** staff authentication, branch/package context, dashboard, POS recovery, branding, notifications, HR self-service/attendance/leaves/payroll/trainer workspace, service bookings, screen layout, subscription approvals and financial reason helpers.
+- **Repository / branch / base branch:** amer7422-code/arimasgym; docs/harness-engineering-governance; base main.
+- **Baseline SHA / resulting head SHA:** baseline `735536bf3c8921e5a4ba9b5f8ffb3a25e4f557c9`; resulting head is the registry-record commit following this entry.
+- **PR and dependency state:** no PR created or found for this branch at the latest check; branch remains separate from main.
+- **Owner authorization and exact scope:** documentation-only update and commits on the existing branch; no new branch, PR, main change, merge, deployment, migration, database or production-setting change. No code changes.
+- **Implementation progress / owner decision / verification / availability (separate):** created `API-UI-AUTHORIZATION-TRACEABILITY.md` with all 43 crosswalk rows. Linked it from `API-CONTRACT-CATALOG.md`; route classification remains owned there, permission semantics/defaults remain in RBAC, and UI action definitions remain in the existing screen/action catalogs. The document identifies 41/43 current route-policy test registry coverage (the two ScreenLayoutsController handlers are omitted), 31/43 permission-empty routes without `x-branch-scope`, and 168 other staff operations remaining in the broader scope metadata queue. No access behavior was changed or certified.
+- **Canonical documents and contracts changed or linked:** new `docs/API-UI-AUTHORIZATION-TRACEABILITY.md`; `docs/API-CONTRACT-CATALOG.md`; this registry. Evidence sources include frontend screen consumers and the backend controllers/services/E2E suites named in the crosswalk.
+- **Decision context and selected option:** use a companion crosswalk rather than duplicating route metadata in RBAC or the Admin Action Catalog. Distinguish a direct frontend consumer from a screen-family association and from an API route whose direct UI caller was not verified.
+- **Alternatives considered and why rejected:** copying the 43 route rows into RBAC was rejected because that document owns permission meanings/defaults and would create a second route inventory. Treating empty metadata as unprotected was rejected because multiple routes enforce self-ownership, branch scope or resource-level decisions in services. Treating source checks as negative E2E proof was rejected.
+- **Consequences / risks if changed:** a stale or duplicated crosswalk could mislead developers about where an API is consumed and what tests prove. The route inventory remains canonical in API-CONTRACT-CATALOG; future changes should update the corresponding crosswalk row and change handoff.
+- **Dependencies / constraints / next decision owner:** full 407-operation route × role × branch × resource negative-test matrix remains open. Adding ScreenLayoutsController to the route-policy metadata test registry requires a separate code/test authorization. Do not change route decorators or permission behavior without separate owner approval.
+- **Tests and CI evidence (exact SHA, run ID, environment):** no tests or manual CI were run. Existing test evidence was inspected in source only; no claim that those suites pass on this branch or current main.
+- **Checks not run and why:** no lint, typecheck, tests, API verification or manual workflow; current authorization permits documentation updates/commits but not manual checks.
+- **What is usable now / what remains incomplete:** all 43 operations now have a UI/action/scope/test crosswalk. The matrix is not an exhaustive combinatorial test suite; dedicated negative cases remain unconfirmed for several endpoint families, and 168 other operations remain in the wider missing-scope-extension queue.
+- **Rollback, compensation or recovery:** documentation-only; revert the new crosswalk, API catalog link and registry entry if rejected. No runtime or database effect.
+- **Next safe action / owner decision required:** design a prioritized negative-test matrix for the 43 operations and submit a separate implementation proposal for the two missing ScreenLayoutsController route-policy registrations. No code change is authorized by this documentation update.
+
+---
+
 ## 7. Change-entry template
 
 Copy for each new material change and update the branch/feature index to point to the newest entry.

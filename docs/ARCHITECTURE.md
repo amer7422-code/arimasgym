@@ -340,3 +340,10 @@ The repository's agent operating model is defined in `/AGENTS.md` (v2 proposed),
 Harness Engineering is a governance and verification model around coding agents, not a claim that a runtime agent orchestrator, autonomous repair service or centralized agent audit platform is currently implemented. Agents operate per mission with explicit capability grants; read/analyze/propose are distinct from file edits, commits, pushes, PR operations, merge, deployment, migrations and production access. The owner retains every merge decision and all reserved sensitive/production approvals.
 
 A mission records its baseline SHA, scope, decisions, actions, exact validation evidence, untested areas, risks and handoff. Existing CI evidence is inspected by default; local checks or CI runs require the authorization stated in `AGENTS.md`. Implementation and verification remain separate states.
+## Current-baseline reconciliation note
+
+This document contains historical descriptions and dated snapshots. Do not treat its 2026-12-04 snapshot, module inventory, UI diagram or deployment notes as proof of the current implementation or production state. For current repository facts, inspect the exact main SHA and current source/configuration.
+
+The current employee UI source is frontend/ (React + TypeScript + Vite + Tailwind CSS v4); its built output is served from admin-v2/ at /admin/. Earlier Vanilla JS/HTML/CSS descriptions in this document are historical and must not be used to identify the current UI source. The presence of source/build wiring does not establish production deployment or availability.
+
+The supported database baseline in current repository configuration is PostgreSQL 18. The parenthetical PostgreSQL 16 statement in the older A-2 decision row is historical and is not the current supported baseline. The current product remains one organization with multiple branches; future SaaS readiness or the separate arimasgym-platform initiative does not mean multi-tenant isolation, tenant_id, RLS or a SaaS control plane exists here.

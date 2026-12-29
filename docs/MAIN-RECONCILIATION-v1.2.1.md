@@ -5,7 +5,7 @@
 
 **Current source baseline:** `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`  
 **Audit mode:** static/read-only source, documentation, PR and selected production metadata review. No source, database, migration, production setting, deployment or PR was changed by this audit. No live device or full interactive UI session was exercised.  
-**CI evidence:** main CI run `517? NOT USED` is not asserted here. The verified full CI run on this exact main SHA is run `#2601`, reported successful on 28 December 2026. A successful CI run is not production acceptance.
+**CI evidence:** the verified full CI run on this exact main SHA is run `#2601`, reported successful on 28 December 2026. A successful CI run is not production acceptance.
 
 ### Current architecture and delivery facts
 

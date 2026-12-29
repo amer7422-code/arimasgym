@@ -211,6 +211,18 @@ describe('staff payroll (e2e)', () => {
   it('[P0-A02..A06] hides foreign payroll periods, enforces org approval and blocks self-payment', async () => {
     const employee = await employ(accountantB.userId, 'Accountant Own Payslip', ids.b2);
     await salary(employee, '750.00', 'SDG', 'PAY-TEST-BRANCH-001');
+    // Grant only the branch-level permissions required to reach the protected payroll operations.
+    // This ensures the self-payment assertion reaches PayrollService.paySlip rather than failing at the route guard.
+    for (const permission of ['hr.payroll.read', 'hr.payroll.calculate'] as const) {
+      await prisma.rolePermissionSetting.create({
+        data: { role: 'BRANCH_MANAGER', branchId: ids.b2, permission, granted: true, updatedById: ids.ownerUser },
+      });
+    }
+    for (const permission of ['hr.payroll.read', 'hr.payroll.review', 'hr.payroll.disburse'] as const) {
+      await prisma.rolePermissionSetting.create({
+        data: { role: 'ACCOUNTANT', branchId: ids.b2, permission, granted: true, updatedById: ids.ownerUser },
+      });
+    }
     await prisma.rolePermissionSetting.create({
       data: { role: 'BRANCH_MANAGER', branchId: ids.b1, permission: 'hr.payroll.disburse', granted: true, updatedById: ids.ownerUser },
     });

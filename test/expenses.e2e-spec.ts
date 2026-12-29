@@ -168,7 +168,7 @@ describe('expenses (e2e)', () => {
     expect(audits[0]?.data).toMatchObject({ before: { approvalLimit: '0.00' }, after: { approvalLimit: '200.00' } });
     expect(audits[1]?.data).toMatchObject({ before: { enabled: true }, after: { enabled: false } });
   });
-  it('enforces expense separation of duties and hides direct IDs from another branch', async () => {
+  it('[P0-A07..A09] enforces expense separation of duties and hides foreign direct IDs', async () => {
     await as(tok.owner).put('/expenses/settings', { branchId: ids.b1, enabled: true, approvalLimit: '0' }).expect(200);
     await as(tok.owner).put('/roles/BRANCH_MANAGER/permissions', {
       branchId: ids.b1,
@@ -189,6 +189,8 @@ describe('expenses (e2e)', () => {
     const journalBefore = await prisma.journalEntry.count({ where: { sourceType: 'EXPENSE' } });
 
     await as(tok.manager).post(`/expenses/${pending.id}/approve`, { note: 'Self approval must fail' }).expect(403);
+    await as(tok.manager).post(`/expenses/${pending.id}/reject`, { note: 'Self rejection must fail' }).expect(403);
+    await as(tok.accountant).post(`/expenses/${pending.id}/withdraw`).expect(403);
     await as(tok.manager2).post(`/expenses/${pending.id}/approve`, { note: 'Foreign resource' }).expect(404);
     await as(tok.manager2).post(`/expenses/${pending.id}/reject`, { note: 'Foreign resource' }).expect(404);
     await as(tok.manager2).post(`/expenses/${pending.id}/withdraw`).expect(404);

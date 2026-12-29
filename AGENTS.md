@@ -180,7 +180,7 @@ Track three independent dimensions; never compress them into one “done” stat
 - **Owner decision:** PROPOSED / OWNER-APPROVED.
 - **Availability:** ENABLED / DISABLED / BLOCKED / NOT APPLICABLE.
 
-MISSING and PARTIAL are completeness indicators, not lifecycle stages. Approval does not prove implementation; implementation does not prove verification; verification does not authorize release, merge or deployment; and availability must be evidenced in the intended environment. Every status change cites the exact artifact/version, branch/SHA and evidence supporting it. Update the existing canonical feature catalog, backlog, traceability and integration maps as applicable; do not create parallel registries.
+MISSING and PARTIAL are completeness indicators, not lifecycle stages. Use the Master Specification's L0–L5 levels only to classify verification evidence; they do not replace the lifecycle dimensions above. Approval does not prove implementation; implementation does not prove verification; verification does not authorize release, merge or deployment; and availability must be evidenced in the intended environment. Every status change cites the exact artifact/version, branch/SHA and evidence supporting it. Update the existing canonical feature catalog, backlog, traceability and integration maps as applicable; do not create parallel registries.
 
 ## 16. Change impact and dependency control
 

@@ -2,7 +2,7 @@
 
 **Document ID:** ENG-HANDOFF-001  
 **Purpose:** Preserve verified engineering context between people, agents and sessions.  
-**Authority:** `AGENTS.md` and the owner's latest explicit instruction take precedence.
+**Authority:** The owner's latest explicit instruction takes precedence. Follow `AGENTS.md` (v2 proposed) for operating permissions, `docs/HARNESS-ENGINEERING-ARCHITECTURE.md` for harness lifecycle, and `docs/EEP-001-v1.2.md` for engineering acceptance once adopted.
 
 ## 1. Required handoff record
 
@@ -87,3 +87,8 @@ Stop before action when:
 - evidence is insufficient to support a safety or completion claim.
 
 State the evidence, consequence and single decision needed from the owner. A handoff never grants merge, deploy, migration or production authority.
+
+
+## 5. EEP-001 delivery alignment
+
+For material work, map the handoff to the applicable EEP-001 clauses: requirements traceability (39), business invariants and transaction/concurrency/recovery (40), integration and feature lifecycle (41), data/privacy (42), operational readiness/capacity/cost (43), and the delivery report/Definition of Done (35–36). Mark a clause not applicable only with a short reason. EEP-001 v1.2 remains proposed pending reconciliation with the original v1.1 source and owner adoption.

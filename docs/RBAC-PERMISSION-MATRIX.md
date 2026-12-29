@@ -1,6 +1,6 @@
 # RBAC Permission Matrix
 
-> **Freshness notice — 29 December 2026:** The code remains the authority: `src/common/permissions.ts`, auth guards/decorators, role settings and service-level branch-scope checks. This matrix's dated table is a snapshot and has not been exhaustively reconciled against every current role/permission mutation path on `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. Do not use this table alone to approve access changes; verify exact route × role × branch × resource behavior and negative tests. Security changes require owner approval.
+> **Freshness notice — 29 December 2026:** The code remains the authority: `src/common/permissions.ts`, auth guards/decorators, role settings and service-level branch-scope checks. The system-role default matrix in §1 is regenerated from all 152 permission codes and the current `ROLE_PERMISSIONS` defaults on `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`; route scope, database overrides and resource-level checks remain separate and require route-by-route verification. Do not use this table alone to approve access changes; verify exact route × role × branch × resource behavior and negative tests. Security changes require owner approval.
 
 
 **Version:** 1.1  
@@ -8,48 +8,73 @@
 **Source of truth:** `src/common/permissions.ts`, `src/auth/auth.guard.ts`, controller decorators and service-level branch-scope checks.  
 **Model:** one organization with multiple branches. The table below is the code default of each system role. Since SEC-RBAC-01 PR 1 the owner (or a holder of `role.manage` for all branches) can switch a permission on or off per role, organization-wide or per branch for BRANCH-level permissions, and create custom roles (§5). With no settings rows, access is exactly this table. Tenant isolation is not implemented.
 
-## 1. Role-to-permission matrix
+## 1. Role-to-permission matrix — code defaults
 
-| Permission | OWNER | BRANCH_MANAGER | RECEPTIONIST | ACCOUNTANT | TRAINER | KIOSK |
+**Source baseline:** `src/common/permissions.ts` on `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. This matrix is generated from the `PERMISSIONS` catalogue (152 codes) and `ROLE_PERMISSIONS` defaults. OWNER receives all 152 codes by default. The other five system roles show only their code defaults before database settings. This table does not include custom-role assignments or per-role/per-branch overrides.
+
+| Permission code | OWNER | BRANCH_MANAGER | RECEPTIONIST | ACCOUNTANT | TRAINER | KIOSK |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | `branch.manage` | ✓ | — | — | — | — | — |
-| `staff.manage` (assignments; base for the four staff actions below) | ✓ | ✓ | — | — | — | — |
-| `staff.read` (list staff; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
-| `staff.create` (with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
-| `staff.update` (with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
-| `staff.password.reset` (with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
-| `staff.status` (disable/enable, with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
-| `hr.teams.read` (staff teams of a branch; HR-STAFF-02) | ✓ | ✓ | — | — | — | — |
-| `hr.teams.manage` (create, rename, archive teams, set members and leads; HR-STAFF-02) | ✓ | ✓ | — | — | — | — |
-| `hr.shifts.read` (shift templates, weekly plan, attendance settings; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
-| `hr.shifts.manage` (create and edit templates, plan and clear shifts, rotations, grace settings; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
-| `hr.attendance.read` (staff attendance records and correction requests of a branch; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
-| `hr.attendance.record` (clock someone in or out at the moment; ask for a correction of someone else's record; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
-| `hr.attendance.correct` (correct someone else's record at once; approve or reject correction requests; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
-| `hr.attendance.scan` (scan a staff member's one-minute attendance code at reception; HR-SHIFTS-03) | ✓ | ✓ | ✓ | — | — | ✓ |
-| `hr.leaves.read` (leave requests filed at a branch and the yearly balances of its staff; HR-LEAVES-04) | ✓ | ✓ | — | — | — | — |
-| `hr.leaves.approve` (approve, refuse or cancel someone else's leave; add leave for an employee, approved at once; HR-LEAVES-04) | ✓ | ✓ | — | — | — | — |
-| `hr.leaves.manage` (leave types and each employee's own days a year; organization-level; HR-LEAVES-04) | ✓ | — | — | — | — | — |
-| `hr.payroll.read` (monthly payroll of a branch and its payslips with amounts; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
-| `hr.payroll.calculate` (calculate a month, add or remove lines, waive an automatic deduction with a reason; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
-| `hr.payroll.review` (review a calculated month or return a reviewed one; never one's own calculation or a month with one's own payslip; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
-| `hr.payroll.approve` (approve a reviewed month after it ends; freezes it and posts it to the ledger; organization-level; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
-| `hr.payroll.disburse` (pay approved payslips by cash, bank transfer or wallet, once each; never one's own; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
-| `hr.payroll.manage` (payroll settings; organization-level; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
-| `hr.screens.manage` (show or hide employee-file tabs, staff reports and the trainer workspace for everyone; organization-level; HR-SCREENS-06) | ✓ | — | — | — | — | — |
-| `expense.read` (expenses of a branch, their totals and the form's choices; EXP-01) | ✓ | ✓ | — | ✓ | — | — |
-| `expense.record` (record an expense; withdraw one's own while it waits; EXP-01) | ✓ | ✓ | — | ✓ | — | — |
-| `expense.approve` (approve or reject an expense above the branch's limit, never one's own; one's own is posted at once; EXP-01) | ✓ | — | — | — | — | — |
-| `expense.reverse` (take back an approved expense with a reason; EXP-01) | ✓ | — | — | — | — | — |
-| `expense.settings.manage` (each branch's expense rules and the club's categories; organization-level; EXP-01) | ✓ | — | — | — | — | — |
-| `notify.expenses` (bell card for expenses waiting for approval; needs `expense.approve` too; EXP-01) | ✓ | — | — | — | — | — |
+| `staff.manage` | ✓ | ✓ | — | — | — | — |
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
 | `lead.manage` | ✓ | ✓ | ✓ | — | — | — |
-| `lead.invite.override` (SUB-INVITES-01: record an invitation past the guest or staff limits, with a reason) | ✓ | — | — | — | — | — |
 | `plan.manage` | ✓ | — | — | — | — | — |
 | `membership.policy.manage` | ✓ | — | — | — | — | — |
+| `subscription.sell` | ✓ | ✓ | ✓ | — | — | — |
+| `subscription.freeze` | ✓ | ✓ | ✓ | — | — | — |
+| `subscription.cancel` | ✓ | ✓ | — | — | — | — |
+| `discount.apply` | ✓ | ✓ | — | — | — | — |
+| `discount.unlimited` | ✓ | — | — | — | — | — |
+| `member.identity.override` | ✓ | — | — | — | — | — |
+| `member.identity.read` | ✓ | — | — | — | — | — |
+| `member.contact.read` | ✓ | ✓ | ✓ | — | — | — |
+| `subscription.settings.manage` | ✓ | — | — | — | — | — |
+| `member.followup.manage` | ✓ | ✓ | ✓ | — | — | — |
+| `member.health.read` | ✓ | — | — | — | — | — |
+| `member.health.write` | ✓ | — | — | — | — | — |
+| `member.points.redeem` | ✓ | — | — | — | — | — |
+| `member.points.adjust` | ✓ | — | — | — | — | — |
+| `subscription.edit` | ✓ | ✓ | — | — | — | — |
+| `subscription.seller.update` | ✓ | ✓ | — | — | — | — |
+| `subscription.activation` | ✓ | ✓ | — | — | — | — |
+| `subscription.freeze.backdate` | ✓ | — | — | — | — | — |
+| `subscription.freeze.override` | ✓ | — | — | — | — | — |
+| `subscription.transfer` | ✓ | — | — | — | — | — |
+| `subscription.transfer.override` | ✓ | — | — | — | — | — |
+| `subscription.transfer.approve_first` | ✓ | — | — | — | — | — |
+| `subscription.transfer.approve` | ✓ | — | — | — | — | — |
+| `subscription.change` | ✓ | — | — | — | — | — |
+| `subscription.change.override` | ✓ | — | — | — | — | — |
+| `subscription.cancel.override` | ✓ | — | — | — | — | — |
+| `subscription.cancel.approve_first` | ✓ | — | — | — | — | — |
+| `subscription.cancel.approve` | ✓ | — | — | — | — | — |
+| `subscription.start.override` | ✓ | — | — | — | — | — |
+| `lead.invite.override` | ✓ | — | — | — | — | — |
+| `subscription.instalment.sell` | ✓ | — | — | — | — | — |
+| `subscription.instalment.reschedule` | ✓ | — | — | — | — | — |
+| `subscription.instalment.override` | ✓ | — | — | — | — | — |
+| `subscription.expiring.manage` | ✓ | ✓ | ✓ | — | — | — |
+| `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `payment.refund` | ✓ | ✓ | — | ✓ | — | — |
+| `invoice.read` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `invoice.issue` | ✓ | ✓ | — | ✓ | — | — |
+| `credit_note.issue` | ✓ | ✓ | — | ✓ | — | — |
+| `payment.allocate` | ✓ | ✓ | — | ✓ | — | — |
+| `cash.session` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `checkin.record` | ✓ | ✓ | ✓ | — | — | ✓ |
+| `checkin.history.read` | ✓ | ✓ | ✓ | — | — | — |
+| `checkin.history.all_branches` | ✓ | — | — | — | — | — |
+| `attendance.analytics.read` | ✓ | — | — | — | — | — |
+| `attendance.analytics.all_branches` | ✓ | — | — | — | — | — |
+| `attendance.report.export` | ✓ | — | — | — | — | — |
+| `report.view` | ✓ | ✓ | — | ✓ | — | — |
+| `report.sales.own` | ✓ | — | — | — | — | — |
+| `report.sales.all` | ✓ | — | — | — | — | — |
+| `report.reasons.view` | ✓ | — | — | — | — | — |
+| `import.run` | ✓ | ✓ | — | — | — | — |
+| `audit.read` | ✓ | ✓ | — | ✓ | — | — |
 | `product.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `product.create` | ✓ | ✓ | — | — | — | — |
 | `product.update` | ✓ | ✓ | — | — | — | — |
@@ -58,93 +83,96 @@
 | `unit.manage` | ✓ | — | — | — | — | — |
 | `stock.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `stock.adjust` | ✓ | ✓ | — | — | — | — |
-| `stock.cost.read` (cost price, stock value and product profit; INV-01) | ✓ | ✓ | — | ✓ | — | — |
-| `stock.transfer` (send goods to another branch, receive or cancel them; INV-01) | ✓ | ✓ | — | — | — | — |
-| `purchase.read` (purchases, suppliers and what they are owed; INV-01) | ✓ | ✓ | — | ✓ | — | — |
-| `purchase.record` (record goods received; INV-01) | ✓ | ✓ | — | ✓ | — | — |
-| `purchase.cancel` (cancel a purchase with no standing payment; INV-01) | ✓ | ✓ | — | — | — | — |
-| `supplier.manage` (add, change and switch off suppliers; one list for the club; INV-01) | ✓ | ✓ | — | ✓ | — | — |
 | `pos.sell` | ✓ | ✓ | ✓ | — | — | — |
 | `pos.discount` | ✓ | ✓ | — | — | — | — |
 | `pos.cancel` | ✓ | ✓ | — | — | — | — |
 | `order.read` | ✓ | ✓ | ✓ | ✓ | — | — |
-| `subscription.sell` | ✓ | ✓ | ✓ | — | — | — |
-| `subscription.freeze` | ✓ | ✓ | ✓ | — | — | — |
-| `subscription.cancel` | ✓ | ✓ | — | — | — | — |
-| `discount.apply` (MEM-ADD-001: within the plan's `max_discount_percent` when one is set) | ✓ | ✓ | — | — | — | — |
-| `discount.unlimited` (MEM-ADD-001: a discount past the plan's cap; recorded in the sale's audit row) | ✓ | — | — | — | — | — |
-| `member.identity.override` (MEM-ADD-001: save past an identity, birth-date or personal-training rule with a written reason; the plan's own age and gender rules and the guardian rule are never overridden) | ✓ | — | — | — | — | — |
-| `member.contact.read` (MEM-ADD-001: guardian and emergency contact on the member profile; hidden and not editable without it) | ✓ | ✓ | ✓ | — | — | — |
-| `member.identity.read` (MEM-ADD-001: see the identity document number on the member profile; others see only that one is on file) | ✓ | — | — | — | — | — |
-| `subscription.settings.manage` (MEM-ADD-001: organization-wide subscription settings; organization-level) | ✓ | — | — | — | — | — |
-| `member.followup.manage` (MEM-ADD-002: plan, complete and list member follow-ups in the branch) | ✓ | ✓ | ✓ | — | — | — |
-| `member.health.read` (MEM-ADD-002: view the sport and health profile; sensitive health data) | ✓ | — | — | — | — | — |
-| `member.health.write` (MEM-ADD-002: enter or change the sport and health profile; audit names changed fields, never values) | ✓ | — | — | — | — | — |
-| `subscription.edit` (MEM-ADD-003: trainer, source, preferences, start date before first check-in; price never) | ✓ | ✓ | — | — | — | — |
-| `subscription.seller.update` (MEM-ADD-003: change the seller with a reason) | ✓ | ✓ | — | — | — | — |
-| `subscription.activation` (MEM-ADD-003: suspend and resume; SUSPENDED gives no entry) | ✓ | ✓ | — | — | — | — |
-| `subscription.freeze.backdate` (MEM-ADD-003: freeze from a past date within the settings limit, no check-in since) | ✓ | — | — | — | — | — |
-| `subscription.freeze.override` (SUB-FREEZE-01: freeze past the count, last-days and minimum rules, with a written reason) | ✓ | — | — | — | — | — |
-| `subscription.transfer` (SUB-TRANSFER-01: move a subscription to another member, when transfers are on in the subscription settings) | ✓ | — | — | — | — | — |
-| `subscription.transfer.override` (SUB-TRANSFER-01: transfer past the branch, remaining-days, debt and no-retransfer rules, with a written reason) | ✓ | — | — | — | — | — |
-| `subscription.transfer.approve_first` (SUB-TRANSFER-02: first approval or rejection of a transfer request, when the settings ask for two approvals) | ✓ | — | — | — | — | — |
-| `subscription.transfer.approve` (SUB-TRANSFER-02: final approval or rejection of a transfer request, which makes the transfer; holders transfer directly) | ✓ | — | — | — | — | — |
-| `subscription.change` (SUB-CHANGE-01: upgrade or downgrade a subscription to another package, when the subscription settings allow it) | ✓ | — | — | — | — | — |
-| `subscription.change.override` (SUB-CHANGE-01: change past the time-window, change-count and package-stage rules, with a written reason) | ✓ | — | — | — | — | — |
-| `subscription.cancel.override` (SUB-CANCEL-01: cancel past the time-window and after-visit rules, with a written reason) | ✓ | — | — | — | — | — |
-| `subscription.start.override` (SUB-START-01: sell a subscription that starts further ahead or further back than the start limits allow) | ✓ | — | — | — | — | — |
-| `subscription.expiring.manage` (MEM-ADD-003: expiring and expired subscriptions list) | ✓ | ✓ | ✓ | — | — | — |
-| `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
-| `payment.refund` | ✓ | ✓ | — | ✓ | — | — |
-| `invoice.read` | ✓ | ✓ | ✓ | ✓ | — | — |
-| `invoice.issue` | ✓ | ✓ | — | ✓ | — | — |
-| `credit_note.issue` | ✓ | ✓ | — | ✓ | — | — |
-| `payment.allocate` | ✓ | ✓ | — | ✓ | — | — |
-| `cash.session` | ✓ | ✓ | ✓ | ✓ | — | — |
-| `checkin.history.read` (branch and member visit history; no recording) | ✓ | ✓ | ✓ | — | — | — |
-| `checkin.history.all_branches` (organization-level; view attendance history across every branch; no recording or editing) | ✓ | — | — | — | — | — |
-| `attendance.analytics.read` (branch analytics; filtered cohorts below five and complementary gender groups suppressed; OWNER-only default) | ✓ | — | — | — | — | — |
-| `attendance.analytics.all_branches` (organization-level branch comparison; OWNER-only default) | ✓ | — | — | — | — | — |
-| `attendance.report.export` (branch export; OWNER-only default) | ✓ | — | — | — | — | — |
-| `checkin.record` | ✓ | ✓ | ✓ | — | — | ✓ |
-| `report.view` | ✓ | ✓ | — | ✓ | — | — |
-| `import.run` | ✓ | ✓ | — | — | — | — |
-| `audit.read` | ✓ | ✓ | — | ✓ | — | — |
 | `role.manage` | ✓ | — | — | — | — | — |
 | `staff.assign.manager` | ✓ | — | — | — | — | — |
 | `staff.assign.accountant` | ✓ | — | — | — | — | — |
-| `staff.self.update` (edit only your own name, phone and email through `PATCH /staff/me`; does not grant staff management) | ✓ | — | — | — | — | — |
-| `whatsapp.template.manage` (WA-001: WhatsApp template library; organization-level; sends nothing) | ✓ | — | — | — | — | — |
-| `whatsapp.settings.manage` (WA-001: WhatsApp Cloud API identifiers and default country code; WA-004: turn automatic messages on or off, pick their template and delay; organization-level) | ✓ | — | — | — | — | — |
-| `whatsapp.account.manage` (WA-002: add, link by QR or pairing code, unlink and archive WhatsApp numbers; manual test message to a consenting number; organization-level) | ✓ | — | — | — | — | — |
-| `whatsapp.consent.manage` (WA-002: record or withdraw a contact's service and marketing consent; organization-level; WA-005: no screen, a member's own number counts as consenting unless a stop word revoked it) | ✓ | — | — | — | — | — |
-| `whatsapp.message.manage` (WA-003: queue a message to a consenting number, read the message log, release held messages or cancel them; organization-level) | ✓ | — | — | — | — | — |
-| `settings.view` (open the settings screen from the sidebar; each item inside keeps its own permission; owner decision 2026-12-16) | ✓ | ✓ | — | — | — | — |
-| `branding.manage` (change the club name, logo, colours and the colour style every staff member sees; organization-level; owner decision 2026-12-16) | ✓ | — | — | — | — | — |
-| `service.read` (services, categories, prices and a member's included-service balances; SRV-01) | ✓ | ✓ | ✓ | — | — | — |
-| `service.manage` (a branch's own services; services for every branch and the categories are the owner's; SRV-01) | ✓ | ✓ | — | — | — | — |
-| `service.redeem` (record one use of a service included in a subscription; SRV-01) | ✓ | ✓ | ✓ | — | — | — |
-| `service.reverse` (give a wrong use or a wrongly recorded trainer session back once, with a reason; SRV-01, TRN-SESS-01) | ✓ | ✓ | — | — | — | — |
-| `service.settings.manage` (turn services on or off and set the service form layout; organization-level; SRV-01) | ✓ | — | — | — | — | — |
-| `service.booking.read` (see every booking at the branch and a member's bookings; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
-| `service.booking.own` (see and complete only the bookings where the caller is the specialist, and record completed trainer sessions of the caller's own members; SRV-02, TRN-SESS-01) | ✓ | — | — | — | ✓ | — |
-| `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
-| `service.booking.complete` (mark any booking done or no-show, and record a completed trainer session of any member; SRV-02, TRN-SESS-01) | ✓ | ✓ | ✓ | — | — | — |
-| `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
-| `service.sell` (sell a freeze-days service on its own: invoice, payment and a raised freeze limit; SRV-03) | ✓ | ✓ | ✓ | — | — | — |
-| `notify.subscriptions` (receive subscription expiring/ended alerts; also needs `subscription.expiring.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
-| `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
-| `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
-| `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
-| `notify.followups` (receive member follow-ups due today or overdue; also needs `member.followup.manage`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | — | — | — |
-| `notify.stock` (receive low or out-of-stock alerts; also needs `stock.read`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | ✓ | — | — |
-| `notify.bookings` (receive app bookings waiting for confirmation and today's bookings not yet marked; also needs `service.booking.read`; SRV-03) | ✓ | ✓ | ✓ | — | — | — |
-| `notify.attendance` (receive late-clock-in and pending-correction alerts; also needs `hr.attendance.read`; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
-| `notify.leaves` (receive leave-requests-waiting alerts; also needs `hr.leaves.read`; HR-LEAVES-04) | ✓ | ✓ | — | — | — | — |
-| `notify.payroll` (receive payroll months waiting for review, approval or payment; also needs `hr.payroll.read`; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
-| `notify.contracts` (receive contract versions waiting for approval; organization-level; also needs `hr.contracts.approve` at organization level; HR-SCREENS-06) | ✓ | — | — | — | — | — |
+| `staff.self.update` | ✓ | — | — | — | — | — |
+| `staff.read` | ✓ | ✓ | — | — | — | — |
+| `staff.create` | ✓ | ✓ | — | — | — | — |
+| `staff.update` | ✓ | ✓ | — | — | — | — |
+| `staff.password.reset` | ✓ | ✓ | — | — | — | — |
+| `staff.status` | ✓ | ✓ | — | — | — | — |
+| `whatsapp.template.manage` | ✓ | — | — | — | — | — |
+| `whatsapp.settings.manage` | ✓ | — | — | — | — | — |
+| `whatsapp.account.manage` | ✓ | — | — | — | — | — |
+| `whatsapp.consent.manage` | ✓ | — | — | — | — | — |
+| `whatsapp.message.manage` | ✓ | — | — | — | — | — |
+| `settings.view` | ✓ | ✓ | — | — | — | — |
+| `branding.manage` | ✓ | — | — | — | — | — |
+| `hr.employee.read` | ✓ | — | — | — | — | — |
+| `hr.employee.manage` | ✓ | — | — | — | — | — |
+| `hr.employment.manage` | ✓ | — | — | — | — | — |
+| `hr.teams.read` | ✓ | ✓ | — | — | — | — |
+| `hr.teams.manage` | ✓ | ✓ | — | — | — | — |
+| `hr.shifts.read` | ✓ | ✓ | — | — | — | — |
+| `hr.shifts.manage` | ✓ | ✓ | — | — | — | — |
+| `hr.attendance.read` | ✓ | ✓ | — | — | — | — |
+| `hr.attendance.record` | ✓ | ✓ | — | — | — | — |
+| `hr.attendance.correct` | ✓ | ✓ | — | — | — | — |
+| `hr.attendance.scan` | ✓ | ✓ | ✓ | — | — | ✓ |
+| `hr.leaves.read` | ✓ | ✓ | — | — | — | — |
+| `hr.leaves.approve` | ✓ | ✓ | — | — | — | — |
+| `hr.leaves.manage` | ✓ | — | — | — | — | — |
+| `hr.payroll.read` | ✓ | — | — | — | — | — |
+| `hr.payroll.calculate` | ✓ | — | — | — | — | — |
+| `hr.payroll.review` | ✓ | — | — | — | — | — |
+| `hr.payroll.disburse` | ✓ | — | — | — | — | — |
+| `hr.payroll.approve` | ✓ | — | — | — | — | — |
+| `hr.payroll.manage` | ✓ | — | — | — | — | — |
+| `hr.screens.manage` | ✓ | — | — | — | — | — |
+| `hr.contracts.read` | ✓ | — | — | — | — | — |
+| `hr.contracts.create` | ✓ | — | — | — | — | — |
+| `hr.contracts.update` | ✓ | — | — | — | — | — |
+| `hr.contracts.submit` | ✓ | — | — | — | — | — |
+| `hr.contracts.approve` | ✓ | — | — | — | — | — |
+| `hr.contracts.terminate` | ✓ | — | — | — | — | — |
+| `hr.compensation.read` | ✓ | — | — | — | — | — |
+| `hr.compensation.manage` | ✓ | — | — | — | — | — |
+| `notify.subscriptions` | ✓ | ✓ | ✓ | — | — | — |
+| `notify.leads` | ✓ | ✓ | ✓ | — | — | — |
+| `notify.cash` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `notify.whatsapp` | ✓ | — | — | — | — | — |
+| `notify.attendance` | ✓ | ✓ | — | — | — | — |
+| `notify.followups` | ✓ | ✓ | ✓ | — | — | — |
+| `notify.stock` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `notify.leaves` | ✓ | ✓ | — | — | — | — |
+| `notify.payroll` | ✓ | — | — | — | — | — |
+| `notify.contracts` | ✓ | — | — | — | — | — |
+| `notify.bookings` | ✓ | ✓ | ✓ | — | — | — |
+| `service.read` | ✓ | ✓ | ✓ | — | — | — |
+| `service.manage` | ✓ | ✓ | — | — | — | — |
+| `service.redeem` | ✓ | ✓ | ✓ | — | — | — |
+| `service.reverse` | ✓ | ✓ | — | — | — | — |
+| `service.settings.manage` | ✓ | — | — | — | — | — |
+| `service.booking.read` | ✓ | ✓ | ✓ | — | — | — |
+| `service.booking.own` | ✓ | — | — | — | ✓ | — |
+| `service.booking.manage` | ✓ | ✓ | ✓ | — | — | — |
+| `service.booking.complete` | ✓ | ✓ | ✓ | — | — | — |
+| `service.booking.refund` | ✓ | ✓ | — | — | — | — |
+| `service.sell` | ✓ | ✓ | ✓ | — | — | — |
+| `expense.read` | ✓ | ✓ | — | ✓ | — | — |
+| `expense.record` | ✓ | ✓ | — | ✓ | — | — |
+| `expense.approve` | ✓ | — | — | — | — | — |
+| `expense.reverse` | ✓ | — | — | — | — | — |
+| `expense.settings.manage` | ✓ | — | — | — | — | — |
+| `stock.cost.read` | ✓ | ✓ | — | ✓ | — | — |
+| `stock.transfer` | ✓ | ✓ | — | — | — | — |
+| `purchase.read` | ✓ | ✓ | — | ✓ | — | — |
+| `purchase.record` | ✓ | ✓ | — | ✓ | — | — |
+| `purchase.cancel` | ✓ | ✓ | — | — | — | — |
+| `supplier.manage` | ✓ | ✓ | — | ✓ | — | — |
+| `notify.expenses` | ✓ | — | — | — | — | — |
 
-`OWNER` receives every permission in every branch. **Permissions are held per branch** (owner decision 2026-12-07): a role assigned in one branch grants its permissions in that branch only. A branch-null assignment grants its role's permissions in every branch. A user who is `BRANCH_MANAGER` in KRT1 and `RECEPTIONIST` in OMD1 can refund, apply discounts, view reports and manage staff in KRT1 only, and has receptionist permissions in OMD1.
+**Interpretation and authority:**
+- `✓` means included in the code default for that system role; `—` means not included by default. It does not mean the permission can never be granted by an authorized setting.
+- SEC-RBAC-01 role settings and custom roles are applied at request time by `src/auth/staff-loader.ts` and `AuthGuard`; settings are not cached. The database settings can override code defaults within their allowed organization/branch scope.
+- `role.manage` is organization-level and OWNER-only by default. OWNER assignment is not grantable through ordinary role permissions.
+- Route scope and resource-level rules are separate: a permission code alone does not establish branch access. Check `@RequirePermission`, route scope and service-level branch assertions.
+- This table is the default-role matrix only; use §2–§5 for controller, scope, settings and verification rules.
 
 ## 2. Controller operation policy
 

@@ -98,7 +98,7 @@ Do not compress them into one Done/Complete label. Use the current feature-statu
 | Branch / scope | Latest record | Verified baseline | Freshness and limits | Canonical links |
 |---|---|---|---|---|
 | main — repository-wide | BASELINE-20261229 | 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec | Main ref verified at bootstrap; current implementation claims remain limited to the dated 29 Dec audit scope | [Main Reconciliation](MAIN-RECONCILIATION-v1.2.1.md), [Requirements Traceability](REQUIREMENTS-TRACEABILITY.md) |
-| docs/harness-engineering-governance — governance docs | CHG-20261229-current-catalog-reconciliation | be241d1c5398622ab5124f06f28a87ff6ec0907f | Verified branch head before this registry entry; the registry record commit follows it, so re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
+| docs/harness-engineering-governance — governance docs | CHG-20261229-rbac-default-matrix | e1b1b408668870b45cfb7d19dcc719bc4d5e37db | Verified branch head before this RBAC matrix update; the registry record commit follows it, so re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
 
 ### 6.2 Baseline notes
 
@@ -220,6 +220,29 @@ Do not create another registry for any responsibility above. This table defines 
 - **What is usable now / what remains incomplete:** corrected feature rows, 47 static staff UI routes plus two dynamic route patterns, current module-family and schema-family summaries, 435-operation OpenAPI coverage, current member notification/service APIs, and current workflow families are indexed. Full action-by-action, route-by-role, FK/trigger and per-feature acceptance refresh remains incomplete.
 - **Rollback, compensation or recovery:** documentation-only; revert the documentation commit(s) if the owner rejects the corrections. No runtime/schema/production effect.
 - **Next safe action / owner decision required:** continue detailed action/permission/test traceability and reconcile every remaining historical feature row against exact main evidence; re-check live branch/PR state before any subsequent write. No PR or merge is created by this record.
+
+---
+
+### CHG-20261229-rbac-default-matrix — Complete the system-role default permission matrix
+
+- **Change ID / related Feature IDs:** CHG-20261229-rbac-default-matrix; SEC-RBAC-01 and all permission-owning feature domains.
+- **Objective and achieved outcome:** reconcile the role-default matrix with the complete code permission catalogue instead of listing only a partial subset.
+- **Affected domains / workflows / screens / actions:** authentication/authorization, role administration, branch scope, all staff-facing domains.
+- **Repository / branch / base branch:** amer7422-code/arimasgym; docs/harness-engineering-governance; base main.
+- **Baseline SHA / resulting head SHA:** baseline e1b1b408668870b45cfb7d19dcc719bc4d5e37db; registry-record commit follows this update. Re-check live head after commit.
+- **PR and dependency state:** no PR created or found for the branch at the previous live-state check.
+- **Owner authorization and exact scope:** documentation-only update and commit on the existing branch; no code, PR, main, merge, deployment, migration, database or production-setting changes.
+- **Implementation progress / owner decision / verification / availability:** RBAC §1 now lists all 152 codes from `src/common/permissions.ts` and code-default membership for all six system roles (OWNER 152, BRANCH_MANAGER 79, RECEPTIONIST 31, ACCOUNTANT 22, TRAINER 2, KIOSK 2). Runtime role settings/custom roles and branch/resource scope remain separately governed; no behavior changed.
+- **Canonical documents and contracts changed or linked:** RBAC-PERMISSION-MATRIX.md; source evidence `src/common/permissions.ts` blob `d3ec10d8926ab51289c6a67eeffefda1df8f7bbd`, `src/auth/staff-loader.ts` blob `8b5894351f098fa3ec5c5c7ce29b5cb48d818438`, `src/auth/auth.guard.ts` blob `34aa74d6ff3c113428bd65dc9c5cc27024ff82d8`.
+- **Decision context and selected option:** derive the full matrix directly from `PERMISSIONS` and `ROLE_PERMISSIONS`; mark it as code defaults only, with database overrides/custom roles and route scope explicitly separate.
+- **Alternatives considered and why rejected:** retaining only the 48 listed codes was rejected because it omitted 104 code-defined permissions. Treating omitted permissions as denied for all roles was rejected because runtime settings and custom roles can alter effective permissions.
+- **Consequences / risks if changed:** a partial matrix can lead to incorrect role grants, missing UI actions or accidental privilege assumptions. The generated default table must be refreshed whenever the permission catalogue or role defaults change.
+- **Dependencies / constraints / next decision owner:** route × role × branch × resource negative-test coverage remains a separate security review; any permission or policy behavior change requires owner approval.
+- **Tests and CI evidence:** no local tests or manual CI were run. No CI run was triggered by the branch push; no PR exists.
+- **Checks not run and why:** no tests, lint, typecheck or permission drift verification; the mission authorizes documentation updates and commits, not manual checks.
+- **What is usable now / what remains incomplete:** all code permission identifiers and system-role defaults are visible in one matrix. Exhaustive operation-level scope and service-level resource checks still require dedicated verification.
+- **Rollback, compensation or recovery:** documentation-only; revert the RBAC matrix and registry entry if rejected.
+- **Next safe action / owner decision required:** reconcile every API operation with its required permission and route scope, then link corresponding negative tests; do not change authorization behavior without separate owner approval.
 
 ---
 

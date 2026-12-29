@@ -102,6 +102,8 @@ The current `src/auth/permissions.spec.ts` explicitly classifies **41 of these 4
 
 **Scope and test-registry corrections:** the `GET /branches/{id}/schedule` OpenAPI note must say “any authenticated staff member with the branch in scope”, not “Owner-only”. The implementation was not changed. Add `ScreenLayoutsController` and its two methods to the route-policy test registry in a separately approved code/test change; no test code was changed here. The 199/407 operations without `x-branch-scope` remain a separate metadata queue; the table above records the runtime scope rationale for the 43 permission-empty operations only.
 
+**Cross-layer UI/action/test mapping:** see [API-UI-AUTHORIZATION-TRACEABILITY.md](./API-UI-AUTHORIZATION-TRACEABILITY.md). That companion owns the UI/action crosswalk and located negative-test evidence for these 43 operations; this catalog remains the sole owner of the route classification and API metadata inventory.
+
 ## 1.2 Remaining route-scope metadata queue
 
 The same OpenAPI artifact has 199 of 407 staff operations without an `x-branch-scope` extension. Of the 43 permission-empty operations above, 31 also lack this extension and now have source-level scope rationales; the other 12 already carried a scope extension. Therefore, **168 staff operations without a scope extension remain outside this 43-operation queue** and still require route-by-route scope reconciliation. An absent extension is not proof of absent runtime scope. Do not duplicate the route inventory in the RBAC matrix; this API catalog remains the owner of route-level metadata and evidence.

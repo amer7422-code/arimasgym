@@ -49,6 +49,7 @@ A stage may be skipped only when its output is genuinely unnecessary and the rea
 - Mission ID and short title.
 - Request and intended outcome.
 - Repository, exact base branch and baseline commit SHA.
+- Change ID and the current DEVELOPMENT-CONTEXT-REGISTRY.md entry (or an explicit reason no material change record is required).
 - Mode: read-only, documentation, implementation, review, or another explicitly named mode.
 - Authorized operations and prohibited operations.
 - Affected domains, contracts, data, permissions and files.
@@ -147,7 +148,7 @@ Do not log secrets, access tokens, raw credentials or unnecessary personal data.
 
 ## 11. Context handoff
 
-Use `docs/AGENT-CONTEXT-HANDOFF.md` for the standard handoff record. The handoff must distinguish:
+Use `docs/AGENT-CONTEXT-HANDOFF.md` for the per-mission handoff and `docs/DEVELOPMENT-CONTEXT-REGISTRY.md` for the cross-branch change index. Every material change must be recorded in the registry with a stable Change ID, affected Feature ID(s), exact baseline/head SHA, branch/PR, authorization scope, changed areas, decision rationale and alternatives, dependencies, evidence, remaining gaps and next action. Link to canonical feature/API/data/permission/event/workflow/traceability documents rather than copying their data. The handoff references the registry entry and adds only session-specific continuation context. Durable approved architectural decisions remain in scoped ADRs; do not create a parallel decision log. The handoff must distinguish:
 - completed and verified;
 - completed but not verified;
 - proposed but not implemented;
@@ -188,7 +189,7 @@ Do not optimize speed at the expense of correctness, safety or owner authority.
 
 - `AGENTS.md` is the repository-level operating agreement and defines the concrete mission permissions, owner approval boundaries and collaboration rules; it does not redefine product or architecture requirements.
 - `docs/EEP-001-v1.2.md` is the broader engineering excellence and product-quality standard. Its clauses 22–26 govern agent execution/review, clauses 35–36 govern acceptance and delivery evidence, and clauses 39–43 add traceability, invariants, progressive feature/integration lifecycle (including Coming Soon and Integration Pending), data governance and operational readiness.
-- `docs/AGENT-CONTEXT-HANDOFF.md` is the reusable context handoff format.
+- `docs/AGENT-CONTEXT-HANDOFF.md` is the reusable per-mission handoff format; `docs/DEVELOPMENT-CONTEXT-REGISTRY.md` is the cross-branch index of material changes and links to the canonical artifacts.
 - These documents are complementary, not parallel constitutions. The Master Specification owns product/architecture rules; EEP owns engineering method and quality; AGENTS owns mission permissions; this document owns harness design; Handoff owns the reusable handoff record. If sources conflict, stop the affected work and record the conflict for owner/ADR resolution; do not silently choose or duplicate a rule.
 - EEP-001 v1.2 and AGENTS.md v2 remain proposed until their explicit adoption gates are satisfied. This harness document does not imply runtime orchestration exists.
 

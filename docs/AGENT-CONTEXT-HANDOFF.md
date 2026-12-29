@@ -10,6 +10,7 @@ Copy this template into the relevant PR or task record. Do not create a PR solel
 
 ### Mission
 - **Mission ID:**
+- **Change ID / registry entry:**
 - **Title / objective:**
 - **Mode:** READ-ONLY / DOCUMENTATION / IMPLEMENTATION / REVIEW
 - **Owner authorization:** quote or link the exact instruction and define its scope.
@@ -53,6 +54,8 @@ For each material decision:
 
 ## 2. Change communication minimum
 
+Every material change must have a matching entry in docs/DEVELOPMENT-CONTEXT-REGISTRY.md. The registry is the cross-branch index; this handoff is the per-mission continuation snapshot. Link to the registry entry and canonical feature/API/data/permission/event/workflow/traceability documents instead of copying their contents. Durable approved architectural decisions belong in scoped ADRs, not in a duplicate decision log.
+
 Every material change must explain:
 1. What changed and where.
 2. Why the change was selected.
@@ -94,7 +97,7 @@ State the evidence, consequence and single decision needed from the owner. A han
 When relevant, reference the applicable EEP-001 clauses for traceability, business invariants, integration and progressive delivery, data/privacy, operational readiness, and Definition of Done. EEP-001 v1.2 remains proposed pending source reconciliation and owner adoption; this handoff does not restate or independently enforce its requirements.
 ## 6. Status dimensions, document ownership and source freshness
 
-Do not use one status field to imply approval, implementation, verification and availability. The proposed three-axis taxonomy is defined in EEP-001 v1.2; do not duplicate its values in this template, and do not treat it as binding before owner adoption. Each handoff must name the canonical owner document(s) changed and dependent documents synchronized; do not create a parallel registry. Every statement about current implementation must identify the inspected repository, branch and exact SHA. Distinguish main truth, branch state, PR state, CI evidence, deployment state and production verification. Historical documents and PR statuses must be labelled with their date/baseline and rechecked before use. A newer document date alone is not evidence of freshness.
+Do not use one status field to imply approval, implementation, verification and availability. The proposed three-axis taxonomy is defined in EEP-001 v1.2; do not duplicate its values in this template, and do not treat it as binding before owner adoption. Each handoff must name the canonical owner document(s) changed and dependent documents synchronized, and reference the corresponding change-registry entry. Do not create a parallel registry. Every statement about current implementation must identify the inspected repository, branch and exact SHA. Distinguish main truth, branch state, PR state, CI evidence, deployment state and production verification. Historical documents and PR statuses must be labelled with their date/baseline and rechecked before use. A newer document date alone is not evidence of freshness.
 
 ## 7. Authorization boundary
 

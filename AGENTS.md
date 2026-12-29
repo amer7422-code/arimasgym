@@ -167,10 +167,11 @@ Standing owner rule (24 Dec 2026): "اجعل كل الشاشات المستقب�
 
 ## 14. Shared Development Context & Change Handoff Governance
 
-- Maintain one canonical change/feature record or update the existing canonical registry; do not create parallel registries. Link Change ID and Feature ID to domain, branch/PR, baseline/head SHA, owner authorization, completed and incomplete work, dependencies, API/data/permission impact, tests/CI evidence, risks, decisions and next action.
+- docs/DEVELOPMENT-CONTEXT-REGISTRY.md is the canonical cross-branch index of material engineering changes and handoffs. Every material change must add or update its record; do not create a competing change registry or a separate rationale log.
+- Each record links Change ID and Feature ID(s) to affected domains, screens/pages, branch/PR, base and head SHA, owner authorization, completed and incomplete work, dependencies, API/data/permission impact, tests/CI evidence, risks, decisions and next action. It links to canonical feature, API, permission, event, workflow and traceability records; it does not redefine their contents or statuses.
 - Clearly distinguish **Main Truth**, branch implementation, PR review state, CI evidence, deployment state and production verification. Never infer one from another.
-- Every material engineering decision records context, why the option was selected, alternatives considered, consequences/risks if changed, dependencies, evidence and who owns the next decision.
-- Handoff records are context only, not authorization. The next contributor must verify the latest exact branch/PR head and read the latest handoff before continuing.
+- Record decision context, selected option, alternatives, consequences/risks if changed, dependencies, evidence and next decision owner in the relevant change entry. Durable approved architectural decisions remain in scoped ADRs; the registry is not an ADR substitute.
+- Handoffs are per-mission continuation snapshots, not authorization. Each handoff references its Change ID and latest registry entry. The next contributor verifies the exact branch/PR head and refreshes stale context before continuing.
 
 ## 15. Unified lifecycle and status integrity
 

@@ -28,7 +28,8 @@
 | EEP-001 (مقترحة) | مسودة منهجية الهندسة والجودة والتتبع والتحقق والتسليم؛ غير نافذة قبل الاعتماد | إعادة تعريف الدومينات أو المعمارية أو منح صلاحيات أو اعتبارها سياسة معتمدة |
 | AGENTS.md v2 (مقترحة) | مسودة اتفاق تشغيل الوكلاء والمساهمين وحدود التفويض والتحقق؛ لا تستبدل تعليمات المالك الحالية قبل اعتمادها | إعادة تعريف متطلبات المنتج أو افتراض اعتماد v2 |
 | Harness Architecture | تصميم بيئة العمل المنضبطة حول الوكلاء | الادعاء بوجود أتمتة runtime غير منفذة |
-| Agent Context Handoff | سجل تسليم السياق والقرارات والأدلة | منح تفويض جديد أو استبدال مصدر الحقيقة |
+| Agent Context Handoff | سجل تسليم السياق والأدلة لكل مهمة | منح تفويض جديد أو استبدال سجل التغييرات |
+| Development Context Registry | فهرس موحد للتغييرات والتسليمات عبر الفروع والميزات مع SHA والأدلة والقرارات | استبدال مواصفات الميزات أو خرائط API/RBAC أو ADRs أو إثبات حالة غير متحقق منها |
 | Feature Specs / API Contracts / Permission Matrix / Workflows | تفاصيل وظيفة أو عقد محدد | إعادة تعريف النظام بأكمله |
 | MAIN Reconciliation / Backlog / Traceability | إضافات تدقيق 29 ديسمبر 2026 على `main @ 6fa1b61` مع جداول تاريخية لم تُحدّث صفاً بصف | إثبات اكتمال كل المتطلبات أو حالة الإنتاج دون أدلة مستقلة |
 | CI / Test / Release Evidence | ما تم التحقق منه على SHA وبيئة محددين | منح موافقة المالك |
@@ -47,7 +48,8 @@
 | [`docs/SCOPE.md`](docs/SCOPE.md) | النطاق المعتمد والقرارات وسجل التنفيذ |
 | [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | مصفوفة تاريخية للمقارنة والتخطيط؛ حالات التنفيذ فيها غير مرجع حالي |
 | [`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md) | المشاريع مفتوحة المصدر وتراخيصها |
-| [`docs/AGENT-CONTEXT-HANDOFF.md`](docs/AGENT-CONTEXT-HANDOFF.md) | قالب تسليم السياق والقرارات والأدلة بين المبرمجين والوكلاء |
+| [`docs/AGENT-CONTEXT-HANDOFF.md`](docs/AGENT-CONTEXT-HANDOFF.md) | قالب تسليم السياق والأدلة لكل مهمة بين المبرمجين والوكلاء |
+| [`docs/DEVELOPMENT-CONTEXT-REGISTRY.md`](docs/DEVELOPMENT-CONTEXT-REGISTRY.md) | الفهرس الموحد للتغييرات عبر الفروع والميزات؛ يربط السجلات والأدلة دون تكرار خرائط المنتج أو العقود |
 | [`docs/MAIN-RECONCILIATION-v1.2.1.md`](docs/MAIN-RECONCILIATION-v1.2.1.md) | سجل المطابقة: إضافة تدقيق 29 ديسمبر 2026، مع لقطة تاريخية مفصولة بوضوح |
 | [`docs/EXECUTION-BACKLOG-v1.2.1.md`](docs/EXECUTION-BACKLOG-v1.2.1.md) | سجل تخطيط تاريخي مع إضافة مهام التدقيق الحالية والاعتماديات |
 | [`docs/REQUIREMENTS-TRACEABILITY.md`](docs/REQUIREMENTS-TRACEABILITY.md) | مصفوفة التتبع التاريخية مع دلتا تدقيق حديثة ومتطلبات الأدلة |

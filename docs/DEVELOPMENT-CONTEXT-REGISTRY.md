@@ -98,7 +98,7 @@ Do not compress them into one Done/Complete label. Use the current feature-statu
 | Branch / scope | Latest record | Verified baseline | Freshness and limits | Canonical links |
 |---|---|---|---|---|
 | main — repository-wide | BASELINE-20261229 | 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec | Main ref verified at bootstrap; current implementation claims remain limited to the dated 29 Dec audit scope | [Main Reconciliation](MAIN-RECONCILIATION-v1.2.1.md), [Requirements Traceability](REQUIREMENTS-TRACEABILITY.md) |
-| docs/harness-engineering-governance — governance docs | CHG-20261229-api-permission-metadata-review | 2c42fde3a5bdc1e5a8456424194465433832b9f0 | Verified branch head before this API metadata review; the registry record commit follows it, so re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
+| docs/harness-engineering-governance — governance docs | CHG-20261229-rbac-route-metadata-crosslink | 8f90a13d353c4a4e8088811c6466deee9d947ba3 | Verified branch head before this cross-catalog update; the registry record commit follows it, so re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
 
 ### 6.2 Baseline notes
 
@@ -266,6 +266,29 @@ Do not create another registry for any responsibility above. This table defines 
 - **What is usable now / what remains incomplete:** a concrete 43-route permission-metadata queue and 199-route scope-metadata review count are available. No route has been declared vulnerable or changed.
 - **Rollback, compensation or recovery:** documentation-only; revert the API catalog and registry entry if rejected.
 - **Next safe action / owner decision required:** classify the 43 routes and 199 scope-metadata cases against controller/service logic and existing tests before proposing any authorization code change.
+
+---
+
+### CHG-20261229-rbac-route-metadata-crosslink — Link permission semantics to API annotation review
+
+- **Change ID / related Feature IDs:** CHG-20261229-rbac-route-metadata-crosslink; SEC-RBAC-01.
+- **Objective and achieved outcome:** keep the complete system-role permission defaults in the RBAC matrix while directing operation-level metadata gaps to the API catalog's single review queue.
+- **Affected domains / workflows / screens / actions:** authorization documentation and route-permission traceability only.
+- **Repository / branch / base branch:** amer7422-code/arimasgym; docs/harness-engineering-governance; base main.
+- **Baseline SHA / resulting head SHA:** baseline 8f90a13d353c4a4e8088811c6466deee9d947ba3; registry-record commit follows this update.
+- **PR and dependency state:** no PR created or found for the branch at the previous live-state check.
+- **Owner authorization and exact scope:** documentation-only update and commit on the existing branch; no code, PR, main, merge, deployment, migration, database or production-setting changes.
+- **Implementation progress / owner decision / verification / availability:** API catalog now contains the 43-route permission annotation review queue; RBAC matrix links to it instead of duplicating the route list. The 152-code role-default matrix remains generated from current source. No authorization behavior changed.
+- **Canonical documents and contracts changed or linked:** RBAC-PERMISSION-MATRIX.md, API-CONTRACT-CATALOG.md and this registry.
+- **Decision context and selected option:** keep permission semantics/defaults in RBAC and route-specific annotation/scope evidence in API catalog; maintain one queue for missing metadata.
+- **Alternatives considered and why rejected:** copying all 43 routes into RBAC was rejected because it would create two lists that can drift. Treating empty OpenAPI metadata as proof of an unprotected route was rejected because service-level and self-ownership checks may be intentional.
+- **Consequences / risks if changed:** duplicate route lists could diverge; ignoring the queue could leave authorization rationale undocumented.
+- **Dependencies / constraints / next decision owner:** each route in API-CONTRACT-CATALOG §1.1 must be classified against controller/service logic and negative tests before any code or permission change; security changes require owner approval.
+- **Tests and CI evidence:** no local tests or manual CI were run; no CI run was triggered by this branch push; no PR exists.
+- **Checks not run and why:** no permission drift check, test, lint or typecheck; documentation scope only.
+- **What is usable now / what remains incomplete:** complete code-default permission matrix and single route metadata review queue are cross-linked. The route-by-route service authorization audit remains open.
+- **Rollback, compensation or recovery:** documentation-only; revert the cross-reference and registry entry if rejected.
+- **Next safe action / owner decision required:** continue classifying the 43 routes and scope metadata gaps; do not change access behavior without separate owner approval.
 
 ---
 

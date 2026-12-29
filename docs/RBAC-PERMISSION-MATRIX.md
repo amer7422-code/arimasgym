@@ -176,6 +176,8 @@
 
 ## 2. Controller operation policy
 
+> **Route metadata cross-reference:** the current OpenAPI artifact has 43 staff-authenticated operations with no explicit `x-required-permissions` value. This does not imply they are unprotected; some use self-ownership, class-level behavior, or service-level checks. The exact review queue is maintained in [API-CONTRACT-CATALOG §1.1](./API-CONTRACT-CATALOG.md). Do not duplicate that route list here; use this matrix for permission meaning/defaults and the API catalog for operation-level metadata.
+
 The global `AuthGuard` requires a valid staff token for all routes unless explicitly marked public or member-audience. Class-level permissions apply to every route in that controller unless a method declares its own permission set.
 
 | API group / operation | Required permission or audience |

@@ -1,5 +1,8 @@
 # ARIMAS GYM — Database Relationship Map
 
+> **Freshness and environment boundary — 29 December 2026:** The current audited source baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. This physical-model map retains its earlier schema/migration snapshot and has not been regenerated against every current Prisma model and migration. The observed production Neon PostgreSQL 18.7 state had 93 applied migrations through `20261225050000_exp_01_expenses`; INV-01 migration `20261225070000_inv_01_costs_suppliers_purchases_transfers` was not applied at the audit point. Therefore, do not treat the main schema/migration set and production schema as identical. Reconcile separately against the exact main SHA and production migration metadata; no migration is authorized by this note.
+
+
 **Document ID:** DOC-005  
 **Baseline:** `main @ 91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8`  
 **Authoritative schema:** `prisma/schema.prisma`  

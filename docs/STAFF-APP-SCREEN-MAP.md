@@ -4,7 +4,7 @@
 
 
 **Document ID:** DOC-011 · **Baseline:** `main @ ba72bb65b92f78789d67a86696c1c57d04733ff8`  
-**Status:** Current staff UI is the Admin web console (`admin/*`); no Flutter staff app exists.
+**Status:** The current staff web UI source on the audited baseline is `frontend/` (React + TypeScript + Vite + Tailwind CSS v4), built to `admin-v2/` and served at `/admin/`. No Flutter staff app is represented by this web-console status.
 
 ## 1. Client boundary
 
@@ -42,7 +42,7 @@ A future staff app must use STAFF audience tokens and the same backend permissio
 
 ## 4. Current web console is separate
 
-Implemented web console: `admin/index.html`, `admin/app.js`, `admin/styles.css`. React/Vite/Tailwind is an incremental migration direction, not current production UI. Flutter staff app is a separate future client.
+The current staff web console is sourced from `frontend/` (React + TypeScript + Vite + Tailwind CSS v4), with build output in `admin-v2/` served at `/admin/` on the audited main baseline. Older `admin/index.html` / `admin/app.js` descriptions are historical and must not be used as the current source definition. The Flutter staff app is a separate future client.
 
 ## 5. Dependencies
 

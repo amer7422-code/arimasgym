@@ -101,7 +101,7 @@ Self-repair never means widening the task, suppressing a failing test, weakening
 - Local checks must be labelled **LOCAL ONLY**; CI checks must include workflow/run ID, exact head SHA, conclusion and available counts.
 - Do not claim a check passed if it was skipped, unavailable, stale or not run.
 - Report untested behavior, flaky checks, environment limitations and missing test coverage.
-- Track engineering progress as `PLANNED → DESIGNED → IMPLEMENTED → INTEGRATED → VERIFIED`, separately from owner decision (`PROPOSED` / `OWNER-APPROVED`) and availability (`ENABLED` / `DISABLED` / `BLOCKED` / `NOT APPLICABLE`). `MISSING` and `PARTIAL` are completeness indicators, not lifecycle stages. Implementation is not verification, and verification is not release or production enablement.
+- The proposed three-axis status model is defined in EEP-001 v1.2; do not duplicate or independently redefine its values here. EEP-001 remains unadopted, so the model is not binding until owner adoption. Implementation, verification, release and production enablement must always be reported as distinct facts.
 - Acceptance should cover, where relevant: normal and alternate paths, authorization and branch scope, validation, concurrency, idempotency, failure and recovery, manual override, audit, financial invariants and operational support.
 - Tests must use disposable/local resources and must never access production data unless separately and explicitly authorized.
 - Never weaken required checks or fabricate evidence to obtain a green result.
@@ -193,12 +193,6 @@ Do not optimize speed at the expense of correctness, safety or owner authority.
 - EEP-001 v1.2 and AGENTS.md v2 remain proposed until their explicit adoption gates are satisfied. This harness document does not imply runtime orchestration exists.
 ## 15. Status dimensions and verification authorization
 
-For cross-document consistency, track three independent dimensions:
-
-- **Engineering progress:** PLANNED, DESIGNED, IMPLEMENTED, INTEGRATED, VERIFIED.
-- **Owner decision:** PROPOSED or OWNER-APPROVED.
-- **Availability:** ENABLED, DISABLED, BLOCKED or NOT APPLICABLE.
-
-MISSING and PARTIAL are completeness indicators, not lifecycle states. This model supplements the simpler factual labels in §8; use the labels there to qualify claims and use the three dimensions for feature/change tracking. No status implies merge, release, deployment or production verification.
+EEP-001 v1.2 is the proposed owner of the three-axis feature/change status model. Do not copy its taxonomy into this document; link to EEP-001 §“Status model” when that standard is adopted. Until adoption, treat the taxonomy as a proposal. The factual labels in §8 (Verified, Owner-approved, Proposal, Needs evidence) qualify claims; they do not grant authority. No status implies merge, release, deployment or production verification.
 
 EEP acceptance criteria specify required evidence, not permission to run checks. Local verification commands and manually triggered CI/workflows require explicit owner authorization under AGENTS.md. A commit/push that triggers CI requires explicit authorization for that push and side effect. Inspect existing evidence by default and report exact SHA/run details.

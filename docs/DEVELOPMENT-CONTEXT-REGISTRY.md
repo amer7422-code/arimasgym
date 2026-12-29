@@ -98,7 +98,7 @@ Do not compress them into one Done/Complete label. Use the current feature-statu
 | Branch / scope | Latest record | Verified baseline | Freshness and limits | Canonical links |
 |---|---|---|---|---|
 | main — repository-wide | BASELINE-20261229 | 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec | Main ref verified at bootstrap; current implementation claims remain limited to the dated 29 Dec audit scope | [Main Reconciliation](MAIN-RECONCILIATION-v1.2.1.md), [Requirements Traceability](REQUIREMENTS-TRACEABILITY.md) |
-| docs/harness-engineering-governance — governance docs | CHG-20261229-historical-doc-boundaries | 9d3761bfc26a94906ca737e3c07f0e0ce77ece39 | Verified head before this registry entry; re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
+| docs/harness-engineering-governance — governance docs | CHG-20261229-status-taxonomy-boundary | c57e272d932be1a208271503399eb89c1cd64de6 | Verified head before this registry entry; re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
 
 ### 6.2 Baseline notes
 
@@ -153,6 +153,29 @@ Do not compress them into one Done/Complete label. Use the current feature-statu
 - **What is usable now / what remains incomplete:** historical documents remain available with explicit freshness/authority boundaries. A full row-by-row refresh of the canonical feature/API/data/permission/workflow maps remains separate work.
 - **Rollback, compensation or recovery:** documentation-only; revert the specific docs commit if rejected.
 - **Next safe action / owner decision required:** continue auditing canonical catalogs and update only evidence-backed gaps; re-check branch/PR state before any new action.
+
+---
+
+### CHG-20261229-status-taxonomy-boundary — Reconcile current and proposed status vocabularies
+
+- **Change ID / related Feature IDs:** CHG-20261229-status-taxonomy-boundary; no product Feature ID changed.
+- **Objective and achieved outcome:** remove ambiguity between the current Master Specification Part 6 feature-status vocabulary and the proposed EEP-001 three-axis model.
+- **Affected domains / workflows / screens / actions:** governance and documentation status reporting only; no application domain or runtime workflow changed.
+- **Repository / branch / base branch:** amer7422-code/arimasgym; docs/harness-engineering-governance; base main.
+- **Baseline SHA / resulting head SHA:** baseline dbe17a0587bfe4f2114a66f35a77381ad6392ca0; resulting documentation commit c57e272d932be1a208271503399eb89c1cd64de6.
+- **PR and dependency state:** no PR created or found for this branch at the time of the check.
+- **Owner authorization and exact scope:** documentation updates and commits on this existing branch only; no PR, main, merge, deployment, migration, database or production changes.
+- **Implementation progress / owner decision / verification / availability:** current Part 6 labels are explicitly retained until EEP adoption and a coordinated Master update; EEP remains proposed/unadopted; no runtime changes; no local tests or manual CI run; branch-only.
+- **Canonical documents and contracts changed or linked:** MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md, EEP-001-v1.2.md, AGENTS.md, HARNESS-ENGINEERING-ARCHITECTURE.md, AGENT-CONTEXT-HANDOFF.md and this registry.
+- **Decision context and selected option:** retain the current Master vocabulary as canonical while EEP is unadopted; require an explicit owner adoption plus coordinated updates to the Master Specification and dependent catalogs before changing status semantics.
+- **Alternatives considered and why rejected:** silently replacing Part 6 labels with EEP's proposal was rejected because EEP is not adopted; maintaining two concurrent normative vocabularies was rejected because it creates inconsistent feature reporting.
+- **Consequences / risks if changed:** removing the boundary could cause contributors to mix progress, approval, completeness, availability and verification labels or to misread legacy statuses.
+- **Dependencies / constraints / next decision owner:** any future EEP adoption must update Master Specification Part 2.3 and Part 6, then synchronize the feature catalog, traceability, backlog and handoff guidance.
+- **Tests and CI evidence:** no CI run was triggered by this branch push. The CI workflow runs on pushes to main and pull requests; no PR for this branch was found.
+- **Checks not run and why:** no local checks or manual workflow run; the mission did not authorize manual verification.
+- **What is usable now / what remains incomplete:** contributors have an explicit current-vs-proposed status boundary across the governance documents. Full row-by-row refresh of feature statuses remains separate work.
+- **Rollback, compensation or recovery:** documentation-only; revert the relevant docs commit if rejected.
+- **Next safe action / owner decision required:** continue the canonical catalog consistency review; owner approval is required before adopting the EEP status model or changing status semantics.
 
 ---
 

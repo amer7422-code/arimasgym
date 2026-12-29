@@ -98,7 +98,7 @@ Do not compress them into one Done/Complete label. Use L0–L5 only as defined b
 | Branch / scope | Latest record | Verified baseline | Freshness and limits | Canonical links |
 |---|---|---|---|---|
 | main — repository-wide | BASELINE-20261229 | 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec | Main ref verified at bootstrap; current implementation claims remain limited to the dated 29 Dec audit scope | [Main Reconciliation](MAIN-RECONCILIATION-v1.2.1.md), [Requirements Traceability](REQUIREMENTS-TRACEABILITY.md) |
-| docs/harness-engineering-governance — governance docs | CHG-20261229-docs-governance-registry | f81368df9796fbb8a95cfc7cf635f0e6cde6bca3 | Verified head at the time of this record; this record is committed immediately afterward, so re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
+| docs/harness-engineering-governance — governance docs | CHG-20261229-historical-doc-boundaries | 9d3761bfc26a94906ca737e3c07f0e0ce77ece39 | Verified head before this registry entry; re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
 
 ### 6.2 Baseline notes
 
@@ -130,6 +130,29 @@ Do not compress them into one Done/Complete label. Use L0–L5 only as defined b
 - **What is usable now / what remains incomplete:** contributors can use the new cross-branch registry structure on this branch. Historical 89-commit branch work has not been reconstructed entry-by-entry, and feature/domain/screen pointers must be added as each relevant change is revalidated.
 - **Rollback, compensation or recovery:** documentation-only change; revert the specific documentation commit(s) if the owner rejects the structure. No runtime, schema or production effects.
 - **Next safe action / owner decision required:** continue the document ownership/consistency audit and populate registry entries from verified branch/feature work; re-check live branch and PR state before any continuation. No PR or merge is created by this record.
+
+---
+
+### CHG-20261229-historical-doc-boundaries — Clarify historical document authority
+
+- **Change ID / related Feature IDs:** CHG-20261229-historical-doc-boundaries; no product Feature ID changed.
+- **Objective and achieved outcome:** prevent dated planning and design snapshots from appearing to be current implementation truth or competing product authority.
+- **Affected domains / workflows / screens / actions:** documentation governance, historical product scope, financial design reference and market comparison only; no application behavior changed.
+- **Repository / branch / base branch:** amer7422-code/arimasgym; docs/harness-engineering-governance; base main.
+- **Baseline SHA / resulting head SHA:** baseline 1961364a26616a7295c78610b7b066dae50f9913; resulting documentation commit 9d3761bfc26a94906ca737e3c07f0e0ce77ece39.
+- **PR and dependency state:** no PR created or found for this branch at the time of the check.
+- **Owner authorization and exact scope:** documentation updates and commits on this existing branch; no PR, main, merge, deployment, migration, database or production changes.
+- **Implementation progress / owner decision / verification / availability:** historical-status warnings and source-of-truth clarifications committed on this branch; no product or finance policy decision made; no local tests or manual CI run; changes remain branch-only.
+- **Canonical documents and contracts changed or linked:** FINANCIAL-ARCHITECTURE.md, SCOPE.md, PLAN-RECONCILIATION.md, FEATURE-MATRIX.md and README.md.
+- **Decision context and selected option:** preserve historical approved decisions and research while explicitly separating their original baseline from current product scope and implementation truth.
+- **Alternatives considered and why rejected:** deleting old documents was rejected because they preserve provenance; leaving stale claims unqualified was rejected because they can mislead implementers.
+- **Consequences / risks if changed:** removing the notices can cause historical scope/status or financial design statements to be mistaken for current policy or implementation.
+- **Dependencies / constraints / next decision owner:** future current-state claims must be reconciled against the Master Specification, exact main SHA, current canonical catalogs and approved financial decisions.
+- **Tests and CI evidence:** no CI run was triggered by this branch push. The CI workflow runs on pushes to main and pull requests; no PR for this branch was found.
+- **Checks not run and why:** no local checks or manual workflow run; the mission did not authorize manual verification.
+- **What is usable now / what remains incomplete:** historical documents remain available with explicit freshness/authority boundaries. A full row-by-row refresh of the canonical feature/API/data/permission/workflow maps remains separate work.
+- **Rollback, compensation or recovery:** documentation-only; revert the specific docs commit if rejected.
+- **Next safe action / owner decision required:** continue auditing canonical catalogs and update only evidence-backed gaps; re-check branch/PR state before any new action.
 
 ---
 

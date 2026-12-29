@@ -14,7 +14,7 @@
 # PART 0 — AUTHORITY, SCOPE AND NON-NEGOTIABLE RULES
 
 ## 0.1 Authority
-This is the canonical product, architecture, integration and system-behavior constitution for ARIMAS GYM. It owns product scope, domain boundaries, architecture and non-negotiable business rules. Engineering method, quality workflow, verification evidence and delivery governance are governed by EEP-001; mission-level agent permissions and operation-specific authorization are governed by `AGENTS.md` and the owner's latest explicit instructions. These companion documents must apply this constitution rather than redefine product behavior. Older plans remain historical or supporting references only where they do not conflict with this document. Any material architectural or product-rule exception requires an owner-approved Architecture Decision Record (ADR) and the corresponding update to this specification.
+This is the canonical product, architecture, integration and system-behavior constitution for ARIMAS GYM. It owns product scope, domain boundaries, architecture and non-negotiable business rules. Engineering method, quality workflow, verification evidence and delivery governance are specified in the proposed EEP-001; until the owner explicitly adopts that standard, it is a proposal rather than an enforceable governance source. Mission-level agent permissions and operation-specific authorization follow the owner's latest explicit instructions and any currently adopted repository policy. `AGENTS.md` v2 is also proposed pending owner adoption. These companion documents must apply this constitution rather than redefine product behavior. Older plans remain historical or supporting references only where they do not conflict with this document. Any material architectural or product-rule exception requires an owner-approved Architecture Decision Record (ADR) and the corresponding update to this specification.
 
 ## 0.2 Product boundary
 ARIMAS GYM is one organization with one owner and multiple branches. It is not a multi-tenant SaaS core. Do not add `tenant_id`, tenant isolation, tenant billing or SaaS control-plane assumptions to its operational schema.
@@ -64,13 +64,13 @@ Organization and branches; identity and staff; members and leads; plans and subs
 SaaS tenant administration, SaaS subscription billing, tenant provisioning and platform-wide SaaS invoices belong to `arimasgym-platform`, not this repository.
 
 ## 2.3 Phased delivery
-Track capability progress using the shared governance dimensions defined by EEP-001: engineering progress (PLANNED / DESIGNED / IMPLEMENTED / INTEGRATED / VERIFIED), owner decision (PROPOSED / OWNER-APPROVED), and availability (ENABLED / DISABLED / BLOCKED / NOT APPLICABLE). Record MISSING and PARTIAL as completeness indicators, not lifecycle stages. Verification levels L0–L5 below classify evidence maturity; they are not a second progress lifecycle. A capability may be implemented but not integrated, tested at L4 but not yet verified at L5, or verified but not enabled. Never promote a status without exact-artifact evidence.
+EEP-001 v1.2 proposes a three-axis capability status model (engineering progress, owner decision and availability), with MISSING/PARTIAL as completeness indicators. Because EEP-001 remains unadopted, this taxonomy is a proposal until the owner approves it; do not treat it as an independently binding status contract. The verification levels L0–L5 defined below remain the canonical evidence-maturity scale. A capability may be implemented but not integrated, tested at L4 but not yet verified at L5, or verified but not enabled. Never promote a status without exact-artifact evidence.
 
 ---
 
 # PART 3 — REPOSITORY GOVERNANCE
 
-This part records repository-level invariants and source-control constraints. It is not a substitute for the mission-specific permission and verification rules in `AGENTS.md`, nor for the engineering lifecycle and quality method in EEP-001. Where an operational action is restricted, follow the more specific owner authorization boundary.
+This part records repository-level invariants and source-control constraints. It is not a substitute for the owner's current mission-specific permission and verification instructions. `AGENTS.md` v2 and EEP-001 v1.2 describe proposed companion controls pending adoption; neither overrides the owner's explicit authorization boundary.
 
 - Primary repository: `amer7422-code/arimasgym`.
 - Stable reference branch: `main`.

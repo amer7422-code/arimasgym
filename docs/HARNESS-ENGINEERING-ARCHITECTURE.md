@@ -3,7 +3,7 @@
 **Document ID:** ENG-HARNESS-001  
 **Status:** Documentation baseline / target architecture; runtime harness capabilities are not implied.  
 **Applies to:** Human contributors, coding agents, automated workflows and repository tooling.  
-**Authority:** This document is subordinate to the owner's latest explicit instructions, the proposed `AGENTS.md v2` operating agreement, and EEP-001 v1.2 once adopted. EEP-001 is currently a proposed standard pending source reconciliation and owner adoption.
+**Authority:** The owner's latest explicit instructions and owner-approved decisions are authoritative. The Master Specification owns product and architecture rules; `AGENTS.md` owns mission-level operating permissions; EEP-001 (once adopted) owns engineering method and quality; this document owns harness design. EEP-001 v1.2 and AGENTS.md v2 are currently proposed; neither gains authority merely from being present on this branch.
 
 ## 1. Purpose
 
@@ -184,7 +184,7 @@ Do not optimize speed at the expense of correctness, safety or owner authority.
 
 ## 14. Relationship to EEP-001 v1.2 and AGENTS.md v2
 
-- `AGENTS.md` is the repository-level operating agreement and defines the concrete mission permissions, owner approval boundaries and collaboration rules.
+- `AGENTS.md` is the repository-level operating agreement and defines the concrete mission permissions, owner approval boundaries and collaboration rules; it does not redefine product or architecture requirements.
 - `docs/EEP-001-v1.2.md` is the broader engineering excellence and product-quality standard. Its clauses 22–26 govern agent execution/review, clauses 35–36 govern acceptance and delivery evidence, and clauses 39–43 add traceability, invariants, progressive feature/integration lifecycle (including Coming Soon and Integration Pending), data governance and operational readiness.
 - `docs/AGENT-CONTEXT-HANDOFF.md` is the reusable context handoff format.
 - These documents are complementary, not parallel constitutions. The Master Specification owns product/architecture rules; EEP owns engineering method and quality; AGENTS owns mission permissions; this document owns harness design; Handoff owns the reusable handoff record. If sources conflict, stop the affected work and record the conflict for owner/ADR resolution; do not silently choose or duplicate a rule.

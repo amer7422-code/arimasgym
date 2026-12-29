@@ -579,3 +579,4 @@ describe("inventory purchases and transfers (e2e)", () => {
   });
 
 });
+});

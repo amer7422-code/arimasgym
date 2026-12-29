@@ -334,4 +334,4 @@ describe('roles and permissions (e2e)', () => {
 
     await auth(tok.owner).get('/roles').expect(200);
   });
-
+});

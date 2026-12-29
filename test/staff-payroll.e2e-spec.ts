@@ -245,4 +245,3 @@ describe('staff payroll (e2e)', () => {
   });
 
 });
-});

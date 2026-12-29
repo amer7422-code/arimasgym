@@ -6,6 +6,8 @@
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
 > Task paths are the current likely ownership paths based on the main tree. Confirm exact files before editing. “Files affected” is a scope map, not permission to rewrite them wholesale. Existing working functionality must be preserved.
+>
+> **Freshness warning:** this backlog is a historical planning snapshot based on `main @ 74024832d370cb186723c19401dba10f5f8bca05` and its 2026-12-07 reconciliation. PR states, implementation statuses, dependencies and file paths may have changed. Do not use it as the live task registry until reconciled against current main, current PRs and exact-head evidence.
 
 ## 0. Delivery rules
 

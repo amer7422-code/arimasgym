@@ -21,6 +21,8 @@ ARIMAS GYM is one organization with one owner and multiple branches. It is not a
 
 The separate `arimasgym-platform` repository remains a future SaaS Control Plane. ARIMAS GYM remains the Operations Plane. Future integration must use explicit API contracts, events, identity mapping and a GymInstance boundary. Both systems must remain independently operable.
 
+**SaaS strategy reconciliation note (2026-12-29):** The owner has stated a direction to complete the current ARIMAS GYM product first and plan a multi-tenant conversion before real SaaS use. This direction is not yet reconciled into an approved ADR and a superseding Master Specification. Until that formal reconciliation is completed, the present one-organization/multi-branch rule above remains the implementation constraint: do not add `tenant_id`, RLS, tenant provisioning or SaaS billing to this operational core. Record the ADR and update this section plus affected contracts before starting the conversion.
+
 ## 0.3 Non-negotiable engineering rules
 - Backend is the authoritative source for business rules and sensitive decisions.
 - Use a modular monolith unless measured operational needs justify service extraction.

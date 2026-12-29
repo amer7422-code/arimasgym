@@ -17,11 +17,13 @@
 | الملف | المحتوى |
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | المعمارية كاملة: الوحدات، نموذج البيانات، الصلاحيات، الدفتر، قواعد الدخول |
+| [`docs/HARNESS-ENGINEERING-ARCHITECTURE.md`](docs/HARNESS-ENGINEERING-ARCHITECTURE.md) | حوكمة Harness Engineering للوكلاء: الصلاحيات، التنفيذ، التحقق، الإصلاح والتسليم |
 | [`docs/FINANCIAL-ARCHITECTURE.md`](docs/FINANCIAL-ARCHITECTURE.md) | تصميم الفواتير والإشعارات الدائنة وتوزيع الدفعات (غير مبني بعد) |
 | [`docs/BLUEPRINT-v1.md`](docs/BLUEPRINT-v1.md) | المعمارية المستهدفة: تدقيق كل مجال (مبني/جزئي/ناقص)، الربط مع arimasgym-platform، الأولويات، قرارات المالك |
 | [`docs/SCOPE.md`](docs/SCOPE.md) | النطاق المعتمد والقرارات وسجل التنفيذ |
 | [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | 50 ميزة مقابل المنافسين والمشاريع المفتوحة، مع الحالة |
 | [`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md) | المشاريع مفتوحة المصدر وتراخيصها |
+| [`docs/AGENT-CONTEXT-HANDOFF.md`](docs/AGENT-CONTEXT-HANDOFF.md) | قالب تسليم السياق والقرارات والأدلة بين المبرمجين والوكلاء |
 | [`docs/plan/`](docs/plan/) و[`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md) | خطة المالك ومطابقتها |
 
 ## المكدس

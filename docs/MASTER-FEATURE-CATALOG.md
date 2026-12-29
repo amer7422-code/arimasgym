@@ -1,5 +1,8 @@
 # ARIMAS GYM — Master Feature Catalog
 
+> **Freshness and authority notice — 29 December 2026:** The current audited source baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. This catalog's detailed feature rows retain their prior baseline and have not all been revalidated row by row on that SHA. Use the current audit delta in [MAIN-RECONCILIATION](./MAIN-RECONCILIATION-v1.2.1.md) for verified findings; recheck each feature's API, permission, UI, tests and deployment evidence before using an old status as current. This catalog remains the canonical feature inventory; do not create a parallel feature-status registry.
+
+
 **Document ID:** DOC-002  
 **Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  

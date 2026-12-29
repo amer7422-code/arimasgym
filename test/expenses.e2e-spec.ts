@@ -15,7 +15,7 @@ describe('expenses (e2e)', () => {
   const http = () => request(app.getHttpServer());
   const as = (token: string) => ({
     get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
-    put: (url: string, body: object = {}) => http().put(url).set('Authorization', `Bearer ${token}`).send(body),
+    put: (url: string, body: object = {}) => http().put(url).set('Authorization', `Bearer ${token}`).set('Idempotency-Key', idem()).send(body),
     patch: (url: string, body: object = {}) => http().patch(url).set('Authorization', `Bearer ${token}`).send(body),
     post: (url: string, body: object = {}, key = idem()) => http().post(url).set('Authorization', `Bearer ${token}`).set('Idempotency-Key', key).send(body),
   });

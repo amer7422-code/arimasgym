@@ -104,7 +104,7 @@ The current `src/auth/permissions.spec.ts` explicitly classifies **41 of these 4
 
 ## 1.2 Remaining route-scope metadata queue
 
-The same OpenAPI artifact has 199 of 407 staff operations without an `x-branch-scope` extension. This remains a separate review item: an absent extension is not proof of absent runtime scope. The 43 operations above now have source-level scope rationales, but the remaining 156 staff operations still require route-by-route scope reconciliation. Do not duplicate the route inventory in the RBAC matrix; this API catalog remains the owner of route-level metadata and evidence.
+The same OpenAPI artifact has 199 of 407 staff operations without an `x-branch-scope` extension. Of the 43 permission-empty operations above, 31 also lack this extension and now have source-level scope rationales; the other 12 already carried a scope extension. Therefore, **168 staff operations without a scope extension remain outside this 43-operation queue** and still require route-by-route scope reconciliation. An absent extension is not proof of absent runtime scope. Do not duplicate the route inventory in the RBAC matrix; this API catalog remains the owner of route-level metadata and evidence.
 
 ## 1. Contract status
 

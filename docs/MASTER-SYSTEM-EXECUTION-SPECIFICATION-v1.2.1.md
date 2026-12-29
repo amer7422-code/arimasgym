@@ -83,7 +83,7 @@ A capability may be planned, partial, implemented, integrated, tested or verifie
 
 # PART 4 — SYSTEM ARCHITECTURE
 
-Use a modular monolith with explicit domain boundaries. Current stack baseline is NestJS/TypeScript, Prisma, PostgreSQL and Node 22 as pinned by the repository. The existing Admin UI is currently vanilla JavaScript/HTML/CSS; React + TypeScript + Tailwind is a proposed target/migration, not an already deployed frontend. Flutter applications are future deliverables, not current repository capabilities.
+Use a modular monolith with explicit domain boundaries. Current stack baseline is NestJS/TypeScript, Prisma, PostgreSQL and Node 22 as pinned by the repository. The current employee UI source is `frontend/` (React + TypeScript + Vite + Tailwind CSS v4); its build output is served from `admin-v2/` at `/admin/`. Earlier Vanilla JS/HTML/CSS descriptions are historical and must not be used as the current source baseline. Source/build presence does not prove production deployment or availability. Flutter applications remain future deliverables unless verified otherwise.
 
 Backend layers:
 1. Transport/controller.
@@ -307,7 +307,7 @@ Each report defines source, calculation, timezone, date range, branch scope, cur
 
 # PART 21 — UI/UX DESIGN SYSTEM
 
-Current UI baseline is the existing Admin HTML/JavaScript/CSS in `admin/`. React + TypeScript + Tailwind is the proposed design/implementation direction; choose and document a migration strategy before replacing working screens. Do not claim a React application exists until it is present, built and integrated.
+Current employee UI source is `frontend/` (React + TypeScript + Vite + Tailwind CSS v4), with built output served from `admin-v2/` at `/admin/`. Do not describe the older `admin/` Vanilla JS/HTML/CSS UI as the current source. Verify exact branch/SHA and deployment evidence before claiming that a given build is live.
 
 Create reusable design tokens and components for typography, color, spacing, buttons, forms, tables, cards, dialogs, drawers, tabs, menus, feedback and responsive layouts. Support Arabic RTL and English LTR. Visual effects must not compromise accessibility, readability or performance.
 

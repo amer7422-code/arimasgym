@@ -67,7 +67,7 @@ Counts below are operations, not screens. Route paths and methods are listed com
 | Purchases — list/create/get/payments/cancel under `/purchases` | 5 | Branch + purchase/payment resource | Purchase operations are branch-scoped. Payment additionally requires the purchase/expense read and record permission bundle; service resolves the purchase branch and prevents cross-branch access. Evidence: `src/purchasing/purchases.service.ts`, `test/purchasing.e2e-spec.ts`. |
 | Stock transfers — branches/list/create/get/receive/cancel under `/stock-transfers` | 6 | Branch + source/destination resource | `stock.transfer` is checked for the relevant branch. Transfer list/detail/receive/cancel validate access to the source or destination branch as appropriate; receiving is authorized against the destination branch and cancellation against an authorized side. Evidence: `src/purchasing/transfers.service.ts`, `test/purchasing.e2e-spec.ts`. |
 
-**Count check:** the 23 family rows above sum to 168 operations. The full method/path inventory remains in the OpenAPI artifact and API Contract Catalog; this table is the scope classification, not a replacement route list.
+**Count check:** the 29 family rows above sum to 168 operations. The full method/path inventory remains in the OpenAPI artifact and API Contract Catalog; this table is the scope classification, not a replacement route list.
 
 ## 4. Cross-cutting findings and documentation corrections
 

@@ -17,7 +17,7 @@ describe("inventory purchases and transfers (e2e)", () => {
     get: (url: string) =>
       http().get(url).set("Authorization", `Bearer ${token}`),
     put: (url: string, body: object = {}) =>
-      http().put(url).set("Authorization", `Bearer ${token}`).send(body),
+      http().put(url).set("Authorization", `Bearer ${token}`).set("Idempotency-Key", idem()).send(body),
     patch: (url: string, body: object = {}) =>
       http().patch(url).set("Authorization", `Bearer ${token}`).send(body),
     post: (url: string, body: object = {}, key = idem()) =>

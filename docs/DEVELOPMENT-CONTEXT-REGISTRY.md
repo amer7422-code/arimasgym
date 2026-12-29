@@ -98,7 +98,7 @@ Do not compress them into one Done/Complete label. Use L0–L5 only as defined b
 | Branch / scope | Latest record | Verified baseline | Freshness and limits | Canonical links |
 |---|---|---|---|---|
 | main — repository-wide | BASELINE-20261229 | 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec | Main ref verified at bootstrap; current implementation claims remain limited to the dated 29 Dec audit scope | [Main Reconciliation](MAIN-RECONCILIATION-v1.2.1.md), [Requirements Traceability](REQUIREMENTS-TRACEABILITY.md) |
-| docs/harness-engineering-governance — governance docs | BASELINE-20261229-DOCS | cd531f7edaf8b04ddcae7152708446a1068294de | Pre-registry branch snapshot; compare showed 89 commits ahead of main and 0 behind. This is not the resulting head of the registry update. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
+| docs/harness-engineering-governance — governance docs | CHG-20261229-docs-governance-registry | f81368df9796fbb8a95cfc7cf635f0e6cde6bca3 | Verified head at the time of this record; this record is committed immediately afterward, so re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
 
 ### 6.2 Baseline notes
 
@@ -107,6 +107,31 @@ Do not compress them into one Done/Complete label. Use L0–L5 only as defined b
 - EEP-001 v1.2 and AGENTS.md v2 are proposed, not owner-adopted. Creating this registry does not adopt either.
 - No separate engineering decision log is introduced: rationale belongs in the relevant change entry; durable approved architectural decisions belong in scoped ADRs.
 - Existing standalone decision documents remain canonical within their stated scope. Update or link them; do not create duplicate records for the same decision.
+
+## 7. Recorded changes
+
+### CHG-20261229-docs-governance-registry — Establish shared development context
+
+- **Change ID / related Feature IDs:** CHG-20261229-docs-governance-registry; no product Feature ID changed.
+- **Objective and achieved outcome:** establish one cross-branch index for material changes and handoffs, and align the companion governance documents so contributors know where to find context, rationale and evidence.
+- **Affected domains / workflows / screens / actions:** repository governance and developer/agent handoff only; no application domain, API, database schema, permission or user screen changed.
+- **Repository / branch / base branch:** amer7422-code/arimasgym; docs/harness-engineering-governance; base main.
+- **Baseline SHA / resulting head SHA:** baseline cd531f7edaf8b04ddcae7152708446a1068294de; resulting documentation commit f81368df9796fbb8a95cfc7cf635f0e6cde6bca3. The registry-entry commit itself is the next commit after this recorded head.
+- **PR and dependency state:** no PR was created; no PR matching this branch was found during the check. Branch was 90 commits ahead of main and 0 behind after the documentation commit.
+- **Owner authorization and exact scope:** owner authorized documentation updates, creation of a new document if needed, commits on this existing branch, and the automatic CI side effect if triggered. No new branch, PR, main change, merge, deployment, migration, database change or production-setting change was authorized.
+- **Implementation progress / owner decision / verification / availability:** governance documentation committed on this branch; the new registry, EEP-001 v1.2 and AGENTS.md v2 remain proposed/unadopted; no application feature changed; no local tests or manual CI were run; documentation is present on this branch only and is not in main.
+- **Canonical documents and contracts changed or linked:** AGENTS.md, README.md, EEP-001-v1.2.md, HARNESS-ENGINEERING-ARCHITECTURE.md, AGENT-CONTEXT-HANDOFF.md, MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md and this registry.
+- **Decision context and selected option:** use one Development Context Registry as the cross-branch change index; keep the handoff as a per-mission continuation snapshot; retain feature/API/permission/event/workflow/traceability catalogs as their own sources of truth.
+- **Alternatives considered and why rejected:** a separate engineering decision log and a second feature/status registry were rejected because they would duplicate ADRs, feature catalogs, DOC-007 and the handoff. Decision rationale is recorded in relevant change entries; durable approved architectural decisions remain in scoped ADRs.
+- **Consequences / risks if changed:** removing or bypassing the registry would make cross-branch work and handoff context harder to discover; duplicating canonical feature or contract facts here would create conflicting sources.
+- **Dependencies / constraints / next decision owner:** future material changes must append/update a registry entry and link canonical artifacts; owner adoption of proposed governance documents remains an explicit owner decision.
+- **Tests and CI evidence:** no CI run was triggered by this branch push. The checked workflow .github/workflows/ci.yml runs on pushes to main and pull requests; no PR for this branch was found. No local checks or manual workflow runs were performed.
+- **Checks not run and why:** no local tests, lint, typecheck or manually dispatched CI; the mission authorized the commit and automatic CI side effect, not manual verification.
+- **What is usable now / what remains incomplete:** contributors can use the new cross-branch registry structure on this branch. Historical 89-commit branch work has not been reconstructed entry-by-entry, and feature/domain/screen pointers must be added as each relevant change is revalidated.
+- **Rollback, compensation or recovery:** documentation-only change; revert the specific documentation commit(s) if the owner rejects the structure. No runtime, schema or production effects.
+- **Next safe action / owner decision required:** continue the document ownership/consistency audit and populate registry entries from verified branch/feature work; re-check live branch and PR state before any continuation. No PR or merge is created by this record.
+
+---
 
 ## 7. Change-entry template
 

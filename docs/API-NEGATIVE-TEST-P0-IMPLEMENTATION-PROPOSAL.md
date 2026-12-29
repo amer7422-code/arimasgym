@@ -64,7 +64,7 @@ Candidate existing files:
 - `test/catalog.e2e-spec.ts`
 - `test/services.e2e-spec.ts`
 - `test/pos.e2e-spec.ts`
-- `test/service-links.e2e-spec.ts` (or a narrowly scoped trainer-session E2E file if the existing fixture cannot express the workflow cleanly)
+- `test/service-links.e2e-spec.ts`, `test/trainer-sessions.e2e-spec.ts`
 
 | ID | Domain / route | Missing negative assertion to add or explicitly verify | Expected denial / invariant |
 |---|---|---|---|
@@ -72,8 +72,8 @@ Candidate existing files:
 | P0-B02 | Inventory — `PUT /inventory/products/{id}/cost` | Branch-B actor attempts to change branch-A product cost; test separately a caller missing `stock.cost.read` and a caller missing `stock.adjust`. | Denied; cost, stock movements, audit and valuation remain unchanged. |
 | P0-B03 | Inventory — `POST /inventory/counts` | Count payload names a product from another branch while the count branch is accessible. | Reject the foreign product; no movement or stock mutation for any line. Assert the current API's exact validation status. |
 | P0-B04 | Stock transfers — list/receive/cancel | Review existing assertions before adding anything. Add only any uncovered source-branch vs destination-branch list/detail/receive/cancel boundary; retain the existing third-branch denial and allowed destination receive. | Source/destination authorization remains independent; unrelated third branch cannot read or mutate. |
-| P0-B05 | Service-use reversal — `POST /service-uses/{id}/reverse` | Branch-B manager with `service.reverse` attempts a branch-A use ID; then reverse the same use twice from its authorized branch. | Wrong branch hidden/denied; duplicate reversal returns conflict; service balance changes once only. |
-| P0-B06 | Trainer-session reversal — `POST /trainer-sessions/{id}/reverse` | Add an E2E for missing `service.reverse`, wrong-branch session ID, duplicate reversal and a session whose linked member/subscription does not match the requested branch. | 403/404/409 according to case; entitlement/session consumption restored at most once. |
+| P0-B05 | Service-use reversal — `POST /service-uses/{id}/reverse` | Branch-B manager with `service.reverse` attempts a branch-A use ID. Retain the existing duplicate-reversal assertion. | Wrong branch hidden/denied; duplicate reversal returns conflict; service balance changes once only. |
+| P0-B06 | Trainer-session reversal — `POST /trainer-sessions/{id}/reverse` | Extend `test/trainer-sessions.e2e-spec.ts` with wrong-branch direct-ID reversal and a session whose linked member/subscription does not match the requested branch; existing cases already cover missing permission, valid reversal and duplicate reversal. | 403/404/409 according to case; entitlement/session consumption restored at most once. |
 | P0-B07 | POS manager recovery — `POST /pos/sales/attempts/resolve` | User without `pos.cancel` denied; manager without access to the supplied branch denied; attempt persisted in another branch while a different branch is supplied returns 422; authorized same-branch manager can resolve another cashier's attempt. | No duplicate sale/invoice/payment/stock/ledger effects; resolution and audit are bound to cashier, key and branch. |
 
 **Existing coverage to preserve:** stock-transfer E2E already includes a source manager creating a transfer, a destination manager receiving it, a source manager being denied receipt, and an unrelated third branch being denied read/cancel. Do not add redundant tests for those exact cases unless the route-to-case review reveals a missing operation or fixture weakness.

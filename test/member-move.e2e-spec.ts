@@ -23,6 +23,7 @@ describe('moving a member to another branch (e2e)', () => {
     ids.b1 = (await as(tok.owner).post('/branches', { code: 'MVA', name: 'فرع أ' }).expect(201)).body.id;
     ids.b2 = (await as(tok.owner).post('/branches', { code: 'MVB', name: 'فرع ب' }).expect(201)).body.id;
     tok.rec1 = (await staffWithToken(app, prisma, '+249980000002', [{ role: 'RECEPTIONIST', branchId: ids.b1 }])).token;
+    tok.manager2 = (await staffWithToken(app, prisma, '+249980000003', [{ role: 'BRANCH_MANAGER', branchId: ids.b2 }])).token;
   });
 
   afterAll(async () => {
@@ -62,4 +63,47 @@ describe('moving a member to another branch (e2e)', () => {
     await as(tok.owner).post(`/members/${chosen.member}/transfer`, { homeBranchId: ids.b2 }).expect(201);
     expect((await row(chosen.sub)).allowedBranchIds).toEqual([ids.b1]);
   });
+
+  it('rejects member transfers from staff without source and target branch scope without side effects', async () => {
+    const plan = (await as(tok.owner).post('/plans', {
+      name: 'خطة اختبار رفض النقل', durationDays: 30, price: '10000.00', access: 'HOME_BRANCH',
+    }).expect(201)).body.id as string;
+    const memberId = (await as(tok.rec1).post('/members', {
+      fullName: 'عضو لا يجوز نقله', phone: '+249912000024', homeBranchId: ids.b1,
+    }).expect(201)).body.id as string;
+    const subscriptionId = (await as(tok.owner).post('/subscriptions', {
+      memberId, planId: plan, branchId: ids.b1,
+    }, idem()).expect(201)).body.id as string;
+
+    const snapshot = async () => ({
+      member: await prisma.member.findUniqueOrThrow({
+        where: { id: memberId },
+        select: { id: true, homeBranchId: true, updatedAt: true },
+      }),
+      subscriptions: await prisma.subscription.findMany({
+        where: { memberId },
+        orderBy: { id: 'asc' },
+        select: { id: true, allowedBranchIds: true, status: true, startDate: true, endDate: true, price: true, updatedAt: true },
+      }),
+      audit: await prisma.auditLog.findMany({
+        where: { entity: 'member', entityId: memberId },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, action: true, branchId: true, data: true },
+      }),
+      outbox: await prisma.outboxEvent.findMany({
+        where: { aggregateType: 'member', aggregateId: memberId },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, eventType: true, branchId: true, payload: true },
+      }),
+    });
+
+    const before = await snapshot();
+    expect(before.subscriptions.map((row) => row.id)).toContain(subscriptionId);
+
+    await as(tok.rec1).post(`/members/${memberId}/transfer`, { homeBranchId: ids.b2 }).expect(403);
+    await as(tok.manager2).post(`/members/${memberId}/transfer`, { homeBranchId: ids.b2 }).expect(404);
+
+    expect(await snapshot()).toEqual(before);
+  });
+
 });

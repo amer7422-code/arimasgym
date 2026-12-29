@@ -1,5 +1,8 @@
 # Dashboard Screen Map — Current Admin Console
 
+> **Freshness and runtime correction — 29 December 2026:** The current employee UI source on the audited main baseline `6fa1b61cb8116399e3fdd94e74e4875ab7a89cec` is `frontend/` (React + TypeScript + Vite + Tailwind CSS v4); build output is served from `admin-v2/` at `/admin/`. `admin/` plain-JavaScript references describe the legacy console/fallback, not the current source of truth. The screen/action rows and old PR references below are historical until individually reconciled with current frontend routes, API contracts, permissions and browser tests. A screen being listed does not prove production availability.
+
+
 **Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
 **Legacy runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript), retained as fallback.  
 **Target runtime:** React + TypeScript + Vite + Tailwind is implemented in parallel at `/admin-v2/`; migration is incremental.  

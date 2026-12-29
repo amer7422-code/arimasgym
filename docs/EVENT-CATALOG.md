@@ -1,5 +1,8 @@
 # ARIMAS GYM — Event and Audit Catalog
 
+> **Freshness notice — 29 December 2026:** The current audited source baseline is `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. Keep audit records, durable outbox/inbox records and externally published integration events distinct: EVT-002 supplies persistence and worker-lifecycle primitives, but a supervised dispatcher, event bus, BullMQ/Redis worker and external publisher were not enabled at the audit point. This catalog's older action/event rows are not a claim that external delivery is live.
+
+
 **Document ID:** DOC-009 · **Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`
 
 ## 1. Audit records are not integration events

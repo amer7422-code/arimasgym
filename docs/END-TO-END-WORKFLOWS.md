@@ -1,5 +1,9 @@
 # ARIMAS GYM — End-to-End Workflow Catalog
 
+
+> **Freshness notice — 29 December 2026:** The workflow rows below retain their earlier baseline and have not all been re-executed or revalidated on `main @ 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec`. Use them as workflow specifications, not proof of current production behavior. The current audit delta in [MAIN-RECONCILIATION](./MAIN-RECONCILIATION-v1.2.1.md) identifies known financial, period-control, reporting and scope risks that must remain open until linked to exact API, permission, test and environment evidence.
+
+
 **Document ID:** DOC-006  
 **Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
 **Sources:** `src/domain.modules.ts`, controllers/services, `docs/openapi.json`, `docs/RBAC-PERMISSION-MATRIX.md`, `docs/ADMIN-ACTION-CATALOG.md`, E2E/browser tests  

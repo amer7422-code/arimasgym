@@ -69,6 +69,7 @@ describe('staff payroll (e2e)', () => {
     tok.managerB = (await staffWithToken(app, prisma, '+249900007205', [{ role: 'BRANCH_MANAGER', branchId: ids.b2 }])).token;
     const accountantB = await staffWithToken(app, prisma, '+249900007206', [{ role: 'ACCOUNTANT', branchId: ids.b2 }]);
     tok.accountantB = accountantB.token;
+    tok.accountantReviewerB = (await staffWithToken(app, prisma, '+249900007207', [{ role: 'ACCOUNTANT', branchId: ids.b2 }])).token;
     const coach = await staffWithToken(app, prisma, '+249900007204', [{ role: 'TRAINER', branchId: ids.b1 }]);
     tok.coach = coach.token;
     const coachEmployee = await employ(coach.userId, 'Coach Paid', ids.b1);
@@ -227,7 +228,7 @@ describe('staff payroll (e2e)', () => {
       method: 'BANK_TRANSFER', reference: 'CROSS-BRANCH',
     }).expect(404);
 
-    await as(tok.accountantB).post(`/hr/payroll/periods/${foreignPeriodId}/review`).expect(200);
+    await as(tok.accountantReviewerB).post(`/hr/payroll/periods/${foreignPeriodId}/review`).expect(200);
     await as(tok.owner).put('/roles/ACCOUNTANT/permissions', {
       branchId: ids.b2,
       changes: [{ permission: 'hr.payroll.approve', granted: true }],

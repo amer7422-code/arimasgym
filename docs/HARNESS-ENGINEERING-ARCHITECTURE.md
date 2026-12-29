@@ -191,8 +191,4 @@ Do not optimize speed at the expense of correctness, safety or owner authority.
 - `docs/AGENT-CONTEXT-HANDOFF.md` is the reusable context handoff format.
 - These documents are complementary, not parallel constitutions. The Master Specification owns product/architecture rules; EEP owns engineering method and quality; AGENTS owns mission permissions; this document owns harness design; Handoff owns the reusable handoff record. If sources conflict, stop the affected work and record the conflict for owner/ADR resolution; do not silently choose or duplicate a rule.
 - EEP-001 v1.2 and AGENTS.md v2 remain proposed until their explicit adoption gates are satisfied. This harness document does not imply runtime orchestration exists.
-## 15. Status dimensions and verification authorization
 
-EEP-001 v1.2 is the proposed owner of the three-axis feature/change status model. Do not copy its taxonomy into this document; link to EEP-001 §“Status model” when that standard is adopted. Until adoption, treat the taxonomy as a proposal. The factual labels in §8 (Verified, Owner-approved, Proposal, Needs evidence) qualify claims; they do not grant authority. No status implies merge, release, deployment or production verification.
-
-EEP acceptance criteria specify required evidence, not permission to run checks. Local verification commands and manually triggered CI/workflows require explicit owner authorization under AGENTS.md. A commit/push that triggers CI requires explicit authorization for that push and side effect. Inspect existing evidence by default and report exact SHA/run details.

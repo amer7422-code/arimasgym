@@ -44,6 +44,60 @@
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
 
+## 1.1 Staff operations without explicit permission metadata — review queue
+
+Static audit of the exact OpenAPI artifact `396e7d0f323c5b2208ec2f70ba45610278cf0ac6` found 407 staff-authenticated operations; **43 have an empty `x-required-permissions` array**. The same artifact references 109 distinct permission codes, while `src/common/permissions.ts` defines 152 codes. This is a documentation/authorization-traceability finding, **not proof that these routes are unprotected**: several are self-service, user-owned, or may enforce role/resource checks in their service.
+
+Every row below needs an explicit classification: (a) authenticated self-owned action, (b) organization-level/read-only action, (c) service-enforced permission or branch/resource check, or (d) missing route permission metadata. Do not add permissions mechanically; inspect the controller and service and preserve owner-approved policy.
+
+| Method | Path | Operation ID | Declared scope note |
+|---|---|---|---|
+| `POST` | `/auth/password` | `post_auth_password` | Scope note present |
+| `GET` | `/auth/me` | `get_auth_me` | Scope note present |
+| `GET` | `/branches` | `get_branches` | Scope note present |
+| `GET` | `/plans` | `get_plans` | Scope note present |
+| `GET` | `/dashboard-cards` | `get_dashboard_cards` | Scope note present |
+| `GET` | `/branches/{id}/schedule` | `get_branches_id_schedule` | Scope note present |
+| `GET` | `/dashboard-customization/access` | `get_dashboard_customization_access` | No scope extension |
+| `POST` | `/pos/sales/attempts/{key}/resolve` | `post_pos_sale_attempt_resolve` | No scope extension |
+| `GET` | `/counter-customization/{page}` | `get_counter_customization_page` | Scope note present |
+| `PUT` | `/counter-customization` | `put_counter_customization` | No scope extension |
+| `GET` | `/settings/branding` | `get_settings_branding` | Scope note present |
+| `GET` | `/notifications` | `get_notifications` | Scope note present |
+| `POST` | `/notifications/read` | `post_notifications_read` | Scope note present |
+| `POST` | `/notifications/read-all` | `post_notifications_read_all` | Scope note present |
+| `GET` | `/hr/attendance/me/code` | `getMyStaffAttendanceCode` | No scope extension |
+| `GET` | `/hr/attendance/me` | `getMyStaffAttendance` | No scope extension |
+| `POST` | `/hr/attendance/corrections` | `createStaffAttendanceCorrection` | No scope extension |
+| `GET` | `/hr/leave-types` | `listHrLeaveTypes` | No scope extension |
+| `POST` | `/hr/leaves` | `createHrLeaveRequest` | No scope extension |
+| `GET` | `/hr/leaves/me` | `getMyHrLeaves` | No scope extension |
+| `POST` | `/hr/leaves/{id}/cancel` | `cancelHrLeaveRequest` | No scope extension |
+| `GET` | `/hr/payroll/settings` | `getHrPayrollSettings` | No scope extension |
+| `GET` | `/hr/payroll/me` | `getMyHrPayslips` | No scope extension |
+| `GET` | `/hr/screen-settings` | `getHrScreenSettings` | No scope extension |
+| `GET` | `/hr/trainer/me` | `getHrTrainerWorkspace` | No scope extension |
+| `GET` | `/service-settings` | `getServiceSettings` | No scope extension |
+| `GET` | `/plans/{id}/services` | `listPlanServices` | No scope extension |
+| `POST` | `/subscriptions/{id}/trainer-sessions` | `completeTrainerSession` | No scope extension |
+| `GET` | `/service-bookings` | `listServiceBookings` | No scope extension |
+| `GET` | `/service-bookings/counts` | `serviceBookingCounts` | No scope extension |
+| `GET` | `/service-bookings/{id}` | `getServiceBooking` | No scope extension |
+| `POST` | `/service-bookings/{id}/complete` | `completeServiceBooking` | No scope extension |
+| `POST` | `/service-bookings/{id}/cancel` | `cancelServiceBooking` | No scope extension |
+| `GET` | `/screen-layouts` | `listScreenLayouts` | No scope extension |
+| `PUT` | `/screen-layouts/{screen}` | `updateScreenLayout` | No scope extension |
+| `POST` | `/subscriptions/transfer-requests/{requestId}/approve` | `post_subscriptions_transfer_requests_requestId_approve` | No scope extension |
+| `POST` | `/subscriptions/transfer-requests/{requestId}/reject` | `post_subscriptions_transfer_requests_requestId_reject` | No scope extension |
+| `POST` | `/subscriptions/transfer-requests/{requestId}/cancel` | `post_subscriptions_transfer_requests_requestId_cancel` | No scope extension |
+| `POST` | `/subscriptions/cancel-requests/{requestId}/approve` | `post_subscriptions_cancel_requests_requestId_approve` | No scope extension |
+| `POST` | `/subscriptions/cancel-requests/{requestId}/reject` | `post_subscriptions_cancel_requests_requestId_reject` | No scope extension |
+| `POST` | `/subscriptions/cancel-requests/{requestId}/withdraw` | `post_subscriptions_cancel_requests_requestId_withdraw` | No scope extension |
+| `GET` | `/approvals` | `get_approvals` | Scope note present |
+| `GET` | `/financial-reasons` | `get_financial_reasons` | No scope extension |
+
+**Additional scope metadata note:** 199 of the 407 staff operations do not carry an `x-branch-scope` extension. This count is not itself a defect because some operations are self-owned or organization-wide; each operation should have an explicit documented reason or a scope extension where appropriate. The 43 permission-metadata rows and scope-extension rows are the next route-by-route security traceability task.
+
 ## 1. Contract status
 
 Versioning and compatibility policy: [API-VERSIONING-DECISION.md](./API-VERSIONING-DECISION.md). Current routes intentionally remain unprefixed; a major prefix is gated on independently deployed clients and a concrete breaking-change requirement.

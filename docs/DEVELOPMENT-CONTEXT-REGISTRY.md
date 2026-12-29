@@ -98,7 +98,7 @@ Do not compress them into one Done/Complete label. Use the current feature-statu
 | Branch / scope | Latest record | Verified baseline | Freshness and limits | Canonical links |
 |---|---|---|---|---|
 | main — repository-wide | BASELINE-20261229 | 6fa1b61cb8116399e3fdd94e74e4875ab7a89cec | Main ref verified at bootstrap; current implementation claims remain limited to the dated 29 Dec audit scope | [Main Reconciliation](MAIN-RECONCILIATION-v1.2.1.md), [Requirements Traceability](REQUIREMENTS-TRACEABILITY.md) |
-| docs/harness-engineering-governance — governance docs | CHG-20261229-rbac-default-matrix | e1b1b408668870b45cfb7d19dcc719bc4d5e37db | Verified branch head before this RBAC matrix update; the registry record commit follows it, so re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
+| docs/harness-engineering-governance — governance docs | CHG-20261229-api-permission-metadata-review | 2c42fde3a5bdc1e5a8456424194465433832b9f0 | Verified branch head before this API metadata review; the registry record commit follows it, so re-check live HEAD before continuing. | [EEP-001](EEP-001-v1.2.md), [Harness Architecture](HARNESS-ENGINEERING-ARCHITECTURE.md), [AGENTS.md](../AGENTS.md), [Agent Handoff](AGENT-CONTEXT-HANDOFF.md) |
 
 ### 6.2 Baseline notes
 
@@ -243,6 +243,29 @@ Do not create another registry for any responsibility above. This table defines 
 - **What is usable now / what remains incomplete:** all code permission identifiers and system-role defaults are visible in one matrix. Exhaustive operation-level scope and service-level resource checks still require dedicated verification.
 - **Rollback, compensation or recovery:** documentation-only; revert the RBAC matrix and registry entry if rejected.
 - **Next safe action / owner decision required:** reconcile every API operation with its required permission and route scope, then link corresponding negative tests; do not change authorization behavior without separate owner approval.
+
+---
+
+### CHG-20261229-api-permission-metadata-review — Identify staff API permission annotation gaps
+
+- **Change ID / related Feature IDs:** CHG-20261229-api-permission-metadata-review; SEC-RBAC-01 and all staff API feature domains.
+- **Objective and achieved outcome:** expose routes whose OpenAPI staff-auth metadata has no explicit required-permission code so they can be classified against controller/service enforcement.
+- **Affected domains / workflows / screens / actions:** authentication, organization, dashboard, POS recovery, notifications, HR self-service, services/bookings, subscription approvals, screen layouts and finance-related APIs.
+- **Repository / branch / base branch:** amer7422-code/arimasgym; docs/harness-engineering-governance; base main.
+- **Baseline SHA / resulting head SHA:** baseline 2c42fde3a5bdc1e5a8456424194465433832b9f0; registry-record commit follows this update.
+- **PR and dependency state:** no PR created or found for the branch at the previous live-state check.
+- **Owner authorization and exact scope:** documentation-only update and commit on the existing branch; no code, PR, main, merge, deployment, migration, database or production-setting changes.
+- **Implementation progress / owner decision / verification / availability:** API catalog now records 43 of 407 staff-authenticated operations with empty `x-required-permissions`, 109 distinct OpenAPI permission codes versus 152 code-defined permissions, and 199 staff operations without an `x-branch-scope` extension. These are traceability counts, not claims of unauthorized access; each route needs classification from controller/service evidence.
+- **Canonical documents and contracts changed or linked:** API-CONTRACT-CATALOG.md; source artifact `docs/openapi.json` blob `396e7d0f323c5b2208ec2f70ba45610278cf0ac6`; permission source `src/common/permissions.ts` blob `d3ec10d8926ab51289c6a67eeffefda1df8f7bbd`.
+- **Decision context and selected option:** list every staff route with no explicit permission metadata as a review queue, while preserving the distinction between route annotations, authentication, service-level authorization, self-owned operations and branch scope.
+- **Alternatives considered and why rejected:** treating every empty permission array as a vulnerability was rejected because self-service and service-level policy checks may be intentional. Silently assigning a permission to each route was rejected because it could change access behavior and requires owner approval.
+- **Consequences / risks if changed:** ignoring these rows can leave authorization rationale undocumented; misclassifying them can either weaken security or block valid workflows.
+- **Dependencies / constraints / next decision owner:** inspect each controller/service, identify self/resource ownership and route scope, then add exact negative tests and update OpenAPI metadata only where the existing approved policy requires it. Security behavior changes require owner approval.
+- **Tests and CI evidence:** no tests or manual CI were run. No CI run was triggered by the branch push; no PR exists.
+- **Checks not run and why:** no code-level authorization tests, lint, typecheck or API verification; the mission authorizes documentation work and commits, not manual checks.
+- **What is usable now / what remains incomplete:** a concrete 43-route permission-metadata queue and 199-route scope-metadata review count are available. No route has been declared vulnerable or changed.
+- **Rollback, compensation or recovery:** documentation-only; revert the API catalog and registry entry if rejected.
+- **Next safe action / owner decision required:** classify the 43 routes and 199 scope-metadata cases against controller/service logic and existing tests before proposing any authorization code change.
 
 ---
 

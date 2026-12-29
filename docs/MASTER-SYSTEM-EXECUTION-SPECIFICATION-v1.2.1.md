@@ -64,7 +64,7 @@ Organization and branches; identity and staff; members and leads; plans and subs
 SaaS tenant administration, SaaS subscription billing, tenant provisioning and platform-wide SaaS invoices belong to `arimasgym-platform`, not this repository.
 
 ## 2.3 Phased delivery
-A capability may be planned, partial, implemented, integrated, tested or verified. Do not promote a status without evidence.
+Track capability progress using the shared governance dimensions defined by EEP-001: engineering progress (PLANNED / DESIGNED / IMPLEMENTED / INTEGRATED / VERIFIED), owner decision (PROPOSED / OWNER-APPROVED), and availability (ENABLED / DISABLED / BLOCKED / NOT APPLICABLE). Record MISSING and PARTIAL as completeness indicators, not lifecycle stages. Verification levels L0–L5 below classify evidence maturity; they are not a second progress lifecycle. A capability may be implemented but not integrated, tested at L4 but not yet verified at L5, or verified but not enabled. Never promote a status without exact-artifact evidence.
 
 ---
 

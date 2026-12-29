@@ -1,5 +1,8 @@
 # ARIMAS GYM — Staff App Screen Map
 
+> **Freshness and runtime correction — 29 December 2026:** The current staff web interface source on main `6fa1b61cb8116399e3fdd94e74e4875ab7a89cec` is `frontend/` (React + TypeScript + Vite + Tailwind CSS v4), served from `admin-v2/` at `/admin/`; older `admin/*` descriptions are legacy. This document describes a proposed native Staff App, not an existing Flutter client. Keep web UI availability and future native-app scope separate.
+
+
 **Document ID:** DOC-011 · **Baseline:** `main @ ba72bb65b92f78789d67a86696c1c57d04733ff8`  
 **Status:** Current staff UI is the Admin web console (`admin/*`); no Flutter staff app exists.
 

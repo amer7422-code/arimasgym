@@ -20,7 +20,7 @@
 - Finance mutations must pass through the Finance domain and `LedgerService`; UI clients never post journal entries directly.
 - Staff authorization is the combination of permission and backend-enforced branch scope. Hiding a button is not authorization.
 - Access is decided by the backend and recorded as an immutable access decision. QR nonce replay protection is not delegated to the client.
-- The PostgreSQL outbox/inbox and opt-in dispatcher foundation are present; a production-supervised worker, notification providers/consumers, device bridge, POS, inventory, booking and HR runtime modules are not enabled/present.
+- PostgreSQL outbox/inbox persistence and worker-lifecycle primitives are present, but a supervised external dispatcher and production notification providers/consumers are not enabled. POS sale flows exist and integrate inventory, invoice, payment and audit effects; this does not establish complete inventory/procurement accounting, which remains partial/deferred under INV-01. Booking, device and remaining HR capabilities must be evaluated individually against current contracts and evidence; the detailed integration rows below are an older snapshot, not a current absence/completion inventory.
 - SaaS control-plane integration remains external/future; no operational tenant identifier is introduced.
 
 ## 2. Domain-to-layer integration

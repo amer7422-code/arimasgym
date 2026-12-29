@@ -44,59 +44,67 @@
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
 
-## 1.1 Staff operations without explicit permission metadata — review queue
+## 1.1 Staff operations without explicit permission metadata — source-classified review
 
-Static audit of the exact OpenAPI artifact `396e7d0f323c5b2208ec2f70ba45610278cf0ac6` found 407 staff-authenticated operations; **43 have an empty `x-required-permissions` array**. The same artifact references 109 distinct permission codes, while `src/common/permissions.ts` defines 152 codes. This is a documentation/authorization-traceability finding, **not proof that these routes are unprotected**: several are self-service, user-owned, or may enforce role/resource checks in their service.
+The exact OpenAPI artifact `docs/openapi.json` (blob `396e7d0f323c5b2208ec2f70ba45610278cf0ac6`) contains 407 staff-authenticated operations; 43 have an empty `x-required-permissions` array. The 43 operations are **not automatically unprotected**.
 
-Every row below needs an explicit classification: (a) authenticated self-owned action, (b) organization-level/read-only action, (c) service-enforced permission or branch/resource check, or (d) missing route permission metadata. Do not add permissions mechanically; inspect the controller and service and preserve owner-approved policy.
+The current `src/auth/permissions.spec.ts` explicitly classifies these corresponding controller handlers as `kind: 'staff'`. Its `matches every registered controller route to its exact documented access policy` test checks that the expected access kind matches the controller's public/member/permission metadata and that no route is missing from the policy map. This is useful route-metadata regression protection; **it does not by itself prove service-level authorization or resource ownership**. The classifications below therefore rely on the corresponding controller/service implementation, with dedicated E2E evidence listed where located.
 
-| Method | Path | Operation ID | Declared scope note |
-|---|---|---|---|
-| `POST` | `/auth/password` | `post_auth_password` | Scope note present |
-| `GET` | `/auth/me` | `get_auth_me` | Scope note present |
-| `GET` | `/branches` | `get_branches` | Scope note present |
-| `GET` | `/plans` | `get_plans` | Scope note present |
-| `GET` | `/dashboard-cards` | `get_dashboard_cards` | Scope note present |
-| `GET` | `/branches/{id}/schedule` | `get_branches_id_schedule` | Scope note present |
-| `GET` | `/dashboard-customization/access` | `get_dashboard_customization_access` | No scope extension |
-| `POST` | `/pos/sales/attempts/{key}/resolve` | `post_pos_sale_attempt_resolve` | No scope extension |
-| `GET` | `/counter-customization/{page}` | `get_counter_customization_page` | Scope note present |
-| `PUT` | `/counter-customization` | `put_counter_customization` | No scope extension |
-| `GET` | `/settings/branding` | `get_settings_branding` | Scope note present |
-| `GET` | `/notifications` | `get_notifications` | Scope note present |
-| `POST` | `/notifications/read` | `post_notifications_read` | Scope note present |
-| `POST` | `/notifications/read-all` | `post_notifications_read_all` | Scope note present |
-| `GET` | `/hr/attendance/me/code` | `getMyStaffAttendanceCode` | No scope extension |
-| `GET` | `/hr/attendance/me` | `getMyStaffAttendance` | No scope extension |
-| `POST` | `/hr/attendance/corrections` | `createStaffAttendanceCorrection` | No scope extension |
-| `GET` | `/hr/leave-types` | `listHrLeaveTypes` | No scope extension |
-| `POST` | `/hr/leaves` | `createHrLeaveRequest` | No scope extension |
-| `GET` | `/hr/leaves/me` | `getMyHrLeaves` | No scope extension |
-| `POST` | `/hr/leaves/{id}/cancel` | `cancelHrLeaveRequest` | No scope extension |
-| `GET` | `/hr/payroll/settings` | `getHrPayrollSettings` | No scope extension |
-| `GET` | `/hr/payroll/me` | `getMyHrPayslips` | No scope extension |
-| `GET` | `/hr/screen-settings` | `getHrScreenSettings` | No scope extension |
-| `GET` | `/hr/trainer/me` | `getHrTrainerWorkspace` | No scope extension |
-| `GET` | `/service-settings` | `getServiceSettings` | No scope extension |
-| `GET` | `/plans/{id}/services` | `listPlanServices` | No scope extension |
-| `POST` | `/subscriptions/{id}/trainer-sessions` | `completeTrainerSession` | No scope extension |
-| `GET` | `/service-bookings` | `listServiceBookings` | No scope extension |
-| `GET` | `/service-bookings/counts` | `serviceBookingCounts` | No scope extension |
-| `GET` | `/service-bookings/{id}` | `getServiceBooking` | No scope extension |
-| `POST` | `/service-bookings/{id}/complete` | `completeServiceBooking` | No scope extension |
-| `POST` | `/service-bookings/{id}/cancel` | `cancelServiceBooking` | No scope extension |
-| `GET` | `/screen-layouts` | `listScreenLayouts` | No scope extension |
-| `PUT` | `/screen-layouts/{screen}` | `updateScreenLayout` | No scope extension |
-| `POST` | `/subscriptions/transfer-requests/{requestId}/approve` | `post_subscriptions_transfer_requests_requestId_approve` | No scope extension |
-| `POST` | `/subscriptions/transfer-requests/{requestId}/reject` | `post_subscriptions_transfer_requests_requestId_reject` | No scope extension |
-| `POST` | `/subscriptions/transfer-requests/{requestId}/cancel` | `post_subscriptions_transfer_requests_requestId_cancel` | No scope extension |
-| `POST` | `/subscriptions/cancel-requests/{requestId}/approve` | `post_subscriptions_cancel_requests_requestId_approve` | No scope extension |
-| `POST` | `/subscriptions/cancel-requests/{requestId}/reject` | `post_subscriptions_cancel_requests_requestId_reject` | No scope extension |
-| `POST` | `/subscriptions/cancel-requests/{requestId}/withdraw` | `post_subscriptions_cancel_requests_requestId_withdraw` | No scope extension |
-| `GET` | `/approvals` | `get_approvals` | Scope note present |
-| `GET` | `/financial-reasons` | `get_financial_reasons` | No scope extension |
+| # | Method / path | Classification and actual enforcement | Test evidence located in this review |
+|---:|---|---|---|
+| 1 | `POST /auth/password` | Authenticated session action; `@AllowPasswordChange` permits only this limited route while `mustChangePassword` is set. | `src/auth/permissions.spec.ts`; `test/auth.e2e-spec.ts` |
+| 2 | `GET /auth/me` | Authenticated caller's own staff/session context; no caller-selected user or branch resource. | `src/auth/permissions.spec.ts`; `test/auth.e2e-spec.ts`; per-branch coverage in `test/permissions-per-branch.e2e-spec.ts` |
+| 3 | `GET /branches` | Read-only branch discovery; `OrgService.listBranches` filters to the caller's branch scope (or all branches for an all-branch assignment). | `src/org/org.service.ts`; branch/role E2E coverage in `test/operations.e2e-spec.ts` |
+| 4 | `GET /plans` | Read-only package catalogue; `SubscriptionsService.listPlans` limits branch-owned plans to visible branches and includes organization-wide plans. | `src/subscriptions/subscriptions.service.ts`; route-policy test |
+| 5 | `GET /dashboard-cards` | Read-only dashboard aggregate; branch is checked, then each card group is independently withheld unless its owning permission is held in that branch. | `src/reports/dashboard-look.service.ts`; route-policy test; no dedicated negative endpoint E2E confirmed here |
+| 6 | `GET /branches/{id}/schedule` | Branch-scoped read; `BranchScheduleService.get` calls `assertBranch`. **Correction:** the OpenAPI scope note saying “Owner-only” is inaccurate; the controller and service say any staff member with that branch in scope may read it. | `test/branch-schedule.e2e-spec.ts` verifies reception read and out-of-scope denial |
+| 7 | `GET /dashboard-customization/access` | Read-only effective preference for the authenticated user, resolved from that user's override or their role settings; no other user's settings are returned. | `src/dashboard-customization/dashboard-customization.service.ts`; route-policy test; dedicated negative E2E not confirmed here |
+| 8 | `POST /pos/sales/attempts/{key}/resolve` | Authenticated cashier's own attempt only: controller fixes `cashierId` to `staff.userId`; service checks branch access and the caller-owned idempotency key. Intentionally does not require `pos.sell`, so an attempt can be resolved after sell permission is removed. | `src/pos/pos.controller.ts`, `src/pos/pos.service.ts`; route-policy test; dedicated negative E2E not confirmed here |
+| 9 | `GET /counter-customization/{page}` | User-owned display preference; database lookup is keyed by the authenticated `userId` and page. | `src/dashboard-customization/counter-customization.service.ts`; `src/dashboard-customization/counter-customization.service.spec.ts` |
+| 10 | `PUT /counter-customization` | User-owned preference write; only the caller's row is upserted, and non-owners must pass the existing customization access gate. | `src/dashboard-customization/counter-customization.service.ts`; unit tests cover access gate and cross-user overwrite prevention |
+| 11 | `GET /settings/branding` | Organization-wide, read-only branding configuration for authenticated staff; the write route remains separately permission-gated. | Controller/source review and route-policy test; dedicated negative E2E not confirmed here |
+| 12 | `GET /notifications` | Read-only inbox; each alert is computed only for branches and alert permissions currently available to the reader. Read receipts are keyed to the reader's user ID. | `test/notifications.e2e-spec.ts` verifies permission-filtered alerts and reader isolation |
+| 13 | `POST /notifications/read` | Can mark only currently visible alert keys; read rows are written under the authenticated reader's user ID. | `test/notifications.e2e-spec.ts` verifies hidden keys are ignored and readers are isolated |
+| 14 | `POST /notifications/read-all` | Marks only the alerts currently visible to the caller, not organization-wide or other-user alerts. | `test/notifications.e2e-spec.ts` |
+| 15 | `GET /hr/attendance/me/code` | Self-service; resolves the caller's own employee profile and refuses kiosk-only accounts. | `test/staff-shifts-attendance.e2e-spec.ts` verifies employee access and kiosk denial |
+| 16 | `GET /hr/attendance/me` | Self-service; attendance and shifts are queried for the caller's own employee profile. | `src/hr/staff-attendance.service.ts`; `test/staff-shifts-attendance.e2e-spec.ts` |
+| 17 | `POST /hr/attendance/corrections` | Mixed self/manager action: own correction creates a pending request; another employee requires `hr.attendance.correct` (immediate decision) or `hr.attendance.record` (pending request), checked in the target branch. | `test/staff-shifts-attendance.e2e-spec.ts` verifies own-request, other-user denial and manager decision paths |
+| 18 | `GET /hr/leave-types` | Read-only organization-wide leave-type catalogue; the same types are offered to staff in every branch. Create/update remain `hr.leaves.manage)-gated. | `test/staff-leaves.e2e-spec.ts` verifies staff read and owner-managed writes |
+| 19 | `POST /hr/leaves` | Mixed self/manager action: own request is submitted for approval; creating for another employee requires `hr.leaves.approve` in the target branch. Employment placement at that branch is checked. | `test/staff-leaves.e2e-spec.ts` covers own request and role/branch denials |
+| 20 | `GET /hr/leaves/me` | Self-service balances and requests from the caller's own employee profile; kiosk-only accounts are refused. | `test/staff-leaves.e2e-spec.ts` verifies kiosk denial and own-request flow |
+| 21 | `POST /hr/leaves/{id}/cancel` | Own pending request may be withdrawn; cancelling an approved own leave is denied. Another person's request requires `hr.leaves.approve) in its branch. | `src/hr/leaves.service.ts`; `test/staff-leaves.e2e-spec.ts` |
+| 22 | `GET /hr/payroll/settings` | Read-only organization settings (calculation switches and display policy); response contains no payroll amounts or employee payslips. Mutation is separately `hr.payroll.manage)-gated. | `src/hr/payroll.service.ts`; route-policy test; no dedicated negative E2E confirmed here |
+| 23 | `GET /hr/payroll/me` | Self-service payslips only for the caller's employee profile and approved/closed periods, subject to the owner-controlled `staffSeePayslips` switch; kiosk-only accounts are refused. | `test/staff-payroll.e2e-spec.ts` verifies own payslip and owner visibility switch |
+| 24 | `GET /hr/screen-settings` | Read-only organization screen switches; does not expose employee records or payroll values. Mutation requires organization-level `hr.screens.manage`. | `src/hr/staff-screens.service.ts`; route-policy test; dedicated negative E2E not confirmed here |
+| 25 | `GET /hr/trainer/me` | Trainer self-workspace; service restricts the result to members attached to the caller as trainer and checks the trainer workspace switch/eligibility. | `src/hr/staff-screens.service.ts`; route-policy test; dedicated negative E2E not confirmed here |
+| 26 | `GET /service-settings` | Read-only global feature switch and form layout; update remains organization-level `service.settings.manage)-gated. | `src/services/services.controller.ts`; `test/service-bookings.e2e-spec.ts` exercises the settings prerequisite, not a dedicated read-denial case |
+| 27 | `GET /plans/{id}/services` | Read-only package inclusion list; organization-wide plans are visible to staff, while branch-owned plans are returned only to staff with that branch in scope. | `src/services/services.service.ts`; `test/service-links.e2e-spec.ts` |
+| 28 | `POST /subscriptions/{id}/trainer-sessions` | Mixed operational action; branch scope is checked, then caller must hold `service.booking.complete` for the member's branch or be the subscription's own trainer with `service.booking.own). Idempotent. | `src/attendance/trainer-sessions.service.ts`; route-policy test; dedicated negative E2E not confirmed here |
+| 29 | `GET /service-bookings` | Branch-scoped list; requires `service.booking.read) for all bookings or `service.booking.own) and filters results to the caller's own specialist bookings. | `test/service-bookings.e2e-spec.ts` and `src/services/bookings.service.ts` |
+| 30 | `GET /service-bookings/counts` | Same branch and read/own permission model as the list; specialist counts are restricted to their own bookings. | `src/services/bookings.service.ts`; service-bookings E2E setup and role cases |
+| 31 | `GET /service-bookings/{id}` | Resource-level read; booking branch must be visible and caller must have read-all or be its assigned specialist with own permission. | `src/services/bookings.service.ts`; `test/service-bookings.e2e-spec.ts` |
+| 32 | `POST /service-bookings/{id}/complete` | Branch-visible booking; requires `service.booking.complete) or `service.booking.own) when caller is the assigned specialist. | `test/service-bookings.e2e-spec.ts` and `src/services/bookings.service.ts` |
+| 33 | `POST /service-bookings/{id}/cancel` | Branch-visible booking; unpaid cancellation requires `service.booking.manage); once paid, cancellation/refund requires `service.booking.refund). | `test/service-bookings.e2e-spec.ts` and `src/services/bookings.service.ts` |
+| 34 | `GET /screen-layouts` | Read-only UI configuration catalogue; returns every screen layout with a per-screen `canManage) flag, not business records. | `test/screen-layouts.e2e-spec.ts` verifies staff reads and per-screen capability flags |
+| 35 | `PUT /screen-layouts/{screen}` | Write is not open: service resolves the screen's configured permission and calls `assertOrganizationLevel); unknown screen is 404 and writes are audited. | `test/screen-layouts.e2e-spec.ts` verifies denial to roles without the relevant organization-level permission |
+| 36 | `POST /subscriptions/transfer-requests/{requestId}/approve` | Decision permission is evaluated in the request's branch; first and final approval are separate, and the requester cannot approve their own request. | `src/subscriptions/transfer.service.ts`; `test/subscription-actions.e2e-spec.ts` |
+| 37 | `POST /subscriptions/transfer-requests/{requestId}/reject` | Requires the relevant transfer approval permission in the request's branch; requester cannot reject own request. | `src/subscriptions/transfer.service.ts`; `test/subscription-actions.e2e-spec.ts` |
+| 38 | `POST /subscriptions/transfer-requests/{requestId}/cancel` | Requester may withdraw own request; otherwise only a permitted final approver may close it. Request branch is checked. | `src/subscriptions/transfer.service.ts`; `test/subscription-actions.e2e-spec.ts` |
+| 39 | `POST /subscriptions/cancel-requests/{requestId}/approve` | First/final cancellation approval permissions are checked in the request's branch; no self-approval and distinct approvers for the two steps. | `src/subscriptions/cancel-requests.service.ts); `test/subscription-actions.e2e-spec.ts` |
+| 40 | `POST /subscriptions/cancel-requests/{requestId}/reject` | Requires cancellation approval permission in the request's branch; requester cannot reject own request. | `src/subscriptions/cancel-requests.service.ts); `test/subscription-actions.e2e-spec.ts` |
+| 41 | `POST /subscriptions/cancel-requests/{requestId}/withdraw` | Requester may withdraw own request; otherwise the final approver must hold the relevant permission in the request's branch. | `src/subscriptions/cancel-requests.service.ts); `test/subscription-actions.e2e-spec.ts` |
+| 42 | `GET /approvals` | Read-only aggregation; each item is included only for staff who may decide it or who submitted it, with permission checks scoped to the item's branch. Decisions still go through each domain's own protected route. | `src/approvals/approvals.service.ts); route-policy test; dedicated negative E2E not confirmed here |
+| 43 | `GET /financial-reasons` | Read-only organization-wide suggested reason lists; no member, transaction, balance or financial record is returned. | `src/subscriptions/financial-reasons.controller.ts`; route-policy test; dedicated negative E2E not confirmed here |
 
-**Additional scope metadata note:** 199 of the 407 staff operations do not carry an `x-branch-scope` extension. This count is not itself a defect because some operations are self-owned or organization-wide; each operation should have an explicit documented reason or a scope extension where appropriate. The 43 permission-metadata rows and scope-extension rows are the next route-by-route security traceability task.
+**Classification outcome:** all 43 routes have an identified implementation rationale in this source review; no route was confirmed as an unprotected sensitive operation. This is not a blanket security certification. Several routes rely on service-level checks, and dedicated negative E2E evidence was not located for every family.
+
+**Test interpretation:** `src/auth/permissions.spec.ts` protects the declared controller metadata contract; the domain E2E tests listed above protect selected runtime behavior. A route-policy metadata test is not a substitute for negative tests across role × branch × resource ownership.
+
+**Scope metadata correction:** the `GET /branches/{id}/schedule` OpenAPI note must say “any authenticated staff member with the branch in scope”, not “Owner-only”. The implementation was not changed. The 199/407 operations without `x-branch-scope` remain a separate metadata queue; the table above records the runtime scope rationale for the 43 permission-empty operations only.
+
+## 1.2 Remaining route-scope metadata queue
+
+The same OpenAPI artifact has 199 of 407 staff operations without an `x-branch-scope` extension. This remains a separate review item: an absent extension is not proof of absent runtime scope. The 43 operations above now have source-level scope rationales, but the remaining 156 staff operations still require route-by-route scope reconciliation. Do not duplicate the route inventory in the RBAC matrix; this API catalog remains the owner of route-level metadata and evidence.
 
 ## 1. Contract status
 

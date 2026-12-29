@@ -191,3 +191,11 @@ Reduce repetition, unnecessary tool calls, duplicated documents and excessive co
 ## 19. Decision and approval state
 
 This document is a proposed v2 operating agreement until explicitly adopted by the owner. Existing explicit owner decisions remain binding regardless of document status. No text in this file creates standing permission for code changes, tests/CI, branch/commit/push/PR operations, merge, release, deployment, production access, migrations or cost-incurring actions. Obtain the specific authorization required for each operation.
+## 19. Reconciliation precedence and explicit operational grants
+
+This section resolves interpretation conflicts in earlier clauses; it does not remove the safeguards above.
+
+- **Operation grants are distinct.** Permission to edit documentation does not by itself authorize a commit, push, local check, workflow run, PR, merge, deployment, migration or production access. A single owner message may grant multiple named operations, but each must be explicit.
+- **Push-triggered CI:** because pushing to a branch may trigger CI automatically, the owner must explicitly authorize the commit/push with that CI side effect. Authorization to allow CI does not authorize additional local commands or manually dispatched workflows.
+- **Feature state is multidimensional.** Record separately (a) engineering progress: PLANNED, DESIGNED, IMPLEMENTED, INTEGRATED, VERIFIED; (b) owner decision: PROPOSED or OWNER-APPROVED; and (c) availability: ENABLED, DISABLED, BLOCKED or NOT APPLICABLE. MISSING and PARTIAL describe completeness, not lifecycle stages. Do not collapse these dimensions or infer deployment from verification.
+- **Conflict resolution:** the owner's latest explicit decision prevails. This section clarifies, rather than grants standing authority or overrides a more restrictive mission-specific instruction.

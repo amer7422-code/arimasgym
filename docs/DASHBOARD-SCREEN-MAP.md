@@ -4,8 +4,8 @@
 
 
 **Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
-**Legacy runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript), retained as fallback.  
-**Target runtime:** React + TypeScript + Vite + Tailwind is implemented in parallel at `/admin-v2/`; migration is incremental.  
+**Historical runtime snapshot:** the older baseline used `admin/index.html` + `admin/app.js` (plain browser JavaScript); do not treat this as the current UI source or assume it remains an active fallback.  
+**Current source/runtime on the audited baseline:** React + TypeScript + Vite + Tailwind CSS v4 source is in `frontend/`; its build output is `admin-v2/`, served at `/admin/`. Production availability requires separate deployment evidence.  
 **MEM-PKG-04 feature-branch extension:** PR #173 adds an OWNER-only Membership Policies workspace at `#/system/membership-policies`; this is not yet part of `main`.
 
 | Screen ID | Screen | Permission | API contracts | Real actions | Status |
@@ -69,7 +69,7 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 
 ## Known gaps
 
-- The legacy `/admin/` runtime remains plain JavaScript; the new `/admin-v2/` React runtime is in active migration.
+- **Superseded:** the previous two-route migration description (`/admin/` legacy JavaScript and `/admin-v2/` React) is not the current source/runtime description. The audited baseline serves the React build output from `admin-v2/` at `/admin/`; `frontend/` is the source. The detailed screen and PR rows above remain historical until individually reconciled.
 - Manual invoice issue and credit-note issue remain unavailable because no approved backend write contracts exist. Invoice printing from the immutable invoice detail API is implemented in main; server-generated PDF and date filters remain missing.
 - Payment detail displays active allocations and unallocated balance, with allocation/reversal actions; a separate cash-session allocation reconciliation view remains missing.
 - Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation. Multi-assignment staff editing is implemented and covered by Playwright.

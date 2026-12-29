@@ -5,6 +5,8 @@
 **Repository:** `amer7422-code/arimasgym`
 
 > This is a source/CI/documentation audit, not a production runtime audit. No production database, deployed UI session, local worktree or live device was inspected. “Present in code” does not automatically mean operationally verified in production.
+>
+> **Freshness warning:** this report is a historical snapshot of `main` at `42267311d232f35e338c13bfbe625a967edcf389`. It is not the current main state. Re-run reconciliation against the exact current main SHA and refresh all code, UI, CI, PR and deployment facts before using it for delivery decisions.
 
 ## 1. Repository baseline
 

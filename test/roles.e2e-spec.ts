@@ -313,7 +313,7 @@ describe('roles and permissions (e2e)', () => {
   });
 
 });
-  it('keeps every role-administration route organization-only', async () => {
+  it('[P0-A01] keeps every role-administration route organization-only', async () => {
     await auth(tok.owner).put('/roles/BRANCH_MANAGER/permissions', {
       branchId: ids.b1,
       changes: [{ permission: 'role.manage', granted: true }],

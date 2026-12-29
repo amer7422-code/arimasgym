@@ -16,7 +16,7 @@
 2. **[Master System Execution Specification v1.2.1](docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md):** دستور المنتج والمعمارية والنطاق وقواعد المجالات الأساسية.
 3. **[EEP-001 v1.2](docs/EEP-001-v1.2.md):** معيار طريقة اكتشاف العمل وتنفيذه والتحقق منه ومراجعته وتسليمه؛ مسودة مقترحة وليست دستوراً موازياً.
 4. **مواصفات المجالات والوظائف والعقود:** تحدد سلوك الوظيفة وواجهات API والبيانات والصلاحيات والتكاملات في نطاقها.
-5. **الحالة والأدلة:** [MAIN Reconciliation](docs/MAIN-RECONCILIATION-v1.2.1.md) للحالة الفعلية على main، و[Execution Backlog](docs/EXECUTION-BACKLOG-v1.2.1.md) للعمل المتبقي، وسجل DOC-007/Requirements Traceability لربط المتطلبات بالتنفيذ والاختبارات.
+5. **الحالة والأدلة:** [MAIN Reconciliation](docs/MAIN-RECONCILIATION-v1.2.1.md) و[Execution Backlog](docs/EXECUTION-BACKLOG-v1.2.1.md) و[Requirements Traceability](docs/REQUIREMENTS-TRACEABILITY.md) سجلات ذات baselines تاريخية؛ يجب تحديثها على SHA حديث قبل اعتمادها كحالة حالية أو سجل عمل مباشر.
 6. **أدلة التحقق والإصدار:** نتائج CI والاختبارات على SHA محدد، ثم سجلات النشر والتحقق الإنتاجي كلٌ على حدة.
 
 ### فهرس الوثائق الأساسية
@@ -39,7 +39,7 @@
 
 | الملف | المحتوى |
 |---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | المعمارية كاملة: الوحدات، نموذج البيانات، الصلاحيات، الدفتر، قواعد الدخول |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | وصف معماري ولقطة مطابقة تاريخية؛ المرجع المستهدف هو Master Specification والحالة الحالية تُراجع مع الكود |
 | [`docs/HARNESS-ENGINEERING-ARCHITECTURE.md`](docs/HARNESS-ENGINEERING-ARCHITECTURE.md) | حوكمة Harness Engineering للوكلاء: الصلاحيات، التنفيذ، التحقق، الإصلاح والتسليم |
 | [`docs/EEP-001-v1.2.md`](docs/EEP-001-v1.2.md) | معيار الهندسة والجودة والتنفيذ والتسليم — v1.2 مقترحة، ومطابقة v1.1 الأصلية معلقة |
 | [`docs/FINANCIAL-ARCHITECTURE.md`](docs/FINANCIAL-ARCHITECTURE.md) | تصميم الفواتير والإشعارات الدائنة وتوزيع الدفعات (غير مبني بعد) |

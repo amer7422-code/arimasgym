@@ -108,12 +108,14 @@ Self-repair never means widening the task, suppressing a failing test, weakening
 
 ## 8. Context integrity and source precedence
 
-Use this precedence order:
-1. Latest explicit owner instruction.
-2. Current `AGENTS.md` and other owner-approved governance.
-3. Canonical current feature, architecture, API, data, permission and workflow documents.
-4. Verified code, schema, tests and current CI evidence on the inspected SHA.
-5. Historical docs, old PRs, notes and proposals, clearly labelled as such.
+Use the owner's latest explicit instruction and owner-approved decisions as the overall authority. Apply the relevant source by concern rather than treating every document as one flat ranking:
+- Product scope, architecture and system behavior: Master Specification and scoped owner-approved ADRs.
+- Mission permissions, operation grants and verification authorization: `AGENTS.md` and the owner's current mission-specific grant.
+- Engineering method and quality evidence: EEP-001 once adopted.
+- Harness design and handoff format: this document and `docs/AGENT-CONTEXT-HANDOFF.md`.
+- Feature/API/data/permission/workflow details: their canonical domain contracts, within the product authority above.
+- Current implementation facts: verified code, schema, tests and current CI evidence on the inspected exact SHA.
+- Historical docs, old PRs, notes and proposals are context only and must be labelled with their baseline.
 
 When sources disagree, do not silently choose whichever is convenient. Record the conflict, identify the authoritative source and request a decision if existing policy does not resolve it.
 

@@ -43,6 +43,8 @@ describe('gym operations (e2e)', () => {
     tok.rec1 = (await staffWithToken(app, prisma, '+249900000003', [{ role: 'RECEPTIONIST', branchId: ids.b1 }])).token;
     tok.rec2 = (await staffWithToken(app, prisma, '+249900000004', [{ role: 'RECEPTIONIST', branchId: ids.b2 }])).token;
     tok.accountant = (await staffWithToken(app, prisma, '+249900000005', [{ role: 'ACCOUNTANT', branchId: null }])).token;
+    tok.accountant1 = (await staffWithToken(app, prisma, '+249900000009', [{ role: 'ACCOUNTANT', branchId: ids.b1 }])).token;
+    tok.accountant2 = (await staffWithToken(app, prisma, '+249900000008', [{ role: 'ACCOUNTANT', branchId: ids.b2 }])).token;
     tok.kiosk1 = (await staffWithToken(app, prisma, '+249900000006', [{ role: 'KIOSK', branchId: ids.b1 }])).token;
     tok.trainer1 = (await staffWithToken(app, prisma, '+249900000007', [{ role: 'TRAINER', branchId: ids.b1 }])).token;
   });
@@ -914,6 +916,24 @@ describe('gym operations (e2e)', () => {
     it('refunds need payment.refund and never exceed what was paid', async () => {
       await as(tok.rec1).post(`/payments/${ids.pay1}/refund`, { amount: '1000.00', reason: 'x' }, idem()).expect(403);
       await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '1000.00', reason: 'allocated payment' }, idem()).expect(409);
+      // An accountant assigned only to branch 2 must not refund a payment from branch 1 by guessing its UUID.
+      const paymentBeforeDeniedRefund = await prisma.payment.findUniqueOrThrow({ where: { id: ids.pay1 } });
+      const beforeDeniedRefund = {
+        payments: await prisma.payment.count(),
+        allocations: await prisma.paymentAllocation.count(),
+        journalEntries: await prisma.journalEntry.count(),
+        journalLines: await prisma.journalLine.count(),
+        auditLogs: await prisma.auditLog.count(),
+        outboxEvents: await prisma.outboxEvent.count(),
+      };
+      await as(tok.accountant2).post(`/payments/${ids.pay1}/refund`, { amount: '1000.00', reason: 'cross-branch attempt' }, idem()).expect(404);
+      expect(await prisma.payment.count()).toBe(beforeDeniedRefund.payments);
+      expect(await prisma.paymentAllocation.count()).toBe(beforeDeniedRefund.allocations);
+      expect(await prisma.journalEntry.count()).toBe(beforeDeniedRefund.journalEntries);
+      expect(await prisma.journalLine.count()).toBe(beforeDeniedRefund.journalLines);
+      expect(await prisma.auditLog.count()).toBe(beforeDeniedRefund.auditLogs);
+      expect(await prisma.outboxEvent.count()).toBe(beforeDeniedRefund.outboxEvents);
+      expect(await prisma.payment.findUniqueOrThrow({ where: { id: ids.pay1 } })).toEqual(paymentBeforeDeniedRefund);
       const payment = await as(tok.accountant).get(`/payments/${ids.pay1}`).expect(200);
       expect(payment.body.allocations).toHaveLength(1);
       await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '10000.01', reason: 'too much' }, idem()).expect(409);
@@ -1350,6 +1370,30 @@ describe('gym operations (e2e)', () => {
       await as(tok.rec1).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(403);
       await as(tok.accountant).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(409);
       const allocationId = paid.body.allocations[0].id;
+      // Branch 2 finance staff cannot allocate against a branch 1 payment or reverse its allocation by direct ID.
+      const paymentBeforeDeniedAllocation = await prisma.payment.findUniqueOrThrow({ where: { id: paid.body.id } });
+      const allocationBeforeDenied = await prisma.paymentAllocation.findUniqueOrThrow({ where: { id: allocationId } });
+      const invoiceBeforeDeniedAllocation = await prisma.invoice.findUniqueOrThrow({ where: { id: paid.body.allocations[0].invoiceId } });
+      const beforeDeniedAllocation = {
+        payments: await prisma.payment.count(),
+        allocations: await prisma.paymentAllocation.count(),
+        journalEntries: await prisma.journalEntry.count(),
+        journalLines: await prisma.journalLine.count(),
+        auditLogs: await prisma.auditLog.count(),
+        outboxEvents: await prisma.outboxEvent.count(),
+      };
+      await as(tok.accountant2).post(`/payments/${paid.body.id}/allocations`, {}, idem()).expect(404);
+      await as(tok.accountant2).post('/payment-allocations/' + allocationId + '/reverse', {}, idem()).expect(404);
+      expect(await prisma.paymentAllocation.findUniqueOrThrow({ where: { id: allocationId } })).toEqual(allocationBeforeDenied);
+      expect(await prisma.payment.findUniqueOrThrow({ where: { id: paid.body.id } })).toEqual(paymentBeforeDeniedAllocation);
+      expect(await prisma.invoice.findUniqueOrThrow({ where: { id: paid.body.allocations[0].invoiceId } })).toEqual(invoiceBeforeDeniedAllocation);
+      expect(await prisma.payment.count()).toBe(beforeDeniedAllocation.payments);
+      expect(await prisma.paymentAllocation.count()).toBe(beforeDeniedAllocation.allocations);
+      expect(await prisma.journalEntry.count()).toBe(beforeDeniedAllocation.journalEntries);
+      expect(await prisma.journalLine.count()).toBe(beforeDeniedAllocation.journalLines);
+      expect(await prisma.auditLog.count()).toBe(beforeDeniedAllocation.auditLogs);
+      expect(await prisma.outboxEvent.count()).toBe(beforeDeniedAllocation.outboxEvents);
+
       await as(tok.accountant).post('/payment-allocations/' + allocationId + '/reverse', {}, idem()).expect(200);
       const reversalEvent = await prisma.outboxEvent.findFirstOrThrow({
         where: { eventType: 'finance.payment.allocation_reversed', aggregateId: paid.body.id },
@@ -1362,6 +1406,48 @@ describe('gym operations (e2e)', () => {
         where: { action: 'PAYMENT_ALLOCATION_REVERSED', entityId: allocationId },
       });
       expect(reversalAudit).toMatchObject({ entity: 'payment_allocation', branchId: ids.b1 });
+    });
+
+    it('cannot allocate a branch 1 payment to a branch 2 invoice by supplying its ID', async () => {
+      const member = await as(tok.rec1).post('/members', {
+        fullName: 'Cross-branch invoice allocation member',
+        phone: '+249916000081',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const foreignPlan = await as(tok.owner).post('/plans', {
+        branchId: ids.b2, name: 'Branch 2 allocation target', durationDays: 30, price: '2000.00', access: 'HOME_BRANCH',
+      }).expect(201);
+      const foreignSubscription = await as(tok.owner).post('/subscriptions', {
+        memberId: member.body.id, planId: foreignPlan.body.id, branchId: ids.b2,
+      }, idem()).expect(201);
+      const foreignInvoice = await prisma.invoice.findFirstOrThrow({
+        where: { lines: { some: { subscriptionId: foreignSubscription.body.id } } },
+        select: { id: true },
+      });
+      const payment = await as(tok.accountant1).post('/payments', {
+        memberId: member.body.id, branchId: ids.b1, amount: '1000.00', method: 'CARD',
+      }, idem()).expect(201);
+
+      const paymentBeforeDeniedCrossBranchAllocation = await prisma.payment.findUniqueOrThrow({ where: { id: payment.body.id } });
+      const invoiceBeforeDeniedCrossBranchAllocation = await prisma.invoice.findUniqueOrThrow({ where: { id: foreignInvoice.id } });
+      const before = {
+        allocations: await prisma.paymentAllocation.count(),
+        journalEntries: await prisma.journalEntry.count(),
+        journalLines: await prisma.journalLine.count(),
+        auditLogs: await prisma.auditLog.count(),
+        outboxEvents: await prisma.outboxEvent.count(),
+      };
+      await as(tok.accountant1).post(`/payments/${payment.body.id}/allocations`, {
+        invoiceId: foreignInvoice.id,
+      }, idem()).expect(404);
+      expect(await prisma.paymentAllocation.count()).toBe(before.allocations);
+      expect(await prisma.journalEntry.count()).toBe(before.journalEntries);
+      expect(await prisma.journalLine.count()).toBe(before.journalLines);
+      expect(await prisma.auditLog.count()).toBe(before.auditLogs);
+      expect(await prisma.outboxEvent.count()).toBe(before.outboxEvents);
+      expect(await prisma.payment.findUniqueOrThrow({ where: { id: payment.body.id } })).toEqual(paymentBeforeDeniedCrossBranchAllocation);
+      expect(await prisma.invoice.findUniqueOrThrow({ where: { id: foreignInvoice.id } })).toEqual(invoiceBeforeDeniedCrossBranchAllocation);
+      expect((await as(tok.accountant1).get(`/payments/${payment.body.id}`).expect(200)).body.unallocatedAmount).toBe('1000.00');
     });
 
     it('subscription-linked payment allocates only to the matching subscription invoice', async () => {

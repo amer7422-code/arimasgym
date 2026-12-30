@@ -1,7 +1,7 @@
 # API Contract Catalog — Current Main
 
-**Baseline used for source inspection:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
-**OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
+**Baseline used for detailed narrative snapshot:** `main @ 97ba122133febdca19592998ee1c40845be97ee8` (2026-12-05 — 84 operations)  
+**Current machine-readable inventory (`2026-12-30`):** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0 (**352 paths / 435 operations across 24 tags** on `main @ 6fa1b61`). For the live domain breakdown see [`CURRENT-STATE-2026-12.md`](./CURRENT-STATE-2026-12.md).  
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
 

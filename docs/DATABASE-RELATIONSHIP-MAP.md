@@ -1,10 +1,10 @@
 # ARIMAS GYM — Database Relationship Map
 
 **Document ID:** DOC-005  
-**Baseline:** `main @ 91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8`  
+**Baseline of detailed narrative:** `main @ 91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8` (6 migrations, last reviewed `2026-12-07`)  
+**Current schema status (`2026-12-30`):** `prisma/schema.prisma` on `main @ 6fa1b61` contains **125 models, 64 enums, and 94 migrations** (through `20261225070000_inv_01_costs_suppliers_purchases_transfers`). Treat this document as the foundational core-model map; see [`CURRENT-STATE-2026-12.md`](./CURRENT-STATE-2026-12.md) and `prisma/schema.prisma` for later domain tables (HR, Store/POS/Inventory/Purchasing, Services, WhatsApp, Notifications, Approvals, Roles).  
 **Authoritative schema:** `prisma/schema.prisma`  
-**Migration set reviewed:** `20261204000000_init`, `20261204170000_auth_refresh_tokens`, `20261204180000_operations_finance`, `20261205120000_invoices_credit_notes_allocations`, `20261206100000_staff_password_change_required`, `20261206110000_revoke_legacy_refresh_sessions`  
-**Last reviewed:** 2026-12-07
+**Migration set reviewed in detail below:** `20261204000000_init`, `20261204170000_auth_refresh_tokens`, `20261204180000_operations_finance`, `20261205120000_invoices_credit_notes_allocations`, `20261206100000_staff_password_change_required`, `20261206110000_revoke_legacy_refresh_sessions`
 
 > This is the current physical model, not a proposed future SaaS schema. Cardinalities and FK actions below are read from Prisma relation fields and migrations. SQL-only triggers/checks are listed separately because Prisma does not express all of them.
 

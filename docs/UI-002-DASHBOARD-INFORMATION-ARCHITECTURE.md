@@ -3,7 +3,8 @@
 **Document ID:** UI-002  
 **Date:** 2026-12-07  
 **Baseline:** main @ 0d97762c82b267ed5856670967ef17124a99d8d9  
-**Status:** Architecture decision remains the approved target; React migration is now implemented in parallel at `/admin-v2/` (UI-04/05 merged; UI-06..UI-12 in stacked Draft PRs #107..#114). `main` and production `/admin/` remain unchanged until owner-approved cutover.  
+**Status (original 2026-12-07 note):** Architecture decision remains the approved target; React migration was in parallel at `/admin-v2/`.  
+**Current status (`2026-12-30`):** Cutover to React at `/admin/` is complete on `main` (`src/app.setup.ts`; `/admin-v2/` redirects `301` to `/admin/`, legacy `admin/` removed). See [`CURRENT-STATE-2026-12.md`](./CURRENT-STATE-2026-12.md).  
 **Scope:** Staff/admin web dashboard for one organization with multiple branches.  
 **Companions:** DASHBOARD-SCREEN-MAP.md, ADMIN-ACTION-CATALOG.md, MASTER-FEATURE-CATALOG.md, RBAC-PERMISSION-MATRIX.md, FRONTEND-DESIGN-SYSTEM.md, UI-001-ADMIN-CONSOLE-AUDIT.md.
 

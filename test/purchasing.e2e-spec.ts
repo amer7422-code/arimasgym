@@ -17,7 +17,7 @@ describe("inventory purchases and transfers (e2e)", () => {
     get: (url: string) =>
       http().get(url).set("Authorization", `Bearer ${token}`),
     put: (url: string, body: object = {}) =>
-      http().put(url).set("Authorization", `Bearer ${token}`).send(body),
+      http().put(url).set("Authorization", `Bearer ${token}`).set("Idempotency-Key", idem()).send(body),
     patch: (url: string, body: object = {}) =>
       http().patch(url).set("Authorization", `Bearer ${token}`).send(body),
     post: (url: string, body: object = {}, key = idem()) =>
@@ -47,9 +47,9 @@ describe("inventory purchases and transfers (e2e)", () => {
   beforeAll(async () => {
     ({ app, prisma } = await createTestApp());
     await resetDatabase(prisma);
-    tok.owner = (
-      await staffWithToken(app, prisma, "+249900009701", [{ role: "OWNER" }])
-    ).token;
+    const owner = await staffWithToken(app, prisma, "+249900009701", [{ role: "OWNER" }]);
+    tok.owner = owner.token;
+    ids.ownerUser = owner.userId;
     const branch = async (code: string, name: string) =>
       (await as(tok.owner).post("/branches", { code, name }).expect(201)).body
         .id as string;
@@ -545,4 +545,44 @@ describe("inventory purchases and transfers (e2e)", () => {
       actions: { pay: false },
     });
   });
+  it("[P0-A10..A11] hides foreign purchases and enforces the supplier-payment permission bundle", async () => {
+    const before = await prisma.purchase.findUniqueOrThrow({ where: { id: ids.purchase } });
+    const linkedExpensesBefore = await prisma.expense.count({ where: { purchaseId: ids.purchase } });
+    const journalBefore = await prisma.journalEntry.count();
+
+    // Ensure the foreign-branch request passes the endpoint permission bundle and reaches resource-scope lookup.
+    for (const permission of ['expense.read', 'expense.record'] as const) {
+      await prisma.rolePermissionSetting.create({
+        data: { role: 'BRANCH_MANAGER', branchId: ids.b, permission, granted: true, updatedById: ids.ownerUser },
+      });
+    }
+
+    await as(tok.managerB).post(`/purchases/${ids.purchase}/payments`, {
+      amount: "1", method: "BANK_TRANSFER", reference: "FOREIGN", spentOn: today,
+    }).expect(404);
+
+    const denyFor = async (permission: "expense.read" | "expense.record") => {
+      await as(tok.owner).put("/roles/BRANCH_MANAGER/permissions", {
+        branchId: ids.a,
+        changes: [{ permission, granted: false }],
+        reason: `Verify purchase payment requires ${permission}`,
+      }).expect(200);
+      await as(tok.manager).post(`/purchases/${ids.purchase}/payments`, {
+        amount: "1", method: "BANK_TRANSFER", reference: `MISSING-${permission}`, spentOn: today,
+      }).expect(403);
+      await as(tok.owner).post("/roles/BRANCH_MANAGER/permissions/reset", {
+        branchId: ids.a, reason: `Restore branch defaults after ${permission} denial`,
+      }).expect(200);
+    };
+
+    await denyFor("expense.read");
+    await denyFor("expense.record");
+
+    const after = await prisma.purchase.findUniqueOrThrow({ where: { id: ids.purchase } });
+    expect(after.total.toString()).toBe(before.total.toString());
+    expect(after.status).toBe(before.status);
+    expect(await prisma.expense.count({ where: { purchaseId: ids.purchase } })).toBe(linkedExpensesBefore);
+    expect(await prisma.journalEntry.count()).toBe(journalBefore);
+  });
+
 });

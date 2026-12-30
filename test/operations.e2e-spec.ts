@@ -1257,6 +1257,31 @@ describe('gym operations (e2e)', () => {
       expect(logs.body).toMatchObject({ total: 1, page: 1, pageSize: 1 });
       expect(logs.body.items).toHaveLength(1);
       await as(tok.manager).get(`/audit-logs?branchId=${ids.b2}`).expect(403);
+
+      // An entityId filter must never bypass the caller's branch scope.
+      const otherBranchManager = await staffWithToken(app, prisma, '+249900000099', [
+        { role: 'BRANCH_MANAGER', branchId: ids.b2 },
+      ]);
+      const auditCountBeforeReads = await prisma.auditLog.count();
+      const hiddenFromOtherBranch = await as(otherBranchManager.token)
+        .get(`/audit-logs?entity=member&entityId=${res.body.id}&page=1&pageSize=10`)
+        .expect(200);
+      expect(hiddenFromOtherBranch.body).toMatchObject({ total: 0, page: 1, pageSize: 10, items: [] });
+
+      const visibleToHomeBranch = await as(tok.manager)
+        .get(`/audit-logs?entity=member&entityId=${res.body.id}&page=1&pageSize=10`)
+        .expect(200);
+      expect(visibleToHomeBranch.body).toMatchObject({ total: 1, items: [expect.objectContaining({
+        entity: 'member', entityId: res.body.id, branchId: ids.b1,
+      })] });
+
+      const visibleToOwner = await as(tok.owner)
+        .get(`/audit-logs?entity=member&entityId=${res.body.id}&page=1&pageSize=10`)
+        .expect(200);
+      expect(visibleToOwner.body).toMatchObject({ total: 1, items: [expect.objectContaining({
+        entity: 'member', entityId: res.body.id, branchId: ids.b1,
+      })] });
+      expect(await prisma.auditLog.count()).toBe(auditCountBeforeReads); // audit reads are side-effect free
     });
     it('keeps member balances, statements and debtor reports separate by currency', async () => {
       const usdBranch = await as(tok.owner).post('/branches', { code: 'USD1', name: 'USD branch', currency: 'USD' }).expect(201);

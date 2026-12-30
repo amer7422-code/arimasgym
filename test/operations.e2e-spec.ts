@@ -1408,7 +1408,6 @@ describe('gym operations (e2e)', () => {
       expect(reversalAudit).toMatchObject({ entity: 'payment_allocation', branchId: ids.b1 });
     });
 
-    it('subscription-linked payment allocates only to the matching subscription invoice', async () => {
     it('cannot allocate a branch 1 payment to a branch 2 invoice by supplying its ID', async () => {
       const member = await as(tok.rec1).post('/members', {
         fullName: 'Cross-branch invoice allocation member',
@@ -1451,6 +1450,7 @@ describe('gym operations (e2e)', () => {
       expect((await as(tok.accountant1).get(`/payments/${payment.body.id}`).expect(200)).body.unallocatedAmount).toBe('1000.00');
     });
 
+    it('subscription-linked payment allocates only to the matching subscription invoice', async () => {
       const member = await as(tok.rec1).post('/members', {
         fullName: 'عضو ربط الدفعة بالاشتراك',
         phone: '+249916000079',

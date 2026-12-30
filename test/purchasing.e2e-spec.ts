@@ -149,6 +149,20 @@ describe("inventory purchases and transfers (e2e)", () => {
         .post("/suppliers", { name: "شركة النيل", phone: "0912" })
         .expect(201)
     ).body.id;
+    const supplierBeforeDeniedUpdate = await prisma.supplier.findUniqueOrThrow({
+      where: { id: ids.supplier },
+    });
+    const supplierAuditBeforeDeniedUpdate = await prisma.auditLog.count({
+      where: { entity: "supplier", entityId: ids.supplier },
+    });
+    await as(tok.reception)
+      .patch(`/suppliers/${ids.supplier}`, { name: "Unauthorized rename", isActive: false })
+      .expect(403);
+    expect(await prisma.supplier.findUniqueOrThrow({ where: { id: ids.supplier } }))
+      .toEqual(supplierBeforeDeniedUpdate);
+    expect(await prisma.auditLog.count({
+      where: { entity: "supplier", entityId: ids.supplier },
+    })).toBe(supplierAuditBeforeDeniedUpdate);
     await as(tok.accountant)
       .post("/suppliers", { name: "شركة النيل" })
       .expect(409);
@@ -379,9 +393,30 @@ describe("inventory purchases and transfers (e2e)", () => {
     const second = await prisma.purchase.findFirstOrThrow({
       where: { purchaseNo: "BUY1-PUR-000002" },
     });
+    const beforeDeniedCancel = {
+      purchase: await prisma.purchase.findUniqueOrThrow({ where: { id: second.id } }),
+      lines: await prisma.purchaseLine.findMany({ where: { purchaseId: second.id }, orderBy: { lineNo: "asc" } }),
+      stock: await prisma.productStock.findUniqueOrThrow({ where: { productId: ids.water } }),
+      movements: await prisma.stockMovement.findMany({ where: { purchaseId: second.id }, orderBy: { id: "asc" } }),
+      audit: await prisma.auditLog.findMany({ where: { entity: "purchase", entityId: second.id }, orderBy: { id: "asc" } }),
+      expenses: await prisma.expense.findMany({ where: { purchaseId: second.id }, orderBy: { id: "asc" } }),
+    };
     await as(tok.accountant)
       .post(`/purchases/${second.id}/cancel`, { reason: "returned" })
       .expect(403);
+    await as(tok.managerB)
+      .post(`/purchases/${second.id}/cancel`, { reason: "foreign branch" })
+      .expect(404);
+    const afterDeniedCancel = {
+      purchase: await prisma.purchase.findUniqueOrThrow({ where: { id: second.id } }),
+      lines: await prisma.purchaseLine.findMany({ where: { purchaseId: second.id }, orderBy: { lineNo: "asc" } }),
+      stock: await prisma.productStock.findUniqueOrThrow({ where: { productId: ids.water } }),
+      movements: await prisma.stockMovement.findMany({ where: { purchaseId: second.id }, orderBy: { id: "asc" } }),
+      audit: await prisma.auditLog.findMany({ where: { entity: "purchase", entityId: second.id }, orderBy: { id: "asc" } }),
+      expenses: await prisma.expense.findMany({ where: { purchaseId: second.id }, orderBy: { id: "asc" } }),
+    };
+    expect(afterDeniedCancel).toEqual(beforeDeniedCancel);
+
     const cancelled = (
       await as(tok.manager)
         .post(`/purchases/${second.id}/cancel`, { reason: "returned" })

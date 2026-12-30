@@ -1,5 +1,7 @@
 # UI-ICONS-03: icon inventory
 
+> **Companion file:** Generated inventory of icons in `frontend/src/`. For the **design rules and architecture** behind these icons, see [`UI-ICONS-03-icon-system.md`](./UI-ICONS-03-icon-system.md) and [`UI-ICONS-02-icon-rules.md`](./UI-ICONS-02-icon-rules.md).
+
 Generated from the lucide-react imports in frontend/src (tests left out). Refreshed for UI-ICONS-04 (icon batch 2,
 22 Dec 2026). Every icon below already draws in the new system: outline drawings are bolder in the liquid glass
 style; those with a job colour take it; those in the registry are migrated. Icons marked neutral control are actions

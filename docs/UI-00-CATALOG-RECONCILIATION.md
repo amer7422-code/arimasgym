@@ -3,7 +3,7 @@
 **Date:** 2026-12-07  
 **Audited application baseline:** `main @ 0d97762c82b267ed5856670967ef17124a99d8d9`  
 **Related work:** UI-002 / PR #89, UI-01 / PR #90, UI-02 / PR #92  
-**Status:** Current-state catalog reconciliation; documentation only.  
+**Status:** Historical catalog reconciliation (`2026-12-07`, pre-cutover); documentation only. For current `main @ 6fa1b61` see [`CURRENT-STATE-2026-12.md`](./CURRENT-STATE-2026-12.md).  
 **Product boundary:** One organization, multiple branches. NestJS/PostgreSQL remain authoritative.
 
 > This document reconciles the current screen/action/RBAC catalogs with the verified dashboard implementation and the proposed navigation. It does not claim that planned modules are implemented or that open PRs are merged.

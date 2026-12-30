@@ -1,7 +1,8 @@
 # المعمارية المالية: الفواتير وتوزيع الدفعات
 
-> **الحالة:** تصميم فقط (P0-6 في [`BLUEPRINT-v1.md`](BLUEPRINT-v1.md)). لم يُبنَ منه شيء، ولا migration.
-> **الأساس:** الكود عند `8694b8c`: `src/finance/`، `src/subscriptions/subscriptions.service.ts`، `src/imports/imports.service.ts`، `prisma/schema.prisma`.
+> **الحالة الأصلية (2026-12-05):** تصميم فقط (P0-6 في [`BLUEPRINT-v1.md`](BLUEPRINT-v1.md)).
+> **تحديث حالة التنفيذ (`2026-12-30`):** نُفّذت الفواتير والإشعارات الدائنة وتوزيع الدفعات وعكس التوزيع والفترات المالية والمصروفات لاحقاً على `main` (`src/finance/invoices.controller.ts`، `financial-period.controller.ts`، `expenses.module.ts` وmigration `20261205120000_invoices_credit_notes_allocations` و`20261225050000_exp_01_expenses`). تبقى الوثيقة أدناه مرجعاً لقرارات التصميم الأصلية.
+> **الأساس الأصلي:** الكود عند `8694b8c`: `src/finance/`، `src/subscriptions/subscriptions.service.ts`، `src/imports/imports.service.ts`، `prisma/schema.prisma`.
 > **قرار المالك (D-6، 2026-12-05 00:51):** «صمّمها بلا ضريبة واترك فيها مكانًا لإضافتها لاحقًا». الضريبة صفر في كل مكان، والأعمدة التي تحملها موجودة من البداية (§8).
 
 ---

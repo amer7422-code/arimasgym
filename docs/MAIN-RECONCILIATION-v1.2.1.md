@@ -4,6 +4,8 @@
 **Purpose:** Evidence-based comparison of canonical specification v1.2.1 against the current main branch.  
 **Repository:** `amer7422-code/arimasgym`
 
+> **Historical snapshot (`05 December 2026`):** This audit reflects `main @ 4226731`, before the React `/admin/` cutover and before HR, POS/Store/Inventory/Purchasing, Services, Approvals, Outbox, Notifications, WhatsApp, Expenses, and Custom Roles were merged. For the current inventory on `main @ 6fa1b61`, see [`CURRENT-STATE-2026-12.md`](./CURRENT-STATE-2026-12.md) and [`README.md`](./README.md).
+>
 > This is a source/CI/documentation audit, not a production runtime audit. No production database, deployed UI session, local worktree or live device was inspected. “Present in code” does not automatically mean operationally verified in production.
 
 ## 1. Repository baseline

@@ -1,5 +1,7 @@
 # UI-ICONS-03: the icon system (owner, 18 Dec)
 
+> **Companion file:** This document defines the **design rules and architecture** of the icon system. For the generated list of all 162 icons used in `frontend/src/`, see [`UI-ICONS-03-icon-inventory.md`](./UI-ICONS-03-icon-inventory.md).
+
 The owner's reference image sets the look for every icon in the app: soft squircle tiles with a gentle gradient and
 depth, solid drawings with rounded corners, a dark drawing on warm amber tiles and a white one on saturated tiles,
 and a small dark counter such as "+3". This page builds on `UI-ICONS-02-icon-rules.md` (which icon gets a tile, a

@@ -23,6 +23,7 @@ describe('moving a member to another branch (e2e)', () => {
     ids.b1 = (await as(tok.owner).post('/branches', { code: 'MVA', name: 'فرع أ' }).expect(201)).body.id;
     ids.b2 = (await as(tok.owner).post('/branches', { code: 'MVB', name: 'فرع ب' }).expect(201)).body.id;
     tok.rec1 = (await staffWithToken(app, prisma, '+249980000002', [{ role: 'RECEPTIONIST', branchId: ids.b1 }])).token;
+    tok.manager1 = (await staffWithToken(app, prisma, '+249980000004', [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }])).token;
     tok.manager2 = (await staffWithToken(app, prisma, '+249980000003', [{ role: 'BRANCH_MANAGER', branchId: ids.b2 }])).token;
   });
 
@@ -101,6 +102,7 @@ describe('moving a member to another branch (e2e)', () => {
     expect(before.subscriptions.map((row) => row.id)).toContain(subscriptionId);
 
     await as(tok.rec1).post(`/members/${memberId}/transfer`, { homeBranchId: ids.b2 }).expect(403);
+    await as(tok.manager1).post(`/members/${memberId}/transfer`, { homeBranchId: ids.b2 }).expect(403);
     await as(tok.manager2).post(`/members/${memberId}/transfer`, { homeBranchId: ids.b2 }).expect(404);
 
     expect(await snapshot()).toEqual(before);

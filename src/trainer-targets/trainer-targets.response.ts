@@ -1,14 +1,7 @@
+import type { TargetBonusState } from "../targets/target-bonus";
 import type { TargetStatus } from "../targets/targets.rules";
 
 // TRN-TARGETS-01. Amounts are strings with two decimals, as everywhere.
-
-/**
- * RUNNING: the month is not over. MISSED: it is, without reaching the target. WAITING: reached, and not on a payslip yet.
- * DRAFT: on the payslip of a month that is not approved. APPROVED: on an approved one. LEFT_OUT: taken off the payslip with
- * a reason.
- */
-export type TrainerBonusState =
-  "RUNNING" | "MISSED" | "WAITING" | "DRAFT" | "APPROVED" | "LEFT_OUT";
 
 export interface TrainerTargetProgress {
   status: TargetStatus;
@@ -51,7 +44,7 @@ export interface TrainerTargetRow {
   progress: TrainerTargetProgress | null;
   // Null without a bonus, and for a reader who may not see bonuses.
   bonus: {
-    state: TrainerBonusState;
+    state: TargetBonusState;
     // Reached, but there is no employee file to pay it through.
     noEmployeeFile: boolean;
   } | null;

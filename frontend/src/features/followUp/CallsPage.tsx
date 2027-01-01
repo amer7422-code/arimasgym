@@ -9,6 +9,7 @@ import { EmptyState, PageHeader, Panel } from "../../shared/ui/Primitives";
 import { PhoneCall } from "../../shared/ui/solidGlyphs";
 import { TabPanel, Tabs } from "../../shared/ui/Tabs";
 import ContactLog from "./ContactLog";
+import { SALES_TEAM_HASH } from "../salesTeam/salesTeamLinks";
 import OnTimeTab from "./OnTimeTab";
 import StageFunnelTab from "./StageFunnelTab";
 import StepsTab from "./StepsTab";
@@ -80,6 +81,11 @@ export default function CallsPage({ isArabic, onOpenSettings }: Props) {
             {auth.hasPermission("member.followup.manage") && (
               <a className="secondary-button" href="#/club/follow-ups">
                 {p("متابعات الأعضاء", "Member follow-ups")}
+              </a>
+            )}
+            {auth.hasPermission("sales.team.read") && (
+              <a className="secondary-button" href={SALES_TEAM_HASH}>
+                {p("فريق المبيعات", "Sales team")}
               </a>
             )}
             {onOpenSettings && (

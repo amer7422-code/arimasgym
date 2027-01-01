@@ -31,6 +31,7 @@ import {
   say,
   shiftMonth,
 } from "../targets/targetsShared";
+import { goToSalesTeam } from "../salesTeam/salesTeamLinks";
 import {
   TRAINER_TARGET_READERS,
   goToTrainerTargets,
@@ -320,6 +321,11 @@ export default function CommissionsPage({ isArabic, onOpenSettings }: Props) {
               {TARGET_READERS.some((code) => auth.hasPermission(code)) && (
                 <Button onClick={goToTargets} size="sm" variant="secondary">
                   {p("أهداف المبيعات", "Sales targets")}
+                </Button>
+              )}
+              {auth.hasPermission("sales.team.read") && (
+                <Button onClick={goToSalesTeam} size="sm" variant="secondary">
+                  {p("فريق المبيعات", "Sales team")}
                 </Button>
               )}
               {TRAINER_TARGET_READERS.some((code) => auth.hasPermission(code)) && (

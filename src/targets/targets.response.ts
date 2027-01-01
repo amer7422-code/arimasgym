@@ -1,3 +1,4 @@
+import type { TargetBonusState } from "./target-bonus";
 import type { TargetCounts, TargetStatus } from "./targets.rules";
 
 // TARGETS-01. Amounts are strings with two decimals, as everywhere.
@@ -27,6 +28,8 @@ export interface TargetRow {
     id: string;
     amount: string;
     counts: TargetCounts;
+    // SALES-TEAM-01: null without a bonus, and for a reader who may not see bonuses.
+    bonus: string | null;
     note: string | null;
     updatedAt: string;
   } | null;
@@ -43,6 +46,12 @@ export interface TargetRow {
   };
   // Null without a target.
   progress: TargetProgress | null;
+  // SALES-TEAM-01: null without a bonus, and for a reader who may not see bonuses.
+  bonus: {
+    state: TargetBonusState;
+    // Reached, but there is no employee file to pay it through.
+    noEmployeeFile: boolean;
+  } | null;
   // The month before, to help write the next target.
   previous: { target: string | null; sold: string };
 }
@@ -70,6 +79,7 @@ export interface TargetsResponse {
     // The month before has targets that this one does not.
     copy: boolean;
     seeSellers: boolean;
+    seeBonuses: boolean;
   };
 }
 

@@ -26,6 +26,7 @@ export const STAFF_HOME_PAGES = [
   'payExtras',
   'trainerTargets',
   'calls',
+  'salesTeam',
 ] as const;
 
 export type StaffHomePage = (typeof STAFF_HOME_PAGES)[number];

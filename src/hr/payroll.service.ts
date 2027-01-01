@@ -9,6 +9,7 @@ import { ZERO, fmt } from '../common/money';
 import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from '../finance/ledger.service';
 import { allowancesChanged, claimOvertime, freeOvertime, monthAllowances, overtimeChanged, setAllowanceLines } from '../pay-extras/pay-extras-payroll';
 import { PrismaService } from '../prisma/prisma.service';
+import { claimSalesBonuses, freeSalesBonuses, salesBonusesChanged } from '../targets/sales-bonus-payroll';
 import { claimTrainerBonuses, freeTrainerBonuses, trainerBonusesChanged } from '../trainer-targets/trainer-bonus-payroll';
 import { approvedLeaveDays } from './leave-days';
 import type { AddPayrollLineDto, CalculatePayrollDto, PayPayrollDto, UpdatePayrollSettingsDto } from './payroll.dto';
@@ -28,6 +29,9 @@ const AUTO_LABELS: Record<'ABSENCE' | 'UNPAID_LEAVE' | 'COMMISSION' | 'ADVANCE' 
   ABSENCE: 'غياب دون إجازة', UNPAID_LEAVE: 'إجازة بدون أجر', COMMISSION: 'عمولة', ADVANCE: 'سلفة من الراتب', OVERTIME: 'عمل إضافي',
   BONUS: 'مكافأة هدف المدرب',
 };
+// SALES-TEAM-01: one line holds both bonuses of a person who trains and sells, and says what they are for.
+const bonusLabel = (trainer: Decimal, sales: Decimal): string =>
+  sales.isZero() ? AUTO_LABELS.BONUS : trainer.isZero() ? 'مكافأة هدف المبيعات' : 'مكافأة هدف المدرب وهدف المبيعات';
 
 export interface PayrollSettingsResponse {
   dayDivisor: PayrollDayDivisor;
@@ -380,6 +384,8 @@ export class PayrollService {
       await freeOvertime(tx, period.id);
       // TRN-TARGETS-01: and for the bonuses of trainers who reached their target.
       await freeTrainerBonuses(tx, period.id);
+      // SALES-TEAM-01: and of sellers.
+      await freeSalesBonuses(tx, period.id);
       // Payslips of people who no longer belong to this month go, with their lines.
       await tx.payrollSlip.deleteMany({ where: { periodId: period.id, employeeProfileId: { notIn: ids } } });
 
@@ -415,12 +421,14 @@ export class PayrollService {
       const commissions = await claimCommissions(tx, { branchId: dto.branchId, month, currency: branch.currency, slips });
       const advances = await claimAdvances(tx, { branchId: dto.branchId, month, slips });
       const overtime = await claimOvertime(tx, { branchId: dto.branchId, month, currency: branch.currency, dayDivisor: divisor, slips });
-      const bonuses = await claimTrainerBonuses(tx, { month, currency: branch.currency, slips }, now);
+      const trainerBonuses = await claimTrainerBonuses(tx, { month, currency: branch.currency, slips }, now);
+      const salesBonuses = await claimSalesBonuses(tx, { month, currency: branch.currency, slips }, now);
       for (const slip of slips) {
         await this.setSumLine(tx, slip.id, 'COMMISSION', commissions.get(slip.id) ?? ZERO, actor.userId);
         await this.setSumLine(tx, slip.id, 'ADVANCE', advances.get(slip.id) ?? ZERO, actor.userId);
         await this.setSumLine(tx, slip.id, 'OVERTIME', overtime.get(slip.id) ?? ZERO, actor.userId);
-        await this.setSumLine(tx, slip.id, 'BONUS', bonuses.get(slip.id) ?? ZERO, actor.userId);
+        const [trained, sold] = [trainerBonuses.get(slip.id) ?? ZERO, salesBonuses.get(slip.id) ?? ZERO];
+        await this.setSumLine(tx, slip.id, 'BONUS', trained.plus(sold), actor.userId, bonusLabel(trained, sold));
         await this.refreshSlip(tx, slip.id);
       }
       await this.refreshTotal(tx, period.id);
@@ -500,6 +508,7 @@ export class PayrollService {
       if (await overtimeChanged(tx, of)) throw new ConflictException('The approved overtime of this month changed after it was calculated; calculate it again');
       if (await allowancesChanged(tx, of)) throw new ConflictException('The fixed allowances of this month changed after it was calculated; calculate it again');
       if (await trainerBonusesChanged(tx, of, now)) throw new ConflictException('The trainer bonuses of this month changed after it was calculated; calculate it again');
+      if (await salesBonusesChanged(tx, of, now)) throw new ConflictException('The sales bonuses of this month changed after it was calculated; calculate it again');
       await tx.payrollPeriod.update({ where: { id: periodId }, data: { status: 'REVIEWED', reviewedById: actor.userId, reviewedAt: now, returnNote: null } });
       await this.audit.record({ action: 'HR_PAYROLL_REVIEWED', entity: 'payroll_period', entityId: periodId, branchId: period.branchId, data: { total: fmt(period.total) } }, tx);
     });
@@ -546,6 +555,10 @@ export class PayrollService {
       // TRN-TARGETS-01: a month pays its own targets only, so one reached since the review belongs to it too.
       if (await trainerBonusesChanged(tx, { id: periodId, month: monthText(period.year, period.month), currency: period.currency }, now)) {
         throw new ConflictException('The trainer bonuses of this month changed after it was reviewed; return the month and calculate it again');
+      }
+      // SALES-TEAM-01: the same for the sellers' targets.
+      if (await salesBonusesChanged(tx, { id: periodId, month: monthText(period.year, period.month), currency: period.currency }, now)) {
+        throw new ConflictException('The sales bonuses of this month changed after it was reviewed; return the month and calculate it again');
       }
       const cost = total.plus(advances);
       const entryId = cost.isZero() ? null : await this.ledger.post(tx, {
@@ -770,15 +783,16 @@ export class PayrollService {
   // COMM-01: one line for all the commissions of the payslip; what it is made of stays in commission_entries. Negative
   // when more was given back than earned. ADV-01: and one for all its salary advances, kept in salary_advances.
   // PAY-EXTRAS-01: and one for its approved overtime, kept in overtime_approvals. TRN-TARGETS-01: and one for the targets a
-  // trainer reached, kept in trainer_target_bonuses, beside any bonus written by hand. Waived once, a line stays waived.
-  private async setSumLine(tx: Tx, slipId: string, kind: 'COMMISSION' | 'ADVANCE' | 'OVERTIME' | 'BONUS', amount: Decimal, userId: string): Promise<void> {
+  // trainer reached, kept in trainer_target_bonuses, beside any bonus written by hand. SALES-TEAM-01: the targets a seller
+  // reached, kept in sales_target_bonuses, are on that same line. Waived once, a line stays waived.
+  private async setSumLine(tx: Tx, slipId: string, kind: 'COMMISSION' | 'ADVANCE' | 'OVERTIME' | 'BONUS', amount: Decimal, userId: string, label = AUTO_LABELS[kind]): Promise<void> {
     const current = await tx.payrollSlipLine.findFirst({ where: { slipId, kind, auto: true }, select: { id: true } });
     if (amount.isZero()) {
       if (current) await tx.payrollSlipLine.delete({ where: { id: current.id } });
       return;
     }
-    if (current) await tx.payrollSlipLine.update({ where: { id: current.id }, data: { amount } });
-    else await tx.payrollSlipLine.create({ data: { slipId, kind, auto: true, label: AUTO_LABELS[kind], amount, createdById: userId } });
+    if (current) await tx.payrollSlipLine.update({ where: { id: current.id }, data: { amount, label } });
+    else await tx.payrollSlipLine.create({ data: { slipId, kind, auto: true, label, amount, createdById: userId } });
   }
 
   private async refreshSlip(tx: Tx, slipId: string): Promise<void> {

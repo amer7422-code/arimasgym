@@ -87,7 +87,7 @@
 | [`APP-007-pos-update-phase-a.md`](APP-007-pos-update-phase-a.md) | تحديث POS (القائمة والطلبات المعلّقة — مع صور في `assets/APP-007-pos-update-phase-a/`) |
 | [`INV-01-inventory-purchases-transfers.md`](INV-01-inventory-purchases-transfers.md) | سعر التكلفة، الموردون، المشتريات، والتحويلات بين الفروع |
 
-## 6. المالية والتقارير (3 ملفات)
+## 6. المالية والتقارير (4 ملفات)
 
 | الملف | الوصف |
 |---|---|
@@ -95,6 +95,7 @@
 | [`ACC-02-accounting.md`](ACC-02-accounting.md) | المحاسبة: القيود والحسابات والقوائم المالية وإغلاق الأشهر |
 | [`REP-BR-01-report-totals.md`](REP-BR-01-report-totals.md) | رقم إيراد موحّد وإجماليات كل الفروع |
 | [`REP-LISTS-01-report-lists.md`](REP-LISTS-01-report-lists.md) | القوائم التفصيلية خلف التقارير |
+| [`SALES-TEAM-01-sales-team.md`](SALES-TEAM-01-sales-team.md) | فريق المبيعات: شهر كل بائع، بطاقة الأداء، الترتيب، نقل العملاء بين البائعين، ومكافأة تحقيق الهدف |
 
 ## 7. الموارد البشرية والموظفون (12 ملفاً)
 

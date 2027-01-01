@@ -50,6 +50,7 @@ import { ShiftRequestsController, ShiftSwapsController, TimePermitsController } 
 import { TargetsController } from '../targets/targets.controller';
 import { TrainerTargetsController } from '../trainer-targets/trainer-targets.controller';
 import { FollowUpController } from '../follow-up/follow-up.controller';
+import { SalesTeamController } from '../sales-team/sales-team.controller';
 import { CommissionsController } from '../commissions/commissions.controller';
 import { ReviewsController } from '../hr/reviews/reviews.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
@@ -115,6 +116,7 @@ const CONTROLLERS = [
   TargetsController,
   TrainerTargetsController,
   FollowUpController,
+  SalesTeamController,
   CommissionsController,
   AdvancesController,
   OvertimeController,
@@ -686,6 +688,12 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'TrainerTargetsController.history': { kind: 'staff' },
   'TrainerTargetsController.set': { kind: 'permission', permissions: ['trainer.target.manage'] },
   'TrainerTargetsController.copy': { kind: 'permission', permissions: ['trainer.target.manage'] },
+  // SALES-TEAM-01: a seller gets their own month, whoever holds sales.team.read everybody's; the service decides.
+  'SalesTeamController.team': { kind: 'staff' },
+  'SalesTeamController.card': { kind: 'staff' },
+  'SalesTeamController.options': { kind: 'permission', permissions: ['sales.team.handover'] },
+  'SalesTeamController.handOver': { kind: 'permission', permissions: ['sales.team.handover'] },
+  'SalesTeamController.list': { kind: 'permission', permissions: ['sales.team.handover'] },
   // FOLLOW-UP-01: whoever works on leads or members' follow-ups gets their own contacts and figures, or everybody's with
   // followup.log.view and followup.report.view; the service decides, and it checks who a run is started or stopped for.
   'FollowUpController.contacts': { kind: 'staff' },
@@ -790,7 +798,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
     'hr.hiring.read', 'hr.hiring.manage', 'hr.warnings.read', 'hr.warnings.manage', 'hr.training.read', 'hr.training.manage', 'hr.announcements.manage', 'notify.people',
     'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'trainer.schedule.manage', 'trainer.target.read', 'lead.assign',
-    'followup.log.view', 'followup.report.view',
+    'followup.log.view', 'followup.report.view', 'sales.team.read', 'sales.team.handover',
     'feedback.create', 'feedback.read', 'feedback.manage', 'notify.feedback',
     'task.create', 'task.read', 'task.manage', 'notify.tasks',
     'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',

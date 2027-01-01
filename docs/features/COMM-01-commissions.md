@@ -54,6 +54,8 @@ Settings > Staff > Customise commissions hides the two buttons and each part of 
   workspace**: a button to the page.
 - **Package change**: the new subscription's seller follows «تسجيل الاشتراك الجديد باسم» of the change settings.
 - **Changing a sale's seller** moves what no payslip holds yet; what a payslip holds stays with whoever got it.
+- **Handing a seller's customers over** (SALES-TEAM-01) moves nothing that was collected before it: that stays with whoever
+  looked after the subscription then. What is collected later is the new seller's.
 - **Trainer sessions taken at the door** now keep the trainer of the day, so moving a member later moves no finished session.
   The trainers page and the trainer's file count them the same way.
 - **Staff app**: every step uses routes that a later staff app can call as they are. The page can be a default home page.
@@ -75,8 +77,8 @@ Settings > Staff > Customise commissions hides the two buttons and each part of 
 
 ## Not built
 
-- Commission on a monthly target, rates in steps, and a share between two people.
-- Built later: trainers' targets with a bonus (TRN-TARGETS-01), salary advances (ADV-01), and fixed allowances and overtime
+- Rates in steps, and a share between two people.
+- Built later: a bonus for a reached sales target (SALES-TEAM-01), trainers' targets with a bonus (TRN-TARGETS-01), salary advances (ADV-01), and fixed allowances and overtime
   pay (PAY-EXTRAS-01).
 
 Tests: `src/commissions/commissions.rules.spec.ts`, `src/hr/payroll-math.spec.ts`, `test/commissions.e2e-spec.ts`,

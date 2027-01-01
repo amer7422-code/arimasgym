@@ -177,7 +177,9 @@
 | `guide.manage` (write the how-to library; organization level; SMALL-01) | ✓ | — | — | — | — | — |
 | `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
-| `target.manage` (write, change, copy and take off sales targets, and read them all; TARGETS-01) | ✓ | — | — | — | — | — |
+| `target.manage` (write, change, copy and take off sales targets and their bonuses, never a bonus of one's own, and read them all; TARGETS-01, SALES-TEAM-01) | ✓ | — | — | — | — | — |
+| `sales.team.read` (every seller's month at the branch, the target in percent; amounts and each other figure need the permission of their own page; SALES-TEAM-01) | ✓ | ✓ | — | — | — | — |
+| `sales.team.handover` (give a seller's customers, leads and follow-ups at the branch to others; SALES-TEAM-01) | ✓ | ✓ | — | — | — | — |
 | `trainer.target.own` (one's own monthly target as a trainer, what was done of it and its bonus; TRN-TARGETS-01) | ✓ | — | — | — | ✓ | — |
 | `trainer.target.read` (every trainer's target at the branch and where each stands, without the bonuses; TRN-TARGETS-01) | ✓ | ✓ | — | — | — | — |
 | `trainer.target.manage` (write, change, copy and take off trainers' targets and bonuses, never one's own, and read them all; TRN-TARGETS-01) | ✓ | — | — | — | — | — |
@@ -310,7 +312,9 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /hr/time-permits/:id/cancel` (SHIFT-SWAP-01) | Own waiting permit: staff authentication. An approved one of somebody else: `hr.permits.approve` |
 | `GET /targets` (TARGETS-01) | Staff authentication, branch in scope, and one of `target.own`, `target.read`, `target.manage`; in the service one's own row, the branch's with `target.read`, `target.manage` or `report.view` (or the setting that opens it to every seller), everybody's with `target.read` or `target.manage` |
 | `GET /targets/history` (TARGETS-01) | The same; another seller's months only with `target.read` or `target.manage` |
-| `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead |
+| `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead; never a target of one's own that carries a bonus (SALES-TEAM-01) |
+| `GET /sales-team`, `GET /sales-team/card` (SALES-TEAM-01) | Staff authentication, branch in scope, and one of `target.own`, `sales.team.read`, `sales.team.handover`; in the service one's own, everybody's only with `sales.team.read`, and each figure of somebody else only with the permission of its own page |
+| `GET /sales-team/handover`, `POST /sales-team/handover`, `GET /sales-team/handovers` (SALES-TEAM-01) | `sales.team.handover`, branch in scope; to people who sell there and work on what they take |
 | `GET /trainer-targets`, `GET /trainer-targets/history` (TRN-TARGETS-01) | Staff authentication, branch in scope, and one of `trainer.target.own`, `trainer.target.read`, `trainer.target.manage`; in the service one's own, everybody's with `trainer.target.read` or `trainer.target.manage`, and bonuses of others only with `trainer.target.manage` |
 | `PUT /trainer-targets`, `POST /trainer-targets/copy` (TRN-TARGETS-01) | `trainer.target.manage`, branch in scope; this month or up to 12 months ahead, never one's own |
 | `GET /commissions`, `GET /commissions/detail` (COMM-01) | Staff authentication, branch in scope, and one of `commission.own`, `commission.read`, `commission.manage`; in the service one's own, everybody's only with `commission.read` or `commission.manage` |

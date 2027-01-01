@@ -3,6 +3,7 @@ import { ChartKey, PartsBar } from "../../shared/ui/Charts";
 import { Panel } from "../../shared/ui/Primitives";
 import { ProgressRing } from "../../shared/ui/Shapes";
 import {
+  BONUS_STATES,
   COUNTS,
   PARTS,
   daysText,
@@ -11,6 +12,7 @@ import {
   progressSentence,
   say,
   statusWords,
+  targetBonusText,
   type TargetRow,
 } from "./targetsShared";
 
@@ -37,7 +39,7 @@ export default function TargetPanel({
 }: Props) {
   const p = (ar: string, en: string) => (isArabic ? ar : en);
   const cash = (amount: string) => money(amount, row.currency, isArabic);
-  const { target, progress, sold } = row;
+  const { target, progress, sold, bonus } = row;
   const words = progress && statusWords(progress.status, pace);
   const running = daysLeft > 0 && progress?.status !== "NOT_STARTED";
 
@@ -55,6 +57,14 @@ export default function TargetPanel({
           {
             label: p("المطلوب كل يوم", "Needed each day"),
             value: cash(progress.perDay),
+          },
+        ]
+      : []),
+    ...(target?.bonus
+      ? [
+          {
+            label: p("مكافأة تحقيق الهدف", "Bonus for reaching it"),
+            value: targetBonusText(row, isArabic),
           },
         ]
       : []),
@@ -102,6 +112,25 @@ export default function TargetPanel({
             </div>
           ))}
         </dl>
+        {bonus && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <StatusBadge
+              status={BONUS_STATES[bonus.state].key}
+              tone={BONUS_STATES[bonus.state].tone}
+            >
+              {p("المكافأة: ", "Bonus: ")}
+              {say(BONUS_STATES[bonus.state], isArabic)}
+            </StatusBadge>
+            {bonus.noEmployeeFile && (
+              <span className="text-slate-500">
+                {p(
+                  "لا يوجد ملف موظف، فلا يشمله كشف الرواتب.",
+                  "There is no employee file, so payroll does not pay it.",
+                )}
+              </span>
+            )}
+          </div>
+        )}
         {pace && progress?.status === "BEHIND" && (
           <p className="text-sm text-slate-600">
             {p(

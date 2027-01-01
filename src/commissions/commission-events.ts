@@ -12,7 +12,8 @@ import type {
 // payroll read it from here, so a payslip always holds what the page showed.
 //
 // Who it counts for is who the sellers report names: the subscription's seller, the shop's cashier, whoever made the
-// service's invoice. A session counts for the trainer written on it, and otherwise for the subscription's trainer.
+// service's invoice. After a handover (SALES-TEAM-01), money counts for whoever looked after the subscription when it
+// was collected. A session counts for the trainer written on it, and otherwise for the subscription's trainer.
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -95,12 +96,13 @@ export async function commissionEvents(
                   ELSE 'SERVICE' END AS "kind",
              (CASE WHEN i."source" = 'POS_SALE' THEN ps."cashier_id"
                    WHEN i."source" = 'SUBSCRIPTION_SALE' THEN s."seller_id"
-                   ELSE i."created_by_id" END)::text AS "user_id"
+                   ELSE i."created_by_id" END)::text AS "user_id",
+             s."id" AS "subscription_id"
       FROM "invoices" i
       LEFT JOIN "members" m ON m."id" = i."member_id"
       LEFT JOIN "pos_sales" ps ON ps."id" = i."pos_sale_id"
       LEFT JOIN LATERAL (
-        SELECT sub."seller_id", sub."is_renewal"
+        SELECT sub."id", sub."seller_id", sub."is_renewal"
         FROM "invoice_lines" il INNER JOIN "subscriptions" sub ON sub."id" = il."subscription_id"
         WHERE il."invoice_id" = i."id" ORDER BY il."line_no" LIMIT 1
       ) s ON i."source" = 'SUBSCRIPTION_SALE'
@@ -108,7 +110,13 @@ export async function commissionEvents(
     ),
     "money" AS (
       SELECT pa."id", pa."amount", pa."created_at", pa."reversed_at", ${month(Prisma.sql`p."paid_at"`)} AS "paid_month",
-             i."branch_id", i."currency", i."invoice_no", i."member", i."sale_month", i."kind", i."user_id", b."timezone"
+             i."branch_id", i."currency", i."invoice_no", i."member", i."sale_month", i."kind", b."timezone",
+             COALESCE((
+               SELECT h."from_user_id"::text FROM "seller_handover_subscriptions" hs
+               INNER JOIN "seller_handovers" h ON h."id" = hs."handover_id"
+               WHERE hs."subscription_id" = i."subscription_id" AND h."created_at" > pa."created_at"
+               ORDER BY h."created_at", h."id" LIMIT 1
+             ), i."user_id") AS "user_id"
       FROM "payment_allocations" pa
       INNER JOIN "sold" i ON i."id" = pa."invoice_id"
       INNER JOIN "payments" p ON p."id" = pa."payment_id"

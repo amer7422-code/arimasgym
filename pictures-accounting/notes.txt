@@ -1,102 +1,102 @@
-MEASURE computer 01-overview {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 100x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1264}
-MEASURE phone 01-overview {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1696}
-MEASURE computer 02-overview-all {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 100x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1158}
-MEASURE phone 02-overview-all {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1538}
-MEASURE computer 03-entries {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 97x36"],"smallCount":9,"tallest":2297}
-MEASURE phone 03-entries {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":6866}
-MEASURE computer 04-entry {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 97x36"],"smallCount":9,"tallest":2297}
-MEASURE phone 04-entry {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":6866}
-MEASURE computer 05-journals {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1855}
-MEASURE phone 05-journals {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":5997}
-MEASURE computer 06-journal-waiting {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1871}
-MEASURE phone 06-journal-waiting {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":6013}
-MEASURE computer 07-journal-reversed {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1871}
-MEASURE phone 07-journal-reversed {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":6013}
-MEASURE computer 08-journal-new {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1871}
-MEASURE phone 08-journal-new {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":6013}
-MEASURE computer 09-journal-refused {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1871}
-MEASURE phone 09-journal-refused {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":6013}
-MEASURE computer 10-accounts {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 136x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":3162}
-MEASURE phone 10-accounts {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":4710}
-MEASURE computer 11-account-new {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 136x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":3178}
-MEASURE phone 11-account-new {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":4726}
-MEASURE computer 12-account-edit {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 136x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":3178}
-MEASURE computer 13-ledger-empty {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 116x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":900}
-MEASURE phone 12-account-edit {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":4726}
-MEASURE phone 13-ledger-empty {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1146}
-MEASURE computer 14-ledger-bank {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 116x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":3166}
-MEASURE computer 15-income-statement {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 126x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"قائمة الدخل\" 114x36"],"smallCount":11,"tallest":1272}
-MEASURE phone 14-ledger-bank {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":8446}
-MEASURE computer 16-balance-sheet {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 126x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"قائمة الدخل\" 107x36"],"smallCount":11,"tallest":1834}
-MEASURE phone 15-income-statement {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1608}
-MEASURE phone 16-balance-sheet {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2010}
-MEASURE computer 17-trial-balance {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 126x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"قائمة الدخل\" 107x36"],"smallCount":11,"tallest":1940}
-MEASURE computer 18-cash-flow {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 126x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"قائمة الدخل\" 107x36"],"smallCount":11,"tallest":1691}
-MEASURE phone 17-trial-balance {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":6454}
-MEASURE computer 19-other-income {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 121x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1414}
-MEASURE phone 18-cash-flow {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2011}
-MEASURE computer 20-income-new {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 121x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1430}
-MEASURE phone 19-other-income {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":3697}
-MEASURE computer 21-income-refused {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 121x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1430}
-MEASURE phone 20-income-new {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":3713}
-MEASURE computer 22-months {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 120x36"],"smallCount":7,"tallest":900}
-MEASURE phone 21-income-refused {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":3713}
-MEASURE computer 23-months-before {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 120x36"],"smallCount":7,"tallest":1186}
-MEASURE phone 22-months {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":888}
-MEASURE computer 24-month-close {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 120x36"],"smallCount":7,"tallest":1186}
-MEASURE phone 23-months-before {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":3124}
-MEASURE computer 27-owner-bell {"sideways":0,"out":[],"small":["button \"فتح المصروفات\" 88x32","button \"فتح المحاسبة\" 76x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":3759}
-MEASURE computer 28-approvals {"sideways":0,"out":[],"small":["button \"معلق10\" 103x36","button \"معتمد\" 72x36","button \"مرفوض\" 82x36","button \"ملغية\" 67x36","button \"الطلب\" 52x16","button \"طلب بواسطة\" 88x16","button \"التاريخ\" 52x16"],"smallCount":7,"tallest":1286}
-MEASURE phone 24-month-close {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":3124}
-MEASURE computer 29-settings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1253}
-MEASURE phone 27-owner-bell {"sideways":0,"out":[],"small":["button \"فتح المصروفات\" 88x32","button \"فتح المحاسبة\" 76x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"الكل18\" 102x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":16,"tallest":6519}
-MEASURE computer 30-settings-page {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1322}
-MEASURE phone 28-approvals {"sideways":0,"out":[],"small":["button \"الطلب\" 52x16","button \"طلب بواسطة\" 59x32","button \"التاريخ\" 52x16"],"smallCount":3,"tallest":3699}
-MEASURE computer 31-reports {"sideways":0,"out":[],"small":["button \"هذا الفرع\" 94x36","button \"كل فروعي\" 95x36","button \"كل المبيعات\" 118x36","button \"مبيعاتي\" 81x36"],"smallCount":4,"tallest":4213}
-MEASURE phone 29-settings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1499}
-MEASURE computer 40-reviews-month {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1100}
-MEASURE computer 41-reviews-before {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1108}
-MEASURE phone 30-settings-page {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1526}
-MEASURE phone 31-reports {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":4852}
-MEASURE computer 42-review-new {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1408}
-MEASURE phone 40-reviews-month {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1941}
-MEASURE computer 47-criteria {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1570}
-MEASURE phone 41-reviews-before {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":2085}
-MEASURE computer 58-employee {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1272}
-MEASURE phone 42-review-new {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":2085}
-MEASURE computer 59-settings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1554}
-MEASURE phone 47-criteria {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1960}
-MEASURE phone 58-employee {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1703}
-MEASURE computer 25-manager-overview {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 100x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1129}
-MEASURE computer 26-manager-journals {"sideways":0,"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1826}
-MEASURE phone 59-settings {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1584}
-MEASURE computer 43-review-draft {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1682}
-MEASURE phone 25-manager-overview {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1453}
-MEASURE computer 44-review-refused {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1730}
-MEASURE phone 26-manager-journals {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":5912}
-MEASURE computer 45-review-read {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1227}
-MEASURE phone 43-review-draft {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1941}
-MEASURE computer 46-review-shared {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1183}
-MEASURE phone 44-review-refused {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1941}
-MEASURE computer 48-reviews-older {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1012}
-MEASURE computer 49-manager-own {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1004}
-MEASURE phone 45-review-read {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1941}
-MEASURE computer 57-manager-bell {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح تقييمات الفريق\" 109x32","button \"فتح تقييمات الفريق\" 109x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":3646}
-MEASURE phone 46-review-shared {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1941}
-MEASURE phone 48-reviews-older {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1882}
-MEASURE computer 50-sara-reviews {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":900}
-MEASURE phone 49-manager-own {"sideways":0,"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1770}
-MEASURE computer 51-sara-open {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1161}
-MEASURE phone 57-manager-bell {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح تقييمات الفريق\" 109x32","button \"فتح تقييمات الفريق\" 109x32","button \"الكل15\" 102x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":15,"tallest":6607}
-MEASURE computer 52-sara-attendance {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2573}
-MEASURE computer 53-omar-reviews {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":900}
-MEASURE phone 50-sara-reviews {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":844}
-MEASURE computer 54-omar-open {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1181}
-MEASURE phone 51-sara-open {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1261}
-MEASURE phone 52-sara-attendance {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":2831}
-MEASURE computer 55-omar-confirm {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1181}
-MEASURE computer 56-omar-bell {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":2762}
-MEASURE phone 53-omar-reviews {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":844}
-MEASURE phone 54-omar-open {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1181}
-MEASURE phone 55-omar-confirm {"sideways":0,"out":[],"small":[],"smallCount":0,"tallest":1181}
-MEASURE phone 56-omar-bell {"sideways":0,"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32","button \"الكل15\" 102x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":16,"tallest":4466}
+MEASURE computer 01-overview {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 100x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1272}
+MEASURE phone 01-overview {"sideways":0,"tables":["358<761"],"out":[],"small":[],"smallCount":0,"tallest":1712}
+MEASURE computer 02-overview-all {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 100x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1166}
+MEASURE phone 02-overview-all {"sideways":0,"tables":["358<761"],"out":[],"small":[],"smallCount":0,"tallest":1554}
+MEASURE computer 03-entries {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 97x36"],"smallCount":9,"tallest":2297}
+MEASURE phone 03-entries {"sideways":0,"tables":["358<758"],"out":[],"small":[],"smallCount":0,"tallest":6866}
+MEASURE computer 04-entry {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 97x36"],"smallCount":9,"tallest":2297}
+MEASURE phone 04-entry {"sideways":0,"tables":["358<758"],"out":[],"small":[],"smallCount":0,"tallest":6866}
+MEASURE computer 05-journals {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1855}
+MEASURE phone 05-journals {"sideways":0,"tables":["358<758"],"out":[],"small":[],"smallCount":0,"tallest":5997}
+MEASURE computer 06-journal-waiting {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1871}
+MEASURE phone 06-journal-waiting {"sideways":0,"tables":["358<758"],"out":[],"small":[],"smallCount":0,"tallest":6013}
+MEASURE computer 07-journal-reversed {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1871}
+MEASURE phone 07-journal-reversed {"sideways":0,"tables":["358<758"],"out":[],"small":[],"smallCount":0,"tallest":6013}
+MEASURE computer 08-journal-new {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1871}
+MEASURE phone 08-journal-new {"sideways":0,"tables":["358<758"],"out":[],"small":[],"smallCount":0,"tallest":6013}
+MEASURE computer 09-journal-refused {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1871}
+MEASURE computer 10-accounts {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 136x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":3162}
+MEASURE phone 09-journal-refused {"sideways":0,"tables":["358<758"],"out":[],"small":[],"smallCount":0,"tallest":6013}
+MEASURE computer 11-account-new {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 136x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":3178}
+MEASURE phone 10-accounts {"sideways":0,"tables":["358<764"],"out":[],"small":[],"smallCount":0,"tallest":4906}
+MEASURE computer 12-account-edit {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 136x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":3178}
+MEASURE phone 11-account-new {"sideways":0,"tables":["358<764"],"out":[],"small":[],"smallCount":0,"tallest":4922}
+MEASURE computer 13-ledger-empty {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 116x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":900}
+MEASURE phone 12-account-edit {"sideways":0,"tables":["358<764"],"out":[],"small":[],"smallCount":0,"tallest":4922}
+MEASURE computer 14-ledger-bank {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 116x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":3166}
+MEASURE phone 13-ledger-empty {"sideways":0,"tables":["358<764"],"out":[],"small":[],"smallCount":0,"tallest":1146}
+MEASURE computer 15-income-statement {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 126x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"قائمة الدخل\" 114x36"],"smallCount":11,"tallest":1272}
+MEASURE phone 14-ledger-bank {"sideways":0,"tables":["358<764"],"out":[],"small":[],"smallCount":0,"tallest":8350}
+MEASURE computer 16-balance-sheet {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 126x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"قائمة الدخل\" 107x36"],"smallCount":11,"tallest":1834}
+MEASURE phone 15-income-statement {"sideways":0,"tables":["358<765","316<365"],"out":[],"small":[],"smallCount":0,"tallest":1608}
+MEASURE computer 17-trial-balance {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 126x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"قائمة الدخل\" 107x36"],"smallCount":11,"tallest":1940}
+MEASURE phone 16-balance-sheet {"sideways":0,"tables":["358<765"],"out":[],"small":[],"smallCount":0,"tallest":2010}
+MEASURE computer 18-cash-flow {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 126x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"قائمة الدخل\" 107x36"],"smallCount":11,"tallest":1691}
+MEASURE phone 17-trial-balance {"sideways":0,"tables":["358<765"],"out":[],"small":[],"smallCount":0,"tallest":6454}
+MEASURE computer 19-other-income {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 121x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1414}
+MEASURE computer 20-income-new {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 121x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1430}
+MEASURE phone 18-cash-flow {"sideways":0,"tables":["358<765"],"out":[],"small":[],"smallCount":0,"tallest":2011}
+MEASURE phone 19-other-income {"sideways":0,"tables":["358<762"],"out":[],"small":[],"smallCount":0,"tallest":3697}
+MEASURE computer 21-income-refused {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 121x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1430}
+MEASURE computer 22-months {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 120x36"],"smallCount":7,"tallest":900}
+MEASURE phone 20-income-new {"sideways":0,"tables":["358<762"],"out":[],"small":[],"smallCount":0,"tallest":3713}
+MEASURE computer 23-months-before {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 120x36"],"smallCount":7,"tallest":900}
+MEASURE phone 21-income-refused {"sideways":0,"tables":["358<762"],"out":[],"small":[],"smallCount":0,"tallest":3713}
+MEASURE computer 24-month-close {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 120x36"],"smallCount":7,"tallest":900}
+MEASURE phone 22-months {"sideways":0,"tables":["358<765"],"out":[],"small":[],"smallCount":0,"tallest":888}
+MEASURE computer 27-owner-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح المصروفات\" 88x32","button \"فتح المحاسبة\" 76x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":3759}
+MEASURE phone 23-months-before {"sideways":0,"tables":["358<765"],"out":[],"small":[],"smallCount":0,"tallest":1729}
+MEASURE computer 28-approvals {"sideways":0,"tables":[],"out":[],"small":["button \"معلق10\" 103x36","button \"معتمد\" 72x36","button \"مرفوض\" 82x36","button \"ملغية\" 67x36","button \"الطلب\" 52x16","button \"طلب بواسطة\" 88x16","button \"التاريخ\" 52x16"],"smallCount":7,"tallest":1286}
+MEASURE phone 24-month-close {"sideways":0,"tables":["358<765"],"out":[],"small":[],"smallCount":0,"tallest":1729}
+MEASURE computer 29-settings {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1253}
+MEASURE phone 27-owner-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح المصروفات\" 88x32","button \"فتح المحاسبة\" 76x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"الكل18\" 102x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":16,"tallest":6519}
+MEASURE computer 30-settings-page {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1322}
+MEASURE computer 31-reports {"sideways":0,"tables":[],"out":[],"small":["button \"هذا الفرع\" 94x36","button \"كل فروعي\" 95x36","button \"كل المبيعات\" 118x36","button \"مبيعاتي\" 81x36"],"smallCount":4,"tallest":4213}
+MEASURE phone 28-approvals {"sideways":0,"tables":[],"out":[],"small":["button \"الطلب\" 52x16","button \"طلب بواسطة\" 59x32","button \"التاريخ\" 52x16"],"smallCount":3,"tallest":3699}
+MEASURE computer 40-reviews-month {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1100}
+MEASURE phone 29-settings {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1499}
+MEASURE computer 41-reviews-before {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1108}
+MEASURE phone 30-settings-page {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1526}
+MEASURE computer 42-review-new {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1408}
+MEASURE phone 31-reports {"sideways":0,"tables":["290<360","282<360","316<650","316<560","282<420"],"out":[],"small":[],"smallCount":0,"tallest":4852}
+MEASURE computer 47-criteria {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1570}
+MEASURE phone 40-reviews-month {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1941}
+MEASURE computer 58-employee {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1288}
+MEASURE phone 41-reviews-before {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":2085}
+MEASURE computer 59-settings {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1554}
+MEASURE phone 42-review-new {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":2085}
+MEASURE phone 47-criteria {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1960}
+MEASURE computer 25-manager-overview {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 100x36","button \"القيود\" 69x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36"],"smallCount":7,"tallest":1137}
+MEASURE phone 58-employee {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1719}
+MEASURE computer 26-manager-journals {"sideways":0,"tables":[],"out":[],"small":["button \"نظرة عامة\" 93x36","button \"القيود\" 73x36","button \"دليل الحسابات\" 127x36","button \"دفتر الأستاذ\" 107x36","button \"القوائم المالية\" 117x36","button \"إيرادات أخرى\" 114x36","button \"إغلاق الأشهر\" 110x36","button \"كل القيود\" 92x36"],"smallCount":9,"tallest":1826}
+MEASURE phone 59-settings {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1584}
+MEASURE computer 43-review-draft {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1682}
+MEASURE phone 25-manager-overview {"sideways":0,"tables":["358<761"],"out":[],"small":[],"smallCount":0,"tallest":1469}
+MEASURE computer 44-review-refused {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1730}
+MEASURE phone 26-manager-journals {"sideways":0,"tables":["358<758"],"out":[],"small":[],"smallCount":0,"tallest":5912}
+MEASURE computer 45-review-read {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1235}
+MEASURE computer 46-review-shared {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1211}
+MEASURE phone 43-review-draft {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1941}
+MEASURE computer 48-reviews-older {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1012}
+MEASURE phone 44-review-refused {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1941}
+MEASURE computer 49-manager-own {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1004}
+MEASURE phone 45-review-read {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1941}
+MEASURE computer 57-manager-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح تقييمات الفريق\" 109x32","button \"فتح تقييمات الفريق\" 109x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":3646}
+MEASURE phone 46-review-shared {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1941}
+MEASURE computer 50-sara-reviews {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":900}
+MEASURE phone 48-reviews-older {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1882}
+MEASURE computer 51-sara-open {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1169}
+MEASURE phone 49-manager-own {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"المتوسط\" 65x16"],"smallCount":2,"tallest":1770}
+MEASURE computer 52-sara-attendance {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":2573}
+MEASURE phone 57-manager-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح تقييمات الفريق\" 109x32","button \"فتح تقييمات الفريق\" 109x32","button \"الكل15\" 102x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":15,"tallest":6607}
+MEASURE computer 53-omar-reviews {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":900}
+MEASURE computer 54-omar-open {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1209}
+MEASURE phone 50-sara-reviews {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":844}
+MEASURE phone 51-sara-open {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1269}
+MEASURE computer 55-omar-confirm {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1209}
+MEASURE phone 52-sara-attendance {"sideways":0,"tables":["356<704"],"out":[],"small":[],"smallCount":0,"tallest":2831}
+MEASURE computer 56-omar-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":2762}
+MEASURE phone 53-omar-reviews {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":844}
+MEASURE phone 54-omar-open {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1209}
+MEASURE phone 55-omar-confirm {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1209}
+MEASURE phone 56-omar-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32","button \"الكل15\" 102x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":16,"tallest":4466}

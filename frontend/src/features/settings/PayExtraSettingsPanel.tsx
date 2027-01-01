@@ -98,6 +98,15 @@ export default function PayExtraSettingsPanel({
       );
       return;
     }
+    if (draft.minMinutes < 1) {
+      setError(
+        p(
+          "اكتب أقل وقت إضافي بين 1 و240 دقيقة.",
+          "Write the shortest overtime between 1 and 240 minutes.",
+        ),
+      );
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -177,6 +186,7 @@ export default function PayExtraSettingsPanel({
 
       {auth.branches.length > 1 && (
         <SelectField
+          disabled={saving}
           label={p("الفرع", "Branch")}
           name="branchId"
           onChange={(event) => setBranchId(event.target.value)}
@@ -297,14 +307,14 @@ export default function PayExtraSettingsPanel({
                       Math.min(
                         240,
                         Math.max(
-                          1,
-                          Math.trunc(Number(event.target.value) || 1),
+                          0,
+                          Math.trunc(Number(event.target.value) || 0),
                         ),
                       ),
                     )
                   }
                   type="number"
-                  value={draft.minMinutes}
+                  value={draft.minMinutes || ""}
                 />
               </Stepper>
             </label>

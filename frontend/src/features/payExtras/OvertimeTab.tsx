@@ -474,26 +474,29 @@ export default function OvertimeTab({
         </Panel>
       )}
 
-      <div className="rounded-ui-card border border-border-default bg-surface p-2 sm:p-4">
-        <DataTable
-          columns={columns}
-          empty={
-            <EmptyState
-              description={p(
-                "يظهر هنا كل يوم انصرف فيه موظف بعد نهاية وردية تسمح بالإضافي.",
-                "Every day somebody left after the end of a shift that allows overtime shows here.",
-              )}
-              icon={<AppIcon name="payExtras" variant="tile" />}
-              title={p("لا يوجد عمل إضافي", "No overtime")}
-            />
-          }
-          isArabic={isArabic}
-          label={p("العمل الإضافي", "Overtime")}
-          loading={loading}
-          rowKey={keyOf}
-          rows={data?.items ?? []}
-        />
-      </div>
+      {/* After a failed load the message above says it all: nothing is known to be missing. */}
+      {(data || loading) && (
+        <div className="rounded-ui-card border border-border-default bg-surface p-2 sm:p-4">
+          <DataTable
+            columns={columns}
+            empty={
+              <EmptyState
+                description={p(
+                  "يظهر هنا كل يوم انصرف فيه موظف بعد نهاية وردية تسمح بالإضافي.",
+                  "Every day somebody left after the end of a shift that allows overtime shows here.",
+                )}
+                icon={<AppIcon name="payExtras" variant="tile" />}
+                title={p("لا يوجد عمل إضافي", "No overtime")}
+              />
+            }
+            isArabic={isArabic}
+            label={p("العمل الإضافي", "Overtime")}
+            loading={loading}
+            rowKey={keyOf}
+            rows={data?.items ?? []}
+          />
+        </div>
+      )}
 
       {approving && (
         <ApproveOvertimeModal

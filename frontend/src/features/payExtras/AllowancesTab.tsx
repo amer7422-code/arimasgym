@@ -423,34 +423,37 @@ export default function AllowancesTab({
         </FilterBar>
         {write}
       </div>
-      <div className="rounded-ui-card border border-border-default bg-surface p-2 sm:p-4">
-        <DataTable
-          columns={columns}
-          empty={
-            <EmptyState
-              action={filters === 0 ? write || undefined : undefined}
-              description={
-                filters > 0
-                  ? p(
-                      "غيّر التصفية أو امسحها.",
-                      "Change the filters or clear them.",
-                    )
-                  : p(
-                      "البدل الثابت مبلغ شهري باسم، مثل المواصلات أو السكن، يدخل كشف الراتب بنفسه.",
-                      "A fixed allowance is a named monthly amount, such as transport or housing, that joins the payslip by itself.",
-                    )
-              }
-              icon={<AppIcon name="payExtras" variant="tile" />}
-              title={p("لا توجد بدلات", "No allowances")}
-            />
-          }
-          isArabic={isArabic}
-          label={p("البدلات الثابتة", "Fixed allowances")}
-          loading={loading}
-          rowKey={(row) => row.id}
-          rows={rows}
-        />
-      </div>
+      {/* After a failed load the message above says it all: nothing is known to be missing. */}
+      {(data || loading) && (
+        <div className="rounded-ui-card border border-border-default bg-surface p-2 sm:p-4">
+          <DataTable
+            columns={columns}
+            empty={
+              <EmptyState
+                action={filters === 0 ? write || undefined : undefined}
+                description={
+                  filters > 0
+                    ? p(
+                        "غيّر التصفية أو امسحها.",
+                        "Change the filters or clear them.",
+                      )
+                    : p(
+                        "البدل الثابت مبلغ شهري باسم، مثل المواصلات أو السكن، يدخل كشف الراتب بنفسه.",
+                        "A fixed allowance is a named monthly amount, such as transport or housing, that joins the payslip by itself.",
+                      )
+                }
+                icon={<AppIcon name="payExtras" variant="tile" />}
+                title={p("لا توجد بدلات", "No allowances")}
+              />
+            }
+            isArabic={isArabic}
+            label={p("البدلات الثابتة", "Fixed allowances")}
+            loading={loading}
+            rowKey={(row) => row.id}
+            rows={rows}
+          />
+        </div>
+      )}
 
       {writing && data && (
         <AllowanceFormModal

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../../api/client";
 import { useAuth } from "../../auth/AuthProvider";
 import { useAutoRefresh } from "../../shared/liveSync/useAutoRefresh";
@@ -38,16 +38,22 @@ export default function MyPayExtras({ isArabic, compact = false }: Props) {
   const [data, setData] = useState<MyPayExtrasData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // A slow answer about another month never replaces the newer one.
+  const version = useRef(0);
+
   const load = useCallback(async () => {
     if (!allowed) return;
+    const mine = ++version.current;
     try {
       const answer = await apiRequest<MyPayExtrasData>(
         `/overtime/me${query({ month: month ?? undefined })}`,
       );
+      if (mine !== version.current) return;
       setData(answer);
       if (month === null) setThisMonth(answer.month);
       setError(null);
     } catch (reason) {
+      if (mine !== version.current) return;
       setError(
         payExtraError(
           reason,

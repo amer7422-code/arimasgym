@@ -365,6 +365,17 @@ describe("PAY-EXTRAS-01 allowances", () => {
     ]);
   });
 
+  it("does not say there are none when they could not be read", async () => {
+    const answer = mocks.apiRequest.getMockImplementation();
+    mocks.apiRequest.mockImplementation(async (url: string, init?: object) => {
+      if (url.startsWith("/allowances?")) throw new ApiError("down", 500);
+      return answer?.(url, init);
+    });
+    const shown = await show(<PayExtrasPage isArabic />);
+    expect(shown).toContain("إعادة المحاولة");
+    expect(shown).not.toContain("لا توجد بدلات");
+  });
+
   it("writes one, and keeps what was written when it fails", async () => {
     await show(<PayExtrasPage isArabic />);
     await press("بدل جديد");
@@ -434,6 +445,12 @@ describe("PAY-EXTRAS-01 my own, words and settings", () => {
     expect(text()).toContain("اكتب ساعات يوم العمل بين 1 و24.");
     expect(sent()).toEqual([]);
     await write("hoursPerDay", "7.5");
+    // The field can be emptied before a new number is written.
+    await write("minMinutes", "");
+    await press("حفظ");
+    expect(text()).toContain("اكتب أقل وقت إضافي بين 1 و240 دقيقة.");
+    expect(sent()).toEqual([]);
+    await write("minMinutes", "45");
     await write("nightFromMinute", "20:00");
     await press("حفظ");
     expect(sent()).toEqual([
@@ -447,7 +464,7 @@ describe("PAY-EXTRAS-01 my own, words and settings", () => {
           nightPercent: "70",
           nightFromMinute: 1200,
           nightUntilMinute: 420,
-          minMinutes: 30,
+          minMinutes: 45,
           hoursPerDay: "7.5",
           withAllowances: true,
           allowancesEnabled: false,

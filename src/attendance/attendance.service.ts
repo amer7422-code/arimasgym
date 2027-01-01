@@ -246,7 +246,8 @@ export class AttendanceService {
           }
           if (shouldConsumeTrainerSessionOnCheckIn(mode, alreadyUsedToday)) {
             const consumed = await tx.subscription.updateMany({ where: { id: subscriptionId, remainingTrainerSessions: { gt: 0 } }, data: { remainingTrainerSessions: { decrement: 1 } } });
-            if (consumed.count === 1) await tx.trainerSessionConsumption.create({ data: { subscriptionId, branchId: branch.id, accessDecisionId: d.id, idempotencyKey: `check-in:${d.id}`, sourceType: 'CHECK_IN' } });
+            // COMM-01: the trainer of the day is written on it, so moving the member later moves no finished session.
+            if (consumed.count === 1) await tx.trainerSessionConsumption.create({ data: { subscriptionId, branchId: branch.id, accessDecisionId: d.id, idempotencyKey: `check-in:${d.id}`, sourceType: 'CHECK_IN', sourceReference: chosen?.trainerId ?? null } });
           }
         }
       }

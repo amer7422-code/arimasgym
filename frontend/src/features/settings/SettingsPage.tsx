@@ -25,7 +25,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'shiftRequests' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'commissionsLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -115,6 +115,8 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         // SHIFT-SWAP-01: role.manage, as for team tasks.
         { id: 'shiftRequestsLayout', view: 'shiftRequestsLayout', icon: 'shiftRequests', allowed: access.salesLayout, ar: ['تخصيص طلبات الورديات', 'تشغيل وإيقاف تبديل الورديات وكل نوع من الأذونات، والسبب المطلوب، وأماكن ظهورها'], en: ['Customise shift requests', 'Switch shift swaps and each kind of permit on or off, the reason asked for, and where they show'] },
         // REVIEWS-01.
+        // COMM-01: the rates themselves are on the page, for whoever holds commission.manage.
+        { id: 'commissionsLayout', view: 'commissionsLayout', icon: 'commissions', allowed: access.salesLayout, ar: ['تخصيص العمولات', 'أجزاء الصفحة وأزرارها. النسب تُكتب من صفحة العمولات'], en: ['Customise commissions', 'The parts and buttons of the page. The rates are written on the commissions page'] },
         { id: 'reviewsLayout', view: 'reviewsLayout', icon: 'reviews', allowed: access.salesLayout, ar: ['تخصيص تقييمات الفريق', 'ما يُكتب في التقييم وما يُلزم قبل مشاركته، وأرقام الشهر التي تظهر بجانبه'], en: ['Customise team reviews', "What a review asks for, what sharing requires, and which of the month's figures stand beside it"] },
         // SMALL-01.
         { id: 'guidesLayout', view: 'guidesLayout', icon: 'guides', allowed: access.salesLayout, ar: ['تخصيص مكتبة الشروحات', 'القسم ورابط الفيديو وتاريخ التعديل'], en: ['Customise the how-to library', 'Section, video link and the day of the last change'] },
@@ -309,6 +311,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'fitnessLayout' && access.salesLayout && <ScreenLayoutPanel icon="fitness" isArabic={isArabic} screen="fitness" />}
           {view === 'feedbackLayout' && access.salesLayout && <ScreenLayoutPanel icon="suggestions" isArabic={isArabic} screen="feedback" />}
           {view === 'shiftRequestsLayout' && access.salesLayout && <ScreenLayoutPanel icon="shiftRequests" isArabic={isArabic} screen="shiftRequests" />}
+          {view === 'commissionsLayout' && access.salesLayout && <ScreenLayoutPanel icon="commissions" isArabic={isArabic} screen="commissions" />}
           {view === 'reviewsLayout' && access.salesLayout && <ScreenLayoutPanel icon="reviews" isArabic={isArabic} screen="reviews" />}
           {view === 'tasksLayout' && access.salesLayout && <ScreenLayoutPanel icon="tasks" isArabic={isArabic} screen="tasks" />}
           {view === 'staffLayout' && access.staffScreens && <ScreenLayoutPanel icon="staffUsers" isArabic={isArabic} screen="staff" />}

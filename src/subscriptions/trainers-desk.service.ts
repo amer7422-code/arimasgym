@@ -428,7 +428,7 @@ export class TrainersDeskService {
     const trainerOf = (row: (typeof rows)[number]): string | null =>
       row.sourceType === COMPLETED
         ? row.sourceReference
-        : row.subscription.trainerId;
+        : (row.sourceReference ?? row.subscription.trainerId);
     const [reversed, names, steps] = await Promise.all([
       this.reversedIds(rows.map((row) => row.id)),
       this.names(rows.map(trainerOf)),
@@ -510,7 +510,7 @@ export class TrainersDeskService {
       trainerId:
         row.sourceType === COMPLETED
           ? row.sourceReference
-          : row.subscription.trainerId,
+          : (row.sourceReference ?? row.subscription.trainerId),
       memberId: row.subscription.memberId,
       reversed: keys.has(reversalKey(row.id)),
     }));

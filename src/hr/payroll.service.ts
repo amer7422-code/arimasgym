@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma, type PayrollCashSource, type PayrollDayDivisor, type PayrollLineKind, type PayrollPeriodStatus, type PaymentMethod } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { hasPermission, type StaffContext } from '../auth/staff-scope';
+import { claimCommissions, freeCommissions } from '../commissions/commission-payroll';
 import { addDays, daysBetween, fromDbDate, todayIn, toDbDate } from '../common/dates';
 import { ZERO, fmt } from '../common/money';
 import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from '../finance/ledger.service';
@@ -20,7 +21,7 @@ const dec = (value: Prisma.Decimal.Value): Decimal => new Prisma.Decimal(value);
 const money = (value: Decimal): Decimal => value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
 // The automatic lines and the words they carry on the payslip.
-const AUTO_LABELS: Record<'ABSENCE' | 'UNPAID_LEAVE', string> = { ABSENCE: 'غياب دون إجازة', UNPAID_LEAVE: 'إجازة بدون أجر' };
+const AUTO_LABELS: Record<'ABSENCE' | 'UNPAID_LEAVE' | 'COMMISSION', string> = { ABSENCE: 'غياب دون إجازة', UNPAID_LEAVE: 'إجازة بدون أجر', COMMISSION: 'عمولة' };
 
 export interface PayrollSettingsResponse {
   dayDivisor: PayrollDayDivisor;
@@ -203,7 +204,7 @@ export function lineTotals(lines: readonly { kind: PayrollLineKind; amount: Deci
   for (const line of lines) {
     if (line.waived) continue;
     if (line.kind === 'ALLOWANCE' || line.kind === 'BONUS') additions = additions.plus(line.amount);
-    else if (line.kind === 'ADJUSTMENT') {
+    else if (line.kind === 'ADJUSTMENT' || line.kind === 'COMMISSION') {
       if (line.amount.isNegative()) deductions = deductions.plus(line.amount.abs());
       else additions = additions.plus(line.amount);
     } else deductions = deductions.plus(line.amount);
@@ -341,9 +342,12 @@ export class PayrollService {
           select: { id: true },
         });
 
+      // COMM-01: what this month held before is free again, then given out below.
+      await freeCommissions(tx, period.id);
       // Payslips of people who no longer belong to this month go, with their lines.
       await tx.payrollSlip.deleteMany({ where: { periodId: period.id, employeeProfileId: { notIn: ids } } });
 
+      const slips: { id: string; userId: string | null }[] = [];
       for (const c of candidates) {
         const latest = c.segments[c.segments.length - 1];
         const dayRate = latest.amount.dividedBy(divisor).toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP);
@@ -363,6 +367,11 @@ export class PayrollService {
         const unpaidDays = new Set(unpaid.map((l) => l.date)).size;
         await this.setAutoLine(tx, slip.id, 'ABSENCE', absent, dayRate, actor.userId);
         await this.setAutoLine(tx, slip.id, 'UNPAID_LEAVE', unpaidDays, dayRate, actor.userId);
+        slips.push({ id: slip.id, userId: c.userId });
+      }
+      const commissions = await claimCommissions(tx, { branchId: dto.branchId, month: range.from.slice(0, 7), currency: branch.currency, slips });
+      for (const slip of slips) {
+        await this.setCommissionLine(tx, slip.id, commissions.get(slip.id) ?? ZERO, actor.userId);
         await this.refreshSlip(tx, slip.id);
       }
       await this.refreshTotal(tx, period.id);
@@ -656,6 +665,18 @@ export class PayrollService {
     const amount = money(dayRate.times(days));
     if (current) await tx.payrollSlipLine.update({ where: { id: current.id }, data: { days, amount } });
     else await tx.payrollSlipLine.create({ data: { slipId, kind, auto: true, label: AUTO_LABELS[kind], days, amount, createdById: userId } });
+  }
+
+  // COMM-01: one line for all the commissions of the payslip; what it is made of stays in commission_entries. Negative
+  // when more was given back than earned. Waived once, it stays waived.
+  private async setCommissionLine(tx: Tx, slipId: string, amount: Decimal, userId: string): Promise<void> {
+    const current = await tx.payrollSlipLine.findFirst({ where: { slipId, kind: 'COMMISSION', auto: true }, select: { id: true } });
+    if (amount.isZero()) {
+      if (current) await tx.payrollSlipLine.delete({ where: { id: current.id } });
+      return;
+    }
+    if (current) await tx.payrollSlipLine.update({ where: { id: current.id }, data: { amount } });
+    else await tx.payrollSlipLine.create({ data: { slipId, kind: 'COMMISSION', auto: true, label: AUTO_LABELS.COMMISSION, amount, createdById: userId } });
   }
 
   private async refreshSlip(tx: Tx, slipId: string): Promise<void> {

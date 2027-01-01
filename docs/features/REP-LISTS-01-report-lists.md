@@ -46,7 +46,7 @@ A row opens the member's file. The search narrows the rows, and «تنزيل» s
 ## Not built
 
 - PDF and Excel files, and a record of who downloaded a list.
-- Commissions (batch 8). Monthly targets were built later: TARGETS-01.
+- Commissions and monthly targets were built later: COMM-01 and TARGETS-01.
 
 Tests: `src/reports/report-lists.spec.ts`, `test/report-lists.e2e-spec.ts`, `ReportListsPage.test.tsx`. Verification
 pending: no checks have been run yet.

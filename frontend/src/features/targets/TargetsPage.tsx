@@ -23,6 +23,10 @@ import { useAutoRefresh } from "../../shared/liveSync/useAutoRefresh";
 import { downloadText } from "../hr/attendanceCsv";
 import { query } from "../hr/hrShared";
 import { rememberReportList } from "../reports/reportListChoice";
+import {
+  COMMISSION_READERS,
+  goToCommissions,
+} from "../commissions/commissionsShared";
 import TargetHistoryChart from "./TargetHistoryChart";
 import TargetPanel from "./TargetPanel";
 import TargetsForm from "./TargetsForm";
@@ -42,7 +46,7 @@ import {
 } from "./targetsShared";
 
 // TARGETS-01: Reports and analytics → Sales targets. A monthly target for the branch and for each seller, beside what was
-// sold, counted exactly as the sellers report counts it. No commission. A seller sees their own target; the branch's and
+// sold, counted exactly as the sellers report counts it. Commissions are a page of their own (COMM-01). A seller sees their own target; the branch's and
 // everybody's need their own permissions. Settings → Finance → Customise sales targets hides any part.
 type Props = { isArabic: boolean; onOpenSettings?: () => void };
 /** How far back the arrows go. */
@@ -362,6 +366,11 @@ export default function TargetsPage({ isArabic, onOpenSettings }: Props) {
                   variant="secondary"
                 >
                   {p("مقارنة البائعين", "Compare the sellers")}
+                </Button>
+              )}
+              {COMMISSION_READERS.some((code) => auth.hasPermission(code)) && (
+                <Button onClick={goToCommissions} size="sm" variant="secondary">
+                  {p("العمولات", "Commissions")}
                 </Button>
               )}
               {data?.can.seeSellers && isShown(layout, "buttons", "export") && (

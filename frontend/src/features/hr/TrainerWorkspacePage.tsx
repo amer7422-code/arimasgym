@@ -9,6 +9,7 @@ import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { goToFitness } from '../fitness/fitnessShared';
+import { COMMISSIONS_HASH, COMMISSION_READERS } from '../commissions/commissionsShared';
 import ScheduleView from '../trainers/ScheduleView';
 import { trainerFileHash } from '../trainers/trainerFile';
 import { completeTrainerSession, trainerSessionError } from '../members/trainerSessions';
@@ -84,6 +85,8 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
           {todayRow && !data.onLeaveToday && ` · ${isArabic ? STATUS_LABELS[todayRow.status].ar : STATUS_LABELS[todayRow.status].en}`}
         </p>
         {showFile && auth.user && <a className="secondary-button mt-3" href={trainerFileHash(auth.user.id)}>{pick('ملفي وتقريري', 'My file and report')}</a>}
+        {/* COMM-01: what the sessions and the sales earned. */}
+        {COMMISSION_READERS.some((code) => auth.hasPermission(code)) && <a className="secondary-button ms-2 mt-3" href={COMMISSIONS_HASH}>{pick('عمولتي', 'My commission')}</a>}
       </header>
 
       <dl className="grid grid-cols-2 gap-3">

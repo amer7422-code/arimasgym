@@ -39,6 +39,7 @@ import { FeedbackModule } from './feedback/feedback.module';
 import { TasksModule } from './team-tasks/tasks.module';
 import { TrainersModule } from './trainers/trainers.module';
 import { TargetsModule } from './targets/targets.module';
+import { CommissionsModule } from './commissions/commissions.module';
 import { ReviewsModule } from './hr/reviews/reviews.module';
 import { PayrollModule } from './hr/payroll.module';
 import { ExpensesModule } from './finance/expenses.module';
@@ -95,6 +96,7 @@ import { ServicesModule } from './services/services.module';
     TasksModule,
     TrainersModule,
     TargetsModule,
+    CommissionsModule,
     ReviewsModule,
     AccountingModule,
     OffersModule,

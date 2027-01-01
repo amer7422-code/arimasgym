@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { addDays, todayIn, toDbDate } from '../src/common/dates';
 import type { PrismaService } from '../src/prisma/prisma.service';
-import { createTestApp, resetDatabase, staffWithToken } from './helpers';
+import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
 // HR-PAYROLL-05: monthly payroll. Calculated by one person, reviewed by another, approved by the owner after the month
 // ends (posted through LedgerService), each payslip paid once; automatic deductions for absence and unpaid leave;
@@ -25,7 +25,7 @@ describe('staff payroll (e2e)', () => {
   const as = (token: string) => ({
     get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
     post: (url: string, body: object = {}) => http().post(url).set('Authorization', `Bearer ${token}`).send(body),
-    put: (url: string, body: object = {}) => http().put(url).set('Authorization', `Bearer ${token}`).send(body),
+    put: (url: string, body: object = {}) => http().put(url).set('Authorization', `Bearer ${token}`).set('Idempotency-Key', idem()).send(body),
   });
 
   async function employ(userId: string | null, fullName: string, branchId: string): Promise<{ profile: string; period: string }> {
@@ -63,8 +63,14 @@ describe('staff payroll (e2e)', () => {
     tok.owner = owner.token;
     ids.ownerUser = owner.userId;
     ids.b1 = (await as(tok.owner).post('/branches', { code: 'PY1', name: 'Payroll 1' }).expect(201)).body.id;
+    ids.b2 = (await as(tok.owner).post('/branches', { code: 'PY2', name: 'Payroll 2' }).expect(201)).body.id;
     tok.manager = (await staffWithToken(app, prisma, '+249900007202', [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }])).token;
     tok.accountant = (await staffWithToken(app, prisma, '+249900007203', [{ role: 'ACCOUNTANT', branchId: ids.b1 }])).token;
+    tok.managerB = (await staffWithToken(app, prisma, '+249900007205', [{ role: 'BRANCH_MANAGER', branchId: ids.b2 }])).token;
+    const accountantB = await staffWithToken(app, prisma, '+249900007206', [{ role: 'ACCOUNTANT', branchId: ids.b2 }]);
+    tok.accountantB = accountantB.token;
+    ids.accountantBUserId = accountantB.userId;
+    tok.accountantReviewerB = (await staffWithToken(app, prisma, '+249900007207', [{ role: 'ACCOUNTANT', branchId: ids.b2 }])).token;
     const coach = await staffWithToken(app, prisma, '+249900007204', [{ role: 'TRAINER', branchId: ids.b1 }]);
     tok.coach = coach.token;
     const coachEmployee = await employ(coach.userId, 'Coach Paid', ids.b1);
@@ -203,4 +209,55 @@ describe('staff payroll (e2e)', () => {
     const closed = await as(tok.accountant).post(`/cash-sessions/${session.id}/close`, { countedCash: '2000.00' }).expect(200);
     expect(closed.body).toMatchObject({ expectedCash: '2000.00', difference: '0.00' });
   });
+  it('[P0-A02..A06] hides foreign payroll periods, enforces org approval and blocks self-payment', async () => {
+    const employee = await employ(ids.accountantBUserId, 'Accountant Own Payslip', ids.b2);
+    await salary(employee, '750.00', 'SDG', 'PAY-TEST-BRANCH-001');
+    // Grant only the branch-level permissions required to reach the protected payroll operations.
+    // This ensures the self-payment assertion reaches PayrollService.paySlip rather than failing at the route guard.
+    for (const permission of ['hr.payroll.read', 'hr.payroll.calculate'] as const) {
+      await prisma.rolePermissionSetting.create({
+        data: { role: 'BRANCH_MANAGER', branchId: ids.b2, permission, granted: true, updatedById: ids.ownerUser },
+      });
+    }
+    for (const permission of ['hr.payroll.read', 'hr.payroll.review', 'hr.payroll.disburse'] as const) {
+      await prisma.rolePermissionSetting.create({
+        data: { role: 'ACCOUNTANT', branchId: ids.b2, permission, granted: true, updatedById: ids.ownerUser },
+      });
+    }
+    for (const permission of ['hr.payroll.read', 'hr.payroll.disburse'] as const) {
+      await prisma.rolePermissionSetting.create({
+        data: { role: 'BRANCH_MANAGER', branchId: ids.b1, permission, granted: true, updatedById: ids.ownerUser },
+      });
+    }
+
+    const calculated = (await as(tok.managerB).post('/hr/payroll/periods/calculate', {
+      branchId: ids.b2, year: year2, month: month2,
+    }).expect(200)).body;
+    expect(calculated.slips).toHaveLength(1);
+    const foreignPeriodId = calculated.id as string;
+    const ownSlipId = calculated.slips[0].id as string;
+
+    await as(tok.manager).get(`/hr/payroll/periods?branchId=${ids.b2}`).expect(403);
+    await as(tok.manager).get(`/hr/payroll/periods/${foreignPeriodId}`).expect(404);
+    await as(tok.manager).post(`/hr/payroll/periods/${foreignPeriodId}/slips/${ownSlipId}/pay`, {
+      method: 'BANK_TRANSFER', reference: 'CROSS-BRANCH',
+    }).expect(404);
+
+    await as(tok.accountantReviewerB).post(`/hr/payroll/periods/${foreignPeriodId}/review`).expect(200);
+    await as(tok.owner).put('/roles/ACCOUNTANT/permissions', {
+      branchId: ids.b2,
+      changes: [{ permission: 'hr.payroll.approve', granted: true }],
+      reason: 'An organization-level approval cannot be granted to one branch',
+    }).expect(422);
+    await as(tok.accountantB).post(`/hr/payroll/periods/${foreignPeriodId}/approve`).expect(403);
+    await as(tok.owner).post(`/hr/payroll/periods/${foreignPeriodId}/approve`).expect(200);
+    const paymentsBefore = await prisma.journalEntry.count({ where: { sourceType: 'PAYROLL_PAYMENT' } });
+    await as(tok.accountantB).post(`/hr/payroll/periods/${foreignPeriodId}/slips/${ownSlipId}/pay`, {
+      method: 'BANK_TRANSFER', reference: 'SELF-PAY',
+    }).expect(403);
+    const slip = await prisma.payrollSlip.findUniqueOrThrow({ where: { id: ownSlipId }, select: { paidAt: true } });
+    expect(slip.paidAt).toBeNull();
+    expect(await prisma.journalEntry.count({ where: { sourceType: 'PAYROLL_PAYMENT' } })).toBe(paymentsBefore);
+  });
+
 });

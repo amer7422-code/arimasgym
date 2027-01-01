@@ -17,7 +17,7 @@ describe("inventory purchases and transfers (e2e)", () => {
     get: (url: string) =>
       http().get(url).set("Authorization", `Bearer ${token}`),
     put: (url: string, body: object = {}) =>
-      http().put(url).set("Authorization", `Bearer ${token}`).send(body),
+      http().put(url).set("Authorization", `Bearer ${token}`).set("Idempotency-Key", idem()).send(body),
     patch: (url: string, body: object = {}) =>
       http().patch(url).set("Authorization", `Bearer ${token}`).send(body),
     post: (url: string, body: object = {}, key = idem()) =>
@@ -36,6 +36,33 @@ describe("inventory purchases and transfers (e2e)", () => {
       cost: row.costPrice?.toString() ?? null,
     };
   };
+  const transferSnapshot = async (transferId: string, productIds: string[]) => {
+    const [transfer, lines, stocks, movements, audit, outbox] =
+      await Promise.all([
+        prisma.stockTransfer.findUniqueOrThrow({ where: { id: transferId } }),
+        prisma.stockTransferLine.findMany({
+          where: { transferId },
+          orderBy: { lineNo: "asc" },
+        }),
+        prisma.productStock.findMany({
+          where: { productId: { in: productIds } },
+          orderBy: { productId: "asc" },
+        }),
+        prisma.stockMovement.findMany({
+          where: { transferId },
+          orderBy: { id: "asc" },
+        }),
+        prisma.auditLog.findMany({
+          where: { entity: "stock_transfer", entityId: transferId },
+          orderBy: { id: "asc" },
+        }),
+        prisma.outboxEvent.findMany({
+          where: { aggregateId: transferId },
+          orderBy: { id: "asc" },
+        }),
+      ]);
+    return { transfer, lines, stocks, movements, audit, outbox };
+  };
   const purchase = (lines: object[], over: object = {}) => ({
     branchId: ids.a,
     supplierId: ids.supplier,
@@ -47,9 +74,9 @@ describe("inventory purchases and transfers (e2e)", () => {
   beforeAll(async () => {
     ({ app, prisma } = await createTestApp());
     await resetDatabase(prisma);
-    tok.owner = (
-      await staffWithToken(app, prisma, "+249900009701", [{ role: "OWNER" }])
-    ).token;
+    const owner = await staffWithToken(app, prisma, "+249900009701", [{ role: "OWNER" }]);
+    tok.owner = owner.token;
+    ids.ownerUser = owner.userId;
     const branch = async (code: string, name: string) =>
       (await as(tok.owner).post("/branches", { code, name }).expect(201)).body
         .id as string;
@@ -122,6 +149,20 @@ describe("inventory purchases and transfers (e2e)", () => {
         .post("/suppliers", { name: "شركة النيل", phone: "0912" })
         .expect(201)
     ).body.id;
+    const supplierBeforeDeniedUpdate = await prisma.supplier.findUniqueOrThrow({
+      where: { id: ids.supplier },
+    });
+    const supplierAuditBeforeDeniedUpdate = await prisma.auditLog.count({
+      where: { entity: "supplier", entityId: ids.supplier },
+    });
+    await as(tok.reception)
+      .patch(`/suppliers/${ids.supplier}`, { name: "Unauthorized rename", isActive: false })
+      .expect(403);
+    expect(await prisma.supplier.findUniqueOrThrow({ where: { id: ids.supplier } }))
+      .toEqual(supplierBeforeDeniedUpdate);
+    expect(await prisma.auditLog.count({
+      where: { entity: "supplier", entityId: ids.supplier },
+    })).toBe(supplierAuditBeforeDeniedUpdate);
     await as(tok.accountant)
       .post("/suppliers", { name: "شركة النيل" })
       .expect(409);
@@ -352,9 +393,30 @@ describe("inventory purchases and transfers (e2e)", () => {
     const second = await prisma.purchase.findFirstOrThrow({
       where: { purchaseNo: "BUY1-PUR-000002" },
     });
+    const beforeDeniedCancel = {
+      purchase: await prisma.purchase.findUniqueOrThrow({ where: { id: second.id } }),
+      lines: await prisma.purchaseLine.findMany({ where: { purchaseId: second.id }, orderBy: { lineNo: "asc" } }),
+      stock: await prisma.productStock.findUniqueOrThrow({ where: { productId: ids.water } }),
+      movements: await prisma.stockMovement.findMany({ where: { purchaseId: second.id }, orderBy: { id: "asc" } }),
+      audit: await prisma.auditLog.findMany({ where: { entity: "purchase", entityId: second.id }, orderBy: { id: "asc" } }),
+      expenses: await prisma.expense.findMany({ where: { purchaseId: second.id }, orderBy: { id: "asc" } }),
+    };
     await as(tok.accountant)
       .post(`/purchases/${second.id}/cancel`, { reason: "returned" })
       .expect(403);
+    await as(tok.managerB)
+      .post(`/purchases/${second.id}/cancel`, { reason: "foreign branch" })
+      .expect(404);
+    const afterDeniedCancel = {
+      purchase: await prisma.purchase.findUniqueOrThrow({ where: { id: second.id } }),
+      lines: await prisma.purchaseLine.findMany({ where: { purchaseId: second.id }, orderBy: { lineNo: "asc" } }),
+      stock: await prisma.productStock.findUniqueOrThrow({ where: { productId: ids.water } }),
+      movements: await prisma.stockMovement.findMany({ where: { purchaseId: second.id }, orderBy: { id: "asc" } }),
+      audit: await prisma.auditLog.findMany({ where: { entity: "purchase", entityId: second.id }, orderBy: { id: "asc" } }),
+      expenses: await prisma.expense.findMany({ where: { purchaseId: second.id }, orderBy: { id: "asc" } }),
+    };
+    expect(afterDeniedCancel).toEqual(beforeDeniedCancel);
+
     const cancelled = (
       await as(tok.manager)
         .post(`/purchases/${second.id}/cancel`, { reason: "returned" })
@@ -451,7 +513,14 @@ describe("inventory purchases and transfers (e2e)", () => {
       as(token).post(`/stock-transfers/${sent.id}/receive`, {
         lines: [{ lineNo: 1, toProductId: ids.waterB, ...over }],
       });
+    const beforeDeniedReceive = await transferSnapshot(sent.id, [
+      ids.water,
+      ids.waterB,
+    ]);
     await receive({ openingQuantity: "2" }, tok.manager).expect(404);
+    expect(await transferSnapshot(sent.id, [ids.water, ids.waterB])).toEqual(
+      beforeDeniedReceive,
+    );
     await receive({}).expect(409);
     await receive({ toProductId: ids.water }).expect(400);
     expect(
@@ -461,7 +530,11 @@ describe("inventory purchases and transfers (e2e)", () => {
       lines: [{ toProductId: ids.waterB }],
     });
     expect(await stock(ids.waterB)).toEqual({ quantity: "7", cost: "110.5" });
+    const afterReceive = await transferSnapshot(sent.id, [ids.water, ids.waterB]);
     await receive({}).expect(409);
+    expect(await transferSnapshot(sent.id, [ids.water, ids.waterB])).toEqual(
+      afterReceive,
+    );
   });
 
   it("gives refused goods back to the branch that sent them", async () => {
@@ -475,14 +548,28 @@ describe("inventory purchases and transfers (e2e)", () => {
         .expect(201)
     ).body;
     expect((await stock(ids.water)).quantity).toBe("16");
+    const beforeDeniedCancel = await transferSnapshot(sent.id, [
+      ids.water,
+      ids.waterB,
+    ]);
     await as(tok.managerC)
       .post(`/stock-transfers/${sent.id}/cancel`, { reason: "not mine" })
       .expect(404);
+    expect(await transferSnapshot(sent.id, [ids.water, ids.waterB])).toEqual(
+      beforeDeniedCancel,
+    );
     await as(tok.managerB)
       .post(`/stock-transfers/${sent.id}/cancel`, { reason: "not ordered" })
       .expect(200);
     expect(await stock(ids.water)).toEqual({ quantity: "20", cost: "110.5" });
     expect((await stock(ids.waterB)).quantity).toBe("7");
+    const afterCancel = await transferSnapshot(sent.id, [ids.water, ids.waterB]);
+    await as(tok.managerB)
+      .post(`/stock-transfers/${sent.id}/cancel`, { reason: "again" })
+      .expect(409);
+    expect(await transferSnapshot(sent.id, [ids.water, ids.waterB])).toEqual(
+      afterCancel,
+    );
   });
 
   it("counts the shelves once, whatever is sold while somebody counts", async () => {
@@ -545,4 +632,44 @@ describe("inventory purchases and transfers (e2e)", () => {
       actions: { pay: false },
     });
   });
+  it("[P0-A10..A11] hides foreign purchases and enforces the supplier-payment permission bundle", async () => {
+    const before = await prisma.purchase.findUniqueOrThrow({ where: { id: ids.purchase } });
+    const linkedExpensesBefore = await prisma.expense.count({ where: { purchaseId: ids.purchase } });
+    const journalBefore = await prisma.journalEntry.count();
+
+    // Ensure the foreign-branch request passes the endpoint permission bundle and reaches resource-scope lookup.
+    for (const permission of ['expense.read', 'expense.record'] as const) {
+      await prisma.rolePermissionSetting.create({
+        data: { role: 'BRANCH_MANAGER', branchId: ids.b, permission, granted: true, updatedById: ids.ownerUser },
+      });
+    }
+
+    await as(tok.managerB).post(`/purchases/${ids.purchase}/payments`, {
+      amount: "1", method: "BANK_TRANSFER", reference: "FOREIGN", spentOn: today,
+    }).expect(404);
+
+    const denyFor = async (permission: "expense.read" | "expense.record") => {
+      await as(tok.owner).put("/roles/BRANCH_MANAGER/permissions", {
+        branchId: ids.a,
+        changes: [{ permission, granted: false }],
+        reason: `Verify purchase payment requires ${permission}`,
+      }).expect(200);
+      await as(tok.manager).post(`/purchases/${ids.purchase}/payments`, {
+        amount: "1", method: "BANK_TRANSFER", reference: `MISSING-${permission}`, spentOn: today,
+      }).expect(403);
+      await as(tok.owner).post("/roles/BRANCH_MANAGER/permissions/reset", {
+        branchId: ids.a, reason: `Restore branch defaults after ${permission} denial`,
+      }).expect(200);
+    };
+
+    await denyFor("expense.read");
+    await denyFor("expense.record");
+
+    const after = await prisma.purchase.findUniqueOrThrow({ where: { id: ids.purchase } });
+    expect(after.total.toString()).toBe(before.total.toString());
+    expect(after.status).toBe(before.status);
+    expect(await prisma.expense.count({ where: { purchaseId: ids.purchase } })).toBe(linkedExpensesBefore);
+    expect(await prisma.journalEntry.count()).toBe(journalBefore);
+  });
+
 });

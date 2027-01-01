@@ -15,7 +15,7 @@ describe('expenses (e2e)', () => {
   const http = () => request(app.getHttpServer());
   const as = (token: string) => ({
     get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
-    put: (url: string, body: object = {}) => http().put(url).set('Authorization', `Bearer ${token}`).send(body),
+    put: (url: string, body: object = {}) => http().put(url).set('Authorization', `Bearer ${token}`).set('Idempotency-Key', idem()).send(body),
     patch: (url: string, body: object = {}) => http().patch(url).set('Authorization', `Bearer ${token}`).send(body),
     post: (url: string, body: object = {}, key = idem()) => http().post(url).set('Authorization', `Bearer ${token}`).set('Idempotency-Key', key).send(body),
   });
@@ -168,4 +168,39 @@ describe('expenses (e2e)', () => {
     expect(audits[0]?.data).toMatchObject({ before: { approvalLimit: '0.00' }, after: { approvalLimit: '200.00' } });
     expect(audits[1]?.data).toMatchObject({ before: { enabled: true }, after: { enabled: false } });
   });
+  it('[P0-A07..A09] enforces expense separation of duties and hides foreign direct IDs', async () => {
+    await as(tok.owner).put('/expenses/settings', { branchId: ids.b1, enabled: true, approvalLimit: '0' }).expect(200);
+    const pending = (await as(tok.manager).post('/expenses', expense({ amount: '45.00' })).expect(201)).body;
+    expect(pending.status).toBe('PENDING');
+
+    // Grant decision permissions only after recording, otherwise a permitted recorder can post immediately.
+    await as(tok.owner).put('/roles/BRANCH_MANAGER/permissions', {
+      branchId: ids.b1,
+      changes: [{ permission: 'expense.approve', granted: true }],
+      reason: 'Exercise requester self-approval denial',
+    }).expect(200);
+    await as(tok.owner).put('/roles/BRANCH_MANAGER/permissions', {
+      branchId: ids.b2,
+      changes: [
+        { permission: 'expense.approve', granted: true },
+        { permission: 'expense.record', granted: true },
+        { permission: 'expense.reverse', granted: true },
+      ],
+      reason: 'Exercise persisted-resource branch isolation',
+    }).expect(200);
+    const journalBefore = await prisma.journalEntry.count({ where: { sourceType: 'EXPENSE' } });
+
+    await as(tok.manager).post(`/expenses/${pending.id}/approve`, { note: 'Self approval must fail' }).expect(403);
+    await as(tok.manager).post(`/expenses/${pending.id}/reject`, { note: 'Self rejection must fail' }).expect(403);
+    await as(tok.accountant).post(`/expenses/${pending.id}/withdraw`).expect(403);
+    await as(tok.manager2).post(`/expenses/${pending.id}/approve`, { note: 'Foreign resource' }).expect(404);
+    await as(tok.manager2).post(`/expenses/${pending.id}/reject`, { note: 'Foreign resource' }).expect(404);
+    await as(tok.manager2).post(`/expenses/${pending.id}/withdraw`).expect(404);
+    await as(tok.manager2).post(`/expenses/${pending.id}/reverse`, { reason: 'Foreign resource' }).expect(404);
+
+    const unchanged = await prisma.expense.findUniqueOrThrow({ where: { id: pending.id } });
+    expect(unchanged).toMatchObject({ status: 'PENDING', decidedById: null });
+    expect(await prisma.journalEntry.count({ where: { sourceType: 'EXPENSE' } })).toBe(journalBefore);
+  });
+
 });

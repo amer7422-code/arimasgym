@@ -1,7 +1,7 @@
 # RBAC Permission Matrix
 
 **Version:** 1.1  
-**Date:** 2026-12-15 (SEC-RBAC-01 PR 1)  
+**Date:** 2026-12-15 (SEC-RBAC-01 PR 1) — note (`2026-12-30`): `src/common/permissions.ts` now defines **159** permissions on `main @ 6fa1b61`; verify newer domain permissions directly in code and [`openapi.json`](./openapi.json).  
 **Source of truth:** `src/common/permissions.ts`, `src/auth/auth.guard.ts`, controller decorators and service-level branch-scope checks.  
 **Model:** one organization with multiple branches. The table below is the code default of each system role. Since SEC-RBAC-01 PR 1 the owner (or a holder of `role.manage` for all branches) can switch a permission on or off per role, organization-wide or per branch for BRANCH-level permissions, and create custom roles (§5). With no settings rows, access is exactly this table. Tenant isolation is not implemented.
 

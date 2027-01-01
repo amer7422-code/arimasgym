@@ -43,7 +43,7 @@ export function MyPayslips({ isArabic }: { isArabic: boolean }) {
                 {slip.lines.filter((l) => !l.waived).map((l) => (
                   <div className="contents" key={l.id}>
                     <dt className="text-slate-500">{isArabic ? PAYROLL_LINE_LABELS[l.kind].ar : PAYROLL_LINE_LABELS[l.kind].en}{!l.auto && ` · ${l.label}`}{l.days !== null && pick(` (${l.days} يوم)`, ` (${l.days} days)`)}</dt>
-                    <dd dir="ltr">{['DEDUCTION', 'ABSENCE', 'UNPAID_LEAVE'].includes(l.kind) ? '−' : ''}{moneyText(l.amount, slip.currency)}</dd>
+                    <dd dir="ltr">{['DEDUCTION', 'ABSENCE', 'UNPAID_LEAVE', 'ADVANCE'].includes(l.kind) ? '−' : ''}{moneyText(l.amount, slip.currency)}</dd>
                   </div>
                 ))}
                 <dt className="font-bold">{pick('الصافي', 'Net')}</dt><dd className="font-bold" dir="ltr">{moneyText(slip.net, slip.currency)}</dd>

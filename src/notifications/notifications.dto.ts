@@ -55,7 +55,13 @@ export type NotificationKind =
   | 'reviews.missing'
   | 'reviews.replied'
   // ACC-02: manual journals that wait for approval.
-  | 'accounting.journal_waiting';
+  | 'accounting.journal_waiting'
+  // ADV-01: salary advances, one's own and the branch's.
+  | 'advances.approved'
+  | 'advances.rejected'
+  | 'advances.paid'
+  | 'advances.waiting'
+  | 'advances.to_pay';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.
@@ -85,7 +91,7 @@ export interface NotificationItem {
   // targets.*: how much of the target is sold, in whole percent, and the days left with today (TARGETS-01).
   percent?: number;
   daysLeft?: number;
-  // reviews.shared and reviews.missing: the month reviewed, as YYYY-MM (REVIEWS-01).
+  // reviews.shared and reviews.missing: the month reviewed, as YYYY-MM (REVIEWS-01). advances.*: the month of the salary.
   month?: string;
   // Who or what the alert is about. Only what the screen it opens already shows to the same reader.
   memberId?: string;

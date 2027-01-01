@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, type PayrollCashSource, type PayrollDayDivisor, type PayrollLineKind, type PayrollPeriodStatus, type PaymentMethod } from '@prisma/client';
+import { claimAdvances, freeAdvances, heldAdvances, missingAdvances, postponeAdvances } from '../advances/advance-payroll';
 import { AuditService } from '../audit/audit.service';
 import { hasPermission, type StaffContext } from '../auth/staff-scope';
 import { claimCommissions, freeCommissions } from '../commissions/commission-payroll';
@@ -21,7 +22,9 @@ const dec = (value: Prisma.Decimal.Value): Decimal => new Prisma.Decimal(value);
 const money = (value: Decimal): Decimal => value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
 // The automatic lines and the words they carry on the payslip.
-const AUTO_LABELS: Record<'ABSENCE' | 'UNPAID_LEAVE' | 'COMMISSION', string> = { ABSENCE: 'غياب دون إجازة', UNPAID_LEAVE: 'إجازة بدون أجر', COMMISSION: 'عمولة' };
+const AUTO_LABELS: Record<'ABSENCE' | 'UNPAID_LEAVE' | 'COMMISSION' | 'ADVANCE', string> = {
+  ABSENCE: 'غياب دون إجازة', UNPAID_LEAVE: 'إجازة بدون أجر', COMMISSION: 'عمولة', ADVANCE: 'سلفة من الراتب',
+};
 
 export interface PayrollSettingsResponse {
   dayDivisor: PayrollDayDivisor;
@@ -233,6 +236,26 @@ const PERIOD_SELECT = {
 } as const;
 type PeriodRow = Prisma.PayrollPeriodGetPayload<{ select: typeof PERIOD_SELECT }>;
 
+const monthText = (year: number, month: number): string => `${year}-${String(month).padStart(2, '0')}`;
+
+// One calculation at a time per branch and month. ADV-01: paying an advance takes the same lock, so it is either on the
+// payslips being calculated or paid after them, and learns whether the month still takes it.
+export async function lockPayrollMonth(tx: Tx, branchId: string, month: string): Promise<{ status: PayrollPeriodStatus } | null> {
+  const [year, number] = month.split('-').map(Number);
+  await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`payroll:${branchId}:${year}-${number}`}, 0))) AS "payroll_lock"`;
+  const rows = await tx.$queryRaw<{ status: PayrollPeriodStatus }[]>`
+    SELECT "status" FROM "payroll_periods" WHERE "branch_id" = ${branchId}::uuid AND "year" = ${year} AND "month" = ${number} FOR SHARE`;
+  return rows[0] ?? null;
+}
+
+// ADV-01: who a branch pays in a month, and the base pay of the whole month before any line of the payslip.
+export interface Payee {
+  employeeProfileId: string;
+  fullName: string;
+  userId: string | null;
+  basePay: Decimal;
+}
+
 interface Candidate {
   employeeProfileId: string;
   fullName: string;
@@ -308,8 +331,7 @@ export class PayrollService {
       if (!branch) throw new BadRequestException('Unknown or inactive branch');
       const range = monthRange(dto.year, dto.month);
       if (range.from > todayIn(branch.timezone, now)) throw new BadRequestException('A month is calculated from its first day on');
-      // One calculation at a time per branch and month.
-      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`payroll:${dto.branchId}:${dto.year}-${dto.month}`}, 0))) AS "payroll_lock"`;
+      await lockPayrollMonth(tx, dto.branchId, monthText(dto.year, dto.month));
       const existing = await tx.payrollPeriod.findUnique({
         where: { branchId_year_month: { branchId: dto.branchId, year: dto.year, month: dto.month } },
         select: { id: true, status: true },
@@ -344,10 +366,12 @@ export class PayrollService {
 
       // COMM-01: what this month held before is free again, then given out below.
       await freeCommissions(tx, period.id);
+      // ADV-01: the same for the salary advances.
+      await freeAdvances(tx, period.id);
       // Payslips of people who no longer belong to this month go, with their lines.
       await tx.payrollSlip.deleteMany({ where: { periodId: period.id, employeeProfileId: { notIn: ids } } });
 
-      const slips: { id: string; userId: string | null }[] = [];
+      const slips: { id: string; userId: string | null; employeeProfileId: string }[] = [];
       for (const c of candidates) {
         const latest = c.segments[c.segments.length - 1];
         const dayRate = latest.amount.dividedBy(divisor).toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP);
@@ -367,11 +391,13 @@ export class PayrollService {
         const unpaidDays = new Set(unpaid.map((l) => l.date)).size;
         await this.setAutoLine(tx, slip.id, 'ABSENCE', absent, dayRate, actor.userId);
         await this.setAutoLine(tx, slip.id, 'UNPAID_LEAVE', unpaidDays, dayRate, actor.userId);
-        slips.push({ id: slip.id, userId: c.userId });
+        slips.push({ id: slip.id, userId: c.userId, employeeProfileId: c.employeeProfileId });
       }
       const commissions = await claimCommissions(tx, { branchId: dto.branchId, month: range.from.slice(0, 7), currency: branch.currency, slips });
+      const advances = await claimAdvances(tx, { branchId: dto.branchId, month: range.from.slice(0, 7), slips });
       for (const slip of slips) {
-        await this.setCommissionLine(tx, slip.id, commissions.get(slip.id) ?? ZERO, actor.userId);
+        await this.setSumLine(tx, slip.id, 'COMMISSION', commissions.get(slip.id) ?? ZERO, actor.userId);
+        await this.setSumLine(tx, slip.id, 'ADVANCE', advances.get(slip.id) ?? ZERO, actor.userId);
         await this.refreshSlip(tx, slip.id);
       }
       await this.refreshTotal(tx, period.id);
@@ -423,6 +449,8 @@ export class PayrollService {
       if (line.auto) {
         if (line.waived) throw new BadRequestException('This deduction was already removed');
         await tx.payrollSlipLine.update({ where: { id: lineId }, data: { waived: true, waiveReason: reason } });
+        // ADV-01: the employee still owes an advance taken off a payslip, so it waits for the next month's.
+        if (line.kind === 'ADVANCE') await postponeAdvances(tx, line.slipId);
       } else {
         await tx.payrollSlipLine.delete({ where: { id: lineId } });
       }
@@ -443,6 +471,8 @@ export class PayrollService {
       if (period.status !== 'CALCULATED') throw new ConflictException('Only a calculated month waits for review');
       if (period.calculatedById === actor.userId) throw new ForbiddenException('Nobody reviews their own calculation');
       await this.assertNotInMonth(tx, actor, periodId, 'Nobody reviews a month that holds their own payslip');
+      const missing = await missingAdvances(tx, { id: periodId, branchId: period.branchId, month: monthText(period.year, period.month) });
+      if (missing > 0) throw new ConflictException(`${missing} salary advance(s) are not on the payslips of this month; calculate it again`);
       await tx.payrollPeriod.update({ where: { id: periodId }, data: { status: 'REVIEWED', reviewedById: actor.userId, reviewedAt: now, returnNote: null } });
       await this.audit.record({ action: 'HR_PAYROLL_REVIEWED', entity: 'payroll_period', entityId: periodId, branchId: period.branchId, data: { total: fmt(period.total) } }, tx);
     });
@@ -476,10 +506,20 @@ export class PayrollService {
       const negative = slips.filter((s) => s.net.isNegative()).length;
       if (negative > 0) throw new BadRequestException(`${negative} payslip(s) have more deductions than pay; fix them before approval`);
       const total = slips.reduce((sum, s) => sum.plus(s.net), ZERO);
-      const entryId = total.isZero() ? null : await this.ledger.post(tx, {
+      // ADV-01: what was paid early is pay as well. The whole pay is the expense; the advances close what the staff owe
+      // and the rest is what is left to pay.
+      const advances = await heldAdvances(tx, periodId);
+      const onSlips = await tx.payrollSlipLine.aggregate({ where: { slip: { periodId }, kind: 'ADVANCE', waived: false }, _sum: { amount: true } });
+      if (!advances.equals(onSlips._sum.amount ?? ZERO)) throw new ConflictException('The salary advances on the payslips changed; return the month and calculate it again');
+      const cost = total.plus(advances);
+      const entryId = cost.isZero() ? null : await this.ledger.post(tx, {
         branchId: period.branchId, currency: period.currency, sourceType: 'PAYROLL_ACCRUAL', sourceId: periodId,
-        memo: `payroll ${period.year}-${String(period.month).padStart(2, '0')}`, createdById: actor.userId,
-        lines: [{ account: ACCOUNTS.SALARIES_EXPENSE, debit: total }, { account: ACCOUNTS.SALARIES_PAYABLE, credit: total }],
+        memo: `payroll ${monthText(period.year, period.month)}`, createdById: actor.userId,
+        lines: [
+          { account: ACCOUNTS.SALARIES_EXPENSE, debit: cost },
+          ...(total.isZero() ? [] : [{ account: ACCOUNTS.SALARIES_PAYABLE, credit: total }]),
+          ...(advances.isZero() ? [] : [{ account: ACCOUNTS.STAFF_ADVANCES, credit: advances }]),
+        ],
       });
       const nothingToPay = slips.every((s) => s.net.isZero());
       await tx.payrollPeriod.update({
@@ -488,7 +528,7 @@ export class PayrollService {
       });
       await this.audit.record({
         action: 'HR_PAYROLL_APPROVED', entity: 'payroll_period', entityId: periodId, branchId: period.branchId,
-        data: { total: fmt(total), currency: period.currency, slips: slips.length, journalEntryId: entryId },
+        data: { total: fmt(total), advances: fmt(advances), currency: period.currency, slips: slips.length, journalEntryId: entryId },
       }, tx);
     });
     return this.response(this.prisma, actor, periodId, now);
@@ -563,9 +603,33 @@ export class PayrollService {
     }));
   }
 
+  // ADV-01: the branch that pays somebody this month, by the same rule as below, or null.
+  async payingBranch(db: Db, employeeProfileId: string, now: Date): Promise<string | null> {
+    const placements = await db.employmentPlacement.findMany({
+      where: { employeeProfileId, isPrimary: true },
+      select: { branchId: true, startsOn: true, endsOn: true, branch: { select: { timezone: true } } },
+      orderBy: { startsOn: 'desc' },
+    });
+    const paying = placements.find((p) => {
+      const [year, month] = todayIn(p.branch.timezone, now).split('-').map(Number);
+      const range = monthRange(year, month);
+      return fromDbDate(p.startsOn) <= range.to && (p.endsOn === null || fromDbDate(p.endsOn) >= range.from);
+    });
+    return paying?.branchId ?? null;
+  }
+
+  async payees(db: Db, branch: { id: string; currency: string; timezone: string }, month: string): Promise<Payee[]> {
+    const [year, number] = month.split('-').map(Number);
+    const range = monthRange(year, number);
+    const settings = await this.settings(db);
+    const divisor = settings.dayDivisor === 'THIRTY' ? 30 : range.days;
+    const { candidates } = await this.candidates(db, branch, range.from, range.to);
+    return candidates.map((c) => ({ employeeProfileId: c.employeeProfileId, fullName: c.fullName, userId: c.userId, basePay: basePay(c.segments, range.days, divisor) }));
+  }
+
   // Who this branch pays this month: the primary placement of the month's last placement day decides the paying
   // branch. Each needs an approved monthly contract salary in the branch currency.
-  private async candidates(tx: Tx, branch: { id: string; currency: string; timezone: string }, from: string, to: string): Promise<{ candidates: Candidate[]; excluded: PayrollExcluded[] }> {
+  private async candidates(tx: Db, branch: { id: string; currency: string; timezone: string }, from: string, to: string): Promise<{ candidates: Candidate[]; excluded: PayrollExcluded[] }> {
     const placements = await tx.employmentPlacement.findMany({
       where: { isPrimary: true, startsOn: { lte: toDbDate(to) }, OR: [{ endsOn: null }, { endsOn: { gte: toDbDate(from) } }] },
       select: {
@@ -668,15 +732,16 @@ export class PayrollService {
   }
 
   // COMM-01: one line for all the commissions of the payslip; what it is made of stays in commission_entries. Negative
-  // when more was given back than earned. Waived once, it stays waived.
-  private async setCommissionLine(tx: Tx, slipId: string, amount: Decimal, userId: string): Promise<void> {
-    const current = await tx.payrollSlipLine.findFirst({ where: { slipId, kind: 'COMMISSION', auto: true }, select: { id: true } });
+  // when more was given back than earned. ADV-01: and one for all its salary advances, kept in salary_advances. Waived
+  // once, a line stays waived.
+  private async setSumLine(tx: Tx, slipId: string, kind: 'COMMISSION' | 'ADVANCE', amount: Decimal, userId: string): Promise<void> {
+    const current = await tx.payrollSlipLine.findFirst({ where: { slipId, kind, auto: true }, select: { id: true } });
     if (amount.isZero()) {
       if (current) await tx.payrollSlipLine.delete({ where: { id: current.id } });
       return;
     }
     if (current) await tx.payrollSlipLine.update({ where: { id: current.id }, data: { amount } });
-    else await tx.payrollSlipLine.create({ data: { slipId, kind: 'COMMISSION', auto: true, label: AUTO_LABELS.COMMISSION, amount, createdById: userId } });
+    else await tx.payrollSlipLine.create({ data: { slipId, kind, auto: true, label: AUTO_LABELS[kind], amount, createdById: userId } });
   }
 
   private async refreshSlip(tx: Tx, slipId: string): Promise<void> {

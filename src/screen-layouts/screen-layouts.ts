@@ -496,6 +496,21 @@ export const SCREENS = {
       myRates: { default: 'SHOWN' },
     },
   },
+  // ADV-01: salary advances (#/advances). Display only: what may be taken follows the branch's advance settings.
+  advances: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      record: { default: 'SHOWN' },
+      ask: { default: 'SHOWN' },
+    },
+    columns: {
+      mine: { default: 'SHOWN' },
+      figures: { default: 'SHOWN' },
+      requested: { default: 'SHOWN' },
+      payslip: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

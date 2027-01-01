@@ -177,6 +177,12 @@
 | `commission.own` (what one earned oneself on collected money and on sessions, with one's rates; COMM-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `commission.read` (everybody's commissions at the branch; COMM-01) | ✓ | — | — | — | — | — |
 | `commission.manage` (the commission rates of a branch and of one person, never one's own, and reading everybody's; COMM-01) | ✓ | — | — | — | — | — |
+| `advance.own` (ask for part of one's own month's salary and follow it; ADV-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `advance.read` (every salary advance of the branch; ADV-01) | ✓ | ✓ | — | — | — | — |
+| `advance.record` (write a salary advance for an employee; ADV-01) | ✓ | ✓ | — | — | — | — |
+| `advance.approve` (approve or refuse a salary advance, never one's own; ADV-01) | ✓ | — | — | — | — | — |
+| `advance.pay` (pay an approved advance and take one back, never one's own; ADV-01) | ✓ | ✓ | — | — | — | — |
+| `advance.settings.manage` (what each branch allows; organization level; ADV-01) | ✓ | — | — | — | — | — |
 | `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.complete` (mark any booking done or no-show, and record a completed trainer session of any member; SRV-02, TRN-SESS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
@@ -186,6 +192,7 @@
 | `notify.tasks` (receive one's own tasks with `task.create`, and the branch's overdue ones with `task.read`; TASKS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.shifts` (receive what a colleague asks and the answers with `hr.requests.create`, the swaps waiting with `hr.swaps.approve`, and the permits waiting with `hr.permits.approve`; SHIFT-SWAP-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.advances` (the answer to one's own advance with `advance.own`, the ones waiting for approval with `advance.approve`, and the ones to pay with `advance.pay`; ADV-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.reviews` (one's own review to read with `hr.reviews.own`; last month's missing reviews and the replies with `hr.reviews.write`; REVIEWS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
@@ -292,6 +299,13 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /targets/history` (TARGETS-01) | The same; another seller's months only with `target.read` or `target.manage` |
 | `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead |
 | `GET /commissions`, `GET /commissions/detail` (COMM-01) | Staff authentication, branch in scope, and one of `commission.own`, `commission.read`, `commission.manage`; in the service one's own, everybody's only with `commission.read` or `commission.manage` |
+| `GET /advances/me`, `POST /advances/me` (ADV-01) | `advance.own`; always the caller's own, at the branch that pays them |
+| `GET /advances`, `GET /advances/options` (ADV-01) | `advance.read`, branch in scope |
+| `GET /advances/people`, `POST /advances` (ADV-01) | `advance.record`, branch in scope; what is left of a person's limit only with `hr.payroll.read` |
+| `GET /advances/settings`, `PUT /advances/settings` (ADV-01) | `advance.settings.manage` at organization level |
+| `POST /advances/{id}/approve`, `/reject` (ADV-01) | `advance.approve` at the advance's branch, never one's own |
+| `POST /advances/{id}/withdraw` (ADV-01) | Staff authentication; in the service only the employee or whoever recorded it, before it is paid |
+| `POST /advances/{id}/pay`, `/return` (ADV-01) | `advance.pay` at the advance's branch, never one's own |
 | `GET /commissions/rates`, `PUT /commissions/rates` (COMM-01) | `commission.manage`, branch in scope; this month or up to 12 months ahead, never an exception for oneself |
 | `GET /hr/reviews` (REVIEWS-01) | Staff authentication, branch in scope, and `hr.reviews.read` or `hr.reviews.write`; a draft's average only for whoever writes |
 | `GET /hr/reviews/one`, `GET /hr/reviews/history` (REVIEWS-01) | Staff authentication; one's own with `hr.reviews.own`, shared months only; anybody else's with `hr.reviews.read` (shared ones) or `hr.reviews.write`, branch in scope |

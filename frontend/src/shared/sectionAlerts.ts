@@ -57,6 +57,11 @@ export const ALERT_SECTIONS: Readonly<Record<KnownNotificationKind, string>> = {
   "reviews.shared": "reviews",
   "reviews.missing": "reviews",
   "reviews.replied": "reviews",
+  "advances.approved": "advances",
+  "advances.rejected": "advances",
+  "advances.paid": "advances",
+  "advances.waiting": "advances",
+  "advances.to_pay": "advances",
 };
 
 /** Unread alerts for each page. A page with none is left out, so no icon ever shows a zero. */

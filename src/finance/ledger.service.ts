@@ -9,6 +9,8 @@ export const ACCOUNTS = {
   BANK: '1020',
   WALLET: '1030',
   RECEIVABLES: '1100',
+  // ADV-01: what the staff owe on advances of their salary.
+  STAFF_ADVANCES: '1110',
   SALARIES_PAYABLE: '2100',
   OPENING_EQUITY: '3000',
   MEMBERSHIP_REVENUE: '4000',

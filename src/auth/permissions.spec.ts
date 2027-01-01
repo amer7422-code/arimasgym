@@ -7,6 +7,7 @@ import { DashboardCustomizationController } from '../dashboard-customization/das
 import { BrandingController } from '../branding/branding.controller';
 import { NotificationsController } from '../notifications/notifications.controller';
 import { ApprovalsController } from '../approvals/approvals.controller';
+import { AdvancesController } from '../advances/advances.controller';
 import { CounterCustomizationController } from '../dashboard-customization/counter-customization.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
@@ -110,6 +111,7 @@ const CONTROLLERS = [
   TimePermitsController,
   TargetsController,
   CommissionsController,
+  AdvancesController,
   ReviewsController,
   MemberMergeController,
   PaymentMethodsController,
@@ -676,6 +678,20 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'CommissionsController.detail': { kind: 'staff' },
   'CommissionsController.rates': { kind: 'permission', permissions: ['commission.manage'] },
   'CommissionsController.setRates': { kind: 'permission', permissions: ['commission.manage'] },
+  // ADV-01: an employee asks for themselves; withdrawing is for whoever asked or recorded, which the service checks.
+  'AdvancesController.mine': { kind: 'permission', permissions: ['advance.own'] },
+  'AdvancesController.ask': { kind: 'permission', permissions: ['advance.own'] },
+  'AdvancesController.options': { kind: 'permission', permissions: ['advance.read'] },
+  'AdvancesController.people': { kind: 'permission', permissions: ['advance.record'] },
+  'AdvancesController.settings': { kind: 'permission', permissions: ['advance.settings.manage'] },
+  'AdvancesController.updateSettings': { kind: 'permission', permissions: ['advance.settings.manage'] },
+  'AdvancesController.list': { kind: 'permission', permissions: ['advance.read'] },
+  'AdvancesController.record': { kind: 'permission', permissions: ['advance.record'] },
+  'AdvancesController.approve': { kind: 'permission', permissions: ['advance.approve'] },
+  'AdvancesController.reject': { kind: 'permission', permissions: ['advance.approve'] },
+  'AdvancesController.withdraw': { kind: 'staff' },
+  'AdvancesController.pay': { kind: 'permission', permissions: ['advance.pay'] },
+  'AdvancesController.giveBack': { kind: 'permission', permissions: ['advance.pay'] },
   // REVIEWS-01: a reader, a writer and the employee each see something else of one review; the service decides.
   'ReviewsController.month': { kind: 'staff' },
   'ReviewsController.one': { kind: 'staff' },
@@ -731,6 +747,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'task.create', 'task.read', 'task.manage', 'notify.tasks',
     'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',
     'target.own', 'notify.targets', 'commission.own',
+    'advance.own', 'advance.read', 'advance.record', 'advance.pay', 'notify.advances',
     'hr.reviews.own', 'hr.reviews.read', 'hr.reviews.write', 'notify.reviews',
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
@@ -747,6 +764,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'feedback.create', 'notify.feedback',
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
     'target.own', 'notify.targets', 'commission.own',
+    'advance.own', 'notify.advances',
     'hr.reviews.own', 'notify.reviews',
   ],
   ACCOUNTANT: [
@@ -755,8 +773,9 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage',
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
     'hr.reviews.own', 'notify.reviews',
+    'advance.own', 'notify.advances',
   ],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
@@ -774,7 +793,7 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
-    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own']);
+    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
       expect(permissionsFor([role]).has('member.finance.read')).toBe(true);

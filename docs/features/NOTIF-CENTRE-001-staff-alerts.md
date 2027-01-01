@@ -20,7 +20,7 @@ Staff holding none of these permissions see no bell. "Not renewed" uses the expi
 later subscription of the same member replaces it. Member cards are capped at 200 per kind; the renewals list has
 the rest.
 
-The owner's examples also showed trainer choice, invitations and salary advances. The app has no data for those yet
+The owner's examples also showed trainer choice, invitations and salary advances (the advances were built later: ADV-01). The app has no data for those yet
 (no general-coach choice on a sale, no invitation or advance requests), so they are not shown; each can be added
 as a new card kind and chip when its feature exists. Buttons never approve or change anything from the bell; they
 open the screen where that is done, under that screen's own permission.

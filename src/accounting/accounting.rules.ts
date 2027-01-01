@@ -97,10 +97,11 @@ export interface JournalAccount {
   isActive: boolean;
 }
 
-// What a member owes is counted per member from invoices and payments. A line with no member would leave the account saying
-// something no member's file says.
+// What a member owes is counted per member from invoices and payments, and what an employee owes per advance (ADV-01). A
+// line with no member or no advance would leave the account saying something no file says.
 export const ACCOUNTS_WITHOUT_JOURNALS: readonly string[] = [
   ACCOUNTS.RECEIVABLES,
+  ACCOUNTS.STAFF_ADVANCES,
 ];
 export const MAX_JOURNAL_LINES = 50;
 
@@ -146,7 +147,7 @@ export function journalLinesProblem(
     if (!account || !account.isPosting || !account.isActive)
       return `Account ${line.accountCode} cannot be used: it is unknown, off or a heading`;
     if (ACCOUNTS_WITHOUT_JOURNALS.includes(line.accountCode))
-      return "What members owe changes only through their invoices and payments";
+      return "What members owe changes only through their invoices and payments, and what staff owe only through their advances";
     if (
       kind === "OPENING" &&
       (account.type === "REVENUE" || account.type === "EXPENSE")

@@ -10,6 +10,7 @@ import BrandIdentityPanel from './BrandIdentityPanel';
 import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
 import PayrollSettingsPanel from './PayrollSettingsPanel';
 import ExpenseSettingsPanel from './ExpenseSettingsPanel';
+import AdvanceSettingsPanel from './AdvanceSettingsPanel';
 import AccountingSettingsPanel from './AccountingSettingsPanel';
 import PaymentMethodsSettingsPanel from './PaymentMethodsSettingsPanel';
 import AttendanceSettingsPanel from './AttendanceSettingsPanel';
@@ -25,7 +26,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'shiftRequests' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'commissionsLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'commissionsLayout' | 'advances' | 'advancesLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -45,6 +46,8 @@ export type SettingsAccess = {
   payroll: boolean;
   // EXP-01: the expenses switch, approval limit and categories (expense.settings.manage).
   expenses?: boolean;
+  // ADV-01: salary advances, per branch (advance.settings.manage).
+  advances?: boolean;
   // ACC-02: journals, other income and closing months, per branch (accounting.settings.manage).
   accounting?: boolean;
   // SMALL-01: the ways each branch takes money from members (payment.methods.manage).
@@ -117,6 +120,9 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         // REVIEWS-01.
         // COMM-01: the rates themselves are on the page, for whoever holds commission.manage.
         { id: 'commissionsLayout', view: 'commissionsLayout', icon: 'commissions', allowed: access.salesLayout, ar: ['تخصيص العمولات', 'أجزاء الصفحة وأزرارها. النسب تُكتب من صفحة العمولات'], en: ['Customise commissions', 'The parts and buttons of the page. The rates are written on the commissions page'] },
+        // ADV-01: the rules of each branch, and the parts of the page.
+        { id: 'advances', view: 'advances', icon: 'advances', allowed: access.advances ?? false, ar: ['السلف', 'التشغيل وأقصى نسبة من الراتب وأيام الطلب وعدد المرات'], en: ['Salary advances', 'On or off, the most of the salary, the days and how many times'] },
+        { id: 'advancesLayout', view: 'advancesLayout', icon: 'advances', allowed: access.salesLayout, ar: ['تخصيص صفحة السلف', 'أجزاء الصفحة وأزرارها'], en: ['Customise the advances page', 'The parts and buttons of the page'] },
         { id: 'reviewsLayout', view: 'reviewsLayout', icon: 'reviews', allowed: access.salesLayout, ar: ['تخصيص تقييمات الفريق', 'ما يُكتب في التقييم وما يُلزم قبل مشاركته، وأرقام الشهر التي تظهر بجانبه'], en: ['Customise team reviews', "What a review asks for, what sharing requires, and which of the month's figures stand beside it"] },
         // SMALL-01.
         { id: 'guidesLayout', view: 'guidesLayout', icon: 'guides', allowed: access.salesLayout, ar: ['تخصيص مكتبة الشروحات', 'القسم ورابط الفيديو وتاريخ التعديل'], en: ['Customise the how-to library', 'Section, video link and the day of the last change'] },
@@ -311,6 +317,8 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'fitnessLayout' && access.salesLayout && <ScreenLayoutPanel icon="fitness" isArabic={isArabic} screen="fitness" />}
           {view === 'feedbackLayout' && access.salesLayout && <ScreenLayoutPanel icon="suggestions" isArabic={isArabic} screen="feedback" />}
           {view === 'shiftRequestsLayout' && access.salesLayout && <ScreenLayoutPanel icon="shiftRequests" isArabic={isArabic} screen="shiftRequests" />}
+          {view === 'advances' && access.advances && <AdvanceSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
+          {view === 'advancesLayout' && access.salesLayout && <ScreenLayoutPanel icon="advances" isArabic={isArabic} screen="advances" />}
           {view === 'commissionsLayout' && access.salesLayout && <ScreenLayoutPanel icon="commissions" isArabic={isArabic} screen="commissions" />}
           {view === 'reviewsLayout' && access.salesLayout && <ScreenLayoutPanel icon="reviews" isArabic={isArabic} screen="reviews" />}
           {view === 'tasksLayout' && access.salesLayout && <ScreenLayoutPanel icon="tasks" isArabic={isArabic} screen="tasks" />}

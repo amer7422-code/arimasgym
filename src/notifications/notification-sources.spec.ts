@@ -60,6 +60,8 @@ describe('notification sources and the Roles alert switches', () => {
       `targets.reached:${uuid}`, `targets.behind:${uuid}`, `targets.branch_reached:${uuid}`, `targets.branch_behind:${uuid}`, `targets.not_set:${uuid}:2026-12`,
       `reviews.shared:${uuid}:1765980000000`, `reviews.missing:${uuid}:2026-12`, `reviews.replied:${uuid}:1765980000000`,
       `accounting.journal_waiting:${uuid}:1765980000000`,
+      `advances.approved:${uuid}:1765980000000`, `advances.rejected:${uuid}:1765980000000`, `advances.paid:${uuid}:1765980000000`,
+      `advances.waiting:${uuid}:1765980000000`, `advances.to_pay:${uuid}:1765980000000`,
       `tasks.assigned:${uuid}:1765980000000`, `tasks.due:${uuid}:2026-12-17`, `tasks.overdue:${uuid}:2026-12-17`,
     ]) expect(re.test(key)).toBe(true);
     for (const key of ['stock.low', `stock.low:${uuid}`, `members.follow_up_due:${uuid}:2026-12-17' OR 1=1`, 'whatsapp.messages_failed:abc']) {

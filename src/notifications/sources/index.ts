@@ -1,4 +1,5 @@
 import { journalsWaitingSource } from './accounting';
+import { advancesToPaySource, advancesWaitingSource, ownAdvancesSource } from './advances';
 import { staffAttendanceSource } from './attendance';
 import { bookingsSource } from './bookings';
 import { cashLeftOpenSource } from './cash';
@@ -59,6 +60,9 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   newApplicantsSource,
   staffDocumentsSource,
   staffTrainingSource,
+  ownAdvancesSource,
+  advancesWaitingSource,
+  advancesToPaySource,
   payrollSource,
   contractsSource,
   lowStockSource,

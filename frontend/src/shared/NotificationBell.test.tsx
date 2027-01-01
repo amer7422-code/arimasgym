@@ -389,6 +389,12 @@ describe('notification centre linked to the app', () => {
     expect(notificationCopy({ ...review, kind: 'reviews.missing', count: 3 }, false, NOW).body).toBe('Employees at الخرطوم without a shared review for November 2026: 3.');
     expect(notificationCopy({ ...review, kind: 'reviews.replied', count: 2 }, true, NOW).body).toBe('عدد من كتبوا رداً على تقييمهم في فرع الخرطوم: 2.');
     expect(notificationActions(review, true).map((a) => a.route)).toEqual(['#/hr/reviews']);
+    // ADV-01: whose salary it comes from, never how much.
+    const advance: NotificationItem = { ...leads, key: 'advances.paid:s1:1', kind: 'advances.paid', count: undefined, month: '2026-11' };
+    expect(notificationCopy(advance, true, NOW)).toMatchObject({ title: 'صُرفت سلفتك', body: 'تُخصم من راتب نوفمبر 2026 في فرع الخرطوم.' });
+    expect(notificationCopy({ ...advance, kind: 'advances.rejected' }, false, NOW).body).toBe('The reason is on the advances page. It was for the salary of November 2026 at الخرطوم.');
+    expect(notificationCopy({ ...advance, kind: 'advances.to_pay', month: undefined, count: 2 }, true, NOW)).toMatchObject({ title: 'سلف بانتظار الصرف', body: 'عددها في فرع الخرطوم: 2.' });
+    expect(notificationActions({ ...advance, kind: 'advances.waiting' }, true).map((a) => a.route)).toEqual(['#/advances', '#/system/approvals']);
     // ACC-02: how many wait, never what they say or how much.
     const journals: NotificationItem = { ...leads, key: 'accounting.journal_waiting:b1:1', kind: 'accounting.journal_waiting', count: 2 };
     expect(notificationCopy(journals, true, NOW)).toMatchObject({ title: 'قيود تنتظر الموافقة', body: 'القيود اليدوية التي تنتظر الموافقة في فرع الخرطوم: 2. لا تدخل الحسابات قبلها.' });

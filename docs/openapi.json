@@ -40110,7 +40110,8 @@
                 "EXPENSE",
                 "SHIFT_SWAP",
                 "TIME_PERMIT",
-                "JOURNAL"
+                "JOURNAL",
+                "SALARY_ADVANCE"
               ]
             }
           },
@@ -63307,6 +63308,1224 @@
           }
         }
       }
+    },
+    "/advances/me": {
+      "get": {
+        "operationId": "get_advances_me",
+        "summary": "ADV-01: one's own advances, and what this month still allows",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.own"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAdvancesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_advances_me",
+        "summary": "ADV-01: an employee asks for part of this month's salary",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.own"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Advances are switched off for the branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was used with another body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskAdvanceDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/advances/options": {
+      "get": {
+        "operationId": "get_advances_options",
+        "summary": "ADV-01: the branch's rules, whether a drawer is open, and whether the caller's records are approved at once",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceOptionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/advances/people": {
+      "get": {
+        "operationId": "get_advances_people",
+        "summary": "ADV-01: whom the branch pays this month, and who can take an advance now",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.record"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdvancePersonResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/advances/settings": {
+      "get": {
+        "operationId": "get_advances_settings",
+        "summary": "ADV-01: what a branch allows",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.settings.manage"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_advances_settings",
+        "summary": "ADV-01: changes what a branch allows; what was given stays",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.settings.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdvanceSettingsDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/advances": {
+      "get": {
+        "operationId": "get_advances",
+        "summary": "ADV-01: a branch's advances, the newest first, with what waits and what the staff owe",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "APPROVED",
+                "REJECTED",
+                "CANCELLED",
+                "PAID",
+                "RETURNED"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "The employee's name"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvancePageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_advances",
+        "summary": "ADV-01: writes an advance for an employee; approved at once when the caller may approve it",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.record"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Advances are switched off for the branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was used with another body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordAdvanceDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/advances/{id}/approve": {
+      "post": {
+        "operationId": "post_advances_id_approve",
+        "summary": "ADV-01: approves a request of this month; never one's own. No money moves",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.approve"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decided, or its month is over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveAdvanceDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/advances/{id}/reject": {
+      "post": {
+        "operationId": "post_advances_id_reject",
+        "summary": "ADV-01: refuses a request, or an approved one that nobody paid yet; never one's own",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.approve"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decided or paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectAdvanceDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/advances/{id}/withdraw": {
+      "post": {
+        "operationId": "post_advances_id_withdraw",
+        "summary": "ADV-01: the employee or whoever recorded it takes it back before it is paid",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decided or paid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/advances/{id}/pay": {
+      "post": {
+        "operationId": "post_advances_id_pay",
+        "summary": "ADV-01: pays an approved advance and posts what the employee owes; never to oneself",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.pay"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not approved, its month is over or its payroll is reviewed, or cash without an open drawer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was used with another body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayAdvanceDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/advances/{id}/return": {
+      "post": {
+        "operationId": "post_advances_id_return",
+        "summary": "ADV-01: the employee gave the money back before it was on a payslip; posts the opposite entry",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "advance.pay"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not paid, on a payslip, or cash without an open drawer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was used with another body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnAdvanceDto"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -63693,7 +64912,9 @@
               "targets",
               "reviews",
               "accounting",
-              "offers"
+              "offers",
+              "commissions",
+              "advances"
             ]
           },
           "photo": {
@@ -63801,6 +65022,8 @@
               "targets",
               "reviews",
               "accounting",
+              "commissions",
+              "advances",
               null,
               "offers"
             ]
@@ -79495,7 +80718,12 @@
               "reviews.shared",
               "reviews.missing",
               "reviews.replied",
-              "accounting.journal_waiting"
+              "accounting.journal_waiting",
+              "advances.approved",
+              "advances.rejected",
+              "advances.paid",
+              "advances.waiting",
+              "advances.to_pay"
             ]
           },
           "category": {
@@ -79586,7 +80814,7 @@
           "month": {
             "type": "string",
             "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
-            "description": "reviews.shared and reviews.missing: the month that was reviewed (REVIEWS-01)"
+            "description": "reviews.shared and reviews.missing: the month that was reviewed (REVIEWS-01); advances.approved, rejected and paid: the month whose salary it is taken from (ADV-01)"
           }
         }
       },
@@ -79637,7 +80865,8 @@
                 "shifts",
                 "targets",
                 "reviews",
-                "accounting"
+                "accounting",
+                "advances"
               ]
             },
             "description": "Alert kinds the reader receives somewhere; empty means no bell."
@@ -79868,7 +81097,8 @@
               "shifts",
               "targets",
               "reviews",
-              "accounting"
+              "accounting",
+              "advances"
             ]
           },
           "mode": {
@@ -79931,7 +81161,8 @@
               "shifts",
               "targets",
               "reviews",
-              "accounting"
+              "accounting",
+              "advances"
             ]
           },
           "mode": {
@@ -80005,7 +81236,8 @@
                     "shifts",
                     "targets",
                     "reviews",
-                    "accounting"
+                    "accounting",
+                    "advances"
                   ]
                 },
                 "enabled": {
@@ -80058,7 +81290,8 @@
                 "shifts",
                 "targets",
                 "reviews",
-                "accounting"
+                "accounting",
+                "advances"
               ]
             }
           },
@@ -85173,7 +86406,8 @@
               "EXPENSE",
               "SHIFT_SWAP",
               "TIME_PERMIT",
-              "JOURNAL"
+              "JOURNAL",
+              "SALARY_ADVANCE"
             ]
           },
           "status": {
@@ -85317,7 +86551,8 @@
                   "leads",
                   "expenses",
                   "shiftRequests",
-                  "accounting"
+                  "accounting",
+                  "advances"
                 ]
               },
               "memberId": {
@@ -85386,7 +86621,8 @@
               "EXPENSE",
               "SHIFT_SWAP",
               "TIME_PERMIT",
-              "JOURNAL"
+              "JOURNAL",
+              "SALARY_ADVANCE"
             ],
             "properties": {
               "SUBSCRIPTION_TRANSFER": {
@@ -85432,6 +86668,10 @@
               "JOURNAL": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "SALARY_ADVANCE": {
+                "type": "integer",
+                "minimum": 0
               }
             },
             "description": "Requests waiting for this staff member's decision, per type, whatever the tab"
@@ -85455,7 +86695,8 @@
                 "EXPENSE",
                 "SHIFT_SWAP",
                 "TIME_PERMIT",
-                "JOURNAL"
+                "JOURNAL",
+                "SALARY_ADVANCE"
               ]
             },
             "description": "The types this staff member can see"
@@ -100167,6 +101408,21 @@
                 ]
               }
             }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "advances"
+                ]
+              }
+            }
           }
         ],
         "description": "The screen an entry's own document is on"
@@ -105612,6 +106868,872 @@
               }
             },
             "description": "Only the people that change. All blank and active: back to the branch's rates"
+          }
+        }
+      },
+      "AdvanceSettingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "currency",
+          "enabled",
+          "maxPercent",
+          "maxPerMonth",
+          "fromDay",
+          "untilDay",
+          "staffMayAsk",
+          "reasonRequired",
+          "referenceRequired"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Off until the owner switches it on"
+          },
+          "maxPercent": {
+            "type": "string",
+            "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$",
+            "description": "Of the month's base pay, over every advance of the month"
+          },
+          "maxPerMonth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "fromDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "untilDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31,
+            "description": "31 is the end of every month"
+          },
+          "staffMayAsk": {
+            "type": "boolean"
+          },
+          "reasonRequired": {
+            "type": "boolean"
+          },
+          "referenceRequired": {
+            "type": "boolean",
+            "description": "For a bank transfer or a wallet"
+          }
+        }
+      },
+      "AdvanceOptionsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "currency",
+          "enabled",
+          "maxPercent",
+          "maxPerMonth",
+          "fromDay",
+          "untilDay",
+          "staffMayAsk",
+          "reasonRequired",
+          "referenceRequired",
+          "today",
+          "drawerOpen",
+          "approves"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Off until the owner switches it on"
+          },
+          "maxPercent": {
+            "type": "string",
+            "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$",
+            "description": "Of the month's base pay, over every advance of the month"
+          },
+          "maxPerMonth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "fromDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "untilDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31,
+            "description": "31 is the end of every month"
+          },
+          "staffMayAsk": {
+            "type": "boolean"
+          },
+          "reasonRequired": {
+            "type": "boolean"
+          },
+          "referenceRequired": {
+            "type": "boolean",
+            "description": "For a bank transfer or a wallet"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "drawerOpen": {
+            "type": "boolean"
+          },
+          "approves": {
+            "type": "boolean",
+            "description": "What the caller records for somebody else is approved at once"
+          }
+        }
+      },
+      "AdvanceResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "branchName",
+          "employee",
+          "month",
+          "amount",
+          "currency",
+          "reason",
+          "status",
+          "expired",
+          "requestedBy",
+          "requestedAt",
+          "decidedBy",
+          "decidedAt",
+          "decisionNote",
+          "method",
+          "reference",
+          "paidBy",
+          "paidAt",
+          "returnMethod",
+          "returnReason",
+          "returnedBy",
+          "returnedAt",
+          "payslip",
+          "actions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "employee": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "The month whose salary it is taken from"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,12}\\.\\d{2}$"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED",
+              "PAID",
+              "RETURNED"
+            ]
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "Its month ended before it was paid"
+          },
+          "requestedBy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedBy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "CASH",
+              "BANK_TRANSFER",
+              "MOBILE_WALLET",
+              null
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paidBy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "paidAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "returnMethod": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "CASH",
+              "BANK_TRANSFER",
+              "MOBILE_WALLET",
+              null
+            ]
+          },
+          "returnReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "returnedBy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "returnedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "payslip": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "month",
+              "approved"
+            ],
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "approved": {
+                "type": "boolean"
+              }
+            },
+            "description": "The payslip that takes it, once a month is calculated"
+          },
+          "actions": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "approve",
+              "reject",
+              "withdraw",
+              "pay",
+              "return"
+            ],
+            "properties": {
+              "approve": {
+                "type": "boolean"
+              },
+              "reject": {
+                "type": "boolean"
+              },
+              "withdraw": {
+                "type": "boolean"
+              },
+              "pay": {
+                "type": "boolean"
+              },
+              "return": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "AdvancePageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize",
+          "currency",
+          "waiting",
+          "toPay",
+          "paid",
+          "owed"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdvanceResponse"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "waiting": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "amount"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^\\d{1,12}\\.\\d{2}$"
+              }
+            },
+            "description": "This month's requests that wait for approval, whatever the filters"
+          },
+          "toPay": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "amount"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^\\d{1,12}\\.\\d{2}$"
+              }
+            },
+            "description": "This month's approved ones that nobody paid yet"
+          },
+          "paid": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "amount"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^\\d{1,12}\\.\\d{2}$"
+              }
+            },
+            "description": "Paid from this month's salary"
+          },
+          "owed": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "amount"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^\\d{1,12}\\.\\d{2}$"
+              }
+            },
+            "description": "Paid in any month and not taken from an approved payslip yet"
+          }
+        }
+      },
+      "AdvancePersonResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "employeeProfileId",
+          "name",
+          "available",
+          "problem"
+        ],
+        "properties": {
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "available": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{1,12}\\.\\d{2}$",
+            "description": "Null for a caller without hr.payroll.read: it gives the salary away"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "OFF",
+              "DAYS",
+              "NO_SALARY",
+              "TIMES",
+              "FULL",
+              null
+            ],
+            "description": "Why none can be taken now"
+          }
+        }
+      },
+      "MyAdvancesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branch",
+          "month",
+          "enabled",
+          "staffMayAsk",
+          "reasonRequired",
+          "maxPercent",
+          "maxPerMonth",
+          "fromDay",
+          "untilDay",
+          "limit",
+          "available",
+          "problem",
+          "items"
+        ],
+        "properties": {
+          "branch": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "currency"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 3
+              }
+            },
+            "description": "Null when no branch pays the caller this month"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "staffMayAsk": {
+            "type": "boolean"
+          },
+          "reasonRequired": {
+            "type": "boolean"
+          },
+          "maxPercent": {
+            "type": "string",
+            "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$"
+          },
+          "maxPerMonth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "fromDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "untilDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "limit": {
+            "type": "string",
+            "pattern": "^\\d{1,12}\\.\\d{2}$"
+          },
+          "available": {
+            "type": "string",
+            "pattern": "^\\d{1,12}\\.\\d{2}$"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "OFF",
+              "DAYS",
+              "NO_SALARY",
+              "TIMES",
+              "FULL",
+              null
+            ],
+            "description": "Why none can be taken now"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdvanceResponse"
+            }
+          }
+        }
+      },
+      "AskAdvanceDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "RecordAdvanceDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "employeeProfileId",
+          "amount"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "ApproveAdvanceDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "RejectAdvanceDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        }
+      },
+      "PayAdvanceDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "method"
+        ],
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "BANK_TRANSFER",
+              "MOBILE_WALLET"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "ReturnAdvanceDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "method",
+          "reason"
+        ],
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "BANK_TRANSFER",
+              "MOBILE_WALLET"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        }
+      },
+      "UpdateAdvanceSettingsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Off until the owner switches it on"
+          },
+          "maxPercent": {
+            "type": "string",
+            "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$",
+            "description": "Of the month's base pay, over every advance of the month"
+          },
+          "maxPerMonth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "fromDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31
+          },
+          "untilDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31,
+            "description": "31 is the end of every month"
+          },
+          "staffMayAsk": {
+            "type": "boolean"
+          },
+          "reasonRequired": {
+            "type": "boolean"
+          },
+          "referenceRequired": {
+            "type": "boolean",
+            "description": "For a bank transfer or a wallet"
           }
         }
       }

@@ -1,6 +1,6 @@
 // APPROVALS-01: what the approvals center lists, as the server sends it (GET /approvals).
 
-export type ApprovalType = 'SUBSCRIPTION_TRANSFER' | 'SUBSCRIPTION_CANCEL' | 'LEAVE' | 'ATTENDANCE_CORRECTION' | 'CONTRACT' | 'PAYROLL' | 'INVITE_OVERRIDE' | 'EXPENSE' | 'SHIFT_SWAP' | 'TIME_PERMIT' | 'JOURNAL';
+export type ApprovalType = 'SUBSCRIPTION_TRANSFER' | 'SUBSCRIPTION_CANCEL' | 'LEAVE' | 'ATTENDANCE_CORRECTION' | 'CONTRACT' | 'PAYROLL' | 'INVITE_OVERRIDE' | 'EXPENSE' | 'SHIFT_SWAP' | 'TIME_PERMIT' | 'JOURNAL' | 'SALARY_ADVANCE';
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export type ApprovalLink =
@@ -12,7 +12,8 @@ export type ApprovalLink =
   | { kind: 'leads' }
   | { kind: 'expenses' }
   | { kind: 'shiftRequests' }
-  | { kind: 'accounting' };
+  | { kind: 'accounting' }
+  | { kind: 'advances' };
 
 export type ApprovalItem = {
   id: string;
@@ -42,7 +43,7 @@ export type ApprovalsResponse = {
   truncated: boolean;
 };
 
-export const APPROVAL_TYPE_ORDER: ApprovalType[] = ['SUBSCRIPTION_TRANSFER', 'SUBSCRIPTION_CANCEL', 'INVITE_OVERRIDE', 'EXPENSE', 'JOURNAL', 'LEAVE', 'SHIFT_SWAP', 'TIME_PERMIT', 'ATTENDANCE_CORRECTION', 'CONTRACT', 'PAYROLL'];
+export const APPROVAL_TYPE_ORDER: ApprovalType[] = ['SUBSCRIPTION_TRANSFER', 'SUBSCRIPTION_CANCEL', 'INVITE_OVERRIDE', 'EXPENSE', 'JOURNAL', 'LEAVE', 'SHIFT_SWAP', 'TIME_PERMIT', 'ATTENDANCE_CORRECTION', 'CONTRACT', 'SALARY_ADVANCE', 'PAYROLL'];
 
 // Anyone holding one of these may open the center; the server shows each request only to those who may decide it.
 export const APPROVAL_PERMISSIONS = [
@@ -57,6 +58,8 @@ export const APPROVAL_PERMISSIONS = [
   'accounting.journal.approve', 'accounting.journal.create',
   // SHIFT-SWAP-01: shift swaps and time permits.
   'hr.swaps.approve', 'hr.permits.approve',
+  // ADV-01: salary advances.
+  'advance.approve', 'advance.record',
 ] as const;
 
 // The route each type's buttons call. Contracts and payroll are decided on their own screens.
@@ -69,6 +72,7 @@ export function actionPath(item: Pick<ApprovalItem, 'type' | 'id'>, action: 'app
     case 'ATTENDANCE_CORRECTION': return action === 'withdraw' ? null : `/hr/attendance/corrections/${id}/${action}`;
     case 'INVITE_OVERRIDE': return `/leads/invite-override-requests/${id}/${action}`;
     case 'EXPENSE': return `/expenses/${id}/${action}`;
+    case 'SALARY_ADVANCE': return `/advances/${id}/${action}`;
     case 'JOURNAL': return `/accounting/journals/${id}/${action}`;
     case 'SHIFT_SWAP': return action === 'withdraw' ? null : `/hr/shift-swaps/${id}/${action}`;
     case 'TIME_PERMIT': return action === 'withdraw' ? null : `/hr/time-permits/${id}/${action}`;
@@ -88,6 +92,7 @@ export function linkRoute(link: ApprovalLink): string {
     case 'expenses': return '#/finance/expenses';
     case 'accounting': return '#/finance/accounting';
     case 'shiftRequests': return '#/hr/requests';
+    case 'advances': return '#/advances';
   }
 }
 

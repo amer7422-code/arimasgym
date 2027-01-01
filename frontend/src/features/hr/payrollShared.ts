@@ -4,7 +4,7 @@ import { formatCurrency } from '../../shared/formatters';
 // HR-PAYROLL-05: monthly payroll types and words, shared by the payroll page, the payroll settings and "حضوري".
 
 export type PayrollStatus = 'CALCULATED' | 'REVIEWED' | 'APPROVED' | 'CLOSED';
-export type PayrollLineKind = 'ALLOWANCE' | 'BONUS' | 'DEDUCTION' | 'ADJUSTMENT' | 'ABSENCE' | 'UNPAID_LEAVE' | 'COMMISSION';
+export type PayrollLineKind = 'ALLOWANCE' | 'BONUS' | 'DEDUCTION' | 'ADJUSTMENT' | 'ABSENCE' | 'UNPAID_LEAVE' | 'COMMISSION' | 'ADVANCE';
 export type PayrollMethod = 'CASH' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
 export type PayrollSettings = {
   dayDivisor: 'THIRTY' | 'MONTH_DAYS';
@@ -60,6 +60,8 @@ export const PAYROLL_LINE_LABELS: Record<PayrollLineKind, Words> = {
   UNPAID_LEAVE: { ar: 'إجازة بدون أجر', en: 'Unpaid leave' },
   // COMM-01: negative when more was taken back than earned.
   COMMISSION: { ar: 'عمولة', en: 'Commission' },
+  // ADV-01: what was already paid before the salary.
+  ADVANCE: { ar: 'سلفة من الراتب', en: 'Salary advance' },
 };
 
 export const PAYROLL_METHOD_LABELS: Record<PayrollMethod | 'CARD', Words> = {

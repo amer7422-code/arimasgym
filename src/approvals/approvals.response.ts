@@ -16,6 +16,8 @@ export const APPROVAL_TYPES = [
   'TIME_PERMIT',
   // ACC-02: a manual journal, waiting for a holder of accounting.journal.approve.
   'JOURNAL',
+  // ADV-01: a salary advance, waiting for a holder of advance.approve.
+  'SALARY_ADVANCE',
 ] as const;
 export type ApprovalType = (typeof APPROVAL_TYPES)[number];
 
@@ -37,7 +39,8 @@ export type ApprovalLink =
   | { kind: 'leads' }
   | { kind: 'expenses' }
   | { kind: 'shiftRequests' }
-  | { kind: 'accounting' };
+  | { kind: 'accounting' }
+  | { kind: 'advances' };
 
 export interface ApprovalItem {
   /** The request's own id; the actions go to that type's own routes. */

@@ -263,9 +263,11 @@ export default function AdvancesPage({
             <p className="text-xs text-slate-500">
               <PaymentMethodMark isArabic={isArabic} method={row.method} />
               {row.reference && (
-                <bdi className="ms-1 tabular-nums" dir="ltr">
-                  {row.reference}
-                </bdi>
+                <span className="ms-1">
+                  <bdi className="tabular-nums" dir="ltr">
+                    {row.reference}
+                  </bdi>
+                </span>
               )}
             </p>
           )}
@@ -517,7 +519,7 @@ export default function AdvancesPage({
                 <dd className="text-xs text-slate-500">
                   {one.status && one.value.count > 0 ? (
                     <button
-                      className="font-bold text-brand-primary hover:underline"
+                      className="relative font-bold text-brand-primary after:absolute after:-inset-3 after:content-[''] hover:underline"
                       onClick={() =>
                         apply({
                           ...EMPTY,

@@ -467,16 +467,15 @@ export default function CommissionsPage({ isArabic, onOpenSettings }: Props) {
                                   (sum) => Number(sum.states.WAITING) !== 0,
                                 )
                                 .map((sum) => (
-                                  <bdi
-                                    className="ms-2 tabular-nums"
-                                    key={sum.currency}
-                                  >
-                                    {money(
-                                      sum.states.WAITING,
-                                      sum.currency,
-                                      isArabic,
-                                    )}
-                                  </bdi>
+                                  <span className="ms-2" key={sum.currency}>
+                                    <bdi className="whitespace-nowrap tabular-nums">
+                                      {money(
+                                        sum.states.WAITING,
+                                        sum.currency,
+                                        isArabic,
+                                      )}
+                                    </bdi>
+                                  </span>
                                 ))}
                             </p>
                             {one.waitingFor && (

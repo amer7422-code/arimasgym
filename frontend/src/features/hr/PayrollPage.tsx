@@ -235,7 +235,7 @@ export default function PayrollPage({ isArabic }: Props) {
         )} settings={settings} title={pick('صرف كل القسائم غير المصروفة (عدا قسيمتك)', 'Pay every unpaid payslip (except your own)')} />}
 
         {period.slips.length === 0 && <EmptyState icon={<ReceiptText className="h-6 w-6" />}>{pick('لا توجد قسائم في هذا الشهر.', 'This month has no payslips.')}</EmptyState>}
-        {period.slips.length > 0 && <div className="overflow-x-auto rounded-2xl border border-slate-200">
+        {period.slips.length > 0 && <div className="overflow-x-auto rounded-2xl border border-slate-200 [container-type:inline-size]">
           <table className="min-w-[60rem] w-full text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500"><tr>{[pick('الموظف', 'Employee'), pick('الراتب الشهري', 'Monthly salary'), pick('أيام العقد', 'Contract days'), pick('الأساسي', 'Base'), pick('الإضافات', 'Additions'), pick('الخصومات', 'Deductions'), pick('الصافي', 'Net'), pick('الصرف', 'Payment'), ''].map((h, i) => <th className="p-3 text-start" key={i}>{h}</th>)}</tr></thead>
             <tbody>
@@ -259,18 +259,18 @@ export default function PayrollPage({ isArabic }: Props) {
                       </td>
                       <td className="p-3"><button aria-expanded={expanded} aria-label={pick(`بنود ${slip.fullName}`, `${slip.fullName}'s lines`)} className="secondary-button" onClick={() => setOpen(expanded ? null : slip.id)} type="button">{expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}{slip.lines.length > 0 && <span className="text-xs">{slip.lines.length}</span>}</button></td>
                     </tr>
-                    {paying === slip.id && settings && <tr><td className="p-3" colSpan={9}>
+                    {paying === slip.id && settings && <tr><td className="p-3" colSpan={9}><div className={IN_VIEW}>
                       <PayForm busy={busy} isArabic={isArabic} onCancel={() => setPaying(null)} onPay={(body) => void step(
                         () => apiRequest<PayrollPeriod>(`/hr/payroll/periods/${period.id}/slips/${slip.id}/pay`, { method: 'POST', body }),
                         pick(`صُرف راتب ${slip.fullName}.`, `${slip.fullName} was paid.`),
                       )} settings={settings} title={pick(`صرف ${moneyText(slip.net, period.currency)} إلى ${slip.fullName}`, `Pay ${moneyText(slip.net, period.currency)} to ${slip.fullName}`)} />
-                    </td></tr>}
-                    {expanded && <tr><td className="bg-slate-50/60 p-3" colSpan={9}>
+                    </div></td></tr>}
+                    {expanded && <tr><td className="bg-slate-50/60 p-3" colSpan={9}><div className={IN_VIEW}>
                       <SlipLines busy={busy} canEdit={period.actions.editLines && !self} currency={period.currency} isArabic={isArabic} lines={slip.lines}
                         onAdd={(body) => void step(() => apiRequest<PayrollPeriod>(`/hr/payroll/periods/${period.id}/lines`, { method: 'POST', body: { ...body, slipId: slip.id } }), pick('أُضيف البند.', 'The line was added.'))}
                         onRemove={(line, reason) => void step(() => apiRequest<PayrollPeriod>(`/hr/payroll/periods/${period.id}/lines/${line.id}/remove`, { method: 'POST', body: { reason } }), line.kind === 'ADVANCE' ? pick('تأجلت السلفة إلى راتب الشهر التالي.', "The advance waits for next month's salary.") : line.kind === 'COMMISSION' ? pick('استُبعدت العمولة من الراتب.', 'The commission was left out of the salary.') : line.auto && line.kind === 'ALLOWANCE' ? pick('استُبعد البدل من راتب هذا الشهر.', "The allowance was left out of this month's salary.") : line.kind === 'OVERTIME' ? pick('استُبعد الإضافي من الراتب.', 'The overtime was left out of the salary.') : line.auto ? pick('أُلغي الخصم التلقائي.', 'The automatic deduction was removed.') : pick('حُذف البند.', 'The line was removed.'))}
-                        dayRate={slip.dayRate} />
-                    </td></tr>}
+                        dayRate={Number(slip.dayRate).toFixed(2)} />
+                    </div></td></tr>}
                   </Fragment>
                 );
               })}
@@ -289,6 +289,9 @@ export default function PayrollPage({ isArabic }: Props) {
     </div>
   );
 }
+
+/** The part of the wide table that a phone shows, so what opens under a payslip is not cut in half. */
+const IN_VIEW = 'sticky start-3 w-[calc(100cqw-1.5rem)]';
 
 function PayForm({ isArabic, settings, title, busy, onPay, onCancel }: { isArabic: boolean; settings: PayrollSettings; title: string; busy: boolean; onPay: (body: { method: PayrollMethod; reference?: string }) => void; onCancel: () => void }) {
   const pick = (ar: string, en: string) => (isArabic ? ar : en);

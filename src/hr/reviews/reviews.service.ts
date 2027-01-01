@@ -683,6 +683,12 @@ export class ReviewsService {
       row.createdById,
       row.sharedById,
     ]);
+    // What the settings hide stays in the database and is not sent, to the employee or to the writer.
+    const shown = (
+      name:
+        "scoreNote" | "strengths" | "improvements" | "privateNote" | "reply",
+      text: string | null,
+    ) => (fields[name] === "HIDDEN" ? null : text);
     return {
       id: row.id,
       average: scored(row),
@@ -691,18 +697,17 @@ export class ReviewsService {
         nameAr: one.nameAr,
         nameEn: one.nameEn,
         score: one.score,
-        note: one.note,
+        note: shown("scoreNote", one.note),
       })),
-      strengths: row.strengths,
-      improvements: row.improvements,
-      privateNote:
-        seePrivate && fields.privateNote !== "HIDDEN" ? row.privateNote : null,
+      strengths: shown("strengths", row.strengths),
+      improvements: shown("improvements", row.improvements),
+      privateNote: seePrivate ? shown("privateNote", row.privateNote) : null,
       writtenBy: person(row.createdById),
       updatedAt: row.updatedAt.toISOString(),
       sharedBy: row.sharedById ? person(row.sharedById) : null,
       sharedAt: row.sharedAt?.toISOString() ?? null,
       readAt: row.acknowledgedAt?.toISOString() ?? null,
-      reply: row.employeeReply,
+      reply: shown("reply", row.employeeReply),
     };
   }
 

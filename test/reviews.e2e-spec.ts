@@ -357,6 +357,21 @@ describe("team reviews (e2e)", () => {
     });
   });
 
+  it("counts trainer sessions for a trainer of this branch only", async () => {
+    const { userId } = await prisma.employeeProfile.findUniqueOrThrow({
+      where: { id: ids.manager },
+      select: { userId: true },
+    });
+    const elsewhere = await prisma.staffAssignment.create({
+      data: { userId: userId as string, branchId: ids.b, role: "TRAINER" },
+    });
+    const manager: ReviewDetail = (
+      await open(tok.owner, ids.manager).expect(200)
+    ).body;
+    expect(manager.facts).toMatchObject({ sessions: null });
+    await prisma.staffAssignment.delete({ where: { id: elsewhere.id } });
+  });
+
   it("reaches the employee without the private note, and they answer once", async () => {
     expect(await alerts(tok.coach)).toEqual([
       expect.objectContaining({ kind: "reviews.shared", month }),
@@ -378,6 +393,22 @@ describe("team reviews (e2e)", () => {
       facts: { tasks: { done: 3 }, warnings: 1 },
       can: { write: false, reopen: false, remove: false, acknowledge: true },
     });
+    // What the settings hide is not sent, and comes back with the switch.
+    for (const [strengths, sent] of [
+      ["HIDDEN", null],
+      ["OPTIONAL", "يرحّب بالأعضاء"],
+    ] as const) {
+      await as(tok.owner)
+        .put("/screen-layouts/reviews", {
+          fields: { improvements: "REQUIRED", strengths },
+        })
+        .expect(200);
+      const seen: ReviewDetail = (
+        await as(tok.coach).get(`/hr/reviews/mine/${id}`).expect(200)
+      ).body;
+      expect(seen.review?.strengths).toBe(sent);
+      expect(seen.review?.improvements).toBe("الحضور قبل الوردية");
+    }
     await as(tok.manager).get(`/hr/reviews/mine/${id}`).expect(404);
     await as(tok.manager).post(`/hr/reviews/${id}/acknowledge`).expect(403);
 

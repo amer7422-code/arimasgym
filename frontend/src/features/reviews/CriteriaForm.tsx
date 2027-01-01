@@ -20,7 +20,9 @@ const MOST = 15;
 export default function CriteriaForm({ isArabic, onClose, onSaved }: Props) {
   const p = (ar: string, en: string) => (isArabic ? ar : en);
   const [rows, setRows] = useState<Draft[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Kept as it came, so the list is loaded once and another language does not take back what was typed.
+  const [unloaded, setUnloaded] = useState<{ reason: unknown } | null>(null);
+  const [saveError, setError] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const added = useRef(0);
@@ -42,21 +44,19 @@ export default function CriteriaForm({ isArabic, onClose, onSaved }: Props) {
           );
       })
       .catch((reason: unknown) => {
-        if (active)
-          setError(
-            reviewError(
-              reason,
-              isArabic,
-              isArabic
-                ? "تعذر تحميل بنود التقييم."
-                : "Could not load the review items.",
-            ),
-          );
+        if (active) setUnloaded({ reason });
       });
     return () => {
       active = false;
     };
-  }, [isArabic]);
+  }, []);
+  const error = unloaded
+    ? reviewError(
+        unloaded.reason,
+        isArabic,
+        p("تعذر تحميل بنود التقييم.", "Could not load the review items."),
+      )
+    : saveError;
 
   const write = (key: string, change: Partial<Draft>) =>
     setRows((all) =>

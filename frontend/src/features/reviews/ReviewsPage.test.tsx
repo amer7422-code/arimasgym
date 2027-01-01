@@ -50,6 +50,7 @@ vi.mock("../../shared/ui/ConfirmDialog", () => ({
 vi.mock("../../shared/ui/Toast", () => ({ notify: mocks.notify }));
 
 import { ApiError } from "../../api/client";
+import CriteriaForm from "./CriteriaForm";
 import EmployeeReviews from "./EmployeeReviews";
 import MyReviews from "./MyReviews";
 import ReviewsPage from "./ReviewsPage";
@@ -450,6 +451,21 @@ describe("REVIEWS-01 team reviews page", () => {
     ]);
   });
 
+  it("keeps the items as typed when the language changes", async () => {
+    const onClose = vi.fn();
+    await show(<CriteriaForm isArabic onClose={onClose} onSaved={vi.fn()} />);
+    await type("nameAr-c1", "الانضباط");
+    await act(async () =>
+      root?.render(
+        <CriteriaForm isArabic={false} onClose={onClose} onSaved={vi.fn()} />,
+      ),
+    );
+    expect(dialog()?.textContent).toContain("Save the items");
+    expect(
+      document.querySelector<HTMLInputElement>('[name="nameAr-c1"]')?.value,
+    ).toBe("الانضباط");
+  });
+
   it("leaves out what the settings hide", async () => {
     mocks.layout.hidden = "scoreNote privateNote strengths export history";
     const container = await show(<ReviewsPage isArabic />);
@@ -486,6 +502,22 @@ describe("REVIEWS-01 on other screens", () => {
         body: { reply: "شكراً" },
       },
     ]);
+  });
+
+  it("says so when the list could not be renewed after a reply", async () => {
+    detail = shared;
+    const container = await show(<MyReviews isArabic />);
+    await press("فتح تقييم ديسمبر 2026");
+    mocks.apiRequest.mockImplementation(async (url: string, init?: Init) => {
+      if (url === "/hr/reviews/mine") throw new Error("offline");
+      return answer(url, init);
+    });
+    await press("قرأت التقييم");
+    expect(container.querySelectorAll("li")).toHaveLength(4);
+    expect(container.textContent).toContain("offline");
+    mocks.apiRequest.mockImplementation(answer);
+    await press("إعادة المحاولة");
+    expect(container.textContent).not.toContain("offline");
   });
 
   it('shows the latest three in "My attendance", and nothing when there is none', async () => {

@@ -83,7 +83,7 @@ export default function MyReviews({
           </Button>
         )}
       </div>
-      {error && !data ? (
+      {error && (
         <InlineAlert
           action={
             <Button onClick={() => void load()} size="sm" variant="secondary">
@@ -92,8 +92,11 @@ export default function MyReviews({
           }
           message={error}
         />
-      ) : !data ? (
-        <LoadingState label={p("جارٍ التحميل…", "Loading…")} rows={2} />
+      )}
+      {!data ? (
+        !error && (
+          <LoadingState label={p("جارٍ التحميل…", "Loading…")} rows={2} />
+        )
       ) : shown.length === 0 ? (
         <EmptyState
           description={p(

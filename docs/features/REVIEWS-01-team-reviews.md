@@ -47,7 +47,8 @@ tables in code only. Pushing, merging and applying the migration to production e
 
 Settings > Staff and access > Customise team reviews: what is asked for and what sharing requires, the employee's reply,
 the download button, each of the month's figures, the last six months, and the cards in the employee's file and in "My
-attendance". The server enforces the fields and leaves out the hidden figures.
+attendance". The server enforces the fields, and sends no hidden
+field or figure.
 
 ## Data and API
 

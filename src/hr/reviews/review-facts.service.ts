@@ -123,13 +123,21 @@ export class ReviewFactsService {
         where: { id: userId },
         select: {
           staffClassifications: true,
-          staffAssignments: { select: { role: true } },
+          // A trainer of another branch only is no trainer here.
+          staffAssignments: {
+            where: {
+              role: "TRAINER",
+              OR: [{ branchId: branch.id }, { branchId: null }],
+            },
+            select: { id: true },
+            take: 1,
+          },
         },
       }),
     ]);
     const isTrainer =
       account?.staffClassifications.includes("TRAINER") ||
-      account?.staffAssignments.some((one) => one.role === "TRAINER");
+      (account?.staffAssignments.length ?? 0) > 0;
     const [sales, sessions] = await Promise.all([
       target
         ? branchSales(this.prisma, branch.id, span.from, span.to, userId)

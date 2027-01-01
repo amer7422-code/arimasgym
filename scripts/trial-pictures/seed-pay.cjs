@@ -168,11 +168,11 @@ const at = (date, minute) =>
       amount: "15000.00",
       reason: "إيجار البيت",
     });
-    await call(owner, "POST", `/advances/${one.id}/approve`);
+    await call(owner, "POST", `/advances/${one.id}/approve`, {});
   });
   await part("an advance paid by transfer", async () => {
     const one = await record("coach", "30000.00", "رسوم مدرسة");
-    await call(owner, "POST", `/advances/${one.id}/approve`);
+    await call(owner, "POST", `/advances/${one.id}/approve`, {});
     await call(token.manager, "POST", `/advances/${one.id}/pay`, {
       method: "BANK_TRANSFER",
       reference: "TRX-4401",
@@ -180,7 +180,7 @@ const at = (date, minute) =>
   });
   await part("an advance given back", async () => {
     const one = await record("coach2", "10000.00", "سفر");
-    await call(owner, "POST", `/advances/${one.id}/approve`);
+    await call(owner, "POST", `/advances/${one.id}/approve`, {});
     await call(token.manager, "POST", `/advances/${one.id}/pay`, {
       method: "CASH",
     });

@@ -2,8 +2,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { Button } from "../../shared/ui/Controls";
 import { DataTable } from "../../shared/ui/DataTable";
 import Modal from "../../shared/ui/Modal";
-import { formatDate } from "../../shared/formatters";
-import { localeOf } from "../targets/targetsShared";
+import { momentText } from "../people/peopleShared";
 import {
   AccountButton,
   Amount,
@@ -11,15 +10,14 @@ import {
   type OpenLedger,
 } from "./AccountingParts";
 import {
-  documentNo,
   entryRoute,
   isZero,
-  memoText,
   personText,
   sourceText,
   type EntryDetail,
   type EntryLink,
 } from "./accountingShared";
+import { documentNo, memoText } from "./entryNotes";
 import { useAccounting } from "./useAccounting";
 
 // ACC-02: one entry in full: its lines, who recorded it, the document it came from, and the entry that took it back.
@@ -101,10 +99,7 @@ export default function EntryWindow({
           const facts = [
             {
               label: p("التاريخ", "Date"),
-              value: formatDate(entry.postedAt, localeOf(isArabic), {
-                dateStyle: "medium",
-                timeStyle: "short",
-              }),
+              value: momentText(entry.postedAt, isArabic),
             },
             { label: p("الفرع", "Branch"), value: entry.branchName },
             {
@@ -113,11 +108,11 @@ export default function EntryWindow({
                 ? personText(entry.createdBy, isArabic)
                 : p("التطبيق", "The app"),
             },
-            ...(memoText(entry.memo)
+            ...(memoText(entry.memo, isArabic)
               ? [
                   {
                     label: p("البيان", "Note"),
-                    value: <bdi>{memoText(entry.memo)}</bdi>,
+                    value: <bdi>{memoText(entry.memo, isArabic)}</bdi>,
                   },
                 ]
               : []),

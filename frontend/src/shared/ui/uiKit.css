@@ -54,6 +54,9 @@
   .kit-table[data-stack="true"] td > * { min-width: 0; }
   /* A bar under a short number stays long enough to compare. */
   .kit-table[data-stack="true"] td .level-bar { min-width: 6rem; }
+  /* A label with nothing beside it is left out; one beside a button stands level with its words. */
+  .kit-table[data-stack="true"] td:has(> div:only-child:empty) { display: none; }
+  .kit-table[data-stack="true"] td:has(> * > button, > button) { align-items: baseline; }
   .kit-table[data-stack="true"] td[data-label]::before { flex-shrink: 0; color: #64748b; font-size: 0.75rem; font-weight: 700; content: attr(data-label); }
 }
 

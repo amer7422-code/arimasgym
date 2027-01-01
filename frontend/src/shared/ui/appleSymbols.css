@@ -114,9 +114,9 @@
 }
 
 /* APPLE-06: charts. One blue for one series; the picked bar keeps it whole and the others step back. */
-.bar-chart { --chart: #1e6ef4; margin: 0; }
+.bar-chart { --chart: #1e6ef4; }
 .bar-chart-summary { color: var(--color-slate-600, #45556c); font-size: 0.875rem; line-height: 1.6; }
-.bar-chart-reading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; margin-block: 0.5rem 0.75rem; color: var(--color-slate-600, #45556c); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.bar-chart-reading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; margin-block: 0.5rem 1.25rem; color: var(--color-slate-600, #45556c); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .bar-chart-reading strong { color: var(--color-slate-900, #0f172b); font-size: 1.25rem; font-weight: 700; }
 .bar-chart-plot { position: relative; height: 10rem; }
 /* The numbers of the scale stand at the end of their lines, where reading ends. */

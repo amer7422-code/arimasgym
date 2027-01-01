@@ -18,13 +18,13 @@ import {
   dayText,
   isZero,
   ledgerCsv,
-  memoText,
   sourceText,
   type Account,
   type Ledger,
   type LedgerRow,
   type Range,
 } from "./accountingShared";
+import { memoText } from "./entryNotes";
 import { useAccounting } from "./useAccounting";
 
 // ACC-02: one account, line by line, with its balance before, after every line and at the end.
@@ -146,7 +146,7 @@ export default function LedgerTab({
             </button>
             {row.memo && (
               <p className="text-xs text-slate-500">
-                <bdi>{memoText(row.memo)}</bdi>
+                <bdi>{memoText(row.memo, isArabic)}</bdi>
               </p>
             )}
           </div>

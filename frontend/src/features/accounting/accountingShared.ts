@@ -3,6 +3,7 @@ import { formatDate } from "../../shared/formatters";
 import type { StatusBadgeProps } from "../../shared/ui/Controls";
 import { csvText } from "../hr/staffScreensShared";
 import { cents, fromCents, localeOf, say } from "../targets/targetsShared";
+import { memoText } from "./entryNotes";
 
 // ACC-02: the shapes of the /accounting routes and the words their screens share. Shapes follow docs/openapi.json. Every
 // figure comes from the server; the browser only draws it, and adds up a journal while it is being written.
@@ -277,6 +278,18 @@ export type Month = {
   reopenReason: string | null;
   actions: { close: boolean; reopen: boolean };
 };
+/** The months of a year worth a line: none to come, and none before the first that has something in it. */
+export function monthsToShow(months: readonly Month[]): Month[] {
+  const begun = months.filter((one) => one.state !== "FUTURE");
+  const first = begun.findIndex(
+    (one) =>
+      one.state !== "OPEN" ||
+      one.entries > 0 ||
+      one.journalsWaiting > 0 ||
+      one.actions.close,
+  );
+  return first < 0 ? [] : begun.slice(first);
+}
 export type Months = {
   branchId: string;
   branchName: string;
@@ -395,15 +408,6 @@ export function sourceText(source: string, isArabic: boolean): string {
   const known = SOURCES[source];
   return known ? say(known, isArabic) : source;
 }
-
-const DOCUMENT = /^(?:journal|income|expense) (\S+)(?: reversed)?$/;
-/** The number a journal, an income or an expense carries in its entry's note. */
-export const documentNo = (memo: string | null): string | null =>
-  DOCUMENT.exec(memo ?? "")?.[1] ?? null;
-
-/** The note of an entry. One the app wrote around a document's number is said as the number alone. */
-export const memoText = (memo: string | null): string =>
-  documentNo(memo) ?? memo ?? "";
 
 export const accountText = (account: AccountName, isArabic: boolean): string =>
   isArabic ? account.nameAr : account.nameEn;
@@ -735,7 +739,7 @@ export function entriesCsv(items: readonly Entry[], isArabic: boolean): string {
       row.day,
       row.branchName,
       sourceText(row.sourceType, isArabic),
-      row.memo ?? "",
+      memoText(row.memo, isArabic),
       row.total,
       row.currency,
       row.createdBy?.name ?? "",
@@ -774,7 +778,7 @@ export function ledgerCsv(
         row.day,
         row.branchName,
         sourceText(row.sourceType, isArabic),
-        row.memo ?? "",
+        memoText(row.memo, isArabic),
         row.debit,
         row.credit,
         row.balance,

@@ -3,7 +3,12 @@ import { apiRequest } from "../../api/client";
 import { BarSeries } from "../../shared/ui/Charts";
 import { query } from "../hr/hrShared";
 import { localeOf, monthText } from "../targets/targetsShared";
-import { averageText, outOfText, type ReviewHistory } from "./reviewsShared";
+import {
+  averageText,
+  outOfText,
+  TOP_SCORE,
+  type ReviewHistory,
+} from "./reviewsShared";
 
 /** REVIEWS-01: the last six months of one person at one branch. Null while it loads, or when it cannot be read. */
 export function useReviewHistory(
@@ -57,6 +62,8 @@ export default function ReviewHistoryChart({
       isArabic={isArabic}
       locale={localeOf(isArabic)}
       name={p("التقييم شهراً بشهر", "Reviews month by month")}
+      opensOn="newest"
+      outOf={TOP_SCORE}
       summary={p(
         `متوسط آخر ستة أشهر ${averageText(mean, true)}.`,
         `The last six months average ${averageText(mean, false)}.`,

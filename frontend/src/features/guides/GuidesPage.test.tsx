@@ -94,8 +94,12 @@ describe("SMALL-01 how-to library", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("الاستقبال");
     expect(text).toContain("شروحات أخرى");
+    // The card says when it was last changed, so the buttons are what counts.
+    const buttons = [...container.querySelectorAll("button")]
+      .map((one) => one.textContent ?? "")
+      .join(" ");
     for (const words of ["شرح جديد", "تعديل", "حذف"])
-      expect(text).not.toContain(words);
+      expect(buttons).not.toContain(words);
     const link =
       container.querySelector<HTMLAnchorElement>('a[target="_blank"]');
     expect(link?.href).toBe("https://www.example.com/v");

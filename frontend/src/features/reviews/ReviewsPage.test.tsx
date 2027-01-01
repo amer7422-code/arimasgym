@@ -513,7 +513,10 @@ describe("REVIEWS-01 on other screens", () => {
       return answer(url, init);
     });
     await press("قرأت التقييم");
-    expect(container.querySelectorAll("li")).toHaveLength(4);
+    // The list itself: the open window has items of its own.
+    expect(
+      container.querySelectorAll('[aria-label="تقييماتي"] > ul > li'),
+    ).toHaveLength(4);
     expect(container.textContent).toContain("offline");
     mocks.apiRequest.mockImplementation(answer);
     await press("إعادة المحاولة");

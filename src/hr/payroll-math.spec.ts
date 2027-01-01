@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { basePay, lineTotals, monthRange, paySegments, type PayVersion } from './payroll.service';
+import { allowancePay, basePay, lineTotals, monthRange, paySegments, type PayVersion } from './payroll.service';
 
 const d = (v: string) => new Prisma.Decimal(v);
 const version = (id: string, startsOn: string, amount: string, endsOn: string | null = null, contractId = 'c1'): PayVersion => ({
@@ -44,5 +44,33 @@ describe('payroll math (HR-PAYROLL-05)', () => {
     ]);
     expect(totals.additions.toFixed(2)).toBe('230.00');
     expect(totals.deductions.toFixed(2)).toBe('260.00');
+  });
+
+  it('adds a commission, and takes it away when more was given back than earned (COMM-01)', () => {
+    const line = (amount: string, waived = false) => lineTotals([{ kind: 'COMMISSION', amount: d(amount), waived }]);
+    expect(line('400').additions.toFixed(2)).toBe('400.00');
+    expect(line('400').deductions.toFixed(2)).toBe('0.00');
+    expect(line('-500').additions.toFixed(2)).toBe('0.00');
+    expect(line('-500').deductions.toFixed(2)).toBe('500.00');
+    expect(line('400', true).additions.toFixed(2)).toBe('0.00');
+  });
+
+  it('takes a salary advance away, and nothing while it waits for the next month (ADV-01)', () => {
+    const line = (waived: boolean) => lineTotals([{ kind: 'ADVANCE', amount: d('600'), waived }]);
+    expect(line(false).deductions.toFixed(2)).toBe('600.00');
+    expect(line(false).additions.toFixed(2)).toBe('0.00');
+    expect(line(true).deductions.toFixed(2)).toBe('0.00');
+  });
+
+  it('adds approved overtime unless it was left off the payslip (PAY-EXTRAS-01)', () => {
+    const line = (waived: boolean) => lineTotals([{ kind: 'OVERTIME', amount: d('41.94'), waived }]);
+    expect(line(false).additions.toFixed(2)).toBe('41.94');
+    expect(line(false).deductions.toFixed(2)).toBe('0.00');
+    expect(line(true).additions.toFixed(2)).toBe('0.00');
+  });
+
+  it('pays a fixed allowance whole for a whole month, and by days for part of one (PAY-EXTRAS-01)', () => {
+    expect(allowancePay(d('300'), 31, 31, 30).toFixed(2)).toBe('300.00');
+    expect(allowancePay(d('300'), 10, 31, 30).toFixed(2)).toBe('100.00');
   });
 });

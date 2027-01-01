@@ -1,6 +1,6 @@
 import { ModeReasonField } from '../../shared/financialReasons';
 import { LevelBar } from '../../shared/ui/Shapes';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import { Check, ChevronDown, LoaderCircle, Plus, X } from 'lucide-react';
 import { BackChevron, ForwardChevron } from '../../shared/ui/DirectionIcons';
@@ -17,6 +17,9 @@ import { buttonShown, layoutIssues, layoutOf, required, shown, type AddMemberLay
 import { extrasText, FollowUpSection, HealthSection, PreferencesPanel } from './EnrollmentExtras';
 import { MemberCodeCard } from './MemberCarePanels';
 import MemberPhotoPicker from './MemberPhotoPicker';
+import CouponField, { NO_COUPON, couponStops, type CouponAnswer } from '../offers/CouponField';
+import { missingReferenceText, referenceLabel, usePaymentWays } from '../../shared/paymentWays';
+import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 
 // MEM-ADD-001: add a member in two steps (details, then subscription and payment), with a live summary.
 // Prices, discounts, rules and permissions are checked again on the server; this screen only previews them.
@@ -97,6 +100,10 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const [showProblems, setShowProblems] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({});
+  // SMALL-01: the branch's payment ways, and a coupon with what the server says of it.
+  const ways = usePaymentWays(branchId);
+  const offersLayout = useScreenLayout('offers');
+  const [coupon, setCoupon] = useState<CouponAnswer>(NO_COUPON);
   // A save whose answer never arrived is kept in this staff member's browser storage with its Idempotency-Key and
   // the form without private details, so after a reload the same save can be sent again and the server returns the
   // member it already created. It is per staff member and branch, and logout removes it.
@@ -147,6 +154,25 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const localFinal = finalPrice(listPrice, sub?.discountAmount ?? '');
   const subscribing = Boolean(sub?.enabled && sub.planId);
   const total = sub ? paidTotal(sub.payments) : '0.00';
+  const couponOn = subscribing && Boolean(sub?.couponCode?.trim());
+  const couponPrice = couponOn && coupon.state === 'YES' ? coupon.check?.finalPrice ?? null : null;
+
+  // A way that is off, in a new form or an old draft, becomes the first one that is on.
+  const payments = sub?.payments;
+  useEffect(() => {
+    const allowed = payments ? ways.keepAllowed(payments) : null;
+    if (allowed) setForm((current) => (current ? { ...current, subscription: { ...current.subscription, payments: allowed } } : current));
+  }, [ways, payments]);
+
+  // One full payment follows the price when a coupon is accepted or taken away.
+  const lastCouponPrice = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastCouponPrice.current === couponPrice) return;
+    lastCouponPrice.current = couponPrice;
+    setForm((current) => (current && current.subscription.paymentMode === 'FULL' && current.subscription.payments.length === 1
+      ? { ...current, subscription: { ...current.subscription, payments: withFirstAmount(current.subscription.payments, couponPrice ?? localFinal) } }
+      : current));
+  }, [couponPrice, localFinal]);
 
   // Server quote: price, discount, end date and the rules. Refreshed shortly after the inputs settle.
   const member = form?.member;
@@ -182,7 +208,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const settings = options.settings;
   const suggestedTrainer = options.trainers.find((tr) => tr.id === options.suggestedTrainerId) ?? null;
   const chosenTrainer = options.trainers.find((tr) => tr.id === sub.trainerId) ?? null;
-  const finalShown = quote?.finalPrice ?? localFinal;
+  const finalShown = couponPrice ?? quote?.finalPrice ?? localFinal;
   const endShown = quote?.endDate ?? (plan ? endDateOf(sub.startDate, plan.durationDays) : '');
   const money = (value: string) => formatCurrency(value, plan?.currency ?? options.currency, locale);
   const layout = layoutOf(settings);
@@ -211,11 +237,13 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
         ? t.partialMustBeLess
         : sub.payments.some((p) => p.method === 'CASH' && (toCents(p.amount) ?? 0) > 0) && !options.cashSessionOpen
           ? t.cashClosed
-          : null;
+          : ways.missesReference(sub.payments)
+            ? missingReferenceText(isArabic)
+            : null;
   const discountProblem = quote && !quote.discountAllowed ? (quote.discountAboveCap ? t.aboveCap(quote.maxDiscountPercent ?? '') : t.noDiscountRight) : null;
   const subscriptionRequired = !settings.subscriptionOptional;
   const missingSubscription = subscriptionRequired && !subscribing;
-  const canSave = !saving && problems.length === 0 && !blocked && !paymentProblem && !discountProblem && !missingSubscription && !(sub.enabled && !sub.planId);
+  const canSave = !saving && problems.length === 0 && !blocked && !paymentProblem && !discountProblem && !(couponOn && couponStops(coupon)) && !missingSubscription && !(sub.enabled && !sub.planId);
 
   function update(change: (f: EnrollmentForm) => EnrollmentForm) {
     setForm((current) => (current ? change(current) : current));
@@ -295,7 +323,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   }
 
   function chooseType(typeId: string) {
-    setSub({ typeId, planId: '', discountAmount: '', discountPercent: '' });
+    setSub({ typeId, planId: '', discountAmount: '', discountPercent: '', couponCode: '' });
   }
 
   function choosePlan(planId: string) {
@@ -307,6 +335,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
       ...(chosen ? { typeId: chosen.typeId ?? NO_TYPE } : {}),
       discountAmount: '',
       discountPercent: '',
+      // A coupon may be for other packages, so it is written again.
+      couponCode: '',
       payments: sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? withFirstAmount(sub.payments, price) : sub?.payments ?? [],
     });
   }
@@ -629,7 +659,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                     <div className="grid gap-4 md:grid-cols-4">
                       <label className={field}><span className={label}>{t.paymentMethod}</span>
                         <select className="form-control" disabled={!caps.canCollect || sub.payments.length === 0} onChange={(e) => setPayment(0, { method: e.target.value as PaymentMethod })} value={sub.payments[0]?.method ?? 'CASH'}>
-                          {(['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'] as PaymentMethod[]).map((m) => <option key={m} value={m}>{t.method[m]}</option>)}
+                          {ways.on.map((m) => <option key={m} value={m}>{t.method[m]}</option>)}
                         </select>
                       </label>
                       <div className={field}><span className={label}>{t.paymentDate}</span><p className="form-control bg-slate-50 text-slate-600">{t.atSave}</p></div>
@@ -653,6 +683,20 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                       <div className={field}><span className={label}>{t.finalPrice}</span><p className="form-control bg-slate-50 font-black tabular-nums">{money(finalShown)}</p></div>
                     </div>
                     {plan?.maxDiscountPercent && <p className="text-xs text-slate-500">{t.capNote(plan.maxDiscountPercent)}{caps.unlimitedDiscount ? ` ${t.unlimitedNote}` : ''}</p>}
+                    {(isShown(offersLayout, 'buttons', 'couponInSale') || couponOn) && (
+                      <div className="md:max-w-sm">
+                        <CouponField
+                          branchId={branchId}
+                          code={sub.couponCode ?? ''}
+                          disabled={saving}
+                          isArabic={isArabic}
+                          onAnswer={setCoupon}
+                          onCode={(couponCode) => setSub({ couponCode })}
+                          planId={sub.planId}
+                          price={(toCents(sub.discountAmount) ?? 0) > 0 ? localFinal : undefined}
+                        />
+                      </div>
+                    )}
                     {discountProblem && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="alert">{discountProblem}</p>}
 
                     {caps.canCollect ? (
@@ -660,19 +704,19 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                         {buttonShown(layout, 'splitPayment') && <button aria-expanded={Boolean(openPanels.split) || sub.payments.length > 1} className="flex w-full items-center justify-between rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm font-bold" onClick={() => toggle('split')} type="button">
                           <span><Wallet className="me-2 inline h-4 w-4" />{t.splitPayment} · {t.paid}: {money(total)}</span><ChevronDown className="h-4 w-4" />
                         </button>}
-                        {(openPanels.split || sub.payments.length > 1 || sub.paymentMode === 'PARTIAL') && (
+                        {(openPanels.split || sub.payments.length > 1 || sub.paymentMode === 'PARTIAL' || sub.payments.some((p) => ways.needsReference(p.method))) && (
                           <div className="space-y-2">
                             {sub.payments.map((p, i) => (
                               <div className="grid gap-2 rounded-2xl bg-slate-50 p-3 md:grid-cols-[1fr_1fr_1fr_auto]" key={i}>
                                 <select aria-label={t.paymentMethod} className="form-control" onChange={(e) => setPayment(i, { method: e.target.value as PaymentMethod })} value={p.method}>
-                                  {(['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'] as PaymentMethod[]).map((m) => <option key={m} value={m}>{t.method[m]}</option>)}
+                                  {ways.on.map((m) => <option key={m} value={m}>{t.method[m]}</option>)}
                                 </select>
                                 <input aria-label={t.amount} className="form-control tabular-nums" inputMode="decimal" onChange={(e) => setPayment(i, { amount: e.target.value })} placeholder={t.amount} value={p.amount} />
-                                <input aria-label={t.reference} className="form-control" maxLength={100} onChange={(e) => setPayment(i, { reference: e.target.value })} placeholder={t.reference} value={p.reference} />
+                                <input aria-label={referenceLabel(ways.needsReference(p.method), isArabic)} aria-required={ways.needsReference(p.method)} className="form-control" maxLength={100} onChange={(e) => setPayment(i, { reference: e.target.value })} placeholder={referenceLabel(ways.needsReference(p.method), isArabic)} value={p.reference} />
                                 <button aria-label={t.removePayment} className="icon-button" disabled={sub.payments.length === 1 && sub.paymentMode === 'FULL'} onClick={() => setSub({ payments: sub.payments.filter((_, j) => j !== i) })} type="button"><X className="h-4 w-4" /></button>
                               </div>
                             ))}
-                            {sub.payments.length < (buttonShown(layout, 'splitPayment') ? 5 : 1) && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => setSub({ payments: [...sub.payments, { method: 'CASH', amount: '', reference: '' }] })} type="button"><Plus className="h-4 w-4" />{t.addPayment}</button>}
+                            {sub.payments.length < (buttonShown(layout, 'splitPayment') ? 5 : 1) && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => setSub({ payments: [...sub.payments, { method: ways.first, amount: '', reference: '' }] })} type="button"><Plus className="h-4 w-4" />{t.addPayment}</button>}
                           </div>
                         )}
                         {sub.paymentMode === 'PARTIAL' && <p className="text-xs text-slate-500">{t.partialNote(money(fromCentsSafe(finalCents - paidCents)))}</p>}
@@ -732,6 +776,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
               <div className="space-y-1 rounded-2xl border border-slate-200 p-3 tabular-nums">
                 <Row label={t.price} value={money(subscribing ? (quote?.listPrice ?? listPrice) : '0.00')} />
                 <Row label={t.discountAmount} value={money(subscribing ? (quote?.discountAmount ?? (sub.discountAmount || '0.00')) : '0.00')} />
+                {couponPrice !== null && coupon.check?.discount && <Row label={t.coupon} value={money(coupon.check.discount)} />}
                 <div className="flex items-center justify-between border-t border-slate-100 pt-2 font-black"><dt>{t.finalPrice}</dt><dd className="text-teal-700">{money(subscribing ? finalShown : '0.00')}</dd></div>
               </div>
               <Row label={t.paid} value={money(subscribing ? total : '0.00')} />
@@ -859,6 +904,7 @@ function text(ar: boolean) {
     discountPercent: pick('الخصم (%)', 'Discount (%)'),
     discountAmount: pick('مبلغ الخصم', 'Discount'),
     discountReason: pick('سبب الخصم', 'Discount reason'),
+    coupon: pick('خصم الكوبون', 'Coupon discount'),
     finalPrice: pick('السعر النهائي', 'Final price'),
     capNote: (p: string) => (ar ? `أقصى خصم لهذه الباقة ${p}%.` : `This plan allows up to ${p}% discount.`),
     unlimitedNote: pick('لديك صلاحية تجاوزه.', 'You may go past it.'),
@@ -867,7 +913,6 @@ function text(ar: boolean) {
     splitPayment: pick('دفع مقسّم', 'Split payment'),
     paid: pick('المدفوع الآن', 'Paid now'),
     amount: pick('المبلغ', 'Amount'),
-    reference: pick('مرجع (اختياري)', 'Reference (optional)'),
     removePayment: pick('حذف الدفعة', 'Remove payment'),
     addPayment: pick('إضافة دفعة', 'Add payment'),
     partialNote: (rest: string) => (ar ? `يبقى ${rest} ديناً على حساب العضو. جدول الأقساط يأتي لاحقاً.` : `${rest} stays owed on the member's account. Installment schedules come later.`),

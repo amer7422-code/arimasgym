@@ -13,11 +13,16 @@ export interface MemberListItem {
   homeBranch: { code: string; name: string };
 }
 
+// SMALL-01: in the list, a file closed by a merge names the member who stayed.
+export interface MemberSearchItem extends MemberListItem {
+  mergedInto: MemberRef | null;
+}
+
 export interface MemberPageResponse {
   total: number;
   page: number;
   pageSize: number;
-  items: MemberListItem[];
+  items: MemberSearchItem[];
 }
 
 export interface MemberSubscriptionSummary {
@@ -61,6 +66,8 @@ export interface MemberSubscriptionSummary {
   firstVisitBy: string | null;
   // SUB-INST-01: the instalments of a sale on instalments; 0 for any other sale.
   instalmentCount: number;
+  // SMALL-01: the coupon of the sale; null when there was none.
+  couponCode: string | null;
   // SUB-TRANSFER-02: the transfer request waiting for approval, if there is one.
   pendingTransfer: PendingTransferRequest | null;
   // SUB-CANCEL-02: the cancel request waiting for approval, if any.
@@ -145,6 +152,11 @@ export interface MemberDetailResponse {
   changeCount: number;
   changeIndicator: boolean;
   changeHistory: MemberChangeEntry[] | null;
+  // SMALL-01: the member this file was merged into (it is then closed), and the files merged into this one.
+  mergedInto: MemberRef | null;
+  mergedAt: string | null;
+  mergeReason: string | null;
+  mergedFrom: MemberRef[];
   createdAt: Date;
 }
 

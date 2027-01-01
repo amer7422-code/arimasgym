@@ -17,6 +17,9 @@ import CancelSubscriptionForm from './CancelSubscriptionForm';
 import InstalmentSaleFields from './InstalmentSaleFields';
 import InstalmentSchedule from './InstalmentSchedule';
 import { asMemberPoints, pointsWorth, type MemberPoints } from './MemberPointsPanel';
+import CouponField, { NO_COUPON, couponStops, type CouponAnswer } from '../offers/CouponField';
+import { cleanCode } from '../offers/offersShared';
+import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { Stepper } from '../../shared/ui/Stepper';
 import { visitDaysUsedText, type VisitDays } from '../../shared/visitDays';
 import type { InstalmentOffer, InstalmentRow } from './instalmentPlan';
@@ -62,6 +65,8 @@ type SubscriptionSummary = {
   firstVisitLapse?: 'KEEP_ORIGINAL' | 'START_LAST_DAY' | null;
   // SUB-INST-01: the instalments of a sale on instalments; 0 for any other sale.
   instalmentCount?: number;
+  // SMALL-01: the coupon the sale used.
+  couponCode?: string | null;
 };
 
 // SUB-RENEW-01: what selling the chosen package to this member would be. SUB-INST-01: and whether it may be sold on
@@ -132,7 +137,7 @@ type FreezeRules = {
   blockLastDays: number;
 };
 
-type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string; instalments?: InstalmentRow[]; startOnFirstVisit?: boolean; discountReason?: string; pointsUsed?: number };
+type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string; instalments?: InstalmentRow[]; startOnFirstVisit?: boolean; discountReason?: string; pointsUsed?: number; couponCode?: string };
 
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -206,6 +211,11 @@ export default function SubscriptionsPanel(props: Props) {
   // SUB-POINTS-01: the member's points, and how many to take off this sale's price.
   const [memberPoints, setMemberPoints] = useState<MemberPoints | null>(null);
   const [pointsUsed, setPointsUsed] = useState(() => (pendingSale?.body?.pointsUsed ? String(pendingSale.body.pointsUsed) : ''));
+  // SMALL-01: a coupon for this sale, and what the server says of it.
+  const offersLayout = useScreenLayout('offers');
+  const [couponCode, setCouponCode] = useState(() => pendingSale?.body?.couponCode ?? '');
+  const [coupon, setCoupon] = useState<CouponAnswer>(NO_COUPON);
+  const offersCoupon = isShown(offersLayout, 'buttons', 'couponInSale') || couponCode !== '';
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -349,6 +359,7 @@ export default function SubscriptionsPanel(props: Props) {
       ...(instalmentRows ? { instalments: instalmentRows } : {}),
       ...(offersFirstVisit && firstVisitChoice !== null ? { startOnFirstVisit: firstVisitChoice } : {}),
       ...(pointsCount > 0 ? { pointsUsed: pointsCount } : {}),
+      ...(offersCoupon && cleanCode(couponCode) ? { couponCode: cleanCode(couponCode) } : {}),
     };
   }
   const pendingDiffers = pendingSale !== null && !isSameRequest(pendingSale, currentSaleBody());
@@ -361,7 +372,7 @@ export default function SubscriptionsPanel(props: Props) {
   async function sell(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const saleBody = currentSaleBody();
-    if (!saleBody || pendingDiffers || memberStatus !== 'ACTIVE' || saleNeedsRefresh || actionNeedsRefresh || !instalmentsValid) return;
+    if (!saleBody || pendingDiffers || memberStatus !== 'ACTIVE' || saleNeedsRefresh || actionNeedsRefresh || !instalmentsValid || couponStops(coupon)) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -386,6 +397,7 @@ export default function SubscriptionsPanel(props: Props) {
       setSalePrice('');
       setOverrideReason('');
       setPointsUsed('');
+      setCouponCode('');
     } catch (saleError) {
       if (!saleCommitted) {
         // Only a clear refusal proves nothing was sold; otherwise the key stays for the retry.
@@ -408,6 +420,7 @@ export default function SubscriptionsPanel(props: Props) {
       setSalePrice('');
       setOverrideReason('');
       setPointsUsed('');
+      setCouponCode('');
       setNotice(words.saleDone);
     } catch {
       setError(words.refreshFailed);
@@ -556,6 +569,19 @@ export default function SubscriptionsPanel(props: Props) {
               )}
               {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={saleQuote?.returningPrice ?? plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
               {canDiscount && salePrice.trim() && Number(salePrice) < Number(saleQuote?.returningPrice ?? plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? 0) && <ModeReasonField disabled={busy || saleNeedsRefresh || actionNeedsRefresh} fallback="HIDDEN" isArabic={isArabic} label={words.discountReason} list="discountReasons" mode="discountReasonMode" name="discountReason" onChange={setDiscountReason} value={discountReason} />}
+              {offersCoupon && branchId && planId && (
+                <CouponField
+                  branchId={branchId}
+                  code={couponCode}
+                  disabled={busy || saleNeedsRefresh || actionNeedsRefresh}
+                  isArabic={isArabic}
+                  memberId={memberId}
+                  onAnswer={setCoupon}
+                  onCode={setCouponCode}
+                  planId={planId}
+                  price={canDiscount && /^\d{1,10}(\.\d{1,2})?$/.test(salePrice.trim()) ? salePrice.trim() : undefined}
+                />
+              )}
               {offersPoints && pointsRate && memberPoints && (
                 <label className="block space-y-1.5" data-testid="sale-points">
                   <span className="text-sm font-semibold">{isArabic ? 'خصم بالنقاط' : 'Points off the price'}</span>
@@ -580,7 +606,8 @@ export default function SubscriptionsPanel(props: Props) {
                   locale={locale}
                   offer={saleQuote.instalments}
                   onChange={onInstalmentsChange}
-                  price={(canDiscount && salePrice.trim()) || saleQuote.returningPrice || plans.find((plan) => plan.id === planId)?.priceAtBranch?.price || null}
+                  // The instalments add up to what is left after the coupon.
+                  price={(coupon.state === 'YES' && coupon.check?.finalPrice) || (canDiscount && salePrice.trim()) || saleQuote.returningPrice || plans.find((plan) => plan.id === planId)?.priceAtBranch?.price || null}
                 />
               )}
               {props.canOverrideRules && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.overrideReason}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} maxLength={500} onChange={(event) => setOverrideReason(event.target.value)} value={overrideReason} /></label>}
@@ -592,7 +619,7 @@ export default function SubscriptionsPanel(props: Props) {
                 </div>
               )}
               {saleNeedsRefresh && <button className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={busy} onClick={() => void retryProfileRefresh()} type="button">{words.retryProfile}</button>}
-              <button className="primary-button" disabled={busy || !planId || saleNeedsRefresh || actionNeedsRefresh || pendingDiffers || !instalmentsValid} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
+              <button className="primary-button" disabled={busy || !planId || saleNeedsRefresh || actionNeedsRefresh || pendingDiffers || !instalmentsValid || couponStops(coupon)} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
             </>
           )}
         </form>
@@ -614,6 +641,11 @@ export default function SubscriptionsPanel(props: Props) {
                 <p className="mt-2 text-xs" data-testid="awaiting-first-visit">
                   <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-800">{isArabic ? 'ينتظر أول حضور' : 'Waiting for first attendance'}</span>
                   <span className="ms-2 text-slate-600">{isArabic ? 'آخر يوم مسموح' : 'Last allowed day'} {formatDate(subscription.firstVisitBy, locale, { dateStyle: 'medium' })}</span>
+                </p>
+              )}
+              {subscription.couponCode && (
+                <p className="mt-2 text-xs text-slate-600">
+                  {isArabic ? 'كوبون' : 'Coupon'} <bdi className="font-bold" dir="ltr">{subscription.couponCode}</bdi>
                 </p>
               )}
               {(subscription.isRenewal || subscription.isReturning) && (

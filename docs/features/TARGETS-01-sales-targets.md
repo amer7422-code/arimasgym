@@ -64,7 +64,7 @@ need their own yes.
 
 ## Not built
 
-- Commissions: a money decision for the owner.
+- A commission on reaching the target. Commissions on collected money were built later: COMM-01.
 - Targets by day or by week, for a team, or in numbers of subscriptions instead of money.
 - One target for a seller over several branches: each branch has its own.
 

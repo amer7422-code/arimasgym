@@ -44,6 +44,7 @@ const CHART = new Map<string, JournalAccount>([
   account("1000", "ASSET"),
   account("1020", "ASSET"),
   account("1100", "ASSET"),
+  account("1110", "ASSET"),
   account("1200", "ASSET", { isActive: false }),
   account("2300", "LIABILITY"),
   account("3000", "EQUITY"),
@@ -135,6 +136,10 @@ describe("ACC-02 the lines of a journal", () => {
     );
     expect(problem([line("1100", 10), line("3100", 0, 10)])).toMatch(
       /What members owe/,
+    );
+    // ADV-01: the same for what the staff owe.
+    expect(problem([line("1110", 10), line("3100", 0, 10)])).toMatch(
+      /only through their advances/,
     );
   });
 
@@ -263,6 +268,10 @@ describe("ACC-02 the document behind an entry", () => {
     expect(entryLink("EXPENSE_REVERSAL", null)).toEqual({ kind: "expenses" });
     expect(entryLink("PAYROLL_PAYMENT", null)).toEqual({ kind: "payroll" });
     expect(entryLink("CASH_OVER_SHORT", null)).toEqual({ kind: "cash" });
+    expect(entryLink("SALARY_ADVANCE", null)).toEqual({ kind: "advances" });
+    expect(entryLink("SALARY_ADVANCE_RETURN", null)).toEqual({
+      kind: "advances",
+    });
     expect(entryLink("MANUAL_JOURNAL_REVERSAL", null)).toEqual({
       kind: "journals",
     });

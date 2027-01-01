@@ -510,6 +510,24 @@ const SCALE_PARTS: readonly GlyphPart[] = [
   { kind: 'fill', d: 'M13.4 13.6h9.2a4.6 4.6 0 0 1 -9.2 0z' },
 ];
 
+// ADV-01: a banknote with an arrow leaving it, for money paid before its day.
+const BANKNOTE_UP_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M4 11.8h16a2.2 2.2 0 0 1 2.2 2.2v5.4a2.2 2.2 0 0 1 -2.2 2.2H4a2.2 2.2 0 0 1 -2.2 -2.2V14a2.2 2.2 0 0 1 2.2 -2.2zM9.6 16.7a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0z' },
+  { kind: 'fill', d: 'M12 1.6l4.6 4.7h-2.9v3.5h-3.4V6.3H7.4z' },
+];
+
+// PAY-EXTRAS-01: a clock with a plus beside it, for time and pay added to the usual.
+const CLOCK_PLUS_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M18.05 12.4A8.4 8.4 0 1 0 12.4 18.05A5.6 5.6 0 0 1 18.05 12.4zM9.05 5.2h1.9v4.1h3.3v1.9h-5.2z' },
+  { kind: 'fill', d: 'M16.9 13.9h2.2v3h3v2.2h-3v3h-2.2v-3h-3v-2.2h3z' },
+];
+
+// COMM-01: an open hand with a coin above it.
+const HAND_COIN_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M7.4 6.4a5 5 0 1 0 10 0a5 5 0 1 0 -10 0zM10.7 6.4a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z' },
+  { kind: 'fill', d: 'M1.8 14.2h3v7.4h-3zM6.2 14.7c1.5-1 3.3-1.2 5-.5l2.9 1.2c.9.4 1.3 1.3.9 2.1-.3.7-.9 1-1.6 1H11c-.4 0-.6.3-.6.6s.2.6.6.6h3.7c.6 0 1.1-.1 1.6-.4l3.3-2c.8-.5 1.8-.3 2.3.4.5.8.2 1.7-.5 2.2l-4.3 2.4c-.8.4-1.6.6-2.5.6H9.2c-1 0-2-.3-3-.8z' },
+];
+
 function solidGlyph(name: string, parts: readonly GlyphPart[], aliases: readonly string[] = []): LucideIcon {
   const Glyph = forwardRef<SVGSVGElement, Omit<LucideProps, 'ref'>>(function SolidGlyph(props, ref) {
     // The stroke options of a lucide icon have no meaning for a solid drawing and must not reach the page.
@@ -637,6 +655,9 @@ export const SolidKeyboard = solidGlyph('keyboard', KEYBOARD_PARTS, ['keyboard']
 export const SolidScanLine = solidGlyph('scan-line', SCAN_LINE_PARTS, ['scan-line']);
 export const SolidHandshake = solidGlyph('handshake', HANDSHAKE_PARTS, ['handshake']);
 export const SolidTarget = solidGlyph('target', TARGET_PARTS, ['target']);
+export const SolidHandCoin = solidGlyph('hand-coins', HAND_COIN_PARTS, ['hand-coins']);
+export const SolidBanknoteUp = solidGlyph('banknote-arrow-up', BANKNOTE_UP_PARTS, ['banknote-arrow-up']);
+export const SolidClockPlus = solidGlyph('clock-plus', CLOCK_PLUS_PARTS, ['clock-plus']);
 export const SolidMessageStar = solidGlyph('message-star', MESSAGE_STAR_PARTS, ['message-star']);
 export const SolidScale = solidGlyph('scale', SCALE_PARTS, ['scale']);
 export const SolidActivity = solidGlyph('activity', ACTIVITY_PARTS, ['activity']);
@@ -768,6 +789,9 @@ export const SOLID_GLYPHS = {
   'scan-line': SolidScanLine,
   handshake: SolidHandshake,
   target: SolidTarget,
+  'hand-coins': SolidHandCoin,
+  'banknote-arrow-up': SolidBanknoteUp,
+  'clock-plus': SolidClockPlus,
   'message-star': SolidMessageStar,
   scale: SolidScale,
   activity: SolidActivity,
@@ -908,6 +932,9 @@ export const Keyboard = SolidKeyboard;
 export const ScanLine = SolidScanLine;
 export const Handshake = SolidHandshake;
 export const Target = SolidTarget;
+export const HandCoin = SolidHandCoin;
+export const BanknoteUp = SolidBanknoteUp;
+export const ClockPlus = SolidClockPlus;
 export const MessageStar = SolidMessageStar;
 export const Scale = SolidScale;
 export const Activity = SolidActivity;

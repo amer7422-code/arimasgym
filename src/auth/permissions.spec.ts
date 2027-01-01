@@ -7,6 +7,8 @@ import { DashboardCustomizationController } from '../dashboard-customization/das
 import { BrandingController } from '../branding/branding.controller';
 import { NotificationsController } from '../notifications/notifications.controller';
 import { ApprovalsController } from '../approvals/approvals.controller';
+import { AdvancesController } from '../advances/advances.controller';
+import { AllowancesController, OvertimeController } from '../pay-extras/pay-extras.controller';
 import { CounterCustomizationController } from '../dashboard-customization/counter-customization.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
@@ -46,6 +48,7 @@ import { FeedbackController, MemberAppFeedbackController, MemberFileFeedbackCont
 import { TasksController } from '../team-tasks/tasks.controller';
 import { ShiftRequestsController, ShiftSwapsController, TimePermitsController } from '../hr/requests/shift-requests.controller';
 import { TargetsController } from '../targets/targets.controller';
+import { CommissionsController } from '../commissions/commissions.controller';
 import { ReviewsController } from '../hr/reviews/reviews.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
@@ -57,6 +60,10 @@ import { OutboxWorkersController } from '../events/outbox-workers.controller';
 import { OutboxDeadLettersController } from '../events/outbox.controller';
 import { MemberAppController } from '../member-app/member-app.controller';
 import { LeadsController, MembersController } from '../members/members.controller';
+import { MemberMergeController } from '../members/member-merge.controller';
+import { PaymentMethodsController } from '../finance/payment-methods.controller';
+import { CouponsController } from '../offers/coupons.controller';
+import { GuidesController } from '../guides/guides.controller';
 import { InviteRatingsController } from '../members/invite-ratings.controller';
 import { MemberPointsController } from '../members/points.controller';
 import { PointRatesController } from '../members/point-rates.controller';
@@ -65,6 +72,7 @@ import { AuditLogsController, DashboardCardsController, ReasonsReportController,
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
 import { PurchasesController, StockTransfersController, SuppliersController } from '../purchasing/purchasing.controller';
 import { TrainersDeskController } from '../subscriptions/trainers-desk.controller';
+import { TrainerFileController } from '../trainers/trainer-file.controller';
 import { EnrollmentsController, SubscriptionSettingsController } from '../enrollment/enrollment.controller';
 import { FinancialReasonsController } from '../subscriptions/financial-reasons.controller';
 import { MemberCareController, MemberFollowUpsController } from '../member-care/member-care.controller';
@@ -79,7 +87,7 @@ import {
 
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
-  PlansController, PlanTypesController, SubscriptionsController, TrainersDeskController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
+  PlansController, PlanTypesController, SubscriptionsController, TrainersDeskController, TrainerFileController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, ExpensesController, AccountingController,
   SuppliersController, PurchasesController, StockTransfersController,
   AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, ReportListsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
@@ -103,7 +111,15 @@ const CONTROLLERS = [
   ShiftSwapsController,
   TimePermitsController,
   TargetsController,
+  CommissionsController,
+  AdvancesController,
+  OvertimeController,
+  AllowancesController,
   ReviewsController,
+  MemberMergeController,
+  PaymentMethodsController,
+  CouponsController,
+  GuidesController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -337,10 +353,45 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'TrainersDeskController.move': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
   'TrainersDeskController.sessions': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
   'TrainersDeskController.compare': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
+  'TrainerFileController.scheduleOf': { kind: 'staff' },
+  'TrainerFileController.today': { kind: 'staff' },
+  'TrainerFileController.hours': { kind: 'staff' },
+  'TrainerFileController.missedList': { kind: 'staff' },
+  'TrainerFileController.forMember': { kind: 'permission', permissions: ['member.read'] },
+  'TrainerFileController.plan': { kind: 'staff' },
+  'TrainerFileController.move': { kind: 'staff' },
+  'TrainerFileController.cancel': { kind: 'staff' },
+  'TrainerFileController.missed': { kind: 'staff' },
+  'TrainerFileController.done': { kind: 'staff' },
+  'TrainerFileController.reopen': { kind: 'permission', permissions: ['trainer.schedule.manage'] },
+  'TrainerFileController.file': { kind: 'staff' },
+  'TrainerFileController.report': { kind: 'staff' },
+  'TrainerFileController.saveProfile': { kind: 'permission', permissions: ['trainer.profile.manage'] },
+  'TrainerFileController.addCertificate': { kind: 'permission', permissions: ['trainer.profile.manage'] },
+  'TrainerFileController.updateCertificate': { kind: 'permission', permissions: ['trainer.profile.manage'] },
+  'TrainerFileController.removeCertificate': { kind: 'permission', permissions: ['trainer.profile.manage'] },
   'SubscriptionsController.edit': { kind: 'permission', permissions: ['subscription.edit'] },
   'SubscriptionsController.updateSeller': { kind: 'permission', permissions: ['subscription.seller.update'] },
   'SubscriptionsController.suspend': { kind: 'permission', permissions: ['subscription.activation'] },
   'SubscriptionsController.resume': { kind: 'permission', permissions: ['subscription.activation'] },
+  // SMALL-01. Any staff member reads the ways of paying of their branch, and the how-to library.
+  'MemberMergeController.duplicates': { kind: 'permission', permissions: ['member.merge'] },
+  'MemberMergeController.dismiss': { kind: 'permission', permissions: ['member.merge'] },
+  'MemberMergeController.preview': { kind: 'permission', permissions: ['member.merge'] },
+  'MemberMergeController.merge': { kind: 'permission', permissions: ['member.merge'] },
+  'MemberMergeController.overlaps': { kind: 'permission', permissions: ['member.read'] },
+  'MemberMergeController.export': { kind: 'permission', permissions: ['member.export'] },
+  'PaymentMethodsController.read': { kind: 'staff' },
+  'PaymentMethodsController.set': { kind: 'permission', permissions: ['payment.methods.manage'] },
+  'CouponsController.list': { kind: 'permission', permissions: ['coupon.manage'] },
+  'CouponsController.create': { kind: 'permission', permissions: ['coupon.manage'] },
+  'CouponsController.check': { kind: 'permission', permissions: ['subscription.sell'] },
+  'CouponsController.update': { kind: 'permission', permissions: ['coupon.manage'] },
+  'CouponsController.remove': { kind: 'permission', permissions: ['coupon.manage'] },
+  'GuidesController.list': { kind: 'staff' },
+  'GuidesController.create': { kind: 'permission', permissions: ['guide.manage'] },
+  'GuidesController.update': { kind: 'permission', permissions: ['guide.manage'] },
+  'GuidesController.remove': { kind: 'permission', permissions: ['guide.manage'] },
   'MembersController.search': { kind: 'permission', permissions: ['member.read'] },
   'MembersController.create': { kind: 'permission', permissions: ['member.write'] },
   'MembersController.get': { kind: 'permission', permissions: ['member.read'] },
@@ -625,6 +676,40 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'TargetsController.history': { kind: 'staff' },
   'TargetsController.set': { kind: 'permission', permissions: ['target.manage'] },
   'TargetsController.copy': { kind: 'permission', permissions: ['target.manage'] },
+  // COMM-01: whoever reads gets their own commissions, or everybody's; the service decides.
+  'CommissionsController.month': { kind: 'staff' },
+  'CommissionsController.detail': { kind: 'staff' },
+  'CommissionsController.rates': { kind: 'permission', permissions: ['commission.manage'] },
+  'CommissionsController.setRates': { kind: 'permission', permissions: ['commission.manage'] },
+  // ADV-01: an employee asks for themselves; withdrawing is for whoever asked or recorded, which the service checks.
+  'AdvancesController.mine': { kind: 'permission', permissions: ['advance.own'] },
+  'AdvancesController.ask': { kind: 'permission', permissions: ['advance.own'] },
+  'AdvancesController.options': { kind: 'permission', permissions: ['advance.read'] },
+  'AdvancesController.people': { kind: 'permission', permissions: ['advance.record'] },
+  'AdvancesController.settings': { kind: 'permission', permissions: ['advance.settings.manage'] },
+  'AdvancesController.updateSettings': { kind: 'permission', permissions: ['advance.settings.manage'] },
+  'AdvancesController.list': { kind: 'permission', permissions: ['advance.read'] },
+  'AdvancesController.record': { kind: 'permission', permissions: ['advance.record'] },
+  'AdvancesController.approve': { kind: 'permission', permissions: ['advance.approve'] },
+  'AdvancesController.reject': { kind: 'permission', permissions: ['advance.approve'] },
+  'AdvancesController.withdraw': { kind: 'staff' },
+  'AdvancesController.pay': { kind: 'permission', permissions: ['advance.pay'] },
+  'AdvancesController.giveBack': { kind: 'permission', permissions: ['advance.pay'] },
+  // PAY-EXTRAS-01: the list of allowances is for whoever writes or approves them, which the service checks.
+  'OvertimeController.mine': { kind: 'permission', permissions: ['overtime.own'] },
+  'OvertimeController.settings': { kind: 'permission', permissions: ['pay.extras.manage'] },
+  'OvertimeController.updateSettings': { kind: 'permission', permissions: ['pay.extras.manage'] },
+  'OvertimeController.month': { kind: 'permission', permissions: ['overtime.approve'] },
+  'OvertimeController.approve': { kind: 'permission', permissions: ['overtime.approve'] },
+  'OvertimeController.reject': { kind: 'permission', permissions: ['overtime.approve'] },
+  'OvertimeController.undo': { kind: 'permission', permissions: ['overtime.approve'] },
+  'AllowancesController.list': { kind: 'staff' },
+  'AllowancesController.people': { kind: 'permission', permissions: ['allowance.record'] },
+  'AllowancesController.record': { kind: 'permission', permissions: ['allowance.record'] },
+  'AllowancesController.approve': { kind: 'permission', permissions: ['allowance.approve'] },
+  'AllowancesController.reject': { kind: 'permission', permissions: ['allowance.approve'] },
+  'AllowancesController.withdraw': { kind: 'permission', permissions: ['allowance.record'] },
+  'AllowancesController.stop': { kind: 'permission', permissions: ['allowance.approve'] },
   // REVIEWS-01: a reader, a writer and the employee each see something else of one review; the service decides.
   'ReviewsController.month': { kind: 'staff' },
   'ReviewsController.one': { kind: 'staff' },
@@ -675,11 +760,13 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
     'hr.hiring.read', 'hr.hiring.manage', 'hr.warnings.read', 'hr.warnings.manage', 'hr.training.read', 'hr.training.manage', 'hr.announcements.manage', 'notify.people',
-    'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'lead.assign',
+    'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'trainer.schedule.manage', 'lead.assign',
     'feedback.create', 'feedback.read', 'feedback.manage', 'notify.feedback',
     'task.create', 'task.read', 'task.manage', 'notify.tasks',
     'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',
-    'target.own', 'notify.targets',
+    'target.own', 'notify.targets', 'commission.own',
+    'advance.own', 'advance.read', 'advance.record', 'advance.pay', 'notify.advances',
+    'overtime.own', 'overtime.approve', 'allowance.record', 'notify.overtime',
     'hr.reviews.own', 'hr.reviews.read', 'hr.reviews.write', 'notify.reviews',
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
@@ -695,7 +782,9 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'service.booking.read', 'service.booking.manage', 'service.booking.complete',
     'feedback.create', 'notify.feedback',
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
-    'target.own', 'notify.targets',
+    'target.own', 'notify.targets', 'commission.own',
+    'advance.own', 'notify.advances',
+    'overtime.own', 'notify.overtime',
     'hr.reviews.own', 'notify.reviews',
   ],
   ACCOUNTANT: [
@@ -704,8 +793,10 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage',
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
     'hr.reviews.own', 'notify.reviews',
+    'advance.own', 'notify.advances',
+    'overtime.own', 'notify.overtime',
   ],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
@@ -723,7 +814,7 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
-    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews']);
+    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
       expect(permissionsFor([role]).has('member.finance.read')).toBe(true);

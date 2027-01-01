@@ -19,6 +19,16 @@ describe('approvals center routes', () => {
     expect(actionPath({ type: 'JOURNAL', id: 'j-1' }, 'withdraw')).toBe('/accounting/journals/j-1/withdraw');
     expect(needsIdempotencyKey({ type: 'JOURNAL' }, 'approve')).toBe(true);
     expect(linkRoute({ kind: 'accounting' })).toBe('#/finance/accounting');
+    // ADV-01: approving moves no money; paying is on the page.
+    expect(actionPath({ type: 'SALARY_ADVANCE', id: 's-1' }, 'withdraw')).toBe('/advances/s-1/withdraw');
+    expect(needsIdempotencyKey({ type: 'SALARY_ADVANCE' }, 'approve')).toBe(false);
+    expect(linkRoute({ kind: 'advances' })).toBe('#/advances');
+    // PAY-EXTRAS-01: overtime that waits is named by its shift; an allowance opens its own part of the same page.
+    expect(actionPath({ type: 'OVERTIME', id: 'sh-1' }, 'approve')).toBe('/overtime/shifts/sh-1/approve');
+    expect(actionPath({ type: 'OVERTIME', id: 'sh-1' }, 'withdraw')).toBeNull();
+    expect(actionPath({ type: 'ALLOWANCE', id: 'al-1' }, 'withdraw')).toBe('/allowances/al-1/withdraw');
+    expect(linkRoute({ kind: 'overtime' })).toBe('#/hr/pay-extras');
+    expect(linkRoute({ kind: 'allowances' })).toBe('#/hr/pay-extras/allowances');
     // SHIFT-SWAP-01: whoever asked withdraws on the page itself.
     expect(actionPath({ type: 'SHIFT_SWAP', id: 'w-1' }, 'approve')).toBe('/hr/shift-swaps/w-1/approve');
     expect(actionPath({ type: 'TIME_PERMIT', id: 'p-1' }, 'reject')).toBe('/hr/time-permits/p-1/reject');

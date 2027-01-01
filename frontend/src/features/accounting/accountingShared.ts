@@ -78,6 +78,7 @@ export type EntryLink =
   | { kind: "member"; memberId: string }
   | { kind: "expenses" }
   | { kind: "payroll" }
+  | { kind: "advances" }
   | { kind: "cash" }
   | { kind: "invoices" }
   | { kind: "journals" }
@@ -372,6 +373,11 @@ const SOURCES: Record<string, Label> = {
   EXPENSE_REVERSAL: { ar: "إلغاء مصروف", en: "Expense reversed" },
   PAYROLL_ACCRUAL: { ar: "استحقاق رواتب", en: "Payroll due" },
   PAYROLL_PAYMENT: { ar: "صرف رواتب", en: "Payroll paid" },
+  SALARY_ADVANCE: { ar: "صرف سلفة موظف", en: "Salary advance paid" },
+  SALARY_ADVANCE_RETURN: {
+    ar: "إعادة سلفة موظف",
+    en: "Salary advance given back",
+  },
   OPENING_BALANCE: { ar: "رصيد سابق لعضو", en: "A member's earlier balance" },
   SUBSCRIPTION_CHANGE_FEE: { ar: "رسوم تغيير باقة", en: "Package change fee" },
   SUBSCRIPTION_CHANGE_CREDIT: {
@@ -820,7 +826,7 @@ const REFUSALS: [start: string, ar: string][] = [
   ["Each line is either a debit or a credit", "كل سطر إما مدين وإما دائن."],
   [
     "What members owe changes only",
-    "مستحقات الأعضاء تتغير من فواتيرهم ومدفوعاتهم فقط.",
+    "مستحقات الأعضاء تتغير من فواتيرهم ومدفوعاتهم فقط، وما على الموظفين من سلفهم فقط.",
   ],
   [
     "Opening balances are for what",
@@ -913,6 +919,8 @@ export function entryRoute(link: EntryLink): string | null {
       return "#/finance/expenses";
     case "payroll":
       return "#/hr/payroll";
+    case "advances":
+      return "#/advances";
     case "cash":
       return "#/finance/cash";
     case "invoices":

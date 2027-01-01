@@ -63,10 +63,13 @@
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
+| `member.merge` (find members entered twice, mark them as two people, and merge one into the other; SMALL-01) | ✓ | — | — | — | — | — |
+| `member.export` (the members list as a file; SMALL-01) | ✓ | — | — | — | — | — |
 | `lead.manage` | ✓ | ✓ | ✓ | — | — | — |
 | `lead.assign` (give a lead to another staff member; LEADS-02) | ✓ | ✓ | — | — | — | — |
 | `lead.invite.override` (SUB-INVITES-01: record an invitation past the guest or staff limits, with a reason) | ✓ | — | — | — | — | — |
 | `plan.manage` | ✓ | — | — | — | — | — |
+| `coupon.manage` (write the club's coupons and see their uses; organization level; SMALL-01) | ✓ | — | — | — | — | — |
 | `membership.policy.manage` | ✓ | — | — | — | — | — |
 | `product.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `product.create` | ✓ | ✓ | — | — | — | — |
@@ -114,6 +117,7 @@
 | `subscription.expiring.manage` (MEM-ADD-003: expiring and expired subscriptions list) | ✓ | ✓ | ✓ | — | — | — |
 | `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `payment.refund` | ✓ | ✓ | — | ✓ | — | — |
+| `payment.methods.manage` (switch the ways of paying of a branch and ask for a reference number; SMALL-01) | ✓ | — | — | — | — | — |
 | `invoice.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `invoice.issue` | ✓ | ✓ | — | ✓ | — | — |
 | `credit_note.issue` | ✓ | ✓ | — | ✓ | — | — |
@@ -150,6 +154,9 @@
 | `fitness.plan.read` (the workout and meal plans of a branch's members; FIT-PLANS-01) | ✓ | ✓ | — | — | — | — |
 | `fitness.plan.manage` (write and end the plans of a branch's members; FIT-PLANS-01) | ✓ | ✓ | — | — | — | — |
 | `fitness.plan.own` (read, write and end the plans of the caller's own members: a running subscription names the caller as trainer; FIT-PLANS-01) | ✓ | — | — | — | ✓ | — |
+| `trainer.profile.manage` (write trainers' files and certificates; TRN-FILE-01) | ✓ | — | — | — | — | — |
+| `trainer.schedule.manage` (plan, change, decide and reopen the sessions of any trainer of the branch; TRN-FILE-01) | ✓ | ✓ | — | — | — | — |
+| `trainer.schedule.own` (plan, change and decide the sessions of the caller's own members; TRN-FILE-01) | ✓ | — | — | — | ✓ | — |
 | `feedback.create` (record a complaint or suggestion, follow one's own and work on what one was given; CARE-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `feedback.read` (the branch's complaints and suggestions and their figures, never one about oneself; CARE-01) | ✓ | ✓ | — | — | — | — |
 | `feedback.manage` (classify, give, answer and reopen them; CARE-01) | ✓ | ✓ | — | — | — | — |
@@ -163,9 +170,24 @@
 | `hr.reviews.read` (the branch's shared reviews, with the note for the management; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
 | `hr.reviews.write` (write, share and take back the reviews of a branch, never one's own; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
 | `hr.reviews.criteria` (the items every review scores, for the whole club; organization level; REVIEWS-01) | ✓ | — | — | — | — | — |
+| `guide.manage` (write the how-to library; organization level; SMALL-01) | ✓ | — | — | — | — | — |
 | `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
 | `target.manage` (write, change, copy and take off sales targets, and read them all; TARGETS-01) | ✓ | — | — | — | — | — |
+| `commission.own` (what one earned oneself on collected money and on sessions, with one's rates; COMM-01) | ✓ | ✓ | ✓ | — | ✓ | — |
+| `commission.read` (everybody's commissions at the branch; COMM-01) | ✓ | — | — | — | — | — |
+| `commission.manage` (the commission rates of a branch and of one person, never one's own, and reading everybody's; COMM-01) | ✓ | — | — | — | — | — |
+| `advance.own` (ask for part of one's own month's salary and follow it; ADV-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `advance.read` (every salary advance of the branch; ADV-01) | ✓ | ✓ | — | — | — | — |
+| `advance.record` (write a salary advance for an employee; ADV-01) | ✓ | ✓ | — | — | — | — |
+| `advance.approve` (approve or refuse a salary advance, never one's own; ADV-01) | ✓ | — | — | — | — | — |
+| `advance.pay` (pay an approved advance and take one back, never one's own; ADV-01) | ✓ | ✓ | — | — | — | — |
+| `advance.settings.manage` (what each branch allows; organization level; ADV-01) | ✓ | — | — | — | — | — |
+| `overtime.own` (one's own overtime and where it stands, with one's fixed allowances; PAY-EXTRAS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `overtime.approve` (see the branch's overtime and approve or refuse it, never one's own; PAY-EXTRAS-01) | ✓ | ✓ | — | — | — | — |
+| `allowance.record` (write a fixed monthly allowance for an employee, never for oneself; PAY-EXTRAS-01) | ✓ | ✓ | — | — | — | — |
+| `allowance.approve` (approve, refuse or stop a fixed allowance that somebody else wrote, never one's own; PAY-EXTRAS-01) | ✓ | — | — | — | — | — |
+| `pay.extras.manage` (what each branch allows; organization level; PAY-EXTRAS-01) | ✓ | — | — | — | — | — |
 | `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.complete` (mark any booking done or no-show, and record a completed trainer session of any member; SRV-02, TRN-SESS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
@@ -175,6 +197,8 @@
 | `notify.tasks` (receive one's own tasks with `task.create`, and the branch's overdue ones with `task.read`; TASKS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.shifts` (receive what a colleague asks and the answers with `hr.requests.create`, the swaps waiting with `hr.swaps.approve`, and the permits waiting with `hr.permits.approve`; SHIFT-SWAP-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.advances` (the answer to one's own advance with `advance.own`, the ones waiting for approval with `advance.approve`, and the ones to pay with `advance.pay`; ADV-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `notify.overtime` (decisions on one's own overtime with `overtime.own`, the days waiting with `overtime.approve`, and the allowances waiting with `allowance.approve`; PAY-EXTRAS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.reviews` (one's own review to read with `hr.reviews.own`; last month's missing reviews and the replies with `hr.reviews.write`; REVIEWS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
@@ -280,12 +304,38 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /targets` (TARGETS-01) | Staff authentication, branch in scope, and one of `target.own`, `target.read`, `target.manage`; in the service one's own row, the branch's with `target.read`, `target.manage` or `report.view` (or the setting that opens it to every seller), everybody's with `target.read` or `target.manage` |
 | `GET /targets/history` (TARGETS-01) | The same; another seller's months only with `target.read` or `target.manage` |
 | `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead |
+| `GET /commissions`, `GET /commissions/detail` (COMM-01) | Staff authentication, branch in scope, and one of `commission.own`, `commission.read`, `commission.manage`; in the service one's own, everybody's only with `commission.read` or `commission.manage` |
+| `GET /advances/me`, `POST /advances/me` (ADV-01) | `advance.own`; always the caller's own, at the branch that pays them |
+| `GET /advances`, `GET /advances/options` (ADV-01) | `advance.read`, branch in scope |
+| `GET /advances/people`, `POST /advances` (ADV-01) | `advance.record`, branch in scope; what is left of a person's limit only with `hr.payroll.read` |
+| `GET /advances/settings`, `PUT /advances/settings` (ADV-01) | `advance.settings.manage` at organization level |
+| `POST /advances/{id}/approve`, `/reject` (ADV-01) | `advance.approve` at the advance's branch, never one's own |
+| `POST /advances/{id}/withdraw` (ADV-01) | Staff authentication; in the service only the employee or whoever recorded it, before it is paid |
+| `POST /advances/{id}/pay`, `/return` (ADV-01) | `advance.pay` at the advance's branch, never one's own |
+| `GET /overtime/me` (PAY-EXTRAS-01) | `overtime.own`; always the caller's own |
+| `GET /overtime` (PAY-EXTRAS-01) | `overtime.approve`, branch in scope; what it is worth only with `hr.payroll.read` |
+| `GET /overtime/settings`, `PUT /overtime/settings` (PAY-EXTRAS-01) | `pay.extras.manage` at organization level |
+| `POST /overtime/shifts/{shiftId}/approve`, `/reject`, `POST /overtime/{id}/undo` (PAY-EXTRAS-01) | `overtime.approve` at the shift's branch, never one's own |
+| `GET /allowances` (PAY-EXTRAS-01) | Staff authentication, branch in scope, and `allowance.record` or `allowance.approve` |
+| `GET /allowances/people`, `POST /allowances` (PAY-EXTRAS-01) | `allowance.record`, branch in scope, never for oneself |
+| `POST /allowances/{id}/approve`, `/reject`, `/stop` (PAY-EXTRAS-01) | `allowance.approve` at the allowance's branch, never one's own; approving, never one the caller wrote |
+| `POST /allowances/{id}/withdraw` (PAY-EXTRAS-01) | `allowance.record`; only whoever wrote it, before it is decided |
+| `GET /commissions/rates`, `PUT /commissions/rates` (COMM-01) | `commission.manage`, branch in scope; this month or up to 12 months ahead, never an exception for oneself |
 | `GET /hr/reviews` (REVIEWS-01) | Staff authentication, branch in scope, and `hr.reviews.read` or `hr.reviews.write`; a draft's average only for whoever writes |
 | `GET /hr/reviews/one`, `GET /hr/reviews/history` (REVIEWS-01) | Staff authentication; one's own with `hr.reviews.own`, shared months only; anybody else's with `hr.reviews.read` (shared ones) or `hr.reviews.write`, branch in scope |
 | `GET /hr/reviews/mine`, `GET /hr/reviews/mine/:id`, `POST /hr/reviews/:id/acknowledge` (REVIEWS-01) | `hr.reviews.own`, one's own shared reviews only |
 | `PUT /hr/reviews`, `POST /hr/reviews/:id/reopen`, `DELETE /hr/reviews/:id` (REVIEWS-01) | `hr.reviews.write`, branch in scope, never one's own; this month or the 12 before it; taken back only until it is read; only a draft is deleted |
 | `GET /hr/reviews/criteria` (REVIEWS-01) | Staff authentication |
 | `PUT /hr/reviews/criteria` (REVIEWS-01) | `hr.reviews.criteria` at organization level |
+| `GET /members/duplicates`, `POST /members/duplicates/dismiss`, `GET /members/merge-preview`, `POST /members/merge` (SMALL-01) | `member.merge`, both members in scope |
+| `GET /members/subscription-overlaps` (SMALL-01) | `member.read`, members in scope |
+| `GET /members/export` (SMALL-01) | `member.export`, members in scope; the e-mail only with `member.contact.read`, the balance only with `member.finance.read`; each export is in the activity log |
+| `GET /payment-methods` (SMALL-01) | Staff authentication, branch in scope |
+| `PUT /payment-methods` (SMALL-01) | `payment.methods.manage`, branch in scope |
+| `GET/POST /coupons`, `PUT/DELETE /coupons/:id` (SMALL-01) | `coupon.manage` at organization level |
+| `POST /coupons/check` (SMALL-01) | `subscription.sell`, branch in scope |
+| `GET /guides` (SMALL-01) | Staff authentication; what is not published only with `guide.manage` |
+| `POST /guides`, `PUT/DELETE /guides/:id` (SMALL-01) | `guide.manage` at organization level |
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |
@@ -305,6 +355,11 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /hr/placements/transfer` (HR-SCREENS-06) | `hr.employment.manage` in both the old and the new branch; closes the current main workplace and opens the new one in one transaction |
 | `GET /hr/reports/headcount`, `/attendance`, `/leaves`, `/payroll-cost` (HR-SCREENS-06) | `report.view` and, respectively, `hr.employee.read`, `hr.attendance.read`, `hr.leaves.read`, `hr.payroll.read`, branch in scope; refused while the report's switch is off |
 | `GET /hr/trainer/me` (HR-SCREENS-06) | Staff authentication with the TRAINER role or the trainer classification; own members only (no phone numbers or payments); refused while the switch is off |
+| `GET /trainers/schedule`, `GET /trainers/hours`, `GET /trainers/missed`, `GET /trainers/today`, `GET /trainers/:id/file`, `GET /trainers/:id/report` (TRN-FILE-01) | Staff authentication, branch in scope; in the service `subscription.edit` with `member.read` for every trainer of the branch, or a trainer of the branch for themselves |
+| `GET /trainers/appointments/member/:memberId` (TRN-FILE-01) | `member.read`, branch in scope, member's home branch in scope |
+| `POST /trainers/appointments`, `POST /trainers/appointments/:id/move`, `/cancel`, `/missed`, `/done` (TRN-FILE-01) | Staff authentication, branch in scope; in the service `trainer.schedule.manage`, or `trainer.schedule.own` when the caller is the session's trainer; planning needs an Idempotency-Key |
+| `POST /trainers/appointments/:id/reopen` (TRN-FILE-01) | `trainer.schedule.manage` at the session's branch |
+| `PUT /trainers/:id/profile`, `POST /trainers/:id/certificates`, `PUT/DELETE /trainers/:id/certificates/:certificateId` (TRN-FILE-01) | `trainer.profile.manage`, branch in scope, the trainer one of that branch |
 | `GET /hr/openings`, `GET /hr/applicants`, `/:id`, `/:id/cv` (HR-PEOPLE-09) | `hr.hiring.read`, branch in scope |
 | `POST /hr/openings`, `PATCH /hr/openings/:id`, `POST /hr/applicants`, `PATCH /hr/applicants/:id`, `PUT /:id/cv`, `POST /:id/stage` (HR-PEOPLE-09) | `hr.hiring.manage`, branch in scope; adding needs an Idempotency-Key |
 | `POST /hr/applicants/:id/hire` (HR-PEOPLE-09) | `hr.hiring.manage`, branch in scope; making an employee file without a login also needs `hr.employee.manage` there; Idempotency-Key |

@@ -4,6 +4,7 @@ import { Snowflake } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { formatCurrency } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
+import { usePaymentWays } from '../../shared/paymentWays';
 import { newIdempotencyKey } from '../hr/hrShared';
 import { PaymentRows, type PaymentRow } from './NewBookingModal';
 import { errorText, fetchServiceSettings, layoutOf, query, sumMoney, type Service, type ServiceLayout } from './servicesShared';
@@ -37,6 +38,7 @@ export default function FreezeDaysSalePanel({ isArabic, branchId, subscriptions,
   const [serviceId, setServiceId] = useState('');
   const [discount, setDiscount] = useState('');
   const [rows, setRows] = useState<PaymentRow[]>([{ method: 'CASH', amount: '', reference: '' }]);
+  const ways = usePaymentWays(branchId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<SaleResult | null>(null);
@@ -65,7 +67,7 @@ export default function FreezeDaysSalePanel({ isArabic, branchId, subscriptions,
   const totalCents = Math.max(0, cents(price) - discountCents);
   const total = money(totalCents);
   const paid = sumMoney(rows.map((r) => r.amount));
-  const ready = Boolean(subscriptionId && service) && (totalCents === 0 || cents(paid) === totalCents) && discountCents <= cents(price);
+  const ready = Boolean(subscriptionId && service) && (totalCents === 0 || !ways.missesReference(rows)) && (totalCents === 0 || cents(paid) === totalCents) && discountCents <= cents(price);
 
   function start() {
     setOpen(true);
@@ -137,7 +139,7 @@ export default function FreezeDaysSalePanel({ isArabic, branchId, subscriptions,
             </label>
           )}
           {service && <p className="text-sm font-bold">{pick('المبلغ المستحق', 'Amount due')}: <span className="tabular-nums">{formatCurrency(total, service.priceAtBranch?.currency ?? service.currency)}</span></p>}
-          {service && totalCents > 0 && <PaymentRows due={total} isArabic={isArabic} onChange={setRows} rows={rows} split={layout.buttons.bookingSplitPayment === 'SHOWN'} />}
+          {service && totalCents > 0 && <PaymentRows due={total} isArabic={isArabic} onChange={setRows} rows={rows} split={layout.buttons.bookingSplitPayment === 'SHOWN'} ways={ways} />}
           <div className="flex gap-2">
             <button className="primary-button" disabled={busy || !ready} onClick={() => void sell()} type="button">
               {busy && <LoaderCircle className="h-4 w-4 animate-spin" />}{pick('تأكيد البيع', 'Confirm the sale')}

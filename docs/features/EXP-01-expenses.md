@@ -56,6 +56,7 @@ backup slots are full.
 - A photo of the receipt, suppliers, recurring expenses, budgets and an export.
 - Paying by card: the card account holds money coming in from card machines.
 - A check that the drawer holds enough cash; a shortage shows when it is closed.
+- Money given to staff before their salary is not an expense: see ADV-01.
 - An expense dated in an earlier month still counts in the month it is posted; the day on the receipt is kept beside it.
 
 ## 6. Tests

@@ -3,6 +3,7 @@ import { LoaderCircle, RotateCcw } from 'lucide-react';
 import { CheckCircle2, Dumbbell } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { askText } from '../../shared/ui/ConfirmDialog';
+import MemberPlannedSessions from '../trainers/MemberPlannedSessions';
 import {
   completeTrainerSession,
   TRAINER_SESSION_WORDS,
@@ -39,6 +40,8 @@ export default function TrainerSessionsPanel({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // TRN-FILE-01: recording or taking back a session here changes the planned ones too.
+  const [turn, setTurn] = useState(0);
 
   const load = useCallback(async () => {
     if (!branchId) return;
@@ -79,6 +82,7 @@ export default function TrainerSessionsPanel({
       const result = await step();
       if (!result) return;
       await load();
+      setTurn((now) => now + 1);
       setNotice(done(result));
       onChanged?.();
     } catch (reason) {
@@ -168,6 +172,16 @@ export default function TrainerSessionsPanel({
     ) : null;
   }
 
+  const withTrainer = data.subscriptions.find(
+    (sub) => sub.state === 'ACTIVE' && sub.remaining > 0 && sub.trainerId,
+  );
+  const plannable = withTrainer?.trainerId
+    ? {
+        subscriptionId: withTrainer.subscriptionId,
+        trainerId: withTrainer.trainerId,
+        trainerName: withTrainer.trainerName ?? '',
+      }
+    : null;
   const words = (code: string) =>
     TRAINER_SESSION_WORDS[code]
       ? pick(TRAINER_SESSION_WORDS[code].ar, TRAINER_SESSION_WORDS[code].en)
@@ -275,6 +289,20 @@ export default function TrainerSessionsPanel({
           </li>
         ))}
       </ul>
+      {branchId && (
+        <MemberPlannedSessions
+          branchId={branchId}
+          isArabic={isArabic}
+          memberId={memberId}
+          memberName={memberName}
+          onChanged={() => {
+            void load();
+            onChanged?.();
+          }}
+          plannable={plannable}
+          turn={turn}
+        />
+      )}
       {data.entries.length > 0 && (
         <details className="text-sm">
           <summary className="cursor-pointer font-bold text-slate-600">

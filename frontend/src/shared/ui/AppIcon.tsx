@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LayoutPanelTop, PanelsTopLeft, RefreshCw, Repeat, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
-import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, Timer, TimerOff, TrendingUp, Boxes, ClipboardList, Award, Briefcase, HeartPulse, CheckCircle2, Target, MessageStar, Scale } from './solidGlyphs';
+import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, Timer, TimerOff, TrendingUp, Boxes, ClipboardList, Award, Briefcase, HeartPulse, CheckCircle2, Target, HandCoin, BanknoteUp, ClockPlus, MessageStar, Scale, BadgePercent, Copy, PlayCircle } from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the
@@ -55,6 +55,10 @@ const ENTRIES = {
   expenses: { icon: CircleDollarSign, tone: '#bc592d' },
   // ACC-02: the accounts, their statements and their settings.
   accounting: { icon: Scale, tone: '#1a8c83' },
+  // SMALL-01: coupons, members entered twice, and the how-to library.
+  offers: { icon: BadgePercent, tone: '#bd5833' },
+  duplicates: { icon: Copy, tone: '#5575cd' },
+  guides: { icon: PlayCircle, tone: '#1886a9' },
   reports: { icon: SolidClipboard, tone: '#6c6ecb' },
   staffUsers: { icon: UserRoundCheck, tone: '#4978cc' },
   staffCreate: { icon: UserRoundPlus, tone: '#4e77cd' },
@@ -70,6 +74,12 @@ const ENTRIES = {
   // REVIEWS-01: monthly reviews of the team.
   reviews: { icon: MessageStar, tone: '#9160b9' },
   payroll: { icon: Banknote, tone: '#398f43' },
+  // COMM-01: commissions on collected money.
+  commissions: { icon: HandCoin, tone: '#9e7115' },
+  // ADV-01: part of the salary paid before its day.
+  advances: { icon: BanknoteUp, tone: '#b5557f' },
+  // PAY-EXTRAS-01: time beyond the shift, and what is added to the salary.
+  payExtras: { icon: ClockPlus, tone: '#995eb2' },
   // TARGETS-01: monthly sales targets.
   targets: { icon: Target, tone: '#5e8a21' },
   staffReports: { icon: Activity, tone: '#9e7115' },
@@ -90,6 +100,8 @@ const ENTRIES = {
 
   // Settings groups and the settings that have no page of their own.
   settings: { icon: SlidersHorizontal, tone: '#6b7c93' },
+  // SMALL-01: Settings → Finance → Payment methods.
+  paymentMethods: { icon: CreditCard, tone: '#398f43' },
   subscriptionsGroup: { icon: CreditCard, tone: '#796ac7' },
   branding: { icon: Palette, tone: '#bb5174' },
   branches: { icon: Building2, tone: '#627d99' },

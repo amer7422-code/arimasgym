@@ -59,6 +59,8 @@ const STATUS_SYMBOLS: Record<string, LucideIcon> = {
   TODO: Clock3,
   IN_PROGRESS: Hourglass,
   URGENT: AlertTriangle,
+  // COMM-01: a commission on no payslip yet.
+  WAITING: Clock3,
   // TARGETS-01: a sales target.
   REACHED: CheckCircle2,
   ON_TRACK: TrendingUp,

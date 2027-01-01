@@ -19,6 +19,8 @@ import { FinancialPeriodService } from './finance/financial-period.service';
 import { InvoicesController, PaymentAllocationsController } from './finance/invoices.controller';
 import { InvoicesService } from './finance/invoices.service';
 import { LedgerService } from './finance/ledger.service';
+import { PaymentMethodsController } from './finance/payment-methods.controller';
+import { PaymentMethodsService } from './finance/payment-methods.service';
 import { ImportsController } from './imports/imports.controller';
 import { ImportsService } from './imports/imports.service';
 import { MemberAppController } from './member-app/member-app.controller';
@@ -28,6 +30,8 @@ import { LeadAssignService } from './members/lead-assign.service';
 import { LeadViewsService } from './members/lead-views.service';
 import { LeadsService } from './members/leads.service';
 import { LeadsController, MembersController } from './members/members.controller';
+import { MemberMergeController } from './members/member-merge.controller';
+import { MemberMergeService } from './members/member-merge.service';
 import { InviteRatingsController } from './members/invite-ratings.controller';
 import { InviteRatingsService } from './members/invite-ratings.service';
 import { MemberPointsController } from './members/points.controller';
@@ -67,8 +71,8 @@ import { MembershipPolicyCapabilitiesService } from './membership-policies/membe
 // The journal is written only through LedgerService (FinanceModule).
 
 @Module({
-  controllers: [CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, FinancialPeriodsController],
-  providers: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService],
+  controllers: [CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, FinancialPeriodsController, PaymentMethodsController],
+  providers: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService, PaymentMethodsService],
   exports: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService],
 })
 export class FinanceModule {}
@@ -85,8 +89,9 @@ export class OrgModule {}
 
 @Module({
   imports: [FinanceModule],
-  controllers: [MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController],
-  providers: [MembersService, LeadsService, LeadAssignService, LeadViewsService, InviteRatingsService, MemberPointsService, MemberPointsExpiryService, PointRatesService],
+  // MemberMergeController first: GET members/:id would take its paths.
+  controllers: [MemberMergeController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController],
+  providers: [MembersService, MemberMergeService, LeadsService, LeadAssignService, LeadViewsService, InviteRatingsService, MemberPointsService, MemberPointsExpiryService, PointRatesService],
   exports: [MembersService, LeadsService],
 })
 export class MembersModule {}
@@ -126,7 +131,7 @@ export class MembershipPoliciesModule {}
   imports: [FinanceModule, OrgModule],
   controllers: [AttendanceController, AttendanceCalendarController, AttendanceAnalyticsController, EntrySettingsController, TrainerSessionsController],
   providers: [AttendanceService, AttendanceAnalyticsService, EntrySettingsService, TrainerSessionsService],
-  exports: [AttendanceService],
+  exports: [AttendanceService, TrainerSessionsService],
 })
 export class AttendanceModule {}
 

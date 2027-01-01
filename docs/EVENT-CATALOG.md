@@ -35,6 +35,7 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Authentication | `STAFF_LOGOUT`, `MEMBER_LOGOUT` | user | Logout; action selected by token audience |
 | Authentication | `REFRESH_TOKEN_REUSED`, `REFRESH_SESSION_REVOKED` | user | Refresh replay or session revocation |
 | Member | `MEMBER_CREATED`, `MEMBER_UPDATED`, `MEMBER_TRANSFERRED`, `MEMBER_LOGIN_SUCCEEDED` | member/user | Member lifecycle and member OTP login |
+| Member | `MEMBER_MERGED`, `MEMBER_DUPLICATE_DISMISSED`, `MEMBERS_EXPORTED` | member | A duplicate closed into the member who stays (written on both files), two members marked as two people, the members list taken as a file, with the filters and the number of rows (SMALL-01) |
 | CRM | `LEAD_CREATED`, `LEAD_UPDATED`, `LEAD_FOLLOW_UP_RECORDED`, `LEAD_CONVERTED` | lead | Lead lifecycle |
 | Plans | `PLAN_CREATED`, `PLAN_UPDATED` | plan | Plan administration |
 | Subscriptions | `SUBSCRIPTION_SOLD`, `SUBSCRIPTION_FROZEN`, `SUBSCRIPTION_UNFROZEN`, `SUBSCRIPTION_CANCELLED` | subscription | Subscription lifecycle |
@@ -49,11 +50,20 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Staff shifts | `HR_SHIFT_SWAP_REQUESTED`, `HR_SHIFT_SWAP_ACCEPTED`, `HR_SHIFT_SWAP_DECLINED`, `HR_SHIFT_SWAP_APPROVED`, `HR_SHIFT_SWAP_REJECTED`, `HR_SHIFT_SWAP_CANCELLED` | shift_swap_request | A shift exchanged or covered between two colleagues, without its reason (SHIFT-SWAP-01) |
 | Staff shifts | `HR_TIME_PERMIT_REQUESTED`, `HR_TIME_PERMIT_APPROVED`, `HR_TIME_PERMIT_REJECTED`, `HR_TIME_PERMIT_CANCELLED` | time_permit | A permit to arrive late, leave early or go out, without its reason (SHIFT-SWAP-01) |
 | Sales targets | `SALES_TARGET_SET`, `SALES_TARGET_REMOVED`, `SALES_TARGETS_COPIED` | sales_target | A monthly sales target written, changed, taken off or copied from the month before, with its amount and the one before, without its note (TARGETS-01) |
+| Commissions | `COMMISSION_RATES_SET` | commission_rate | The commission rates of a branch, or of one person there, from a month on, with the rates before (COMM-01). What is earned is written with the payroll month, whose own events tell when |
+| Salary advances | `ADVANCE_SETTINGS_UPDATED`, `ADVANCE_REQUESTED`, `ADVANCE_APPROVED`, `ADVANCE_REJECTED`, `ADVANCE_WITHDRAWN`, `ADVANCE_PAID`, `ADVANCE_RETURNED` | salary_advance_settings, salary_advance | What a branch allows, and each step of an advance from the request to its payment or its return, with the amount and the journal entry (ADV-01). The payslip that takes it is written with the payroll month |
+| Allowances and overtime | `PAY_EXTRA_SETTINGS_UPDATED`, `OVERTIME_APPROVED`, `OVERTIME_REJECTED`, `OVERTIME_DECISION_UNDONE`, `ALLOWANCE_REQUESTED`, `ALLOWANCE_APPROVED`, `ALLOWANCE_REJECTED`, `ALLOWANCE_WITHDRAWN`, `ALLOWANCE_STOPPED` | pay_extra_settings, overtime_approval, employee_allowance | What a branch allows, each decision about the minutes worked after a shift, and each step of a fixed allowance with its amount and months, without the notes (PAY-EXTRAS-01). The payslip that pays them is written with the payroll month |
 | Staff reviews | `HR_REVIEW_SAVED`, `HR_REVIEW_SHARED`, `HR_REVIEW_REOPENED`, `HR_REVIEW_REMOVED`, `HR_REVIEW_ACKNOWLEDGED` | staff_review | A monthly review of an employee saved as a draft, shared, taken back, deleted or read, without its words (REVIEWS-01) |
 | Staff reviews | `HR_REVIEW_CRITERIA_UPDATED` | staff_review_criteria | The items every review scores, changed for the whole club (REVIEWS-01) |
 | Accounting | `MANUAL_JOURNAL_CREATED`, `MANUAL_JOURNAL_APPROVED`, `MANUAL_JOURNAL_REJECTED`, `MANUAL_JOURNAL_WITHDRAWN`, `MANUAL_JOURNAL_REVERSED` | manual_journal | A journal written and its steps, with its number and total, without its note (ACC-02) |
 | Accounting | `OTHER_INCOME_RECORDED`, `OTHER_INCOME_REVERSED` | other_income | Money in that is no subscription, sale or booking, recorded or taken back (ACC-02) |
 | Accounting | `LEDGER_ACCOUNT_CREATED`, `LEDGER_ACCOUNT_UPDATED`, `ACCOUNTING_SETTINGS_UPDATED` | ledger_account, accounting_settings | The chart of accounts or a branch's accounting rules changed, before and after (ACC-02) |
+| Offers | `COUPON_CREATED`, `COUPON_UPDATED`, `COUPON_DELETED` | coupon | A coupon and its terms, before and after (SMALL-01) |
+| Trainers | `TRAINER_PROFILE_SAVED` | trainer_profile | What was written about a trainer: the specialities, the starting year and whether there is a text (TRN-FILE-01) |
+| Trainers | `TRAINER_CERTIFICATE_ADDED`, `TRAINER_CERTIFICATE_CHANGED`, `TRAINER_CERTIFICATE_REMOVED` | trainer_certificate | The certificate's title and its trainer (TRN-FILE-01) |
+| Trainers | `TRAINER_APPOINTMENT_PLANNED`, `TRAINER_APPOINTMENT_MOVED`, `TRAINER_APPOINTMENT_CANCELLED`, `TRAINER_APPOINTMENT_MISSED`, `TRAINER_APPOINTMENT_DONE`, `TRAINER_APPOINTMENT_REOPENED` | trainer_appointment | A planned session and what became of it. The trainer session itself stays `SUBSCRIPTION_TRAINER_SESSION_COMPLETED` (TRN-FILE-01) |
+| Finance | `PAYMENT_METHODS_UPDATED` | branch | The ways of paying of a branch, before and after (SMALL-01) |
+| Guides | `GUIDE_CREATED`, `GUIDE_UPDATED`, `GUIDE_DELETED` | guide | A guide of the how-to library, by its title (SMALL-01) |
 
 ## 4. Current event-delivery architecture
 
@@ -117,6 +127,7 @@ The following contracts describe approved event shapes. The following producer c
 | member.created | MembersService.create + audit | member | memberId, branchId, memberNo | CRM projection, welcome notification | eventId; per-member sequence |
 | member.updated | MembersService.update + audit | member | memberId, branchId, changedFieldNames | CRM projection | eventId; per-member sequence |
 | member.transferred | MembersService.transfer + audit | member | memberId, fromBranchId, toBranchId | Branch projections, member notification | eventId; per-member sequence |
+| member.merged | MemberMergeService.merge + audit (SMALL-01) | member | memberId, closedMemberId, branchId | Branch projections, member app sign-in | eventId; per-member sequence |
 | membership.plan.created | SubscriptionsService plan creation + audit | plan | planId, branchId, plan snapshot | Member app plan catalogue | eventId; per-plan sequence (enabled) |
 | membership.plan.updated | SubscriptionsService plan update + audit | plan | planId, branchId, changedFieldNames, plan snapshot | Member app plan catalogue | eventId; per-plan sequence (enabled) |
 | membership.plan.branch_price_set | SubscriptionsService branch price upsert + audit | plan | planId, branchId, price, currency, previousPrice | Branch plan catalogue | eventId; per-plan sequence (enabled) |

@@ -27,6 +27,10 @@ import { Download } from "../../shared/ui/solidGlyphs";
 import { downloadText } from "../hr/attendanceCsv";
 import { query } from "../hr/hrShared";
 import { TARGET_READERS, goToTargets } from "../targets/targetsShared";
+import {
+  COMMISSION_READERS,
+  goToCommissions,
+} from "../commissions/commissionsShared";
 import { readReportList, rememberReportList } from "./reportListChoice";
 import {
   LIST_KEYS,
@@ -625,6 +629,12 @@ export default function ReportListsPage({
               TARGET_READERS.some((code) => auth.hasPermission(code)) && (
                 <Button onClick={goToTargets} variant="secondary">
                   {p("أهداف المبيعات", "Sales targets")}
+                </Button>
+              )}
+            {list === "sellers" &&
+              COMMISSION_READERS.some((code) => auth.hasPermission(code)) && (
+                <Button onClick={goToCommissions} variant="secondary">
+                  {p("العمولات", "Commissions")}
                 </Button>
               )}
             {onOpenSettings && (

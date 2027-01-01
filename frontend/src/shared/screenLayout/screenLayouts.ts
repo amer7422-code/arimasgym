@@ -67,10 +67,14 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       branchTransfer: { ar: 'زر النقل إلى فرع آخر', en: 'Move to another branch button' },
       statement: { ar: 'زر كشف الحساب', en: 'Account statement button' },
       trainerSession: { ar: 'زر «اكتملت الجلسة» لجلسات المدرب', en: 'Trainer session completed button' },
+      // SMALL-01.
+      exportMembers: { ar: 'زر تنزيل قائمة الأعضاء', en: 'Download the members list button' },
+      duplicates: { ar: 'زر مراجعة المكرر', en: 'Review of duplicates button' },
     },
     columns: {
       phone: { ar: 'عمود الهاتف', en: 'Phone column' },
       branch: { ar: 'عمود الفرع', en: 'Branch column' },
+      mergedFiles: { ar: 'الملفات المدموجة في ملف العضو', en: 'The merged files in a member file' },
     },
   },
   staff: {
@@ -167,18 +171,38 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
   },
   trainers: {
     title: { ar: 'تخصيص صفحة المدربين', en: 'Customise the trainers page' },
-    description: { ar: 'يسري على كل من يفتح الصفحة. فتحها ونقل الأعضاء يحتاجان صلاحية تعديل الاشتراك.', en: 'Applies to everyone who opens the page. Opening it and moving members need the permission to edit a subscription.' },
-    fields: {},
+    description: { ar: 'يسري على صفحة المدربين وملف كل مدرب. فتح الصفحة ونقل الأعضاء يحتاجان صلاحية تعديل الاشتراك، ولكتابة الملف وحجز الجلسات صلاحياتهما.', en: "Applies to the trainers page and each trainer's file. Opening the page and moving members need the permission to edit a subscription; writing the file and planning sessions have their own." },
+    fields: {
+      bio: { ar: 'نبذة المدرب', en: "Trainer's introduction" },
+      experienceSince: { ar: 'سنة بداية التدريب', en: 'Year they started training' },
+      certificateIssuer: { ar: 'الجهة المانحة للشهادة', en: 'Who gave the certificate' },
+      certificateDates: { ar: 'تاريخا إصدار الشهادة وانتهائها', en: "The certificate's two dates" },
+      sessionNote: { ar: 'ملاحظة على الجلسة المحجوزة', en: 'Note on a planned session' },
+    },
     buttons: {
       move: { ar: 'نقل الأعضاء بين المدربين', en: 'Move members between trainers' },
       export: { ar: 'زر التنزيل', en: 'Download button' },
+      plan: { ar: 'حجز الجلسات ونقلها وإلغاؤها', en: 'Plan, move and cancel sessions' },
+      repeat: { ar: 'تكرار الجلسة كل أسبوع', en: 'Repeat a session every week' },
+      decide: { ar: 'تسجيل أن الجلسة تمت أو فاتت', en: 'Mark a session done or missed' },
+      makeUp: { ar: 'موعد بديل للجلسة الفائتة', en: 'Another time for a missed session' },
+      print: { ar: 'طباعة التقرير الشهري', en: 'Print the monthly report' },
     },
     columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
     columns: {
       load: { ar: 'الأعضاء والعبء', en: 'Members and load' },
       unassigned: { ar: 'تنبيه الاشتراكات التي بلا مدرب', en: 'Notice about subscriptions with no trainer' },
+      today: { ar: 'اليوم عند كل مدرب', en: "Each trainer's day" },
+      schedule: { ar: 'جدول الجلسات', en: 'Schedule' },
       sessions: { ar: 'سجل الجلسات', en: 'Sessions' },
+      missed: { ar: 'الجلسات الفائتة', en: 'Missed sessions' },
+      hours: { ar: 'أوقات الازدحام', en: 'Busy hours' },
       compare: { ar: 'مقارنة المدربين', en: 'Trainers compared' },
+      profile: { ar: 'ملف المدرب: التخصص والنبذة', en: 'Trainer file: specialities and introduction' },
+      certificates: { ar: 'ملف المدرب: الشهادات', en: 'Trainer file: certificates' },
+      report: { ar: 'ملف المدرب: التقرير الشهري', en: 'Trainer file: monthly report' },
+      workspace: { ar: 'جدولي في مساحة المدرب', en: "The schedule in the trainer's own workspace" },
+      memberFile: { ar: 'المواعيد المحجوزة في ملف العضو', en: "Planned sessions in the member's file" },
     },
   },
   inventory: {
@@ -375,6 +399,55 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       branchForSellers: { ar: 'هدف الفرع لكل بائع', en: 'The branch target for every seller' },
     },
   },
+  // SMALL-01.
+  offers: {
+    title: { ar: 'تخصيص العروض والكوبونات', en: 'Customise offers and coupons' },
+    description: { ar: 'يسري على كل الموظفين. إخفاء خانة الكوبون يوقف كتابة الرموز عند البيع، وتبقى الكوبونات محفوظة.', en: 'Applies to all staff. Hiding the coupon box stops codes from being typed in a sale; the coupons stay saved.' },
+    fields: {
+      note: { ar: 'ملاحظة للفريق', en: 'Note for the team' },
+    },
+    neverRequired: ['note'],
+    buttons: {
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+      couponInSale: { ar: 'خانة الكوبون عند بيع الاشتراك', en: 'The coupon box when a subscription is sold' },
+    },
+    columns: {
+      uses: { ar: 'عدد مرات الاستخدام', en: 'Number of uses' },
+      given: { ar: 'ما خُصم حتى الآن', en: 'What was taken off so far' },
+    },
+  },
+  guides: {
+    title: { ar: 'تخصيص مكتبة الشروحات', en: 'Customise the how-to library' },
+    description: { ar: 'يسري على كل الموظفين. من يكتب الشروحات يُحدد من الأدوار.', en: 'Applies to all staff. Who writes the guides is set in Roles.' },
+    fields: {
+      section: { ar: 'القسم', en: 'Section' },
+      videoUrl: { ar: 'رابط الفيديو', en: 'Video link' },
+    },
+    neverRequired: ['section', 'videoUrl'],
+    buttons: {},
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      updatedAt: { ar: 'تاريخ آخر تعديل', en: 'The day of the last change' },
+    },
+  },
+  // COMM-01.
+  commissions: {
+    title: { ar: 'تخصيص العمولات', en: 'Customise commissions' },
+    description: { ar: 'يسري على كل الموظفين. من يرى كل العمولات ومن يكتب النسب يُحدد من الأدوار. الإخفاء لا يغيّر ما يُحسب.', en: 'Applies to all staff. Who sees every commission and who writes the rates is set in Roles. Hiding changes nothing that is counted.' },
+    fields: {},
+    buttons: {
+      rates: { ar: 'نسب العمولة', en: 'Commission rates' },
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      kinds: { ar: 'الاشتراكات والتجديدات والمتجر والخدمات والجلسات كل على حدة', en: 'Subscriptions, renewals, shop, services and sessions apart' },
+      states: { ar: 'ما دخل كشف الراتب وما ينتظر', en: 'What is on a payslip and what waits' },
+      waiting: { ar: 'عمولات لا كشف راتب لأصحابها', en: 'Commissions of people without a payslip' },
+      details: { ar: 'تفاصيل كل مبلغ وكل جلسة', en: 'Every payment and every session' },
+      myRates: { ar: 'عرض النسب للموظف', en: 'The rates shown to each person' },
+    },
+  },
   // ACC-02.
   accounting: {
     title: { ar: 'تخصيص صفحة المحاسبة', en: 'Customise the accounting page' },
@@ -420,6 +493,41 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       history: { ar: 'السجل', en: 'History' },
       myAttendance: { ar: 'البطاقة في صفحة «حضوري»', en: 'The card in "My attendance"' },
       planner: { ar: 'الزر في مخطط الأسبوع', en: 'The button in the weekly planner' },
+    },
+  },
+  // ADV-01.
+  advances: {
+    title: { ar: 'تخصيص صفحة السلف', en: 'Customise the advances page' },
+    description: { ar: 'يسري على كل الموظفين. من يوافق ومن يصرف يُحدد من الأدوار، والنسبة والأيام من إعدادات السلف. الإخفاء لا يغيّر ما يُخصم.', en: 'Applies to all staff. Who approves and who pays is set in Roles, the percentage and the days in the advance settings. Hiding changes nothing that is taken from a salary.' },
+    fields: {},
+    buttons: {
+      record: { ar: 'تسجيل سلفة لموظف', en: 'Record an advance' },
+      ask: { ar: 'طلب سلفة', en: 'Ask for an advance' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      mine: { ar: 'سلفتي والمتاح منها', en: 'My advances and what is left' },
+      figures: { ar: 'أرقام الفرع وما على الموظفين', en: "The branch's figures and what the staff owe" },
+      requested: { ar: 'من سجّل ومن صرف ومتى', en: 'Who recorded and who paid, and when' },
+      payslip: { ar: 'الراتب الذي خُصمت منه', en: 'The salary it is taken from' },
+    },
+  },
+  // PAY-EXTRAS-01.
+  payExtras: {
+    title: { ar: 'تخصيص صفحة البدلات والإضافي', en: 'Customise the allowances and overtime page' },
+    description: { ar: 'يسري على كل الموظفين. من يكتب ومن يوافق يُحدد من الأدوار، والتشغيل والنسب من إعدادات البدلات والإضافي. الإخفاء لا يغيّر ما يُصرف.', en: 'Applies to all staff. Who writes and who approves is set in Roles, the switches and percentages in the allowance and overtime settings. Hiding changes nothing that is paid.' },
+    fields: {},
+    buttons: {
+      record: { ar: 'بدل جديد', en: 'New allowance' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      mine: { ar: 'إضافيّ وبدلاتي', en: 'My overtime and allowances' },
+      figures: { ar: 'أرقام الشهر', en: "The month's figures" },
+      clock: { ar: 'وقت نهاية الوردية والانصراف', en: 'The end of the shift and the clock-out' },
+      dayNight: { ar: 'دقائق النهار والليل ونسبتها', en: 'Minutes by day and by night, and what they add' },
+      decided: { ar: 'من كتب ومن قرر', en: 'Who wrote and who decided' },
+      payslip: { ar: 'الراتب الذي يدخله الإضافي', en: 'The salary the overtime joins' },
     },
   },
 };

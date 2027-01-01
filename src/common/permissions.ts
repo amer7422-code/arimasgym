@@ -288,6 +288,41 @@ export const PERMISSIONS = [
   'accounting.month.reopen',
   'accounting.settings.manage',
   'notify.accounting',
+  // SMALL-01 (owner approved the rules on 2027-01-01): merging two files of one person, the members as a file, coupons, the
+  // ways of paying and the how-to library. All the owner's until granted.
+  'member.merge',
+  'member.export',
+  'coupon.manage',
+  'payment.methods.manage',
+  'guide.manage',
+  // TRN-FILE-01 (owner asked for the trainer's file on 2027-01-01): what the club writes about a trainer is the owner's until
+  // granted. The branch manager plans every trainer's sessions; a trainer plans and marks their own.
+  'trainer.profile.manage',
+  'trainer.schedule.manage',
+  'trainer.schedule.own',
+  // COMM-01 (owner chose commissions on collected money on 2027-01-01): a seller or a trainer reads what they earned
+  // themselves. Everybody's figures and the rates are the owner's until granted.
+  'commission.own',
+  'commission.read',
+  'commission.manage',
+  // ADV-01 (owner chose the month's advance on 2027-01-01, "ابنِ سلفة الشهر"): everybody on the staff asks for their own.
+  // The branch manager records and pays; approving and the rules are the owner's until granted.
+  'advance.own',
+  'advance.read',
+  'advance.record',
+  'advance.approve',
+  'advance.pay',
+  'advance.settings.manage',
+  'notify.advances',
+  // PAY-EXTRAS-01 (owner chose overtime with an approval on 2027-01-01, "ابنِ الإضافي بموافقة"): everybody on the staff
+  // sees their own. The branch manager approves overtime and writes allowances; approving an allowance and the rules
+  // are the owner's until granted.
+  'overtime.own',
+  'overtime.approve',
+  'allowance.record',
+  'allowance.approve',
+  'pay.extras.manage',
+  'notify.overtime',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -498,6 +533,30 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'accounting.month.reopen': 'BRANCH',
   'accounting.settings.manage': 'ORG',
   'notify.accounting': 'BRANCH',
+  'member.merge': 'BRANCH',
+  'member.export': 'BRANCH',
+  'coupon.manage': 'ORG',
+  'payment.methods.manage': 'BRANCH',
+  'guide.manage': 'ORG',
+  'trainer.profile.manage': 'BRANCH',
+  'trainer.schedule.manage': 'BRANCH',
+  'trainer.schedule.own': 'BRANCH',
+  'commission.own': 'BRANCH',
+  'commission.read': 'BRANCH',
+  'commission.manage': 'BRANCH',
+  'advance.own': 'BRANCH',
+  'advance.read': 'BRANCH',
+  'advance.record': 'BRANCH',
+  'advance.approve': 'BRANCH',
+  'advance.pay': 'BRANCH',
+  'advance.settings.manage': 'ORG',
+  'notify.advances': 'BRANCH',
+  'overtime.own': 'BRANCH',
+  'overtime.approve': 'BRANCH',
+  'allowance.record': 'BRANCH',
+  'allowance.approve': 'BRANCH',
+  'pay.extras.manage': 'ORG',
+  'notify.overtime': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -541,6 +600,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'fitness.library.manage',
     'fitness.plan.read',
     'fitness.plan.manage',
+    'trainer.schedule.manage',
     'feedback.create',
     'feedback.read',
     'feedback.manage',
@@ -554,6 +614,16 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'hr.permits.approve',
     'notify.shifts',
     'target.own',
+    'commission.own',
+    'advance.own',
+    'advance.read',
+    'advance.record',
+    'advance.pay',
+    'notify.advances',
+    'overtime.own',
+    'overtime.approve',
+    'allowance.record',
+    'notify.overtime',
     'notify.targets',
     'hr.reviews.own',
     'hr.reviews.read',
@@ -664,12 +734,17 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'hr.requests.create',
     'notify.shifts',
     'target.own',
+    'commission.own',
+    'advance.own',
+    'notify.advances',
+    'overtime.own',
+    'notify.overtime',
     'notify.targets',
     'hr.reviews.own',
     'notify.reviews',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews'],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 

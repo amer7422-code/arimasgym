@@ -25,6 +25,8 @@ export const RECEIVE_KINDS = [
   { kind: 'targets', receive: 'notify.targets' },
   { kind: 'reviews', receive: 'notify.reviews' },
   { kind: 'accounting', receive: 'notify.accounting' },
+  { kind: 'advances', receive: 'notify.advances' },
+  { kind: 'overtime', receive: 'notify.overtime' },
 ] as const satisfies readonly { kind: string; receive: Permission }[];
 
 export type ReceiveKind = (typeof RECEIVE_KINDS)[number]['kind'];

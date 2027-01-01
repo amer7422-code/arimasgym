@@ -1,6 +1,6 @@
 # فهرس مواصفات الميزات (`docs/features/`)
 
-يضم هذا المجلد **90 وثيقة ميزة وتصميم** بالإضافة إلى لقطات واجهة تحت `assets/`.
+يضم هذا المجلد **93 وثيقة ميزة وتصميم** بالإضافة إلى لقطات واجهة تحت `assets/`.
 تُعرض هنا مصنّفةً حسب المجال دون نقل الملفات، حفاظاً على جميع الإشارات الداخلية في الكود وطلبات الدمج المفتوحة.
 
 > **قاعدة الواجهات الإلزامية:** قبل بناء أو تعديل أي شاشة جديدة، اقرأ [`APPLE-DESIGN-FOR-NEW-SCREENS.md`](APPLE-DESIGN-FOR-NEW-SCREENS.md) (راجع [`../../AGENTS.md`](../../AGENTS.md) §12).
@@ -34,6 +34,7 @@
 | [`MEM-APP-PHOTO-member-changes-photo.md`](MEM-APP-PHOTO-member-changes-photo.md) | تغيير صورة العضو من تطبيق العضو |
 | [`BR-LINK-01-member-move-subscription.md`](BR-LINK-01-member-move-subscription.md) | انتقال الاشتراك مع العضو عند نقل الفرع |
 | [`LEADS-01-stages-calendar-report-import.md`](LEADS-01-stages-calendar-report-import.md) | العملاء المحتملون: المراحل والتقويم والتقرير والاستيراد |
+| [`SMALL-01-small-pages.md`](SMALL-01-small-pages.md) | دمج الأعضاء المكررين، مراجعة الاشتراكات المكررة، تصدير القائمة، الكوبونات، طرق الدفع، ومكتبة الشروحات |
 | [`REF-001-invite-friend.md`](REF-001-invite-friend.md) | ميزة «دعوة صديق» |
 
 ## 3. الاشتراكات، الباقات، وسياسات العضوية (21 ملفاً)
@@ -62,7 +63,7 @@
 | [`SUB-REASONS-01-financial-reasons.md`](SUB-REASONS-01-financial-reasons.md) | أسباب التغييرات المالية |
 | [`SUB-REASONS-02-reasons-report.md`](SUB-REASONS-02-reasons-report.md) | تقرير الأسباب والرسوم |
 
-## 4. الخدمات والمدربون (6 ملفات)
+## 4. الخدمات والمدربون (7 ملفات)
 
 | الملف | الوصف |
 |---|---|
@@ -72,6 +73,7 @@
 | [`SRV-04-member-app.md`](SRV-04-member-app.md) | حجز الخدمات من تطبيق العضو |
 | [`TRN-SESS-01-complete-trainer-session.md`](TRN-SESS-01-complete-trainer-session.md) | تسجيل جلسات المدرب المكتملة |
 | [`TRN-TEAM-01-trainers-page.md`](TRN-TEAM-01-trainers-page.md) | صفحة المدربين |
+| [`TRN-FILE-01-trainer-file.md`](TRN-FILE-01-trainer-file.md) | ملف المدرب: التخصصات والشهادات والجدول والتقرير الشهري |
 
 ## 5. المتجر، نقطة البيع (POS)، المخزون والمشتريات (5 ملفات)
 
@@ -92,7 +94,7 @@
 | [`REP-BR-01-report-totals.md`](REP-BR-01-report-totals.md) | رقم إيراد موحّد وإجماليات كل الفروع |
 | [`REP-LISTS-01-report-lists.md`](REP-LISTS-01-report-lists.md) | القوائم التفصيلية خلف التقارير |
 
-## 7. الموارد البشرية والموظفون (9 ملفات)
+## 7. الموارد البشرية والموظفون (12 ملفاً)
 
 | الملف | الوصف |
 |---|---|
@@ -102,6 +104,9 @@
 | [`HR-SHIFTS-03-shifts-and-attendance.md`](HR-SHIFTS-03-shifts-and-attendance.md) | قوالب الورديات والمخطط الأسبوعي وحضور الموظفين |
 | [`HR-LEAVES-04-leave.md`](HR-LEAVES-04-leave.md) | إجازات الموظفين والأرصدة السنوية |
 | [`HR-PAYROLL-05-payroll.md`](HR-PAYROLL-05-payroll.md) | الرواتب الشهرية |
+| [`COMM-01-commissions.md`](COMM-01-commissions.md) | العمولات على ما يُحصّل وعلى جلسات المدرب، وتُدفع مع الراتب |
+| [`ADV-01-salary-advances.md`](ADV-01-salary-advances.md) | السلف من راتب الشهر نفسه، من الطلب حتى الخصم |
+| [`PAY-EXTRAS-01-allowances-and-overtime.md`](PAY-EXTRAS-01-allowances-and-overtime.md) | البدلات الثابتة، والعمل الإضافي بموافقة المدير، وكلاهما في كشف الراتب |
 | [`HR-SCREENS-06-employee-file-reports-trainer.md`](HR-SCREENS-06-employee-file-reports-trainer.md) | ملف الموظف وتقارير الموظفين ومساحة المدرب |
 | [`HR-ENROLL-07-add-existing-account-to-hr.md`](HR-ENROLL-07-add-existing-account-to-hr.md) | ضم حساب قائم إلى الموارد البشرية |
 | [`HR-EDIT-08-staff-edit-button.md`](HR-EDIT-08-staff-edit-button.md) | زر التعديل المباشر لكل مستخدم في القائمة |

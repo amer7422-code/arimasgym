@@ -76,10 +76,15 @@ export const SCREENS = {
       statement: { default: 'SHOWN' },
       // TRN-SESS-01: record a completed trainer session from the member's file.
       trainerSession: { default: 'SHOWN' },
+      // SMALL-01: the list as a file, and the review of duplicates. Each still needs its own permission.
+      exportMembers: { default: 'SHOWN' },
+      duplicates: { default: 'SHOWN' },
     },
     columns: {
       phone: { default: 'SHOWN' },
       branch: { default: 'SHOWN' },
+      // SMALL-01: files closed by a merge, found when somebody searches for them.
+      mergedFiles: { default: 'SHOWN' },
     },
   },
   // SET-LAYOUT-02: staff directory (#/staff). The Add to HR button (HR-ENROLL-07, PR 237) gets its switch here, so no
@@ -179,18 +184,39 @@ export const SCREENS = {
     },
   },
   // TRN-TEAM-01: the trainers page (#/hr/trainers). Display only: the page and the move need subscription.edit.
+  // TRN-FILE-01: a trainer's file, schedule and report (#/hr/trainers/<id>), and where the schedule shows elsewhere.
   trainers: {
     manage: 'role.manage',
-    fields: {},
+    fields: {
+      bio: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      experienceSince: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      certificateIssuer: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      certificateDates: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      sessionNote: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
     buttons: {
       move: { default: 'SHOWN' },
       export: { default: 'SHOWN' },
+      plan: { default: 'SHOWN' },
+      repeat: { default: 'SHOWN' },
+      decide: { default: 'SHOWN' },
+      makeUp: { default: 'SHOWN' },
+      print: { default: 'SHOWN' },
     },
     columns: {
       load: { default: 'SHOWN' },
       unassigned: { default: 'SHOWN' },
+      today: { default: 'SHOWN' },
+      schedule: { default: 'SHOWN' },
       sessions: { default: 'SHOWN' },
+      missed: { default: 'SHOWN' },
+      hours: { default: 'SHOWN' },
       compare: { default: 'SHOWN' },
+      profile: { default: 'SHOWN' },
+      certificates: { default: 'SHOWN' },
+      report: { default: 'SHOWN' },
+      workspace: { default: 'SHOWN' },
+      memberFile: { default: 'SHOWN' },
     },
   },
   // INV-01: the inventory page (#/store/inventory). The three fields belong to the purchase form, and PurchasesService
@@ -425,6 +451,81 @@ export const SCREENS = {
       statementsTab: { default: 'SHOWN' },
       incomeTab: { default: 'SHOWN' },
       monthsTab: { default: 'SHOWN' },
+    },
+  },
+  // SMALL-01: coupons and offers (#/plans/offers). Display only: couponInSale hides the code field of the two sale forms.
+  offers: {
+    manage: 'role.manage',
+    fields: {
+      note: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      export: { default: 'SHOWN' },
+      couponInSale: { default: 'SHOWN' },
+    },
+    columns: {
+      uses: { default: 'SHOWN' },
+      given: { default: 'SHOWN' },
+    },
+  },
+  // SMALL-01: the library of how-to articles and videos (#/guides). Display only.
+  guides: {
+    manage: 'role.manage',
+    fields: {
+      section: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      videoUrl: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {},
+    columns: {
+      updatedAt: { default: 'SHOWN' },
+    },
+  },
+  // COMM-01: commissions on collected money (#/commissions). Display only: what is earned follows the rates.
+  commissions: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      rates: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      kinds: { default: 'SHOWN' },
+      states: { default: 'SHOWN' },
+      waiting: { default: 'SHOWN' },
+      details: { default: 'SHOWN' },
+      myRates: { default: 'SHOWN' },
+    },
+  },
+  // ADV-01: salary advances (#/advances). Display only: what may be taken follows the branch's advance settings.
+  advances: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      record: { default: 'SHOWN' },
+      ask: { default: 'SHOWN' },
+    },
+    columns: {
+      mine: { default: 'SHOWN' },
+      figures: { default: 'SHOWN' },
+      requested: { default: 'SHOWN' },
+      payslip: { default: 'SHOWN' },
+    },
+  },
+  // PAY-EXTRAS-01: allowances and overtime (#/hr/pay-extras). Display only: what is counted and paid follows the branch's
+  // settings.
+  payExtras: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      record: { default: 'SHOWN' },
+    },
+    columns: {
+      mine: { default: 'SHOWN' },
+      figures: { default: 'SHOWN' },
+      clock: { default: 'SHOWN' },
+      dayNight: { default: 'SHOWN' },
+      decided: { default: 'SHOWN' },
+      payslip: { default: 'SHOWN' },
     },
   },
 } as const satisfies Record<string, ScreenSpec>;

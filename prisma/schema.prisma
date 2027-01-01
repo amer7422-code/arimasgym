@@ -339,12 +339,21 @@ model Branch {
   memberFeedback                     MemberFeedback[]
   staffTasks                         StaffTask[]
   salesTargets                       SalesTarget[]
+  commissionRates                    CommissionRate[]
+  commissionEntries                  CommissionEntry[]
+  salaryAdvanceSettings              SalaryAdvanceSettings?
+  salaryAdvances                     SalaryAdvance[]
+  payExtraSettings                   PayExtraSettings?
+  allowances                         EmployeeAllowance[]
+  overtimeApprovals                  OvertimeApproval[]
   staffReviews                       StaffReview[]
   accountingSettings                 AccountingSettings?
   manualJournals                     ManualJournal[]
   otherIncomes                       OtherIncome[]
   shiftSwapRequests                  ShiftSwapRequest[]
   timePermits                        TimePermit[]
+  paymentMethodSettings              PaymentMethodSetting[]
+  trainerAppointments TrainerAppointment[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -456,6 +465,12 @@ model User {
   feedbackAssigned                            MemberFeedback[]                           @relation("FeedbackAssignee")
   tasksAssigned                               StaffTask[]                                @relation("TaskAssignee")
   salesTargets                                SalesTarget[]                              @relation("TargetSeller")
+  commissionRates                             CommissionRate[]
+  commissionEntries                           CommissionEntry[]
+  membersMerged              Member[]                    @relation("MemberMergedBy")
+  trainerProfile TrainerProfile?
+  trainerCertificates TrainerCertificate[]
+  trainerAppointments TrainerAppointment[] @relation("TrainerAppointments")
 
   @@map("users")
 }
@@ -486,6 +501,9 @@ model EmployeeProfile {
   swapsReceived         ShiftSwapRequest[]             @relation("SwapColleague")
   timePermits           TimePermit[]
   reviews               StaffReview[]
+  salaryAdvances        SalaryAdvance[]
+  allowances            EmployeeAllowance[]
+  overtimeApprovals     OvertimeApproval[]
 
   @@map("employee_profiles")
 }
@@ -654,6 +672,7 @@ model EmployeeShift {
 
   swapRequests       ShiftSwapRequest[] @relation("SwapShift")
   colleagueSwapsWith ShiftSwapRequest[] @relation("SwapColleagueShift")
+  overtimeApprovals  OvertimeApproval[]
 
   @@index([employeeProfileId, startsAt])
   @@index([branchId, workDate])
@@ -919,6 +938,9 @@ enum PayrollLineKind {
   ADJUSTMENT
   ABSENCE
   UNPAID_LEAVE
+  COMMISSION
+  ADVANCE
+  OVERTIME
 }
 
 enum PayrollDayDivisor {
@@ -1052,6 +1074,9 @@ model PayrollSlip {
   cashSession     CashSession?      @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
   paymentEntry    JournalEntry?     @relation("PayrollPayment", fields: [paymentEntryId], references: [id], onDelete: Restrict)
   lines           PayrollSlipLine[]
+  commissions     CommissionEntry[]
+  advances        SalaryAdvance[]
+  overtime        OvertimeApproval[]
 
   @@unique([periodId, employeeProfileId], map: "payroll_slips_period_employee_key")
   @@index([employeeProfileId])
@@ -1059,8 +1084,8 @@ model PayrollSlip {
   @@map("payroll_slips")
 }
 
-// A line of a payslip. AUTO lines (ABSENCE, UNPAID_LEAVE) are rebuilt on every calculation; a waived AUTO line stays
-// waived. Amounts are positive; ADJUSTMENT may be negative.
+// A line of a payslip. AUTO lines (ABSENCE, UNPAID_LEAVE, COMMISSION, ADVANCE) are rebuilt on every calculation; a waived AUTO line
+// stays waived. Amounts are positive; ADJUSTMENT and COMMISSION may be negative.
 model PayrollSlipLine {
   id          String          @id @default(uuid()) @db.Uuid
   slipId      String          @map("slip_id") @db.Uuid
@@ -1072,12 +1097,16 @@ model PayrollSlipLine {
   reason      String?         @db.VarChar(300)
   waived      Boolean         @default(false)
   waiveReason String?         @map("waive_reason") @db.VarChar(300)
+  // PAY-EXTRAS-01: the fixed allowance an automatic ALLOWANCE line was made from.
+  allowanceId String?         @map("allowance_id") @db.Uuid
   createdById String          @map("created_by_id") @db.Uuid
   createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  slip PayrollSlip @relation(fields: [slipId], references: [id], onDelete: Cascade)
+  slip      PayrollSlip        @relation(fields: [slipId], references: [id], onDelete: Cascade)
+  allowance EmployeeAllowance? @relation(fields: [allowanceId], references: [id], onDelete: Restrict)
 
   @@index([slipId])
+  @@index([allowanceId])
   @@map("payroll_slip_lines")
 }
 
@@ -1387,9 +1416,22 @@ model Member {
   fitnessPlans        MemberFitnessPlan[]
   feedback            MemberFeedback[]
   staffTasks          StaffTask[]
+  // SMALL-01: a duplicate whose records moved to another member. It stays as a closed file (INACTIVE, CHECK constraint)
+  // with its own payments and invoices.
+  mergedIntoId        String?             @map("merged_into_id") @db.Uuid
+  mergedAt            DateTime?           @map("merged_at") @db.Timestamptz(6)
+  mergedById          String?             @map("merged_by_id") @db.Uuid
+  mergeReason         String?             @map("merge_reason") @db.VarChar(500)
+  mergedInto          Member?             @relation("MemberMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom          Member[]            @relation("MemberMergedInto")
+  mergedBy            User?               @relation("MemberMergedBy", fields: [mergedById], references: [id], onDelete: SetNull)
+  dismissedAsFirst    MemberDuplicateDismissal[] @relation("DismissedFirst")
+  dismissedAsSecond   MemberDuplicateDismissal[] @relation("DismissedSecond")
+  trainerAppointments TrainerAppointment[]
 
   @@index([homeBranchId])
   @@index([fullName])
+  @@index([mergedIntoId])
   @@map("members")
 }
 
@@ -1694,16 +1736,23 @@ model Subscription {
   // SUB-POINTS-01: points the sale took off the price, and what they were worth. A cancel gives them back.
   pointsUsed      Int                           @default(0) @map("points_used")
   pointsDiscount  Decimal                       @default(0) @map("points_discount") @db.Decimal(12, 2)
+  // SMALL-01: the coupon of the sale, its code then, and what it took off the price.
+  couponId        String?                       @map("coupon_id") @db.Uuid
+  couponCode      String?                       @map("coupon_code") @db.VarChar(24)
+  couponDiscount  Decimal                       @default(0) @map("coupon_discount") @db.Decimal(12, 2)
+  coupon          Coupon?                       @relation(fields: [couponId], references: [id], onDelete: Restrict)
   // SUB-INST-01: the instalment schedule of a sale on instalments; empty for any other sale.
   instalments     SubscriptionInstalment[]
   changedOut      SubscriptionChange?           @relation("SubscriptionChangeFrom")
   changedIn       SubscriptionChange?           @relation("SubscriptionChangeTo")
+  trainerAppointments TrainerAppointment[]
 
   @@index([trainerId])
   @@index([memberId, status, endDate])
   @@index([soldAtBranchId])
   @@index([planId])
   @@index([awaitingFirstVisit, firstVisitBy])
+  @@index([couponId])
   @@map("subscriptions")
 }
 
@@ -2071,6 +2120,8 @@ model JournalEntry {
   manualJournalReversal ManualJournal? @relation("ManualJournalReversalEntry")
   otherIncome           OtherIncome?   @relation("OtherIncomeEntry")
   otherIncomeReversal   OtherIncome?   @relation("OtherIncomeReversalEntry")
+  salaryAdvance         SalaryAdvance? @relation("SalaryAdvanceEntry")
+  salaryAdvanceReturn   SalaryAdvance? @relation("SalaryAdvanceReturnEntry")
 
   @@index([branchId, postedAt])
   @@index([sourceType, sourceId])
@@ -2116,6 +2167,8 @@ model CashSession {
   expenseReversals Expense[] @relation("ExpenseReversalDrawer")
   otherIncomes         OtherIncome[] @relation("OtherIncomeDrawer")
   otherIncomeReversals OtherIncome[] @relation("OtherIncomeReversalDrawer")
+  salaryAdvances        SalaryAdvance[] @relation("SalaryAdvanceDrawer")
+  salaryAdvanceReturns  SalaryAdvance[] @relation("SalaryAdvanceReturnDrawer")
 
   @@unique([branchId, openMarker])
   @@map("cash_sessions")
@@ -2319,6 +2372,7 @@ model TrainerSessionConsumption {
   subscription   Subscription   @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   branch         Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
   accessDecision AccessDecision? @relation(fields: [accessDecisionId], references: [id], onDelete: Restrict)
+  appointment TrainerAppointment?
   @@index([subscriptionId, createdAt])
   @@index([branchId, createdAt])
   @@map("trainer_session_consumptions")
@@ -4692,4 +4746,375 @@ model OtherIncome {
   @@index([cashSessionId])
   @@index([reversalCashSessionId])
   @@map("other_incomes")
+}
+
+// ---------- SMALL-01: the small pages ----------
+
+// Two members somebody looked at and said are two different people. One row a pair: a is the smaller id (CHECK constraint).
+model MemberDuplicateDismissal {
+  memberAId   String   @map("member_a_id") @db.Uuid
+  memberBId   String   @map("member_b_id") @db.Uuid
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  memberA Member @relation("DismissedFirst", fields: [memberAId], references: [id], onDelete: Cascade)
+  memberB Member @relation("DismissedSecond", fields: [memberBId], references: [id], onDelete: Cascade)
+
+  @@id([memberAId, memberBId])
+  @@index([memberBId])
+  @@map("member_duplicate_dismissals")
+}
+
+// A code that takes a PERCENT or an AMOUNT (of one currency) off a package. Empty planIds or branchIds means every one.
+// How often it was used is never stored: it is counted from the subscriptions sold with it. combinable: it may come on top
+// of a discount staff gave.
+model Coupon {
+  id           String    @id @default(uuid()) @db.Uuid
+  code         String    @unique @db.VarChar(24)
+  name         String    @db.VarChar(120)
+  kind         String    @db.VarChar(7)
+  value        Decimal   @db.Decimal(12, 2)
+  currency     String?   @db.Char(3)
+  startsOn     DateTime? @map("starts_on") @db.Date
+  endsOn       DateTime? @map("ends_on") @db.Date
+  maxUses      Int?      @map("max_uses")
+  maxPerMember Int?      @map("max_per_member")
+  planIds      String[]  @default([]) @map("plan_ids") @db.Uuid
+  branchIds    String[]  @default([]) @map("branch_ids") @db.Uuid
+  combinable   Boolean   @default(false)
+  isActive     Boolean   @default(true) @map("is_active")
+  note         String?   @db.VarChar(300)
+  createdById  String    @map("created_by_id") @db.Uuid
+  updatedById  String    @map("updated_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscriptions Subscription[]
+
+  @@map("coupons")
+}
+
+// How a branch takes money from members. A method without a row is on and asks for no reference, as before.
+model PaymentMethodSetting {
+  branchId          String        @map("branch_id") @db.Uuid
+  method            PaymentMethod
+  enabled           Boolean       @default(true)
+  referenceRequired Boolean       @default(false) @map("reference_required")
+  updatedById       String        @map("updated_by_id") @db.Uuid
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@id([branchId, method])
+  @@map("payment_method_settings")
+}
+
+// The library of how-to articles and video links the owner writes and the team reads. Plain text, and https links only.
+model Guide {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String   @db.VarChar(160)
+  section     String?  @db.VarChar(60)
+  body        String?  @db.VarChar(20000)
+  videoUrl    String?  @map("video_url") @db.VarChar(500)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isPublished Boolean  @default(true) @map("is_published")
+  createdById String   @map("created_by_id") @db.Uuid
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([isPublished, sortOrder])
+  @@map("guides")
+}
+
+// ---------- TRN-FILE-01: the trainer's file and schedule ----------
+// What the club writes about one trainer: specialities, a short introduction and the year they started training people.
+model TrainerProfile {
+  userId          String   @id @map("user_id") @db.Uuid
+  specialities    String[] @default([]) @db.VarChar(40)
+  bio             String?  @db.VarChar(600)
+  experienceSince Int?     @map("experience_since") @db.SmallInt
+  updatedById     String   @map("updated_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("trainer_profiles")
+}
+
+// A training certificate. Its paper or picture stays with the staff documents; this is what the club shows and follows.
+model TrainerCertificate {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  title       String    @db.VarChar(120)
+  issuer      String?   @db.VarChar(120)
+  issuedOn    DateTime? @map("issued_on") @db.Date
+  expiresOn   DateTime? @map("expires_on") @db.Date
+  createdById String    @map("created_by_id") @db.Uuid
+  updatedById String    @map("updated_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("trainer_certificates")
+}
+
+// One planned training session of a member with a trainer. status is PLANNED, DONE, MISSED or CANCELLED (CHECK
+// constraint). It holds no balance: marking it done records the trainer session by the package's own rule, and sessionId is
+// that record when there is one. makeUpForId is the missed session this one stands in for.
+model TrainerAppointment {
+  id              String    @id @default(uuid()) @db.Uuid
+  branchId        String    @map("branch_id") @db.Uuid
+  trainerId       String    @map("trainer_id") @db.Uuid
+  memberId        String    @map("member_id") @db.Uuid
+  subscriptionId  String    @map("subscription_id") @db.Uuid
+  startsAt        DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime  @map("ends_at") @db.Timestamptz(6)
+  status          String    @default("PLANNED") @db.VarChar(9)
+  note            String?   @db.VarChar(300)
+  sessionId       String?   @unique @map("session_id") @db.Uuid
+  makeUpForId     String?   @unique @map("make_up_for_id") @db.Uuid
+  createdById     String    @map("created_by_id") @db.Uuid
+  decidedById     String?   @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime? @map("decided_at") @db.Timestamptz(6)
+  reason          String?   @db.VarChar(300)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch       Branch                     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  trainer      User                       @relation("TrainerAppointments", fields: [trainerId], references: [id], onDelete: Restrict)
+  member       Member                     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  subscription Subscription               @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  session      TrainerSessionConsumption? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  makeUpFor    TrainerAppointment?        @relation("MakeUp", fields: [makeUpForId], references: [id], onDelete: Restrict)
+  madeUpBy     TrainerAppointment?        @relation("MakeUp")
+
+  @@index([trainerId, startsAt])
+  @@index([branchId, startsAt])
+  @@index([memberId, startsAt])
+  @@index([subscriptionId, status])
+  @@map("trainer_appointments")
+}
+
+// ---------- COMM-01: commissions on collected money ----------
+// What a branch pays from fromMonth on (userId null), or one person's exception there. Percentages of what is collected, and
+// an amount for each trainer session. Blank in a person's row means the branch's own; blank in the branch's means nothing.
+// Two partial unique indexes keep one row for the branch and one for each person in a month. CHECK constraints hold the ranges.
+model CommissionRate {
+  id            String   @id @default(uuid()) @db.Uuid
+  branchId      String   @map("branch_id") @db.Uuid
+  userId        String?  @map("user_id") @db.Uuid
+  fromMonth     DateTime @map("from_month") @db.Date
+  active        Boolean  @default(true)
+  subscriptions Decimal? @db.Decimal(5, 2)
+  renewals      Decimal? @db.Decimal(5, 2)
+  shop          Decimal? @db.Decimal(5, 2)
+  services      Decimal? @db.Decimal(5, 2)
+  sessionAmount Decimal? @map("session_amount") @db.Decimal(12, 2)
+  currency      String   @db.Char(3)
+  createdById   String   @map("created_by_id") @db.Uuid
+  updatedById   String   @map("updated_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, fromMonth])
+  @@index([userId])
+  @@map("commission_rates")
+}
+
+// What a payslip's commission line is made of: one row for each payment collected (ALLOCATION) or released (RELEASE) and each
+// trainer session done (SESSION) or taken back (SESSION_BACK). The unique source keeps anything from being paid for twice.
+// Rebuilt whenever the payroll month is calculated, frozen by a trigger once it is approved. month is the event's own month.
+model CommissionEntry {
+  id            String   @id @default(uuid()) @db.Uuid
+  payrollSlipId String   @map("payroll_slip_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  branchId      String   @map("branch_id") @db.Uuid
+  month         DateTime @db.Date
+  kind          String   @db.VarChar(12)
+  sourceType    String   @map("source_type") @db.VarChar(12)
+  sourceId      String   @map("source_id") @db.Uuid
+  base          Decimal? @db.Decimal(12, 2)
+  rate          Decimal? @db.Decimal(5, 2)
+  amount        Decimal  @db.Decimal(12, 2)
+  currency      String   @db.Char(3)
+  occurredAt    DateTime @map("occurred_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  slip   PayrollSlip @relation(fields: [payrollSlipId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  branch Branch      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([sourceType, sourceId], map: "commission_entries_source_key")
+  @@index([payrollSlipId])
+  @@index([branchId, month])
+  @@index([userId, month])
+  @@map("commission_entries")
+}
+
+// ADV-01: what a branch allows for salary advances. No row means switched off.
+model SalaryAdvanceSettings {
+  branchId          String   @id @map("branch_id") @db.Uuid
+  enabled           Boolean  @default(false)
+  // Of the month's base pay, over all the advances of the month.
+  maxPercent        Decimal  @default(30) @map("max_percent") @db.Decimal(5, 2)
+  maxPerMonth       Int      @default(1) @map("max_per_month") @db.SmallInt
+  // The days of the month in which an advance is asked for, both included.
+  fromDay           Int      @default(1) @map("from_day") @db.SmallInt
+  untilDay          Int      @default(31) @map("until_day") @db.SmallInt
+  staffMayAsk       Boolean  @default(true) @map("staff_may_ask")
+  reasonRequired    Boolean  @default(false) @map("reason_required")
+  referenceRequired Boolean  @default(true) @map("reference_required")
+  updatedById       String?  @map("updated_by_id") @db.Uuid
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@map("salary_advance_settings")
+}
+
+// ADV-01: one advance, from the request to the payslip it is taken from. Status: PENDING, APPROVED, REJECTED, CANCELLED,
+// PAID or RETURNED. PAID with no payslip, or with one of a month not approved yet, is what the employee still owes. Frozen
+// once the month of its payslip is approved (database trigger).
+model SalaryAdvance {
+  id                  String         @id @default(uuid()) @db.Uuid
+  branchId            String         @map("branch_id") @db.Uuid
+  employeeProfileId   String         @map("employee_profile_id") @db.Uuid
+  month               DateTime       @db.Date
+  amount              Decimal        @db.Decimal(12, 2)
+  currency            String         @db.Char(3)
+  reason              String?        @db.VarChar(500)
+  status              String         @default("PENDING") @db.VarChar(10)
+  requestedById       String         @map("requested_by_id") @db.Uuid
+  requestedAt         DateTime       @default(now()) @map("requested_at") @db.Timestamptz(6)
+  decidedById         String?        @map("decided_by_id") @db.Uuid
+  decidedAt           DateTime?      @map("decided_at") @db.Timestamptz(6)
+  decisionNote        String?        @map("decision_note") @db.VarChar(500)
+  method              PaymentMethod?
+  reference           String?        @db.VarChar(80)
+  paidById            String?        @map("paid_by_id") @db.Uuid
+  paidAt              DateTime?      @map("paid_at") @db.Timestamptz(6)
+  cashSessionId       String?        @map("cash_session_id") @db.Uuid
+  entryId             String?        @unique @map("entry_id") @db.Uuid
+  returnMethod        PaymentMethod? @map("return_method")
+  returnReason        String?        @map("return_reason") @db.VarChar(500)
+  returnedById        String?        @map("returned_by_id") @db.Uuid
+  returnedAt          DateTime?      @map("returned_at") @db.Timestamptz(6)
+  returnCashSessionId String?        @map("return_cash_session_id") @db.Uuid
+  returnEntryId       String?        @unique @map("return_entry_id") @db.Uuid
+  payrollSlipId       String?        @map("payroll_slip_id") @db.Uuid
+
+  branch            Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employeeProfile   EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  cashSession       CashSession?    @relation("SalaryAdvanceDrawer", fields: [cashSessionId], references: [id], onDelete: Restrict)
+  entry             JournalEntry?   @relation("SalaryAdvanceEntry", fields: [entryId], references: [id], onDelete: Restrict)
+  returnCashSession CashSession?    @relation("SalaryAdvanceReturnDrawer", fields: [returnCashSessionId], references: [id], onDelete: Restrict)
+  returnEntry       JournalEntry?   @relation("SalaryAdvanceReturnEntry", fields: [returnEntryId], references: [id], onDelete: Restrict)
+  slip              PayrollSlip?    @relation(fields: [payrollSlipId], references: [id], onDelete: SetNull)
+
+  @@index([branchId, month])
+  @@index([employeeProfileId, month])
+  @@index([status, branchId])
+  @@index([payrollSlipId])
+  @@index([cashSessionId])
+  @@index([returnCashSessionId])
+  @@map("salary_advances")
+}
+
+// PAY-EXTRAS-01: what a branch allows beside the salary. No row means both are switched off.
+model PayExtraSettings {
+  branchId          String   @id @map("branch_id") @db.Uuid
+  overtimeEnabled   Boolean  @default(false) @map("overtime_enabled")
+  // What is added to the pay of an hour, by day and by night.
+  dayPercent        Decimal  @default(35) @map("day_percent") @db.Decimal(5, 2)
+  nightPercent      Decimal  @default(70) @map("night_percent") @db.Decimal(5, 2)
+  // The night in the branch's own clock, in minutes from midnight; it may pass midnight.
+  nightFromMinute   Int      @default(1140) @map("night_from_minute") @db.SmallInt
+  nightUntilMinute  Int      @default(420) @map("night_until_minute") @db.SmallInt
+  // Shorter overtime is not listed.
+  minMinutes        Int      @default(30) @map("min_minutes") @db.SmallInt
+  hoursPerDay       Decimal  @default(8) @map("hours_per_day") @db.Decimal(4, 2)
+  // The pay of an hour counts the fixed allowances too.
+  withAllowances    Boolean  @default(true) @map("with_allowances")
+  allowancesEnabled Boolean  @default(false) @map("allowances_enabled")
+  updatedById       String?  @map("updated_by_id") @db.Uuid
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@map("pay_extra_settings")
+}
+
+// PAY-EXTRAS-01: a fixed amount every month beside the salary, written by one person and approved by another.
+model EmployeeAllowance {
+  id                String    @id @default(uuid()) @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  name              String    @db.VarChar(80)
+  amount            Decimal   @db.Decimal(12, 2)
+  currency          String    @db.Char(3)
+  // The first and last month paid, both as the first of the month; no last month means until it is stopped.
+  startsMonth       DateTime  @map("starts_month") @db.Date
+  endsMonth         DateTime? @map("ends_month") @db.Date
+  status            String    @default("PENDING") @db.VarChar(10)
+  requestedById     String    @map("requested_by_id") @db.Uuid
+  requestedAt       DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  decidedById       String?   @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote      String?   @map("decision_note") @db.VarChar(500)
+  stoppedById       String?   @map("stopped_by_id") @db.Uuid
+  stoppedAt         DateTime? @map("stopped_at") @db.Timestamptz(6)
+
+  branch          Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile   @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  lines           PayrollSlipLine[]
+
+  @@index([branchId, status])
+  @@index([employeeProfileId, startsMonth])
+  @@map("employee_allowances")
+}
+
+// PAY-EXTRAS-01: what a manager decided about the minutes worked after a shift, with the rates of that day. A day nobody
+// decided has no row: it is read from the attendance.
+model OvertimeApproval {
+  id                String   @id @default(uuid()) @db.Uuid
+  branchId          String   @map("branch_id") @db.Uuid
+  employeeProfileId String   @map("employee_profile_id") @db.Uuid
+  shiftId           String?  @map("shift_id") @db.Uuid
+  shiftName         String   @map("shift_name") @db.VarChar(80)
+  workDate          DateTime @map("work_date") @db.Date
+  // From the end of the shift to the last clock-out, as it was when decided.
+  fromAt            DateTime @map("from_at") @db.Timestamptz(6)
+  toAt              DateTime @map("to_at") @db.Timestamptz(6)
+  countedMinutes    Int      @map("counted_minutes")
+  status            String   @db.VarChar(10)
+  // The approved minutes, none when rejected.
+  dayMinutes        Int      @default(0) @map("day_minutes")
+  nightMinutes      Int      @default(0) @map("night_minutes")
+  dayPercent        Decimal  @map("day_percent") @db.Decimal(5, 2)
+  nightPercent      Decimal  @map("night_percent") @db.Decimal(5, 2)
+  hoursPerDay       Decimal  @map("hours_per_day") @db.Decimal(4, 2)
+  withAllowances    Boolean  @map("with_allowances")
+  note              String?  @db.VarChar(500)
+  decidedById       String   @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime @default(now()) @map("decided_at") @db.Timestamptz(6)
+  payrollSlipId     String?  @map("payroll_slip_id") @db.Uuid
+  amount            Decimal? @db.Decimal(14, 2)
+
+  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  shift           EmployeeShift?  @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  slip            PayrollSlip?    @relation(fields: [payrollSlipId], references: [id], onDelete: SetNull)
+
+  @@unique([employeeProfileId, fromAt])
+  @@index([branchId, workDate])
+  @@index([shiftId])
+  @@index([payrollSlipId])
+  @@map("overtime_approvals")
 }

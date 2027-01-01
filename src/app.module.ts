@@ -37,11 +37,17 @@ import { PeopleModule } from './hr/people/people.module';
 import { FitnessModule } from './fitness/fitness.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { TasksModule } from './team-tasks/tasks.module';
+import { TrainersModule } from './trainers/trainers.module';
 import { TargetsModule } from './targets/targets.module';
+import { AdvancesModule } from './advances/advances.module';
+import { PayExtrasModule } from './pay-extras/pay-extras.module';
+import { CommissionsModule } from './commissions/commissions.module';
 import { ReviewsModule } from './hr/reviews/reviews.module';
 import { PayrollModule } from './hr/payroll.module';
 import { ExpensesModule } from './finance/expenses.module';
 import { AccountingModule } from './accounting/accounting.module';
+import { OffersModule } from './offers/offers.module';
+import { GuidesModule } from './guides/guides.module';
 import { PurchasingModule } from './purchasing/purchasing.module';
 import { StaffScreensModule } from './hr/staff-screens.module';
 import { ScreenLayoutsModule } from './screen-layouts/screen-layouts.module';
@@ -90,9 +96,15 @@ import { ServicesModule } from './services/services.module';
     FitnessModule,
     FeedbackModule,
     TasksModule,
+    TrainersModule,
     TargetsModule,
+    CommissionsModule,
+    AdvancesModule,
+    PayExtrasModule,
     ReviewsModule,
     AccountingModule,
+    OffersModule,
+    GuidesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

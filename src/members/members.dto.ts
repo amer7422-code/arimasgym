@@ -60,6 +60,8 @@ export class TransferMemberDto {
 export class SearchMembersDto extends PaginationDto {
   @IsOptional() @IsString() @MaxLength(100) q?: string;
   @IsOptional() @IsUUID() branchId?: string;
+  // SMALL-01: files closed by a merge stay out of the list, so nobody picks one; the members screen asks for them.
+  @IsOptional() @IsIn(['true', 'false']) includeMerged?: 'true' | 'false';
 }
 
 // LEADS-02: a staff member, or "none" for the leads that nobody has.

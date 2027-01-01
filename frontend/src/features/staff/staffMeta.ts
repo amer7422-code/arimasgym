@@ -67,6 +67,14 @@ export const HOME_PAGES: HomePage[] = [
   { key: 'targets', name: ['أهداف المبيعات', 'Sales targets'], allowed: (has) => has('target.own') || has('target.read') || has('target.manage') },
   { key: 'reviews', name: ['تقييمات الفريق', 'Team reviews'], allowed: (has) => has('hr.reviews.own') || has('hr.reviews.read') || has('hr.reviews.write') },
   { key: 'accounting', name: ['المحاسبة', 'Accounting'], allowed: (has) => has('accounting.read') },
+  // SMALL-01.
+  { key: 'offers', name: ['العروض والكوبونات', 'Offers and coupons'], allowed: (has) => has('coupon.manage') },
+  // COMM-01.
+  { key: 'commissions', name: ['العمولات', 'Commissions'], allowed: (has) => has('commission.own') || has('commission.read') || has('commission.manage') },
+  // ADV-01.
+  { key: 'advances', name: ['السلف', 'Salary advances'], allowed: (has) => has('advance.own') || has('advance.read') },
+  // PAY-EXTRAS-01.
+  { key: 'payExtras', name: ['البدلات والإضافي', 'Allowances and overtime'], allowed: (has) => has('overtime.own') || has('overtime.approve') || has('allowance.record') || has('allowance.approve') },
 ];
 
 export function homePageName(key: string | null, isArabic: boolean): string {

@@ -38,6 +38,7 @@ import { FitnessModule } from './fitness/fitness.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { TasksModule } from './team-tasks/tasks.module';
 import { TargetsModule } from './targets/targets.module';
+import { ReviewsModule } from './hr/reviews/reviews.module';
 import { PayrollModule } from './hr/payroll.module';
 import { ExpensesModule } from './finance/expenses.module';
 import { PurchasingModule } from './purchasing/purchasing.module';
@@ -89,6 +90,7 @@ import { ServicesModule } from './services/services.module';
     FeedbackModule,
     TasksModule,
     TargetsModule,
+    ReviewsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

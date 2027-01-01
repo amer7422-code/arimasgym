@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target, MessageStar } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
+import { formatDate } from './formatters';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
 import { publishNotifications } from './notificationStore';
@@ -56,7 +57,10 @@ export type KnownNotificationKind =
   | 'targets.behind'
   | 'targets.branch_reached'
   | 'targets.branch_behind'
-  | 'targets.not_set';
+  | 'targets.not_set'
+  | 'reviews.shared'
+  | 'reviews.missing'
+  | 'reviews.replied';
 
 export type NotificationKind = KnownNotificationKind | (string & {});
 
@@ -79,6 +83,8 @@ export type NotificationItem = {
   // targets.*: how much of the target is sold, in whole percent, and the days left with today (TARGETS-01).
   percent?: number;
   daysLeft?: number;
+  // reviews.shared and reviews.missing: the month that was reviewed, as 2026-12 (REVIEWS-01).
+  month?: string;
   memberId?: string;
   memberName?: string;
   planName?: string;
@@ -130,7 +136,7 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
     case 'subscriptions': return item.kind.startsWith('subscriptions.');
     case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.') || item.kind.startsWith('feedback.');
     case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('payroll.') || item.kind.startsWith('targets.');
-    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.');
+    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.') || item.kind.startsWith('reviews.');
     case 'messages': return item.kind.startsWith('whatsapp.');
     case 'services': return item.kind.startsWith('bookings.');
     case 'store': return item.kind.startsWith('stock.');
@@ -183,6 +189,9 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'targets.branch_reached': Target,
   'targets.branch_behind': Target,
   'targets.not_set': Target,
+  'reviews.shared': MessageStar,
+  'reviews.missing': MessageStar,
+  'reviews.replied': MessageStar,
 };
 
 export function notificationIcon(item: NotificationItem): LucideIcon {
@@ -272,6 +281,11 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
     case 'targets.branch_behind':
     case 'targets.not_set':
       return [{ id: 'targets', label: isArabic ? 'فتح أهداف المبيعات' : 'Open sales targets', route: '#/targets', icon: Target }];
+    // REVIEWS-01.
+    case 'reviews.shared':
+    case 'reviews.missing':
+    case 'reviews.replied':
+      return [{ id: 'reviews', label: isArabic ? 'فتح تقييمات الفريق' : 'Open team reviews', route: '#/hr/reviews', icon: MessageStar }];
     // HR-PEOPLE-09.
     case 'people.new_applicants':
     case 'people.documents_expiring':
@@ -320,6 +334,11 @@ export function relativeTime(at: string, now: Date, isArabic: boolean): string {
 export type NotificationCopy = { title: string; body: string; time: string };
 
 /** The words of a card. The server sends facts only, so the sentences live here in both languages. */
+/** "December 2026" for 2026-12. */
+function monthName(month: string | undefined, isArabic: boolean): string {
+  return month ? formatDate(`${month}-01T00:00:00Z`, isArabic ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+}
+
 export function notificationCopy(item: NotificationItem, isArabic: boolean, now: Date = new Date()): NotificationCopy {
   // The Arabic sentences say "فرع" themselves, and many branches have the word in their name.
   const branch = isArabic ? (item.branchName ?? '').replace(/^فرع\s+/, '') : (item.branchName ?? '');
@@ -557,6 +576,26 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'أهداف هذا الشهر لم تُكتب', body: `كان لفرع ${branch} أهداف في الشهر السابق، وليس له أهداف هذا الشهر بعد.`, time: 'هذا الشهر' }
         : { title: "This month's targets are not written", body: `${branch} had targets last month and has none for this month yet.`, time: 'This month' };
+    // REVIEWS-01: that there is a review, never its score or its words.
+    case 'reviews.shared': {
+      const month = monthName(item.month, isArabic);
+      const when = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'تقييمك الشهري جاهز للقراءة', body: `شاركت الإدارة معك تقييم ${month} في فرع ${branch}.`, time: `وصل ${when}` }
+        : { title: 'Your monthly review is ready to read', body: `The management shared your review for ${month} at ${branch}.`, time: `Shared ${when}` };
+    }
+    case 'reviews.missing': {
+      const month = monthName(item.month, isArabic);
+      return isArabic
+        ? { title: 'تقييمات لم تكتمل', body: `عدد من لم تتم مشاركة تقييم ${month} معهم في فرع ${branch}: ${item.count ?? 0}.`, time: 'عن الشهر السابق' }
+        : { title: 'Reviews not finished', body: `Employees at ${branch} without a shared review for ${month}: ${item.count ?? 0}.`, time: 'For last month' };
+    }
+    case 'reviews.replied': {
+      const when = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'ردود على التقييمات', body: `عدد من كتبوا رداً على تقييمهم في فرع ${branch}: ${item.count ?? 0}.`, time: `آخرها ${when}` }
+        : { title: 'Replies to reviews', body: `Employees at ${branch} who replied to their review: ${item.count ?? 0}.`, time: `Latest ${when}` };
+    }
     // TASKS-01: team tasks. The words of a task stay on its page.
     case 'tasks.assigned':
     case 'tasks.due':

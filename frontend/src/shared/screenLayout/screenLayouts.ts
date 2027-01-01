@@ -324,6 +324,33 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
     },
   },
   // SHIFT-SWAP-01: a kind of request switched off here is refused by the server too.
+  // REVIEWS-01: what is required here is asked for when a review is shared, not when a draft is saved.
+  reviews: {
+    title: { ar: 'تخصيص تقييمات الفريق', en: 'Customise team reviews' },
+    description: { ar: 'يسري على كل الموظفين. من يكتب التقييمات ومن يراها يُحدد من الأدوار. الإلزامي يُطلب عند المشاركة لا عند حفظ المسودة.', en: 'Applies to all staff. Who writes reviews and who sees them is set in Roles. What is required is asked for when a review is shared, not when a draft is saved.' },
+    fields: {
+      strengths: { ar: 'نقاط القوة', en: 'What they do well' },
+      improvements: { ar: 'ما يحتاج تحسيناً', en: 'What to work on' },
+      scoreNote: { ar: 'مثال أو سبب لكل درجة', en: 'An example or a reason for each score' },
+      privateNote: { ar: 'ملاحظة للإدارة لا يراها الموظف', en: 'Note for the management, hidden from the employee' },
+      reply: { ar: 'رد الموظف عند القراءة', en: 'The reply when the employee reads it' },
+    },
+    neverRequired: ['scoreNote', 'privateNote', 'reply'],
+    buttons: {
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أرقام الشهر وأماكن الظهور', en: "The month's figures and where reviews show" },
+    columns: {
+      attendance: { ar: 'الحضور والتأخير', en: 'Attendance and lateness' },
+      tasks: { ar: 'المهام المنجزة', en: 'Tasks finished' },
+      target: { ar: 'نسبة هدف المبيعات', en: 'Share of the sales target' },
+      sessions: { ar: 'جلسات التدريب', en: 'Trainer sessions' },
+      warnings: { ar: 'الإنذارات', en: 'Warnings' },
+      history: { ar: 'آخر ستة أشهر', en: 'The last six months' },
+      employeeFile: { ar: 'البطاقة في ملف الموظف', en: 'The card in the employee file' },
+      myRecords: { ar: 'البطاقة في صفحة «حضوري»', en: 'The card in "My attendance"' },
+    },
+  },
   // TARGETS-01.
   targets: {
     title: { ar: 'تخصيص أهداف المبيعات', en: 'Customise sales targets' },

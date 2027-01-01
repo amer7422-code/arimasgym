@@ -148,6 +148,10 @@
 | `hr.requests.create` (ask a colleague to exchange or cover one's own shift, answer a colleague, ask for a permit in one's own shift; SHIFT-SWAP-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `hr.swaps.approve` (approve or refuse a swap both people agreed on, never one's own; SHIFT-SWAP-01) | ✓ | ✓ | — | — | — | — |
 | `hr.permits.approve` (approve, refuse or cancel somebody else's permit, and write one for them, approved at once; SHIFT-SWAP-01) | ✓ | ✓ | — | — | — | — |
+| `hr.reviews.own` (one's own monthly reviews once they are shared, and confirming that one read them; REVIEWS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `hr.reviews.read` (the branch's shared reviews, with the note for the management; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
+| `hr.reviews.write` (write, share and take back the reviews of a branch, never one's own; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
+| `hr.reviews.criteria` (the items every review scores, for the whole club; organization level; REVIEWS-01) | ✓ | — | — | — | — | — |
 | `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
 | `target.manage` (write, change, copy and take off sales targets, and read them all; TARGETS-01) | ✓ | — | — | — | — | — |
@@ -160,6 +164,7 @@
 | `notify.tasks` (receive one's own tasks with `task.create`, and the branch's overdue ones with `task.read`; TASKS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.shifts` (receive what a colleague asks and the answers with `hr.requests.create`, the swaps waiting with `hr.swaps.approve`, and the permits waiting with `hr.permits.approve`; SHIFT-SWAP-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.reviews` (one's own review to read with `hr.reviews.own`; last month's missing reviews and the replies with `hr.reviews.write`; REVIEWS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
@@ -264,6 +269,12 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /targets` (TARGETS-01) | Staff authentication, branch in scope, and one of `target.own`, `target.read`, `target.manage`; in the service one's own row, the branch's with `target.read`, `target.manage` or `report.view` (or the setting that opens it to every seller), everybody's with `target.read` or `target.manage` |
 | `GET /targets/history` (TARGETS-01) | The same; another seller's months only with `target.read` or `target.manage` |
 | `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead |
+| `GET /hr/reviews` (REVIEWS-01) | Staff authentication, branch in scope, and `hr.reviews.read` or `hr.reviews.write`; a draft's average only for whoever writes |
+| `GET /hr/reviews/one`, `GET /hr/reviews/history` (REVIEWS-01) | Staff authentication; one's own with `hr.reviews.own`, shared months only; anybody else's with `hr.reviews.read` (shared ones) or `hr.reviews.write`, branch in scope |
+| `GET /hr/reviews/mine`, `GET /hr/reviews/mine/:id`, `POST /hr/reviews/:id/acknowledge` (REVIEWS-01) | `hr.reviews.own`, one's own shared reviews only |
+| `PUT /hr/reviews`, `POST /hr/reviews/:id/reopen`, `DELETE /hr/reviews/:id` (REVIEWS-01) | `hr.reviews.write`, branch in scope, never one's own; this month or the 12 before it; taken back only until it is read; only a draft is deleted |
+| `GET /hr/reviews/criteria` (REVIEWS-01) | Staff authentication |
+| `PUT /hr/reviews/criteria` (REVIEWS-01) | `hr.reviews.criteria` at organization level |
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |

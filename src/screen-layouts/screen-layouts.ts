@@ -378,6 +378,31 @@ export const SCREENS = {
       branchForSellers: { default: 'HIDDEN' },
     },
   },
+  // REVIEWS-01: monthly reviews of the team (#/hr/reviews). ReviewsService enforces the fields (REQUIRED: a review cannot be
+  // shared without it) and leaves out the figures of a hidden column. The buttons and the other parts are display only.
+  reviews: {
+    manage: 'role.manage',
+    fields: {
+      strengths: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      improvements: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      scoreNote: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      privateNote: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      reply: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      attendance: { default: 'SHOWN' },
+      tasks: { default: 'SHOWN' },
+      target: { default: 'SHOWN' },
+      sessions: { default: 'SHOWN' },
+      warnings: { default: 'SHOWN' },
+      history: { default: 'SHOWN' },
+      employeeFile: { default: 'SHOWN' },
+      myRecords: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

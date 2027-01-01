@@ -53,6 +53,9 @@ export const ALERT_SECTIONS: Readonly<Record<KnownNotificationKind, string>> = {
   "targets.branch_reached": "targets",
   "targets.branch_behind": "targets",
   "targets.not_set": "targets",
+  "reviews.shared": "reviews",
+  "reviews.missing": "reviews",
+  "reviews.replied": "reviews",
 };
 
 /** Unread alerts for each page. A page with none is left out, so no icon ever shows a zero. */

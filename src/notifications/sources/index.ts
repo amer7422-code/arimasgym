@@ -14,6 +14,7 @@ import { incomingTransfersSource } from './stock-transfers';
 import { subscriptionsSource } from './subscriptions';
 import { transferFirstPendingSource, transferPendingSource } from './transfers';
 import { cancelFirstPendingSource, cancelPendingSource } from './cancels';
+import { branchReviewsSource, ownReviewSource } from './reviews';
 import { branchTargetSource, ownTargetSource, targetsNotSetSource } from './targets';
 import { branchTasksSource, ownTasksSource } from './tasks';
 import type { NotificationSource } from './types';
@@ -40,6 +41,8 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   ownTargetSource,
   branchTargetSource,
   targetsNotSetSource,
+  ownReviewSource,
+  branchReviewsSource,
   subscriptionsSource,
   transferFirstPendingSource,
   transferPendingSource,

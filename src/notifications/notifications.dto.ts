@@ -49,7 +49,11 @@ export type NotificationKind =
   | 'targets.behind'
   | 'targets.branch_reached'
   | 'targets.branch_behind'
-  | 'targets.not_set';
+  | 'targets.not_set'
+  // REVIEWS-01: monthly reviews of the team.
+  | 'reviews.shared'
+  | 'reviews.missing'
+  | 'reviews.replied';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.
@@ -79,6 +83,8 @@ export interface NotificationItem {
   // targets.*: how much of the target is sold, in whole percent, and the days left with today (TARGETS-01).
   percent?: number;
   daysLeft?: number;
+  // reviews.shared and reviews.missing: the month reviewed, as YYYY-MM (REVIEWS-01).
+  month?: string;
   // Who or what the alert is about. Only what the screen it opens already shows to the same reader.
   memberId?: string;
   memberName?: string;

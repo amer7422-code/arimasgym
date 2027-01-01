@@ -337,6 +337,7 @@ model Branch {
   memberFeedback                     MemberFeedback[]
   staffTasks                         StaffTask[]
   salesTargets                       SalesTarget[]
+  staffReviews                       StaffReview[]
   shiftSwapRequests                  ShiftSwapRequest[]
   timePermits                        TimePermit[]
 
@@ -479,6 +480,7 @@ model EmployeeProfile {
   swapsAsked            ShiftSwapRequest[]             @relation("SwapRequester")
   swapsReceived         ShiftSwapRequest[]             @relation("SwapColleague")
   timePermits           TimePermit[]
+  reviews               StaffReview[]
 
   @@map("employee_profiles")
 }
@@ -4492,4 +4494,73 @@ model SalesTarget {
   @@index([branchId, month])
   @@index([sellerId, month])
   @@map("sales_targets")
+}
+
+// ---------- REVIEWS-01: monthly reviews of the team ----------
+// The items every review scores, one list for the club. One that is no longer asked for is switched off and never deleted.
+// A partial unique index keeps the names of the active ones apart.
+model StaffReviewCriterion {
+  id          String   @id @default(uuid()) @db.Uuid
+  nameAr      String   @map("name_ar") @db.VarChar(80)
+  nameEn      String?  @map("name_en") @db.VarChar(80)
+  help        String?  @db.VarChar(200)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  scores StaffReviewScore[]
+
+  @@map("staff_review_criteria")
+}
+
+// One review of one employee at one branch for one calendar month; month is its first day. status is DRAFT or SHARED, held by
+// a CHECK constraint together with who shared it, when, and the month's figures as they were that day (facts).
+model StaffReview {
+  id                String    @id @default(uuid()) @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  month             DateTime  @db.Date
+  status            String    @default("DRAFT") @db.VarChar(6)
+  strengths         String?   @db.VarChar(1000)
+  improvements      String?   @db.VarChar(1000)
+  privateNote       String?   @map("private_note") @db.VarChar(1000)
+  facts             Json?
+  createdById       String    @map("created_by_id") @db.Uuid
+  updatedById       String    @map("updated_by_id") @db.Uuid
+  sharedById        String?   @map("shared_by_id") @db.Uuid
+  sharedAt          DateTime? @map("shared_at") @db.Timestamptz(6)
+  acknowledgedAt    DateTime? @map("acknowledged_at") @db.Timestamptz(6)
+  employeeReply     String?   @map("employee_reply") @db.VarChar(1000)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch          Branch             @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile    @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  scores          StaffReviewScore[]
+
+  @@unique([branchId, employeeProfileId, month])
+  @@index([branchId, month])
+  @@index([employeeProfileId, month])
+  @@map("staff_reviews")
+}
+
+// 1 to 5 for one item, with the item's name as it was when the score was given.
+model StaffReviewScore {
+  id          String  @id @default(uuid()) @db.Uuid
+  reviewId    String  @map("review_id") @db.Uuid
+  criterionId String  @map("criterion_id") @db.Uuid
+  nameAr      String  @map("name_ar") @db.VarChar(80)
+  nameEn      String? @map("name_en") @db.VarChar(80)
+  score       Int     @db.SmallInt
+  note        String? @db.VarChar(300)
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  review    StaffReview          @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  criterion StaffReviewCriterion @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+
+  @@unique([reviewId, criterionId])
+  @@index([criterionId])
+  @@map("staff_review_scores")
 }

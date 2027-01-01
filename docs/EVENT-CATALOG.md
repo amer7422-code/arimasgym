@@ -49,6 +49,8 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Staff shifts | `HR_SHIFT_SWAP_REQUESTED`, `HR_SHIFT_SWAP_ACCEPTED`, `HR_SHIFT_SWAP_DECLINED`, `HR_SHIFT_SWAP_APPROVED`, `HR_SHIFT_SWAP_REJECTED`, `HR_SHIFT_SWAP_CANCELLED` | shift_swap_request | A shift exchanged or covered between two colleagues, without its reason (SHIFT-SWAP-01) |
 | Staff shifts | `HR_TIME_PERMIT_REQUESTED`, `HR_TIME_PERMIT_APPROVED`, `HR_TIME_PERMIT_REJECTED`, `HR_TIME_PERMIT_CANCELLED` | time_permit | A permit to arrive late, leave early or go out, without its reason (SHIFT-SWAP-01) |
 | Sales targets | `SALES_TARGET_SET`, `SALES_TARGET_REMOVED`, `SALES_TARGETS_COPIED` | sales_target | A monthly sales target written, changed, taken off or copied from the month before, with its amount and the one before, without its note (TARGETS-01) |
+| Staff reviews | `HR_REVIEW_SAVED`, `HR_REVIEW_SHARED`, `HR_REVIEW_REOPENED`, `HR_REVIEW_REMOVED`, `HR_REVIEW_ACKNOWLEDGED` | staff_review | A monthly review of an employee saved as a draft, shared, taken back, deleted or read, without its words (REVIEWS-01) |
+| Staff reviews | `HR_REVIEW_CRITERIA_UPDATED` | staff_review_criteria | The items every review scores, changed for the whole club (REVIEWS-01) |
 
 ## 4. Current event-delivery architecture
 

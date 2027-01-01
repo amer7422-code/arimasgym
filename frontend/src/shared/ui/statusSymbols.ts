@@ -18,7 +18,9 @@ import {
   MessageCircle,
   Moon,
   PauseCircle,
+  Pencil,
   PhoneCall,
+  Send,
   Smartphone,
   Snowflake,
   Sparkles,
@@ -61,6 +63,10 @@ const STATUS_SYMBOLS: Record<string, LucideIcon> = {
   ON_TRACK: TrendingUp,
   BEHIND: Hourglass,
   MISSED: XCircle,
+  // REVIEWS-01: a review that is being written, then sent to the employee, then read.
+  DRAFT: Pencil,
+  SHARED: Send,
+  READ: CheckCircle2,
   // SHIFT-SWAP-01: a swap waits for the colleague, then for a manager; or the colleague said no.
   WAITING_COLLEAGUE: Hourglass,
   WAITING_MANAGER: Hourglass,

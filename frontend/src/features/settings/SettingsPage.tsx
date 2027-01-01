@@ -23,7 +23,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'shiftRequests' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -108,6 +108,8 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'feedbackLayout', view: 'feedbackLayout', icon: 'suggestions', allowed: access.salesLayout, ar: ['تخصيص الشكاوى والمقترحات', 'إظهار وإخفاء التسجيل والتقييم والأرقام، وما يُطلب في كل حالة، وظهورها في تطبيق الأعضاء'], en: ['Customise complaints and suggestions', "Show or hide recording, rating and figures, what a case asks for, and the members' app"] },
         // SHIFT-SWAP-01: role.manage, as for team tasks.
         { id: 'shiftRequestsLayout', view: 'shiftRequestsLayout', icon: 'shiftRequests', allowed: access.salesLayout, ar: ['تخصيص طلبات الورديات', 'تشغيل وإيقاف تبديل الورديات وكل نوع من الأذونات، والسبب المطلوب، وأماكن ظهورها'], en: ['Customise shift requests', 'Switch shift swaps and each kind of permit on or off, the reason asked for, and where they show'] },
+        // REVIEWS-01.
+        { id: 'reviewsLayout', view: 'reviewsLayout', icon: 'reviews', allowed: access.salesLayout, ar: ['تخصيص تقييمات الفريق', 'ما يُكتب في التقييم وما يُلزم قبل مشاركته، وأرقام الشهر التي تظهر بجانبه'], en: ['Customise team reviews', "What a review asks for, what sharing requires, and which of the month's figures stand beside it"] },
         // TASKS-01.
         { id: 'tasksLayout', view: 'tasksLayout', icon: 'tasks', allowed: access.salesLayout, ar: ['تخصيص مهام الفريق', 'إظهار وإخفاء الأرقام ومقارنة الفريق والتكرار والخطوات، وما يُطلب في كل مهمة'], en: ['Customise team tasks', 'Show or hide figures, the team comparison, repeating and steps, and what a task asks for'] },
         { id: 'staffLayout', view: 'staffLayout', icon: 'staffUsers', allowed: access.staffScreens, ar: ['تخصيص شاشة الموظفين', 'إظهار وإخفاء الأزرار ومنها «إضافة إلى الموارد البشرية»، وأجزاء الصف'], en: ['Customise the staff screen', 'Show or hide buttons, including Add to HR, and parts of each row'] },
@@ -292,6 +294,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'fitnessLayout' && access.salesLayout && <ScreenLayoutPanel icon="fitness" isArabic={isArabic} screen="fitness" />}
           {view === 'feedbackLayout' && access.salesLayout && <ScreenLayoutPanel icon="suggestions" isArabic={isArabic} screen="feedback" />}
           {view === 'shiftRequestsLayout' && access.salesLayout && <ScreenLayoutPanel icon="shiftRequests" isArabic={isArabic} screen="shiftRequests" />}
+          {view === 'reviewsLayout' && access.salesLayout && <ScreenLayoutPanel icon="reviews" isArabic={isArabic} screen="reviews" />}
           {view === 'tasksLayout' && access.salesLayout && <ScreenLayoutPanel icon="tasks" isArabic={isArabic} screen="tasks" />}
           {view === 'staffLayout' && access.staffScreens && <ScreenLayoutPanel icon="staffUsers" isArabic={isArabic} screen="staff" />}
           {view === 'receptionLayout' && access.receptionLayout && <ScreenLayoutPanel icon="checkins" isArabic={isArabic} screen="reception" />}

@@ -55,6 +55,7 @@ const FeedbackPage = lazyScreen(() => import('./features/feedback/FeedbackPage')
 const TasksPage = lazyScreen(() => import('./features/tasks/TasksPage'));
 const ShiftRequestsPage = lazyScreen(() => import('./features/shiftRequests/ShiftRequestsPage'));
 const TargetsPage = lazyScreen(() => import('./features/targets/TargetsPage'));
+const SalesTeamPage = lazyScreen(() => import('./features/salesTeam/SalesTeamPage'));
 const CommissionsPage = lazyScreen(() => import('./features/commissions/CommissionsPage'));
 const AdvancesPage = lazyScreen(() => import('./features/advances/AdvancesPage'));
 const CallsPage = lazyScreen(() => import('./features/followUp/CallsPage'));
@@ -109,10 +110,11 @@ import { paintBrowserBar } from './shared/appearance';
 import { ALLOWANCES_HASH, PAY_EXTRAS_HASH, PAY_EXTRA_READERS } from './features/payExtras/payExtrasShared';
 import { TRAINER_TARGETS_HASH, TRAINER_TARGET_READERS } from './features/trainerTargets/trainerTargetsShared';
 import { CALLS_HASH, CALLS_READERS } from './features/followUp/followUpShared';
+import { SALES_TEAM_HASH, SALES_TEAM_READERS } from './features/salesTeam/salesTeamLinks';
 import { APP_NAME, windowTitle } from './shared/windowTitle';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
-type DashboardSection = 'home' | 'calls' | 'trainerTargets' | 'payExtras' | 'advances' | 'commissions' | 'offers' | 'duplicates' | 'guides' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'accounting' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'targets' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'shiftRequests' | 'reviews' | 'payroll' | 'people' | 'fitness' | 'feedback' | 'tasks' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerFile' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
+type DashboardSection = 'home' | 'salesTeam' | 'calls' | 'trainerTargets' | 'payExtras' | 'advances' | 'commissions' | 'offers' | 'duplicates' | 'guides' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'accounting' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'targets' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'shiftRequests' | 'reviews' | 'payroll' | 'people' | 'fitness' | 'feedback' | 'tasks' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerFile' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 // UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
@@ -148,6 +150,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   reportLists: '#/reports/lists',
   // TARGETS-01.
   targets: '#/targets',
+  // SALES-TEAM-01.
+  salesTeam: SALES_TEAM_HASH,
   // COMM-01.
   commissions: '#/commissions',
   // ADV-01.
@@ -583,6 +587,8 @@ function DashboardShell() {
   // TASKS-01: everybody who writes tasks or is given them; the page shows each person what is theirs.
   // TARGETS-01: one's own target, everybody's, or writing them.
   const canOpenTargets = ['target.own', 'target.read', 'target.manage'].some((p) => auth.hasPermission(p));
+  // SALES-TEAM-01: one's own card as a seller, everybody's month, or giving a seller's customers to others.
+  const canOpenSalesTeam = SALES_TEAM_READERS.some((p) => auth.hasPermission(p));
   // COMM-01: one's own commissions, everybody's, or the rates.
   const canOpenCommissions = ['commission.own', 'commission.read', 'commission.manage'].some((p) => auth.hasPermission(p));
   // ADV-01: one's own advances, or the branch's.
@@ -674,6 +680,7 @@ function DashboardShell() {
   const showingReports = activeSection === 'reports' && canOpenReports;
   const showingReportLists = activeSection === 'reportLists' && canOpenReports;
   const showingTargets = activeSection === 'targets' && canOpenTargets;
+  const showingSalesTeam = activeSection === 'salesTeam' && canOpenSalesTeam;
   const showingCommissions = activeSection === 'commissions' && canOpenCommissions;
   const showingAdvances = activeSection === 'advances' && canOpenAdvances;
   const showingPayExtras = activeSection === 'payExtras' && canOpenPayExtras;
@@ -786,6 +793,7 @@ function DashboardShell() {
         { id: 'reports', label: isArabic ? 'التقارير' : 'Reports', icon: 'reports', allowed: canOpenReports },
         { id: 'reportLists', label: isArabic ? 'قوائم التقارير' : 'Report lists', icon: 'reports', allowed: canOpenReports },
         { id: 'targets', label: isArabic ? 'أهداف المبيعات' : 'Sales targets', icon: 'targets', allowed: canOpenTargets },
+        { id: 'salesTeam', label: isArabic ? 'فريق المبيعات' : 'Sales team', icon: 'salesTeam', allowed: canOpenSalesTeam },
         { id: 'attendanceAnalytics', label: isArabic ? 'تحليلات الحضور' : 'Attendance analytics', icon: 'reports', allowed: canOpenAttendanceAnalytics },
       ],
     },
@@ -943,6 +951,7 @@ function DashboardShell() {
         reports: canOpenReports,
         reportLists: canOpenReports,
         targets: canOpenTargets,
+        salesTeam: canOpenSalesTeam,
         commissions: canOpenCommissions,
         advances: canOpenAdvances,
         payExtras: canOpenPayExtras,
@@ -1009,7 +1018,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenCalls, canOpenTrainerTargets, canOpenPayExtras, canOpenAdvances, canOpenCommissions, canOpenOffers, canOpenDuplicates, canOpenGuides, canOpenTargets, canOpenReviews, canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenAccounting, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenPeople, canOpenFitness, canOpenFeedback, canOpenTasks, canOpenShiftRequests, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerFile, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
+  }, [canOpenSalesTeam, canOpenCalls, canOpenTrainerTargets, canOpenPayExtras, canOpenAdvances, canOpenCommissions, canOpenOffers, canOpenDuplicates, canOpenGuides, canOpenTargets, canOpenReviews, canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenAccounting, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenPeople, canOpenFitness, canOpenFeedback, canOpenTasks, canOpenShiftRequests, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerFile, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
 
   // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
   // when their role may open it. A link to any other screen is left alone.
@@ -1033,6 +1042,7 @@ function DashboardShell() {
       tasks: canOpenTasks,
       shiftRequests: canOpenShiftRequests,
       targets: canOpenTargets,
+      salesTeam: canOpenSalesTeam,
       commissions: canOpenCommissions,
       advances: canOpenAdvances,
       payExtras: canOpenPayExtras,
@@ -1047,7 +1057,7 @@ function DashboardShell() {
     const hash = window.location.hash;
     if (hash && hash !== DASHBOARD_SECTION_HASHES.home) return;
     window.location.hash = DASHBOARD_SECTION_HASHES[section];
-  }, [auth.user, canOpenCalls, canOpenTrainerTargets, canOpenPayExtras, canOpenAdvances, canOpenCommissions, canOpenReception, canOpenMembers, canOpenMemberCreate, canOpenSubscriptions, canOpenFollowUps, canOpenExpiring, canOpenLeads, canOpenCash, canOpenInvoices, canOpenPos, canOpenReports, canOpenUsers, canOpenTasks, canOpenShiftRequests, canOpenTargets, canOpenReviews, canOpenAccounting, canOpenOffers]);
+  }, [auth.user, canOpenSalesTeam, canOpenCalls, canOpenTrainerTargets, canOpenPayExtras, canOpenAdvances, canOpenCommissions, canOpenReception, canOpenMembers, canOpenMemberCreate, canOpenSubscriptions, canOpenFollowUps, canOpenExpiring, canOpenLeads, canOpenCash, canOpenInvoices, canOpenPos, canOpenReports, canOpenUsers, canOpenTasks, canOpenShiftRequests, canOpenTargets, canOpenReviews, canOpenAccounting, canOpenOffers]);
 
   function toggleSidebarPin() {
     const next = !sidebarPinned;
@@ -1096,6 +1106,12 @@ function DashboardShell() {
   // TARGETS-01: the same, for the sales targets.
   function openTargetsSettings() {
     rememberSettingsView('finance', 'targetsLayout');
+    navigate('administration');
+  }
+
+  // SALES-TEAM-01: the same, for the sales team.
+  function openSalesTeamSettings() {
+    rememberSettingsView('finance', 'salesTeamLayout');
     navigate('administration');
   }
 
@@ -1238,6 +1254,7 @@ function DashboardShell() {
       reports: 'insights',
       reportLists: 'insights',
       targets: 'insights',
+      salesTeam: 'insights',
       audit: 'system',
       approvals: 'system',
       administration: 'system',
@@ -1533,6 +1550,10 @@ function DashboardShell() {
           ) : showingTargets ? (
             <Suspense fallback={<PageSkeleton />}>
               <TargetsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenSettings={auth.hasPermission('role.manage') && canOpenAdministration ? openTargetsSettings : undefined} />
+            </Suspense>
+          ) : showingSalesTeam ? (
+            <Suspense fallback={<PageSkeleton />}>
+              <SalesTeamPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenSettings={auth.hasPermission('role.manage') && canOpenAdministration ? openSalesTeamSettings : undefined} />
             </Suspense>
           ) : showingAttendanceAnalytics ? (
             <Suspense fallback={<PageSkeleton />}><AttendanceAnalyticsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>

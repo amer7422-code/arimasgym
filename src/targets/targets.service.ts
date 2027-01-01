@@ -5,17 +5,18 @@ import {
 } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { AuditService } from "../audit/audit.service";
-import { branchStaff } from "../auth/branch-staff";
 import {
   assertBranch,
   hasPermission,
   type StaffContext,
 } from "../auth/staff-scope";
 import { fromDbDate, toDbDate, todayIn } from "../common/dates";
-import { fmt, toMoney, ZERO } from "../common/money";
+import { fmt, sameMoney, toMoney, ZERO } from "../common/money";
 import { PrismaService } from "../prisma/prisma.service";
 import { branchSales, type MonthSale } from "../reports/seller-sales";
 import { loadScreenLayout } from "../screen-layouts/screen-layouts";
+import { sellersAt } from "./sellers";
+import { BONUS_SLIP, bonusStateOf } from "./target-bonus";
 import type {
   CopyTargetsDto,
   SetTargetsDto,
@@ -38,13 +39,15 @@ import {
   type TargetCounts,
 } from "./targets.rules";
 
-// TARGETS-01: a monthly sales target for a branch and for each of its sellers. There is no commission, and nothing here
-// writes to the ledger: a target is a number to compare with, and what was sold is counted from the invoices with the same
-// query as the sellers report.
+// TARGETS-01: a monthly sales target for a branch and for each of its sellers. Nothing here writes to the ledger or to a
+// payslip: a target is a number to compare with, and what was sold is counted from the invoices with the same query as the
+// sellers report. SALES-TEAM-01 adds an optional bonus for a seller's target, which sales-bonus-payroll.ts pays when
+// payroll asks.
 //
 // Who may: target.own reads one's own target. target.read reads the branch's and everybody's. target.manage writes them.
 // Whoever holds target.own and report.view also sees the branch's own target, since the reports show them its sales
-// already; the screen's settings can open it to every seller.
+// already; the screen's settings can open it to every seller. A bonus is pay: target.manage and the seller see it, and
+// nobody writes their own.
 
 type Db = Prisma.TransactionClient | PrismaService;
 type Branch = { id: string; name: string; timezone: string; currency: string };
@@ -53,10 +56,8 @@ type Saved = Prisma.SalesTargetGetPayload<{
 }>;
 const WITH_SELLER = {
   seller: { select: { id: true, fullName: true, phone: true } },
+  paid: { select: { slip: BONUS_SLIP } },
 } satisfies Prisma.SalesTargetInclude;
-
-/** Any of these makes a sale with one's own name on it. */
-const SELLING = ["subscription.sell", "pos.sell", "service.sell"] as const;
 
 const monthDate = (month: string) => toDbDate(`${month}-01`);
 const monthOf = (date: Date) => fromDbDate(date).slice(0, 7);
@@ -101,12 +102,15 @@ export class TargetsService {
     ]);
     const current = saved.filter((one) => monthOf(one.month) === month);
     const last = saved.filter((one) => monthOf(one.month) === before);
+    const withFile = await this.withEmployeeFile(current);
     const row = (id: string | null, name: string | null): TargetRow =>
       this.row(branch, { id, name }, month, today, {
         target: current.find((one) => one.sellerId === id) ?? null,
         previous: last.find((one) => one.sellerId === id) ?? null,
         sales,
         sells: id === null || people.has(id),
+        hasFile: id !== null && withFile.has(id),
+        showsBonus: sees.manage || id === actor.userId,
       });
 
     // Everybody who can sell here, and whoever has a target or a sale in the month.
@@ -155,6 +159,7 @@ export class TargetsService {
               !current.some((written) => written.sellerId === one.sellerId),
           ),
         seeSellers: sees.sellers,
+        seeBonuses: sees.manage,
       },
     };
   }
@@ -245,8 +250,10 @@ export class TargetsService {
       ]);
       for (const entry of dto.targets) {
         const old = saved.find((one) => one.sellerId === entry.sellerId);
+        const own = entry.sellerId === actor.userId;
         if (entry.amount === null) {
           if (!old) continue;
+          if (own && old.bonus) throw new ForbiddenException(OWN_BONUS);
           await tx.salesTarget.delete({ where: { id: old.id } });
           await this.audit.record(
             {
@@ -261,6 +268,7 @@ export class TargetsService {
                 amount: fmt(old.amount),
                 currency: old.currency,
                 counts: old.counts,
+                bonus: old.bonus ? fmt(old.bonus) : null,
               },
             },
             tx,
@@ -283,17 +291,31 @@ export class TargetsService {
           fields.note === "HIDDEN" || entry.note === undefined
             ? (old?.note ?? null)
             : entry.note;
+        const sent =
+          typeof entry.bonus === "string" ? toMoney(entry.bonus) : entry.bonus;
+        if (sent && !sent.greaterThan(ZERO))
+          throw new BadRequestException("A bonus is more than zero");
+        if (sent && entry.sellerId === null)
+          throw new BadRequestException("A branch's own target has no bonus");
+        const bonus =
+          fields.bonus === "HIDDEN" || sent === undefined
+            ? (old?.bonus ?? null)
+            : sent;
         if (
           old &&
           old.amount.equals(amount) &&
           old.counts === counts &&
+          sameMoney(old.bonus, bonus) &&
           old.note === note &&
           old.currency === branch.currency
         )
           continue;
+        if (own && (bonus || old?.bonus))
+          throw new ForbiddenException(OWN_BONUS);
         const values = {
           amount,
           counts,
+          bonus,
           note,
           currency: branch.currency,
           updatedById: actor.userId,
@@ -325,8 +347,10 @@ export class TargetsService {
               amount: fmt(amount),
               currency: branch.currency,
               counts,
+              bonus: bonus ? fmt(bonus) : null,
               previousAmount: old ? fmt(old.amount) : null,
               previousCounts: old?.counts ?? null,
+              previousBonus: old?.bonus ? fmt(old.bonus) : null,
             },
           },
           tx,
@@ -340,7 +364,7 @@ export class TargetsService {
     );
   }
 
-  /** Last month's targets for whoever has none yet. What is written already stays. */
+  /** Last month's targets, bonuses included, for whoever has none yet. What is written already stays. */
   async copy(
     actor: StaffContext,
     dto: CopyTargetsDto,
@@ -378,6 +402,8 @@ export class TargetsService {
             amount: one.amount,
             currency: one.currency,
             counts: one.counts,
+            // Nobody writes their own bonus, not by copying either.
+            bonus: one.sellerId === actor.userId ? null : one.bonus,
             note: one.note,
             createdById: actor.userId,
             updatedById: actor.userId,
@@ -449,18 +475,28 @@ export class TargetsService {
     await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`sales-targets:${branchId}:${month}`}, 0))) AS "targets_lock"`;
   }
 
-  /** Active staff of the branch whose role can make a sale, by name. */
   private async sellersAt(
     db: Db,
     branchId: string,
   ): Promise<Map<string, string | null>> {
     return new Map(
-      (await branchStaff(db, branchId))
-        .filter(({ context }) =>
-          SELLING.some((code) => hasPermission(context, code, branchId)),
-        )
-        .map(({ id, name }) => [id, name]),
+      (await sellersAt(db, branchId)).map(({ id, name }) => [id, name]),
     );
+  }
+
+  /** The sellers with a bonus who have an employee file, without which payroll cannot pay them. */
+  private async withEmployeeFile(
+    targets: readonly Saved[],
+  ): Promise<Set<string>> {
+    const ids = targets.flatMap((one) =>
+      one.bonus && one.sellerId ? [one.sellerId] : [],
+    );
+    if (ids.length === 0) return new Set();
+    const rows = await this.prisma.employeeProfile.findMany({
+      where: { userId: { in: ids } },
+      select: { userId: true },
+    });
+    return new Set(rows.flatMap((row) => (row.userId ? [row.userId] : [])));
   }
 
   private row(
@@ -473,6 +509,8 @@ export class TargetsService {
       previous: Saved | null;
       sales: readonly MonthSale[];
       sells: boolean;
+      hasFile: boolean;
+      showsBonus: boolean;
     },
   ): TargetRow {
     const { target, previous, sales, sells } = found;
@@ -483,6 +521,15 @@ export class TargetsService {
     const progress = target
       ? progressOf(target.amount, sold.counted, month, today)
       : null;
+    const bonus = found.showsBonus && target?.bonus ? target.bonus : null;
+    const state =
+      target && bonus
+        ? bonusStateOf(
+            target.paid?.slip,
+            month < today.slice(0, 7),
+            progress?.status === "REACHED",
+          )
+        : null;
     const part = (one: { amount: Prisma.Decimal; count: number }) => ({
       amount: fmt(one.amount),
       count: one.count,
@@ -495,6 +542,7 @@ export class TargetsService {
             id: target.id,
             amount: fmt(target.amount),
             counts,
+            bonus: bonus ? fmt(bonus) : null,
             note: target.note,
             updatedAt: target.updatedAt.toISOString(),
           }
@@ -520,6 +568,9 @@ export class TargetsService {
             perDay: progress.perDay ? fmt(progress.perDay) : null,
           }
         : null,
+      bonus: state
+        ? { state, noEmployeeFile: state === "WAITING" && !found.hasFile }
+        : null,
       previous: {
         target: previous ? fmt(previous.amount) : null,
         // Counted as this month's target counts, in the same currency, so the two can be compared.
@@ -531,6 +582,8 @@ export class TargetsService {
     };
   }
 }
+
+const OWN_BONUS = "Nobody writes a target with a bonus for themselves";
 
 const inReach = (month: string, today: string): boolean =>
   month <= shiftMonth(today.slice(0, 7), MONTHS_AHEAD);

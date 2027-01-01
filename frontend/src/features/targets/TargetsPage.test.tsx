@@ -69,6 +69,7 @@ const row = (
         id: `t-${id ?? "branch"}`,
         amount: target,
         counts: "ALL",
+        bonus: null,
         note: null,
         updatedAt: "2026-12-02T08:00:00.000Z",
       }
@@ -83,6 +84,7 @@ const row = (
     others: [],
   },
   progress,
+  bonus: null,
   previous: { target: "8000.00", sold: "7500.00" },
 });
 const behind = (percent: number, remaining: string): TargetRow["progress"] => ({
@@ -113,7 +115,7 @@ const page: Targets = {
   mine: sara,
   sellers: [sara, huda],
   sellersTarget: "9000.00",
-  can: { manage: true, copy: true, seeSellers: true },
+  can: { manage: true, copy: true, seeSellers: true, seeBonuses: true },
 };
 const history: TargetHistory = {
   branchId: "b1",
@@ -215,7 +217,12 @@ describe("TARGETS-01 sales targets page", () => {
             branch: null,
             sellers: [],
             sellersTarget: null,
-            can: { manage: false, copy: false, seeSellers: false },
+            can: {
+              manage: false,
+              copy: false,
+              seeSellers: false,
+              seeBonuses: false,
+            },
           },
     );
     const container = await show(<TargetsPage isArabic />);
@@ -275,7 +282,13 @@ describe("TARGETS-01 sales targets page", () => {
           month: "2026-12",
           targets: [
             { sellerId: "u1", amount: null },
-            { sellerId: "u2", amount: "12500", counts: "ALL", note: null },
+            {
+              sellerId: "u2",
+              amount: "12500",
+              counts: "ALL",
+              bonus: null,
+              note: null,
+            },
           ],
         },
       },
@@ -340,6 +353,69 @@ describe("TARGETS-01 sales targets page", () => {
     ])
       expect(text).not.toContain(words);
     expect(text).toContain("الشهر جارٍ");
+  });
+});
+
+describe("SALES-TEAM-01 a bonus for reaching the target", () => {
+  const paid = (one: TargetRow): TargetRow => ({
+    ...one,
+    target: one.target && { ...one.target, bonus: "500.00" },
+    bonus: { state: "RUNNING", noEmployeeFile: false },
+  });
+
+  it("writes one for a seller, never for the branch or for oneself", async () => {
+    await show(<TargetsPage isArabic />);
+    await press("تحديد الأهداف");
+    expect(document.querySelector('[name="bonus-u2"]')).not.toBeNull();
+    expect(document.querySelector('[name="bonus-u1"]')).toBeNull();
+    expect(document.querySelector('[name="bonus-branch"]')).toBeNull();
+
+    // A bonus with no target asks for nothing that can be reached.
+    await type("bonus-u2", "750");
+    await press("حفظ الأهداف");
+    expect(sent()).toEqual([]);
+    await type("amount-u2", "12000");
+    await press("حفظ الأهداف");
+    expect(sent()[0]?.body).toMatchObject({
+      targets: [{ sellerId: "u2", amount: "12000", bonus: "750" }],
+    });
+  });
+
+  it("locks one's own target once it carries a bonus", async () => {
+    mocks.apiRequest.mockImplementation(async (url: string) =>
+      url.startsWith("/targets/history")
+        ? history
+        : { ...page, sellers: [paid(sara), huda] },
+    );
+    await show(<TargetsPage isArabic />);
+    await press("تحديد الأهداف");
+    expect(
+      document.querySelector<HTMLInputElement>('[name="amount-u1"]')?.disabled,
+    ).toBe(true);
+  });
+
+  it("tells a seller the amount and where it stands", async () => {
+    mocks.can.mockImplementation((code: string) => code === "target.own");
+    mocks.apiRequest.mockImplementation(async (url: string) =>
+      url.startsWith("/targets/history")
+        ? history
+        : {
+            ...page,
+            branch: null,
+            mine: paid(sara),
+            sellers: [],
+            sellersTarget: null,
+            can: {
+              manage: false,
+              copy: false,
+              seeSellers: false,
+              seeBonuses: false,
+            },
+          },
+    );
+    const text = (await show(<TargetsPage isArabic />)).textContent ?? "";
+    expect(text).toContain("500.00");
+    expect(text).toContain("تُحسم بعد انتهاء الشهر");
   });
 });
 

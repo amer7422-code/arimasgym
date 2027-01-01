@@ -505,6 +505,14 @@ export class ReportListsService {
           },
           plan: { select: { name: true } },
           seller: { select: { fullName: true } },
+          // SALES-TEAM-01: the first handover names who sold it.
+          sellerHandovers: {
+            select: {
+              handover: { select: { from: { select: { fullName: true } } } },
+            },
+            orderBy: { handover: { createdAt: "asc" } },
+            take: 1,
+          },
         },
       }),
       this.prisma.subscription.count({ where }),
@@ -530,7 +538,8 @@ export class ReportListsService {
           status: sub.status,
           isRenewal: sub.isRenewal,
           sellerName: hasPermission(staff, "report.sales.all", branch.id)
-            ? (sub.seller?.fullName ?? null)
+            ? ((sub.sellerHandovers[0]?.handover.from ?? sub.seller)
+                ?.fullName ?? null)
             : null,
         };
       }),

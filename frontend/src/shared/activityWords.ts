@@ -487,6 +487,7 @@ export const ACTIVITY_WORDS: Record<string, Words> = {
   TRAINER_TARGET_REMOVED: ["حذف هدف مدرب", "Trainer's target removed"],
   TRAINER_TARGETS_COPIED: ["نسخ أهداف المدربين من الشهر السابق", "Trainers' targets copied"],
   COMMISSION_RATES_SET: ["تحديد نسب العمولة", "Commission rates set"],
+  SELLER_HANDOVER: ["نقل عملاء بائع", "Seller's customers handed over"],
   ADVANCE_SETTINGS_UPDATED: [
     "تعديل إعدادات السلف",
     "Advance settings changed",
@@ -707,6 +708,7 @@ const SECTIONS: [start: string, section: AppIconName][] = [
   ["EXPENSE", "expenses"],
   ["SALES_TARGET", "targets"],
   ["COMMISSION", "commissions"],
+  ["SELLER_HANDOVER", "salesTeam"],
   ["ADVANCE", "advances"],
   ["PAY_EXTRA", "payExtras"],
   ["OVERTIME", "payExtras"],

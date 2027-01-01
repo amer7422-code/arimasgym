@@ -11,11 +11,15 @@ type Loaded<T> = {
   reload: () => Promise<void>;
 };
 
-/** Pass null as the path while there is nothing to ask for, such as a period with no end. */
+/**
+ * Pass null as the path while there is nothing to ask for, such as a period with no end. errorOf says a refusal in the
+ * person's language; another feature passes its own, kept outside the component.
+ */
 export function useLoaded<T>(
   path: string | null,
   isArabic: boolean,
   fallback: string,
+  errorOf = followUpError,
 ): Loaded<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,10 +38,10 @@ export function useLoaded<T>(
         // A quiet reload that fails leaves what is on the screen.
         if (quiet) throw reason;
         if (mine !== asked.current) return;
-        setError(followUpError(reason, isArabic, fallback));
+        setError(errorOf(reason, isArabic, fallback));
       }
     },
-    [path, isArabic, fallback],
+    [path, isArabic, fallback, errorOf],
   );
   useEffect(() => {
     void load();

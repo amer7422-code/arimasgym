@@ -11,10 +11,15 @@ import {
   type StaffContext,
 } from "../auth/staff-scope";
 import { todayIn } from "../common/dates";
-import { fmt, toMoney, ZERO } from "../common/money";
+import { fmt, sameMoney, toMoney, ZERO } from "../common/money";
 import { PrismaService } from "../prisma/prisma.service";
 import { loadScreenLayout } from "../screen-layouts/screen-layouts";
 import { trainersAtBranch } from "../subscriptions/sale-rules";
+import {
+  BONUS_SLIP,
+  bonusStateOf,
+  isFinalSlip,
+} from "../targets/target-bonus";
 import {
   daysLeftIn,
   MONTHS_AHEAD,
@@ -36,7 +41,6 @@ import type {
 } from "./trainer-targets.dto";
 import type {
   CopyTrainerTargetsResponse,
-  TrainerBonusState,
   TrainerTargetHistoryResponse,
   TrainerTargetRow,
   TrainerTargetsResponse,
@@ -63,15 +67,7 @@ const WITH_PAYMENT = {
       sessions: true,
       ended: true,
       renewed: true,
-      slip: {
-        select: {
-          period: { select: { status: true } },
-          lines: {
-            where: { kind: "BONUS", auto: true },
-            select: { waived: true },
-          },
-        },
-      },
+      slip: BONUS_SLIP,
     },
   },
 } satisfies Prisma.TrainerTargetInclude;
@@ -488,8 +484,8 @@ export class TrainerTargetsService {
     const bonus = found.showsBonus && target?.bonus ? target.bonus : null;
     const state =
       target && bonus
-        ? bonusState(
-            target,
+        ? bonusStateOf(
+            target.paid?.slip,
             month < today.slice(0, 7),
             progress?.status === "REACHED",
           )
@@ -541,38 +537,15 @@ export class TrainerTargetsService {
 const inReach = (month: string, today: string): boolean =>
   month <= shiftMonth(today.slice(0, 7), MONTHS_AHEAD);
 
-const sameMoney = (
-  a: Prisma.Decimal | null,
-  b: Prisma.Decimal | null,
-): boolean => (a && b ? a.equals(b) : a === b);
-
-const isFinal = (target: Saved): boolean => {
-  const status = target.paid?.slip.period.status;
-  return status === "APPROVED" || status === "CLOSED";
-};
-
 /** An approved month keeps the figures its bonus was paid on, whatever is recorded or taken back later. */
 const doneFor = (target: Saved | null, counted: TrainerDone): TrainerDone =>
-  target?.paid && isFinal(target)
+  target?.paid && isFinalSlip(target.paid.slip)
     ? {
         sessions: target.paid.sessions,
         ended: target.paid.ended,
         renewed: target.paid.renewed,
       }
     : counted;
-
-function bonusState(
-  target: Saved,
-  over: boolean,
-  reached: boolean,
-): TrainerBonusState {
-  if (target.paid) {
-    if (target.paid.slip.lines.some((line) => line.waived)) return "LEFT_OUT";
-    return isFinal(target) ? "APPROVED" : "DRAFT";
-  }
-  if (!over) return "RUNNING";
-  return reached ? "WAITING" : "MISSED";
-}
 
 const nameOf = (row: TrainerTargetRow): string => row.trainer.name ?? "";
 

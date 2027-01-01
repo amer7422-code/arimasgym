@@ -381,9 +381,10 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
     description: { ar: 'يسري على كل الموظفين. من يكتب الأهداف ومن يراها كلها يُحدد من الأدوار.', en: 'Applies to all staff. Who writes the targets and who sees them all is set in Roles.' },
     fields: {
       counts: { ar: 'ما يُحسب في الهدف', en: 'What counts toward the target' },
+      bonus: { ar: 'مكافأة تحقيق الهدف (إخفاؤها يُبقي ما كُتب)', en: 'Bonus for reaching the target (hiding it keeps what is written)' },
       note: { ar: 'ملاحظة الهدف', en: 'Note on the target' },
     },
-    neverRequired: ['counts', 'note'],
+    neverRequired: ['counts', 'bonus', 'note'],
     buttons: {
       copy: { ar: 'نسخ أهداف الشهر السابق', en: 'Copy the month before' },
       export: { ar: 'تنزيل القائمة', en: 'Download the list' },
@@ -453,6 +454,28 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       workspace: { ar: 'البطاقة في مساحة المدرب', en: 'The card in the trainer workspace' },
       trainerFile: { ar: 'البطاقة في ملف المدرب', en: "The card in the trainer's file" },
       rankingForTrainers: { ar: 'ترتيب المدربين لكل مدرب، دون المكافآت', en: 'Every trainer sees where each of them stands, without bonuses' },
+    },
+  },
+  // SALES-TEAM-01.
+  salesTeam: {
+    title: { ar: 'تخصيص فريق المبيعات', en: 'Customise the sales team' },
+    description: { ar: 'يسري على كل الموظفين. من يرى الفريق ومن ينقل العملاء يُحدد من الأدوار.', en: 'Applies to all staff. Who sees the team and who hands over customers is set in Roles.' },
+    fields: {},
+    buttons: {
+      handover: { ar: 'نقل العملاء بين البائعين', en: 'Hand over customers between sellers' },
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      ranking: { ar: 'الترتيب حسب نسبة الهدف', en: 'The ranking by share of the target' },
+      contacts: { ar: 'مرات التواصل', en: 'Contacts' },
+      onTime: { ar: 'المتابعات في موعدها', en: 'Follow-ups on time' },
+      leads: { ar: 'العملاء المحتملون', en: 'Leads' },
+      tasks: { ar: 'المهام', en: 'Tasks' },
+      review: { ar: 'تقييم الشهر', en: "The month's review" },
+      attendance: { ar: 'الحضور في بطاقة الأداء', en: 'Attendance on the performance card' },
+      history: { ar: 'آخر ستة أشهر في بطاقة الأداء', en: 'The last six months on the performance card' },
+      rankingForSellers: { ar: 'الترتيب لكل بائع، بالنسبة دون المبالغ', en: 'The ranking for every seller, by percentage without amounts' },
     },
   },
   // FOLLOW-UP-01.

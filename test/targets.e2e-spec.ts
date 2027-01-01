@@ -136,7 +136,12 @@ describe("sales targets (e2e)", () => {
 
     const before = await page(tok.owner);
     expect(before.branch?.target).toBeNull();
-    expect(before.can).toEqual({ manage: true, copy: false, seeSellers: true });
+    expect(before.can).toEqual({
+      manage: true,
+      copy: false,
+      seeSellers: true,
+      seeBonuses: true,
+    });
     const sellers = before.sellers.map((row) => row.seller?.id);
     expect(sellers).toEqual(
       expect.arrayContaining([ids.manager, ids.reception]),
@@ -188,7 +193,12 @@ describe("sales targets (e2e)", () => {
     expect(manager).toMatchObject({
       sellers: [],
       sellersTarget: null,
-      can: { manage: false, copy: false, seeSellers: false },
+      can: {
+        manage: false,
+        copy: false,
+        seeSellers: false,
+        seeBonuses: false,
+      },
     });
 
     const history = (token: string, sellerId?: string) =>

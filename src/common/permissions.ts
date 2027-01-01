@@ -312,6 +312,10 @@ export const PERMISSIONS = [
   'followup.report.view',
   'followup.template.manage',
   'followup.settings.manage',
+  // SALES-TEAM-01 (owner picked the sales team on 2027-01-02, "ابنِ فريق المبيعات"): the branch manager reads how each
+  // seller's month goes, without amounts, and hands the customers of one over to others. One's own card needs target.own.
+  'sales.team.read',
+  'sales.team.handover',
   // COMM-01 (owner chose commissions on collected money on 2027-01-01): a seller or a trainer reads what they earned
   // themselves. Everybody's figures and the rates are the owner's until granted.
   'commission.own',
@@ -560,6 +564,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'followup.report.view': 'BRANCH',
   'followup.template.manage': 'ORG',
   'followup.settings.manage': 'ORG',
+  'sales.team.read': 'BRANCH',
+  'sales.team.handover': 'BRANCH',
   'commission.own': 'BRANCH',
   'commission.read': 'BRANCH',
   'commission.manage': 'BRANCH',
@@ -623,6 +629,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'trainer.target.read',
     'followup.log.view',
     'followup.report.view',
+    'sales.team.read',
+    'sales.team.handover',
     'feedback.create',
     'feedback.read',
     'feedback.manage',

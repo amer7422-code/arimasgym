@@ -18,6 +18,8 @@ export type TargetStatus =
   | "BEHIND"
   | "REACHED"
   | "MISSED";
+export type BonusState =
+  "RUNNING" | "MISSED" | "WAITING" | "DRAFT" | "APPROVED" | "LEFT_OUT";
 export type TargetPart = { amount: string; count: number };
 export type TargetRow = {
   seller: { id: string; name: string | null } | null;
@@ -26,6 +28,8 @@ export type TargetRow = {
     id: string;
     amount: string;
     counts: Counts;
+    /** Null without one, and for a reader who may not see bonuses. */
+    bonus: string | null;
     note: string | null;
     updatedAt: string;
   } | null;
@@ -45,6 +49,7 @@ export type TargetRow = {
     expected: string;
     perDay: string | null;
   } | null;
+  bonus: { state: BonusState; noEmployeeFile: boolean } | null;
   previous: { target: string | null; sold: string };
 };
 export type Targets = {
@@ -59,7 +64,12 @@ export type Targets = {
   mine: TargetRow | null;
   sellers: TargetRow[];
   sellersTarget: string | null;
-  can: { manage: boolean; copy: boolean; seeSellers: boolean };
+  can: {
+    manage: boolean;
+    copy: boolean;
+    seeSellers: boolean;
+    seeBonuses: boolean;
+  };
 };
 export type HistoryMonth = {
   month: string;
@@ -164,6 +174,54 @@ export function statusWords(status: TargetStatus, pace: boolean): StatusWords {
     : STATUSES[status];
 }
 
+/** Where the bonus of a target stands, a trainer's as well as a seller's. */
+type BonusWords = Label & {
+  key: string;
+  tone: NonNullable<StatusBadgeProps["tone"]>;
+};
+export const BONUS_STATES: Record<BonusState, BonusWords> = {
+  RUNNING: {
+    key: "IN_PROGRESS",
+    ar: "تُحسم بعد انتهاء الشهر",
+    en: "Decided once the month is over",
+    tone: "info",
+  },
+  MISSED: {
+    key: "MISSED",
+    ar: "لم تُستحق",
+    en: "Not earned",
+    tone: "neutral",
+  },
+  WAITING: {
+    key: "WAITING",
+    ar: "استُحقت وتنتظر كشف الراتب",
+    en: "Earned, waiting for the payslip",
+    tone: "warning",
+  },
+  DRAFT: {
+    key: "IN_PROGRESS",
+    ar: "في كشف راتب لم يُعتمد",
+    en: "On a payslip not approved yet",
+    tone: "info",
+  },
+  APPROVED: {
+    key: "APPROVED",
+    ar: "في كشف راتب معتمد",
+    en: "On an approved payslip",
+    tone: "success",
+  },
+  LEFT_OUT: {
+    key: "CANCELLED",
+    ar: "استُبعدت من الراتب",
+    en: "Left out of the salary",
+    tone: "neutral",
+  },
+};
+
+/** The bonus and its currency, or a dash. */
+export const targetBonusText = (row: TargetRow, isArabic: boolean): string =>
+  row.target?.bonus ? money(row.target.bonus, row.currency, isArabic) : "—";
+
 /** "Dokki branch". Many branches carry the word in their own name, so it is never said twice. */
 export const branchWords = (name: string, isArabic: boolean): string =>
   isArabic
@@ -264,6 +322,9 @@ export function targetsCsv(data: Targets, isArabic: boolean): string {
       p("الخدمات", "Services"),
       p("العملة", "Currency"),
       p("الحالة", "State"),
+      ...(data.can.seeBonuses
+        ? [p("المكافأة", "Bonus"), p("حالة المكافأة", "Bonus state")]
+        : []),
       p("ملاحظة", "Note"),
     ],
     rows.map((row) => [
@@ -281,6 +342,12 @@ export function targetsCsv(data: Targets, isArabic: boolean): string {
       row.sold.services.amount,
       row.currency,
       row.progress ? say(statusWords(row.progress.status, true), isArabic) : "",
+      ...(data.can.seeBonuses
+        ? [
+            row.target?.bonus ?? "",
+            row.bonus ? say(BONUS_STATES[row.bonus.state], isArabic) : "",
+          ]
+        : []),
       row.target?.note ?? "",
     ]),
   );
@@ -292,6 +359,9 @@ const REFUSALS: [start: string, ar: string][] = [
   ["The month is over", "انتهى هذا الشهر، فلا تتغير أهدافه."],
   ["Targets can be written at most", "تُكتب الأهداف لسنة قادمة على الأكثر."],
   ["A target is more than zero", "الهدف أكبر من صفر."],
+  ["A bonus is more than zero", "المكافأة أكبر من صفر."],
+  ["A branch's own target has no bonus", "المكافأة للبائعين، لا لهدف الفرع."],
+  ["Nobody writes a target with a bonus for themselves", "لا يكتب أحد مكافأته ولا هدفاً له عليه مكافأة."],
   ["A target can only be given", "هذا الموظف لا يبيع في هذا الفرع الآن."],
   ["The month before has no targets", "لا أهداف في الشهر السابق لنسخها."],
   ["You can see your own target only", "يظهر لك هدفك فقط."],

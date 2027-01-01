@@ -1,22 +1,21 @@
 import { ApiError } from "../../api/client";
 import { formatNumber } from "../../shared/formatters";
-import type { StatusBadgeProps } from "../../shared/ui/Controls";
 import { csvText } from "../hr/staffScreensShared";
 import {
+  BONUS_STATES,
   branchWords,
   localeOf,
   money,
   percentText,
   say,
   statusWords,
+  type BonusState,
   type TargetStatus,
 } from "../targets/targetsShared";
 
 // TRN-TARGETS-01: the shapes of the /trainer-targets routes, with the words the trainers' target screens share. Shapes
 // follow docs/openapi.json. Every figure comes from the server; the browser only draws it.
 
-export type BonusState =
-  "RUNNING" | "MISSED" | "WAITING" | "DRAFT" | "APPROVED" | "LEFT_OUT";
 export type TrainerProgress = {
   status: TargetStatus;
   percent: number;
@@ -104,50 +103,6 @@ export const goToTrainerTargets = (): void => {
 };
 
 // ---------- Words ----------
-
-type Label = { ar: string; en: string };
-type BonusWords = Label & {
-  key: string;
-  tone: NonNullable<StatusBadgeProps["tone"]>;
-};
-export const BONUS_STATES: Record<BonusState, BonusWords> = {
-  RUNNING: {
-    key: "IN_PROGRESS",
-    ar: "تُحسم بعد انتهاء الشهر",
-    en: "Decided once the month is over",
-    tone: "info",
-  },
-  MISSED: {
-    key: "MISSED",
-    ar: "لم تُستحق",
-    en: "Not earned",
-    tone: "neutral",
-  },
-  WAITING: {
-    key: "WAITING",
-    ar: "استُحقت وتنتظر كشف الراتب",
-    en: "Earned, waiting for the payslip",
-    tone: "warning",
-  },
-  DRAFT: {
-    key: "IN_PROGRESS",
-    ar: "في كشف راتب لم يُعتمد",
-    en: "On a payslip not approved yet",
-    tone: "info",
-  },
-  APPROVED: {
-    key: "APPROVED",
-    ar: "في كشف راتب معتمد",
-    en: "On an approved payslip",
-    tone: "success",
-  },
-  LEFT_OUT: {
-    key: "CANCELLED",
-    ar: "استُبعدت من الراتب",
-    en: "Left out of the salary",
-    tone: "neutral",
-  },
-};
 
 export const countText = (count: number, isArabic: boolean): string =>
   formatNumber(count, localeOf(isArabic));

@@ -13,6 +13,7 @@ import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { ADVANCES_HASH } from '../advances/advancesShared';
 import { COMMISSIONS_HASH, COMMISSION_READERS } from '../commissions/commissionsShared';
+import { TARGETS_HASH } from '../targets/targetsShared';
 import { TRAINER_TARGETS_HASH } from '../trainerTargets/trainerTargetsShared';
 import { ALLOWANCES_HASH, PAY_EXTRAS_HASH } from '../payExtras/payExtrasShared';
 import { errorText, isoDay, query } from './hrShared';
@@ -31,6 +32,15 @@ import {
 
 type Props = { isArabic: boolean };
 type ManualKind = 'ALLOWANCE' | 'BONUS' | 'DEDUCTION' | 'ADJUSTMENT';
+// SALES-TEAM-01: one automatic line holds the bonuses of a trainer's target and of a seller's; its label says which.
+const bonusFor = ({ label }: { label: string }) => {
+  const sales = label.includes('هدف المبيعات');
+  const trainer = !sales || label.includes('هدف المدرب');
+  const words = !sales ? { ar: 'هدف المدرب', en: "Trainer's target" }
+    : trainer ? { ar: 'هدف المدرب وهدف المبيعات', en: "Trainer's and sales targets" }
+      : { ar: 'هدف المبيعات', en: 'Sales target' };
+  return { sales, trainer, words };
+};
 type ContractVersion = { id: string; status: string; startsOn: string; compensationAmount: string | null; compensationCurrency: string | null; compensationFrequency: string | null; submittedById: string | null };
 type Contract = { id: string; employeeProfileId: string; status: string; versions: ContractVersion[] };
 
@@ -340,14 +350,15 @@ function SlipLines({ isArabic, lines, currency, canEdit, busy, dayRate, onAdd, o
           <li className={`flex flex-wrap items-center gap-2 rounded-xl bg-white p-2 text-sm ${line.waived ? 'opacity-60' : ''}`} key={line.id}>
             <span className="font-bold">{isArabic ? PAYROLL_LINE_LABELS[line.kind].ar : PAYROLL_LINE_LABELS[line.kind].en}</span>
             {(!line.auto || line.kind === 'ALLOWANCE') && <span>{line.label}</span>}
-            {line.auto && line.kind === 'BONUS' && <span>{pick('هدف المدرب', "Trainer's target")}</span>}
+            {line.auto && line.kind === 'BONUS' && <span>{bonusFor(line).words[isArabic ? 'ar' : 'en']}</span>}
             {line.days !== null && <span className="text-xs text-slate-500">{pick(`${line.days} يوم`, `${line.days} days`)}</span>}
             <span className={line.waived ? 'line-through' : ''} dir="ltr">{moneyText(line.amount, currency)}</span>
             {line.reason && <span className="text-xs text-slate-500">{line.reason}</span>}
             {line.kind === 'COMMISSION' && canSeeCommissions && <a className="text-xs font-bold text-brand-primary hover:underline" href={COMMISSIONS_HASH}>{pick('تفاصيل العمولة', 'What it is made of')}</a>}
             {line.kind === 'ADVANCE' && hasPermission('advance.read') && <a className="text-xs font-bold text-brand-primary hover:underline" href={ADVANCES_HASH}>{pick('فتح السلف', 'Open the advances')}</a>}
             {line.kind === 'OVERTIME' && hasPermission('overtime.approve') && <a className="text-xs font-bold text-brand-primary hover:underline" href={PAY_EXTRAS_HASH}>{pick('أيام الإضافي', 'The days')}</a>}
-            {line.auto && line.kind === 'BONUS' && hasPermission('trainer.target.manage') && <a className="text-xs font-bold text-brand-primary hover:underline" href={TRAINER_TARGETS_HASH}>{pick('أهداف المدربين', "Trainers' targets")}</a>}
+            {line.auto && line.kind === 'BONUS' && bonusFor(line).sales && hasPermission('target.manage') && <a className="text-xs font-bold text-brand-primary hover:underline" href={TARGETS_HASH}>{pick('أهداف المبيعات', 'Sales targets')}</a>}
+            {line.auto && line.kind === 'BONUS' && bonusFor(line).trainer && hasPermission('trainer.target.manage') && <a className="text-xs font-bold text-brand-primary hover:underline" href={TRAINER_TARGETS_HASH}>{pick('أهداف المدربين', "Trainers' targets")}</a>}
             {line.auto && line.kind === 'ALLOWANCE' && (hasPermission('allowance.record') || hasPermission('allowance.approve')) && <a className="text-xs font-bold text-brand-primary hover:underline" href={ALLOWANCES_HASH}>{pick('فتح البدلات', 'Open the allowances')}</a>}
             {line.waived && <span className="text-xs text-slate-500">{line.kind === 'ADVANCE' ? pick('تأجلت للشهر التالي: ', 'Left for next month: ') : pick('أُلغي: ', 'Removed: ')}{line.waiveReason}</span>}
             {canEdit && !line.waived && removing !== line.id && <button className="ms-auto text-xs font-bold text-rose-700 hover:underline" onClick={() => { setRemoving(line.id); setRemoveReason(''); }} type="button"><CircleSlash className="inline h-3 w-3" /> {line.kind === 'ADVANCE' ? pick('تأجيل للشهر التالي', 'Leave for next month') : line.kind === 'COMMISSION' ? pick('استبعاد العمولة', 'Leave the commission out') : line.auto && line.kind === 'ALLOWANCE' ? pick('استبعاد البدل هذا الشهر', 'Leave it out this month') : line.kind === 'OVERTIME' ? pick('استبعاد الإضافي', 'Leave the overtime out') : line.auto && line.kind === 'BONUS' ? pick('استبعاد المكافأة', 'Leave the bonus out') : line.auto ? pick('إلغاء الخصم', 'Remove the deduction') : pick('حذف', 'Delete')}</button>}

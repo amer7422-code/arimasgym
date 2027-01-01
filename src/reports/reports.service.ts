@@ -5,6 +5,7 @@ import { addDays, fromDbDate, isDateString, localMidnightUtc, todayIn, toDbDate 
 import { fmt, ZERO } from '../common/money';
 import { ACCOUNTS } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SOLD_BY } from './seller-sales';
 import type { CurrencyCollectionSummary, DebtorReportRow, ExpiringSubscriptionReportRow, MonthlyCurrencySummary, MonthlyReportBranch, MonthlyReportResponse, MonthlySalesSeller, ReportSummaryBranch, ReportSummaryResponse, ReportSummaryTotal, TrialBalanceReportRow } from './reports.response';
 
 
@@ -175,20 +176,21 @@ export class ReportsService {
         salesView
           ? this.prisma.$queryRaw<Array<{ currency: string; sellerId: string | null; sellerName: string | null; amount: Prisma.Decimal; salesCount: number }>>`
               SELECT i."currency" AS "currency",
-                     s."seller_id" AS "sellerId",
+                     sold_by."user_id" AS "sellerId",
                      u."full_name" AS "sellerName",
                      COALESCE(SUM(il."line_total"), 0)::numeric AS "amount",
                      COUNT(DISTINCT i."id")::int AS "salesCount"
               FROM "invoices" i
               INNER JOIN "invoice_lines" il ON il."invoice_id" = i."id"
               INNER JOIN "subscriptions" s ON s."id" = il."subscription_id"
-              LEFT JOIN "users" u ON u."id" = s."seller_id"
+              ${SOLD_BY}
+              LEFT JOIN "users" u ON u."id" = sold_by."user_id"
               WHERE i."branch_id" = ${b.id}::uuid
                 AND i."issue_date" >= ${new Date(`${from}T00:00:00.000Z`)}
                 AND i."issue_date" < ${new Date(`${to}T00:00:00.000Z`)}
                 AND i."source" = 'SUBSCRIPTION_SALE'
-                ${salesView === 'own' ? Prisma.sql`AND s."seller_id" = ${staff.userId}::uuid` : Prisma.empty}
-              GROUP BY i."currency", s."seller_id", u."full_name"
+                ${salesView === 'own' ? Prisma.sql`AND sold_by."user_id" = ${staff.userId}::uuid` : Prisma.empty}
+              GROUP BY i."currency", sold_by."user_id", u."full_name"
               ORDER BY i."currency", u."full_name"
             `
           : Promise.resolve([]),

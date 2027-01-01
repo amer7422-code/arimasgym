@@ -53,6 +53,8 @@ export class TargetEntryDto {
   @Matches(MONEY_PATTERN)
   amount!: string | null;
   @IsOptional() @IsIn(TARGET_COUNTS) counts?: TargetCounts;
+  // Left out: as it was. Null: no bonus. A branch's own target has none.
+  @ValidateIf(filled) @IsString() @Matches(MONEY_PATTERN) bonus?: string | null;
   @ValidateIf(filled)
   @Transform(cleanOrNull)
   @IsString()

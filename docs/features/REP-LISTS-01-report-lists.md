@@ -22,7 +22,7 @@ A row opens the member's file. The search narrows the rows, and «تنزيل» s
 - An instalment due today is not overdue. The payments settle the oldest instalment first, as in the member's file.
 - Someone who never came is counted from the day the subscription started. A denied entry is not a visit. Frozen and
   suspended subscriptions, and those still waiting for their first visit, are left out.
-- Seller: the sale's seller for subscriptions, the cashier for the shop, whoever made the invoice for services. Cancelled
+- Seller (after a handover, whoever made the sale: SALES-TEAM-01): the sale's seller for subscriptions, the cashier for the shop, whoever made the invoice for services. Cancelled
   shop sales and bookings are left out. A cancelled subscription still counts as sold, as in the monthly statistics.
 - Renewals are the ones the system marked at the sale (subscription settings, section 6). While that is off the count is 0.
 - A list shows at most 1000 rows. Its totals and count cover all of them, and the page says when rows are left out. The

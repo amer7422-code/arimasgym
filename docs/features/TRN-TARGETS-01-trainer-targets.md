@@ -22,7 +22,8 @@ production each need their own yes.
 - A bonus is decided once the month is over by the branch's own clock, and only when every part that was written is reached.
   There is no part of a bonus for part of a target.
 - Calculating that month's payroll puts it on the payslip as **one automatic line, «مكافأة هدف المدرب»**, from every branch
-  the trainer has a target at, in the payroll's currency. Bonuses written by hand stay beside it.
+  the trainer has a target at, in the payroll's currency. Bonuses written by hand stay beside it. Since SALES-TEAM-01 the
+  bonus of a sales target of the same person is on that line too, and its label says so.
 - A payroll month pays only its own month's targets. A member who renews late still counts until the month is approved:
   review and approval look again, and ask for a new calculation when a bonus was reached or lost since.
 - Each target is paid once: a unique index holds it, however often the month is calculated.

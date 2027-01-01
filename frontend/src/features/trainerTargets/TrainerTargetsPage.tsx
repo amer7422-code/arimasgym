@@ -27,6 +27,7 @@ import { downloadText } from "../hr/attendanceCsv";
 import { query } from "../hr/hrShared";
 import MonthStepper from "../payExtras/MonthStepper";
 import {
+  BONUS_STATES,
   percentText,
   say,
   shiftMonth,
@@ -38,7 +39,6 @@ import TrainerTargetChart from "./TrainerTargetChart";
 import TrainerTargetPanel from "./TrainerTargetPanel";
 import TrainerTargetsForm from "./TrainerTargetsForm";
 import {
-  BONUS_STATES,
   bonusText,
   countText,
   renewalText,

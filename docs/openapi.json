@@ -63411,6 +63411,424 @@
         }
       }
     },
+    "/sales-team": {
+      "get": {
+        "operationId": "get_sales_team",
+        "summary": "SALES-TEAM-01: each seller's month: one's own with target.own, everybody's with sales.team.read",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "description": "The branch's current month when left out"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesTeamResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sales-team/card": {
+      "get": {
+        "operationId": "get_sales_team_card",
+        "summary": "SALES-TEAM-01: one seller's month on one card, with their attendance",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "description": "The branch's current month when left out"
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The caller when left out"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesCardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The person does not sell at the branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sales-team/handover": {
+      "get": {
+        "operationId": "get_sales_team_handover",
+        "summary": "SALES-TEAM-01: who has customers at the branch, and who can take them over",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "sales.team.handover"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerHandoverOptionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_sales_team_handover",
+        "summary": "SALES-TEAM-01: gives a seller's subscriptions, open leads and open follow-ups to others; past sales and their commission stay",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "sales.team.handover"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandOverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerHandoverResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing of theirs is left to hand over",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sales-team/handovers": {
+      "get": {
+        "operationId": "get_sales_team_handovers",
+        "summary": "SALES-TEAM-01: the handovers of the branch, the newest first",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "sales.team.handover"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerHandoverPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/follow-up/contacts": {
       "get": {
         "operationId": "get_follow_up_contacts",
@@ -102505,6 +102923,7 @@
           "currency",
           "sold",
           "progress",
+          "bonus",
           "previous"
         ],
         "properties": {
@@ -102546,6 +102965,7 @@
               "id",
               "amount",
               "counts",
+              "bonus",
               "note",
               "updatedAt"
             ],
@@ -102566,6 +102986,14 @@
                   "SHOP",
                   "SERVICES"
                 ]
+              },
+              "bonus": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d+\\.\\d{2}$",
+                "description": "Null without one, and for a reader who may not see bonuses"
               },
               "note": {
                 "type": [
@@ -102729,6 +103157,35 @@
             },
             "description": "Null without a target"
           },
+          "bonus": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "noEmployeeFile"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "RUNNING",
+                  "MISSED",
+                  "WAITING",
+                  "DRAFT",
+                  "APPROVED",
+                  "LEFT_OUT"
+                ]
+              },
+              "noEmployeeFile": {
+                "type": "boolean",
+                "description": "Earned by somebody payroll cannot pay"
+              }
+            },
+            "description": "Where the bonus stands. Null without one, and for a reader who may not see bonuses"
+          },
           "previous": {
             "type": "object",
             "additionalProperties": false,
@@ -102841,7 +103298,8 @@
             "required": [
               "manage",
               "copy",
-              "seeSellers"
+              "seeSellers",
+              "seeBonuses"
             ],
             "properties": {
               "manage": {
@@ -102851,6 +103309,9 @@
                 "type": "boolean"
               },
               "seeSellers": {
+                "type": "boolean"
+              },
+              "seeBonuses": {
                 "type": "boolean"
               }
             }
@@ -103020,6 +103481,14 @@
                     "SHOP",
                     "SERVICES"
                   ]
+                },
+                "bonus": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                  "description": "More than zero, for a seller and never for oneself; null takes it off, and left out it stays"
                 },
                 "note": {
                   "type": [
@@ -109783,6 +110252,810 @@
           }
         },
         "additionalProperties": false
+      },
+      "SalesTeamRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "person",
+          "sells",
+          "target",
+          "sales",
+          "contacts",
+          "onTime",
+          "leads",
+          "tasks",
+          "review"
+        ],
+        "properties": {
+          "person": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "sells": {
+            "type": "boolean",
+            "description": "False for somebody who cannot sell here any more"
+          },
+          "target": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "percent"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "NOT_STARTED",
+                  "ON_TRACK",
+                  "BEHIND",
+                  "REACHED",
+                  "MISSED"
+                ]
+              },
+              "percent": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "description": "Null without a target"
+          },
+          "sales": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "sold",
+              "target",
+              "currency"
+            ],
+            "properties": {
+              "sold": {
+                "type": "string",
+                "pattern": "^\\d+\\.\\d{2}$"
+              },
+              "target": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^\\d+\\.\\d{2}$"
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "description": "Null for a reader who may not see amounts"
+          },
+          "contacts": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "total",
+              "reached"
+            ],
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reached": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "onTime": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "percent",
+              "late",
+              "missed"
+            ],
+            "properties": {
+              "percent": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Null when none was due"
+              },
+              "late": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "missed": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "leads": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "open",
+              "converted"
+            ],
+            "properties": {
+              "open": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "converted": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "description": "Open now, and turned into members in the month"
+          },
+          "tasks": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "done",
+              "overdue"
+            ],
+            "properties": {
+              "done": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "overdue": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "review": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The average of the month's review once it is shared"
+          }
+        }
+      },
+      "SalesTeamResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "branchName",
+          "month",
+          "today",
+          "daysLeft",
+          "rows",
+          "mine",
+          "ranking",
+          "sees",
+          "can"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "daysLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Today included; 0 for a month that is over"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesTeamRow"
+            },
+            "description": "Everybody's, only with sales.team.read"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalesTeamRow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own; null for somebody who does not sell here"
+          },
+          "ranking": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rank",
+                "person",
+                "percent",
+                "reached"
+              ],
+              "properties": {
+                "rank": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "person": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "percent": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "reached": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "description": "Without amounts; empty for a seller until the settings show it to sellers"
+          },
+          "sees": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sales",
+              "contacts",
+              "onTime",
+              "leads",
+              "tasks",
+              "review",
+              "attendance"
+            ],
+            "properties": {
+              "sales": {
+                "type": "boolean"
+              },
+              "contacts": {
+                "type": "boolean"
+              },
+              "onTime": {
+                "type": "boolean"
+              },
+              "leads": {
+                "type": "boolean"
+              },
+              "tasks": {
+                "type": "boolean"
+              },
+              "review": {
+                "type": "boolean"
+              },
+              "attendance": {
+                "type": "boolean"
+              }
+            },
+            "description": "The figures of other people that the reader may see; one's own are shown"
+          },
+          "can": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "team",
+              "handover"
+            ],
+            "properties": {
+              "team": {
+                "type": "boolean"
+              },
+              "handover": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "SalesCardResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "month",
+          "today",
+          "daysLeft",
+          "own",
+          "row",
+          "place",
+          "attendance",
+          "sees"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "daysLeft": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "own": {
+            "type": "boolean"
+          },
+          "row": {
+            "$ref": "#/components/schemas/SalesTeamRow"
+          },
+          "place": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "rank",
+              "of"
+            ],
+            "properties": {
+              "rank": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "of": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "description": "Null without a target, or while the ranking is not shown to the reader"
+          },
+          "attendance": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "days",
+              "present",
+              "absent",
+              "onLeave",
+              "lateDays",
+              "lateMinutes"
+            ],
+            "properties": {
+              "days": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "present": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "absent": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "onLeave": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lateDays": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lateMinutes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "description": "Null without an employee file or a shift in the month, and for a reader who may not see it"
+          },
+          "sees": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sales",
+              "contacts",
+              "onTime",
+              "leads",
+              "tasks",
+              "review",
+              "attendance"
+            ],
+            "properties": {
+              "sales": {
+                "type": "boolean"
+              },
+              "contacts": {
+                "type": "boolean"
+              },
+              "onTime": {
+                "type": "boolean"
+              },
+              "leads": {
+                "type": "boolean"
+              },
+              "tasks": {
+                "type": "boolean"
+              },
+              "review": {
+                "type": "boolean"
+              },
+              "attendance": {
+                "type": "boolean"
+              }
+            },
+            "description": "The figures of other people that the reader may see; one's own are shown"
+          }
+        }
+      },
+      "SellerHandoverOptionsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "holders",
+          "receivers"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "holders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "person",
+                "sells",
+                "subscriptions",
+                "members",
+                "openLeads",
+                "openFollowUps"
+              ],
+              "properties": {
+                "person": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "sells": {
+                  "type": "boolean"
+                },
+                "subscriptions": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The ones that are not cancelled"
+                },
+                "members": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "openLeads": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "openFollowUps": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "description": "Who has something to hand over, whoever cannot sell here any more first"
+          },
+          "receivers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "person",
+                "takesLeads",
+                "takesFollowUps"
+              ],
+              "properties": {
+                "person": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "takesLeads": {
+                  "type": "boolean"
+                },
+                "takesFollowUps": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SellerHandoverRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "from",
+          "to",
+          "reason",
+          "subscriptions",
+          "leads",
+          "followUps",
+          "by",
+          "at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "to": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "reason": {
+            "type": "string"
+          },
+          "subscriptions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "leads": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "followUps": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "by": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SellerHandoverResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "handovers"
+        ],
+        "properties": {
+          "handovers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerHandoverRow"
+            },
+            "description": "One for each person who took something"
+          }
+        }
+      },
+      "SellerHandoverPageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SellerHandoverRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "HandOverDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "fromUserId",
+          "toUserIds",
+          "parts",
+          "reason"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toUserIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "uniqueItems": true,
+            "description": "More than one: the customers are shared among them, each customer whole"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SUBSCRIPTIONS",
+                "LEADS",
+                "FOLLOW_UPS"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          }
+        }
       },
       "FollowUpTemplateResponse": {
         "type": "object",

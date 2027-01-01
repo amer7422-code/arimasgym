@@ -2,13 +2,13 @@ import { StatusBadge } from "../../shared/ui/Controls";
 import { Panel } from "../../shared/ui/Primitives";
 import { ProgressRing } from "../../shared/ui/Shapes";
 import {
+  BONUS_STATES,
   daysText,
   percentText,
   say,
   statusWords,
 } from "../targets/targetsShared";
 import {
-  BONUS_STATES,
   bonusText,
   countText,
   goalText,

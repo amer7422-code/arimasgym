@@ -14,5 +14,7 @@ import { FollowUpController } from "./follow-up.controller";
     FollowUpRunsService,
     FollowUpReportsService,
   ],
+  // SALES-TEAM-01 reads the on-time figures of the month.
+  exports: [FollowUpReportsService],
 })
 export class FollowUpModule {}

@@ -31,10 +31,12 @@ import {
   TRAINER_TARGET_READERS,
   goToTrainerTargets,
 } from "../trainerTargets/trainerTargetsShared";
+import { SALES_TEAM_READERS, goToSalesTeam } from "../salesTeam/salesTeamLinks";
 import TargetHistoryChart from "./TargetHistoryChart";
 import TargetPanel from "./TargetPanel";
 import TargetsForm from "./TargetsForm";
 import {
+  BONUS_STATES,
   COUNTS,
   branchWords,
   money,
@@ -43,6 +45,7 @@ import {
   say,
   shiftMonth,
   statusWords,
+  targetBonusText,
   targetError,
   targetsCsv,
   type TargetRow,
@@ -50,8 +53,9 @@ import {
 } from "./targetsShared";
 
 // TARGETS-01: Reports and analytics → Sales targets. A monthly target for the branch and for each seller, beside what was
-// sold, counted exactly as the sellers report counts it. Commissions are a page of their own (COMM-01). A seller sees their own target; the branch's and
-// everybody's need their own permissions. Settings → Finance → Customise sales targets hides any part.
+// sold, counted exactly as the sellers report counts it. Commissions are a page of their own (COMM-01). A seller sees their
+// own target and its bonus (SALES-TEAM-01); the branch's and everybody's need their own permissions, and the bonuses the one
+// that writes them. Settings → Finance → Customise sales targets hides any part.
 type Props = { isArabic: boolean; onOpenSettings?: () => void };
 /** How far back the arrows go. */
 const MONTHS_BACK = 24;
@@ -265,6 +269,28 @@ export default function TargetsPage({ isArabic, onOpenSettings }: Props) {
       },
     },
     {
+      key: "bonus",
+      header: p("المكافأة", "Bonus"),
+      hidden:
+        !data?.can.seeBonuses || !data.sellers.some((row) => row.bonus !== null),
+      cell: (row) =>
+        row.bonus ? (
+          <span>
+            <bdi className="whitespace-nowrap tabular-nums">
+              {targetBonusText(row, isArabic)}
+            </bdi>
+            <span className="block text-xs text-slate-500">
+              {row.bonus.noEmployeeFile
+                ? p("لا يوجد ملف موظف", "No employee file")
+                : say(BONUS_STATES[row.bonus.state], isArabic)}
+            </span>
+          </span>
+        ) : (
+          "—"
+        ),
+      sortValue: (row) => (row.target?.bonus ? Number(row.target.bonus) : null),
+    },
+    {
       key: "actions",
       header: "",
       label: p("الإجراءات", "Actions"),
@@ -370,6 +396,11 @@ export default function TargetsPage({ isArabic, onOpenSettings }: Props) {
                   variant="secondary"
                 >
                   {p("مقارنة البائعين", "Compare the sellers")}
+                </Button>
+              )}
+              {SALES_TEAM_READERS.some((code) => auth.hasPermission(code)) && (
+                <Button onClick={goToSalesTeam} size="sm" variant="secondary">
+                  {p("فريق المبيعات", "Sales team")}
                 </Button>
               )}
               {COMMISSION_READERS.some((code) => auth.hasPermission(code)) && (

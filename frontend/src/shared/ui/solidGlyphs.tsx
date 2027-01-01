@@ -534,6 +534,14 @@ const HEADSET_PARTS: readonly GlyphPart[] = [
   { kind: 'fill', d: 'M11.2 19h2.4a1.6 1.6 0 0 1 0 3.2h-2.4a1.6 1.6 0 0 1 0 -3.2z' },
 ];
 
+// SALES-TEAM-01: a winners' stand with somebody on top, for the sales team and where each of them stands.
+const PODIUM_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M9.5 4.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0z' },
+  { kind: 'fill', d: 'M9.6 8.6h4.8a1.2 1.2 0 0 1 1.2 1.2v11.8H8.4V9.8a1.2 1.2 0 0 1 1.2 -1.2z' },
+  { kind: 'fill', d: 'M3.2 13h3.6v8.6H3.2A1.2 1.2 0 0 1 2 20.4v-6.2A1.2 1.2 0 0 1 3.2 13z' },
+  { kind: 'fill', d: 'M17.2 15.4h3.6a1.2 1.2 0 0 1 1.2 1.2v3.8a1.2 1.2 0 0 1 -1.2 1.2h-3.6z' },
+];
+
 // PAY-EXTRAS-01: a clock with a plus beside it, for time and pay added to the usual.
 const CLOCK_PLUS_PARTS: readonly GlyphPart[] = [
   { kind: 'evenodd', d: 'M18.05 12.4A8.4 8.4 0 1 0 12.4 18.05A5.6 5.6 0 0 1 18.05 12.4zM9.05 5.2h1.9v4.1h3.3v1.9h-5.2z' },
@@ -677,6 +685,7 @@ export const SolidHandCoin = solidGlyph('hand-coins', HAND_COIN_PARTS, ['hand-co
 export const SolidBanknoteUp = solidGlyph('banknote-arrow-up', BANKNOTE_UP_PARTS, ['banknote-arrow-up']);
 export const SolidTrophy = solidGlyph('trophy', TROPHY_PARTS, ['trophy']);
 export const SolidHeadset = solidGlyph('headset', HEADSET_PARTS, ['headset']);
+export const SolidPodium = solidGlyph('podium', PODIUM_PARTS);
 export const SolidClockPlus = solidGlyph('clock-plus', CLOCK_PLUS_PARTS, ['clock-plus']);
 export const SolidMessageStar = solidGlyph('message-star', MESSAGE_STAR_PARTS, ['message-star']);
 export const SolidScale = solidGlyph('scale', SCALE_PARTS, ['scale']);
@@ -813,6 +822,7 @@ export const SOLID_GLYPHS = {
   'banknote-arrow-up': SolidBanknoteUp,
   trophy: SolidTrophy,
   headset: SolidHeadset,
+  podium: SolidPodium,
   'clock-plus': SolidClockPlus,
   'message-star': SolidMessageStar,
   scale: SolidScale,
@@ -958,6 +968,7 @@ export const HandCoin = SolidHandCoin;
 export const BanknoteUp = SolidBanknoteUp;
 export const Trophy = SolidTrophy;
 export const Headset = SolidHeadset;
+export const Podium = SolidPodium;
 export const ClockPlus = SolidClockPlus;
 export const MessageStar = SolidMessageStar;
 export const Scale = SolidScale;

@@ -388,6 +388,8 @@ export const SCREENS = {
     manage: 'role.manage',
     fields: {
       counts: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      // SALES-TEAM-01: hiding it keeps the bonuses that are written.
+      bonus: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
       note: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
     },
     buttons: {
@@ -501,6 +503,27 @@ export const SCREENS = {
       trainerFile: { default: 'SHOWN' },
       // Off until the owner wants trainers to see where each of them stands.
       rankingForTrainers: { default: 'HIDDEN' },
+    },
+  },
+  // SALES-TEAM-01: the sales team (#/sales-team). Display only, but for rankingForSellers, which the server keeps.
+  salesTeam: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      handover: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      ranking: { default: 'SHOWN' },
+      contacts: { default: 'SHOWN' },
+      onTime: { default: 'SHOWN' },
+      leads: { default: 'SHOWN' },
+      tasks: { default: 'SHOWN' },
+      review: { default: 'SHOWN' },
+      attendance: { default: 'SHOWN' },
+      history: { default: 'SHOWN' },
+      // Off until the owner wants sellers to see where each of them stands.
+      rankingForSellers: { default: 'HIDDEN' },
     },
   },
   // FOLLOW-UP-01: calls and follow-up (#/calls), with the form that records a contact on the leads, in the member's file and

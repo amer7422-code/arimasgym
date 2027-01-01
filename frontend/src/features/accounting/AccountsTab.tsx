@@ -158,7 +158,7 @@ export default function AccountsTab({
                       .filter(({ account }) => account.parentCode !== null)
                       .map(({ account, depth }) => (
                         <li
-                          className="flex flex-wrap items-center justify-between gap-3 py-2"
+                          className="gap-3 py-2 sm:flex sm:items-center sm:justify-between"
                           key={account.code}
                           style={{
                             paddingInlineStart: `${Math.max(0, depth - 1)}rem`,
@@ -192,8 +192,8 @@ export default function AccountsTab({
                               )}
                             </span>
                           </div>
-                          <div className="flex flex-wrap items-center justify-end gap-3">
-                            <span className="text-end font-bold">
+                          <div className="flex min-h-11 items-center justify-between gap-3 sm:justify-end">
+                            <span className="me-auto font-bold sm:me-0 sm:text-end">
                               {account.balances.map((balance) => (
                                 <span className="block" key={balance.currency}>
                                   <Amount

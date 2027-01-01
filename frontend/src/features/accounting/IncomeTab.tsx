@@ -196,8 +196,8 @@ export default function IncomeTab({
           <p className="text-xs text-slate-500">
             <PaymentMethodMark isArabic={isArabic} method={row.method} />
             {row.reference && (
-              <span className="ms-1 tabular-nums" dir="ltr">
-                {row.reference}
+              <span className="ms-1 tabular-nums">
+                <bdi dir="ltr">{row.reference}</bdi>
               </span>
             )}
           </p>

@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { apiRequest } from "../../api/client";
+import { AppIcon } from "../../shared/ui/AppIcon";
 import { askConfirm, askText } from "../../shared/ui/ConfirmDialog";
 import { Button, StatusBadge } from "../../shared/ui/Controls";
 import { DataTable, type DataTableColumn } from "../../shared/ui/DataTable";
 import { BackChevron, ForwardChevron } from "../../shared/ui/DirectionIcons";
+import { EmptyState } from "../../shared/ui/Primitives";
 import { notify } from "../../shared/ui/Toast";
 import { formatDate } from "../../shared/formatters";
 import { query } from "../hr/hrShared";
@@ -15,6 +17,7 @@ import {
   personText,
   type Month,
   type Months,
+  monthsToShow,
 } from "./accountingShared";
 import { useAccounting } from "./useAccounting";
 
@@ -262,12 +265,17 @@ export default function MonthsTab({
             <div className="rounded-ui-card border border-border-default bg-surface p-2 sm:p-4">
               <DataTable
                 columns={columns}
+                empty={
+                  <EmptyState
+                    icon={<AppIcon name="accounting" variant="tile" />}
+                    title={p("لا قيود في هذه السنة", "No entries in this year")}
+                  />
+                }
                 isArabic={isArabic}
                 label={p("أشهر السنة", "Months of the year")}
                 pageSize={0}
                 rowKey={(row) => row.month}
-                // A month to come has nothing to show.
-                rows={data.months.filter((row) => row.state !== "FUTURE")}
+                rows={monthsToShow(data.months)}
               />
             </div>
           </div>

@@ -16,11 +16,11 @@ import {
   SOURCE_KEYS,
   dayText,
   entriesCsv,
-  memoText,
   sourceText,
   type Entry,
   type EntryPage,
 } from "./accountingShared";
+import { memoText } from "./entryNotes";
 import { useAccounting } from "./useAccounting";
 
 // ACC-02: every entry of the journal, whatever made it: a sale, a payment, an expense, salaries, or a person.
@@ -83,7 +83,7 @@ export default function EntriesTab({
           </p>
           {row.memo && (
             <p className="text-xs text-slate-500">
-              <bdi>{memoText(row.memo)}</bdi>
+              <bdi>{memoText(row.memo, isArabic)}</bdi>
             </p>
           )}
           {row.reversedById && (
@@ -103,7 +103,6 @@ export default function EntriesTab({
     {
       key: "amount",
       header: p("المبلغ", "Amount"),
-      align: "end",
       cell: (row) => (
         <Amount
           className="font-bold"

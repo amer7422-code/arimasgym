@@ -49,8 +49,8 @@ export function AccountButton({
 }) {
   const name = accountText(account, isArabic);
   const number = (
-    <span className="ms-2 text-xs tabular-nums text-slate-500" dir="ltr">
-      {account.code}
+    <span className="ms-2 text-xs tabular-nums text-slate-500">
+      <bdi dir="ltr">{account.code}</bdi>
     </span>
   );
   if (!onOpen)

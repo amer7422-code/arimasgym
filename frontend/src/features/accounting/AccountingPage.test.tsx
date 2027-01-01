@@ -61,11 +61,10 @@ import IncomeForm from "./IncomeForm";
 import JournalForm from "./JournalForm";
 import {
   accountingError,
-  documentNo,
   draftTotals,
   entryRoute,
   incomeByCurrency,
-  memoText,
+  monthsToShow,
   periodOf,
   periodRange,
   sourceText,
@@ -76,6 +75,7 @@ import {
   type Months,
   type Overview,
 } from "./accountingShared";
+import { documentNo, memoText } from "./entryNotes";
 
 const account = (code: string, nameAr: string) => ({
   code,
@@ -524,13 +524,57 @@ describe("ACC-02 words and figures", () => {
   it("reads the number of a document from its entry, and opens where it came from", () => {
     expect(documentNo("journal RYD-JV-000001 reversed")).toBe("RYD-JV-000001");
     expect(documentNo("a note of its own")).toBeNull();
-    expect(memoText("income RYD-INC-000002")).toBe("RYD-INC-000002");
+    expect(memoText("income RYD-INC-000002", true)).toBe("RYD-INC-000002");
     expect(sourceText("EXPENSE", true)).toBe("مصروف");
     expect(sourceText("SOMETHING_NEW", true)).toBe("SOMETHING_NEW");
     expect(entryRoute({ kind: "member", memberId: "m 1" })).toBe(
       "#/members/m%201",
     );
     expect(entryRoute({ kind: "income" })).toBeNull();
+  });
+
+  it("says the note of an automatic entry in the reader's language, and leaves a person's words alone", () => {
+    const said = (memo: string | null) => memoText(memo, true);
+    expect(said("payment BANK_TRANSFER from member 13")).toBe(
+      "تحويل بنكي من العضو رقم 13",
+    );
+    expect(memoText("payment BANK_TRANSFER from member 13", false)).toBe(
+      "Bank transfer from member 13",
+    );
+    expect(said("service BK-7 payment CASH")).toBe("حجز BK-7، نقدي");
+    expect(said("credit note for RYD-9: left the city")).toBe(
+      "عن الفاتورة RYD-9: left the city",
+    );
+    expect(said("payroll 2026-12")).toBe("رواتب 12/2026");
+    expect(said("شهر جيم for member 4")).toBe("شهر جيم، العضو رقم 4");
+    expect(said("Cancellation fee for member 4")).toBe("العضو رقم 4");
+    expect(said("ملاحظة كتبها موظف")).toBe("ملاحظة كتبها موظف");
+    expect(said(null)).toBe("");
+  });
+
+  it("leaves out the months before the first entry, and keeps an empty one after it", () => {
+    const month = (key: string, change: Partial<Months["months"][number]>) => ({
+      ...(months.months[0] as Months["months"][number]),
+      month: key,
+      state: "OPEN" as const,
+      entries: 0,
+      journalsWaiting: 0,
+      actions: { close: false, reopen: false },
+      ...change,
+    });
+    const year = [
+      month("2026-01", {}),
+      month("2026-02", { entries: 3 }),
+      month("2026-03", {}),
+      month("2026-04", { state: "CURRENT" }),
+      month("2026-05", { state: "FUTURE" }),
+    ];
+    expect(monthsToShow(year).map((one) => one.month)).toEqual([
+      "2026-02",
+      "2026-03",
+      "2026-04",
+    ]);
+    expect(monthsToShow(year.slice(0, 1))).toEqual([]);
   });
 
   it("says a refusal in Arabic and leaves an unknown one as it came", () => {

@@ -209,7 +209,7 @@ function CurrencyPanel({
                   isArabic={isArabic}
                   onOpen={() => onOpenLedger(row.code)}
                 />
-                <span className="text-end">
+                <span className="min-w-36 shrink-0 text-end">
                   <Amount value={row.amount} {...totals} />
                   <LevelBar
                     kind="compare"

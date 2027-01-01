@@ -9,7 +9,7 @@ import {
   LoadingState,
 } from "../../shared/ui/Primitives";
 import { ContactChannelMark, LevelBar, Monogram } from "../../shared/ui/Shapes";
-import { Layers3 } from "../../shared/ui/solidGlyphs";
+import { Layers } from "../../shared/ui/solidGlyphs";
 import { notify } from "../../shared/ui/Toast";
 import { query } from "../hr/hrShared";
 import { branchWords } from "../targets/targetsShared";
@@ -313,7 +313,7 @@ export default function StepsTab({
                   "The club's owner, or whoever they allow, writes them.",
                 )
           }
-          icon={<Layers3 className="h-6 w-6" />}
+          icon={<Layers className="h-6 w-6" />}
           title={p("لا خطوات متابعة بعد", "No follow-up steps yet")}
         />
       )}

@@ -480,6 +480,22 @@ export const SCREENS = {
       updatedAt: { default: 'SHOWN' },
     },
   },
+  // COMM-01: commissions on collected money (#/commissions). Display only: what is earned follows the rates.
+  commissions: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      rates: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      kinds: { default: 'SHOWN' },
+      states: { default: 'SHOWN' },
+      waiting: { default: 'SHOWN' },
+      details: { default: 'SHOWN' },
+      myRates: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

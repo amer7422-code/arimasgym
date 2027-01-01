@@ -45,4 +45,13 @@ describe('payroll math (HR-PAYROLL-05)', () => {
     expect(totals.additions.toFixed(2)).toBe('230.00');
     expect(totals.deductions.toFixed(2)).toBe('260.00');
   });
+
+  it('adds a commission, and takes it away when more was given back than earned (COMM-01)', () => {
+    const line = (amount: string, waived = false) => lineTotals([{ kind: 'COMMISSION', amount: d(amount), waived }]);
+    expect(line('400').additions.toFixed(2)).toBe('400.00');
+    expect(line('400').deductions.toFixed(2)).toBe('0.00');
+    expect(line('-500').additions.toFixed(2)).toBe('0.00');
+    expect(line('-500').deductions.toFixed(2)).toBe('500.00');
+    expect(line('400', true).additions.toFixed(2)).toBe('0.00');
+  });
 });

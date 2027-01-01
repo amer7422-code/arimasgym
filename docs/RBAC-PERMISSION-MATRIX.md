@@ -174,6 +174,9 @@
 | `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
 | `target.manage` (write, change, copy and take off sales targets, and read them all; TARGETS-01) | ✓ | — | — | — | — | — |
+| `commission.own` (what one earned oneself on collected money and on sessions, with one's rates; COMM-01) | ✓ | ✓ | ✓ | — | ✓ | — |
+| `commission.read` (everybody's commissions at the branch; COMM-01) | ✓ | — | — | — | — | — |
+| `commission.manage` (the commission rates of a branch and of one person, never one's own, and reading everybody's; COMM-01) | ✓ | — | — | — | — | — |
 | `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.complete` (mark any booking done or no-show, and record a completed trainer session of any member; SRV-02, TRN-SESS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
@@ -288,6 +291,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /targets` (TARGETS-01) | Staff authentication, branch in scope, and one of `target.own`, `target.read`, `target.manage`; in the service one's own row, the branch's with `target.read`, `target.manage` or `report.view` (or the setting that opens it to every seller), everybody's with `target.read` or `target.manage` |
 | `GET /targets/history` (TARGETS-01) | The same; another seller's months only with `target.read` or `target.manage` |
 | `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead |
+| `GET /commissions`, `GET /commissions/detail` (COMM-01) | Staff authentication, branch in scope, and one of `commission.own`, `commission.read`, `commission.manage`; in the service one's own, everybody's only with `commission.read` or `commission.manage` |
+| `GET /commissions/rates`, `PUT /commissions/rates` (COMM-01) | `commission.manage`, branch in scope; this month or up to 12 months ahead, never an exception for oneself |
 | `GET /hr/reviews` (REVIEWS-01) | Staff authentication, branch in scope, and `hr.reviews.read` or `hr.reviews.write`; a draft's average only for whoever writes |
 | `GET /hr/reviews/one`, `GET /hr/reviews/history` (REVIEWS-01) | Staff authentication; one's own with `hr.reviews.own`, shared months only; anybody else's with `hr.reviews.read` (shared ones) or `hr.reviews.write`, branch in scope |
 | `GET /hr/reviews/mine`, `GET /hr/reviews/mine/:id`, `POST /hr/reviews/:id/acknowledge` (REVIEWS-01) | `hr.reviews.own`, one's own shared reviews only |

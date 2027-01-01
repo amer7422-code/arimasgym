@@ -430,6 +430,24 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       updatedAt: { ar: 'تاريخ آخر تعديل', en: 'The day of the last change' },
     },
   },
+  // COMM-01.
+  commissions: {
+    title: { ar: 'تخصيص العمولات', en: 'Customise commissions' },
+    description: { ar: 'يسري على كل الموظفين. من يرى كل العمولات ومن يكتب النسب يُحدد من الأدوار. الإخفاء لا يغيّر ما يُحسب.', en: 'Applies to all staff. Who sees every commission and who writes the rates is set in Roles. Hiding changes nothing that is counted.' },
+    fields: {},
+    buttons: {
+      rates: { ar: 'نسب العمولة', en: 'Commission rates' },
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      kinds: { ar: 'الاشتراكات والتجديدات والمتجر والخدمات والجلسات كل على حدة', en: 'Subscriptions, renewals, shop, services and sessions apart' },
+      states: { ar: 'ما دخل كشف الراتب وما ينتظر', en: 'What is on a payslip and what waits' },
+      waiting: { ar: 'عمولات لا كشف راتب لأصحابها', en: 'Commissions of people without a payslip' },
+      details: { ar: 'تفاصيل كل مبلغ وكل جلسة', en: 'Every payment and every session' },
+      myRates: { ar: 'عرض النسب للموظف', en: 'The rates shown to each person' },
+    },
+  },
   // ACC-02.
   accounting: {
     title: { ar: 'تخصيص صفحة المحاسبة', en: 'Customise the accounting page' },

@@ -339,6 +339,8 @@ model Branch {
   memberFeedback                     MemberFeedback[]
   staffTasks                         StaffTask[]
   salesTargets                       SalesTarget[]
+  commissionRates                    CommissionRate[]
+  commissionEntries                  CommissionEntry[]
   staffReviews                       StaffReview[]
   accountingSettings                 AccountingSettings?
   manualJournals                     ManualJournal[]
@@ -458,6 +460,8 @@ model User {
   feedbackAssigned                            MemberFeedback[]                           @relation("FeedbackAssignee")
   tasksAssigned                               StaffTask[]                                @relation("TaskAssignee")
   salesTargets                                SalesTarget[]                              @relation("TargetSeller")
+  commissionRates                             CommissionRate[]
+  commissionEntries                           CommissionEntry[]
   membersMerged              Member[]                    @relation("MemberMergedBy")
   trainerProfile TrainerProfile?
   trainerCertificates TrainerCertificate[]
@@ -925,6 +929,7 @@ enum PayrollLineKind {
   ADJUSTMENT
   ABSENCE
   UNPAID_LEAVE
+  COMMISSION
 }
 
 enum PayrollDayDivisor {
@@ -1058,6 +1063,7 @@ model PayrollSlip {
   cashSession     CashSession?      @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
   paymentEntry    JournalEntry?     @relation("PayrollPayment", fields: [paymentEntryId], references: [id], onDelete: Restrict)
   lines           PayrollSlipLine[]
+  commissions     CommissionEntry[]
 
   @@unique([periodId, employeeProfileId], map: "payroll_slips_period_employee_key")
   @@index([employeeProfileId])
@@ -1065,8 +1071,8 @@ model PayrollSlip {
   @@map("payroll_slips")
 }
 
-// A line of a payslip. AUTO lines (ABSENCE, UNPAID_LEAVE) are rebuilt on every calculation; a waived AUTO line stays
-// waived. Amounts are positive; ADJUSTMENT may be negative.
+// A line of a payslip. AUTO lines (ABSENCE, UNPAID_LEAVE, COMMISSION) are rebuilt on every calculation; a waived AUTO line
+// stays waived. Amounts are positive; ADJUSTMENT and COMMISSION may be negative.
 model PayrollSlipLine {
   id          String          @id @default(uuid()) @db.Uuid
   slipId      String          @map("slip_id") @db.Uuid
@@ -4870,4 +4876,63 @@ model TrainerAppointment {
   @@index([memberId, startsAt])
   @@index([subscriptionId, status])
   @@map("trainer_appointments")
+}
+
+// ---------- COMM-01: commissions on collected money ----------
+// What a branch pays from fromMonth on (userId null), or one person's exception there. Percentages of what is collected, and
+// an amount for each trainer session. Blank in a person's row means the branch's own; blank in the branch's means nothing.
+// Two partial unique indexes keep one row for the branch and one for each person in a month. CHECK constraints hold the ranges.
+model CommissionRate {
+  id            String   @id @default(uuid()) @db.Uuid
+  branchId      String   @map("branch_id") @db.Uuid
+  userId        String?  @map("user_id") @db.Uuid
+  fromMonth     DateTime @map("from_month") @db.Date
+  active        Boolean  @default(true)
+  subscriptions Decimal? @db.Decimal(5, 2)
+  renewals      Decimal? @db.Decimal(5, 2)
+  shop          Decimal? @db.Decimal(5, 2)
+  services      Decimal? @db.Decimal(5, 2)
+  sessionAmount Decimal? @map("session_amount") @db.Decimal(12, 2)
+  currency      String   @db.Char(3)
+  createdById   String   @map("created_by_id") @db.Uuid
+  updatedById   String   @map("updated_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, fromMonth])
+  @@index([userId])
+  @@map("commission_rates")
+}
+
+// What a payslip's commission line is made of: one row for each payment collected (ALLOCATION) or released (RELEASE) and each
+// trainer session done (SESSION) or taken back (SESSION_BACK). The unique source keeps anything from being paid for twice.
+// Rebuilt whenever the payroll month is calculated, frozen by a trigger once it is approved. month is the event's own month.
+model CommissionEntry {
+  id            String   @id @default(uuid()) @db.Uuid
+  payrollSlipId String   @map("payroll_slip_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  branchId      String   @map("branch_id") @db.Uuid
+  month         DateTime @db.Date
+  kind          String   @db.VarChar(12)
+  sourceType    String   @map("source_type") @db.VarChar(12)
+  sourceId      String   @map("source_id") @db.Uuid
+  base          Decimal? @db.Decimal(12, 2)
+  rate          Decimal? @db.Decimal(5, 2)
+  amount        Decimal  @db.Decimal(12, 2)
+  currency      String   @db.Char(3)
+  occurredAt    DateTime @map("occurred_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  slip   PayrollSlip @relation(fields: [payrollSlipId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  branch Branch      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([sourceType, sourceId], map: "commission_entries_source_key")
+  @@index([payrollSlipId])
+  @@index([branchId, month])
+  @@index([userId, month])
+  @@map("commission_entries")
 }

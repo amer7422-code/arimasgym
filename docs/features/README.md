@@ -1,6 +1,6 @@
 # فهرس مواصفات الميزات (`docs/features/`)
 
-يضم هذا المجلد **90 وثيقة ميزة وتصميم** بالإضافة إلى لقطات واجهة تحت `assets/`.
+يضم هذا المجلد **91 وثيقة ميزة وتصميم** بالإضافة إلى لقطات واجهة تحت `assets/`.
 تُعرض هنا مصنّفةً حسب المجال دون نقل الملفات، حفاظاً على جميع الإشارات الداخلية في الكود وطلبات الدمج المفتوحة.
 
 > **قاعدة الواجهات الإلزامية:** قبل بناء أو تعديل أي شاشة جديدة، اقرأ [`APPLE-DESIGN-FOR-NEW-SCREENS.md`](APPLE-DESIGN-FOR-NEW-SCREENS.md) (راجع [`../../AGENTS.md`](../../AGENTS.md) §12).
@@ -94,7 +94,7 @@
 | [`REP-BR-01-report-totals.md`](REP-BR-01-report-totals.md) | رقم إيراد موحّد وإجماليات كل الفروع |
 | [`REP-LISTS-01-report-lists.md`](REP-LISTS-01-report-lists.md) | القوائم التفصيلية خلف التقارير |
 
-## 7. الموارد البشرية والموظفون (9 ملفات)
+## 7. الموارد البشرية والموظفون (10 ملفات)
 
 | الملف | الوصف |
 |---|---|
@@ -104,6 +104,7 @@
 | [`HR-SHIFTS-03-shifts-and-attendance.md`](HR-SHIFTS-03-shifts-and-attendance.md) | قوالب الورديات والمخطط الأسبوعي وحضور الموظفين |
 | [`HR-LEAVES-04-leave.md`](HR-LEAVES-04-leave.md) | إجازات الموظفين والأرصدة السنوية |
 | [`HR-PAYROLL-05-payroll.md`](HR-PAYROLL-05-payroll.md) | الرواتب الشهرية |
+| [`COMM-01-commissions.md`](COMM-01-commissions.md) | العمولات على ما يُحصّل وعلى جلسات المدرب، وتُدفع مع الراتب |
 | [`HR-SCREENS-06-employee-file-reports-trainer.md`](HR-SCREENS-06-employee-file-reports-trainer.md) | ملف الموظف وتقارير الموظفين ومساحة المدرب |
 | [`HR-ENROLL-07-add-existing-account-to-hr.md`](HR-ENROLL-07-add-existing-account-to-hr.md) | ضم حساب قائم إلى الموارد البشرية |
 | [`HR-EDIT-08-staff-edit-button.md`](HR-EDIT-08-staff-edit-button.md) | زر التعديل المباشر لكل مستخدم في القائمة |

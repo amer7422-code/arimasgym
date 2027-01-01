@@ -42,7 +42,7 @@ import {
 } from "./trainer-rules";
 
 // TRN-FILE-01: one trainer's file: what the club writes about them, their certificates, their members of today and the
-// report of one month. The report holds no money: what a trainer earns is payroll's, and commissions are not built.
+// report of one month. The report holds no money: what a trainer earns is payroll's and the commissions page's.
 
 const COMPLETED = "TRAINING_COMPLETED";
 const REVERSAL = "REVERSAL";
@@ -345,6 +345,12 @@ export class TrainerFileService {
           { sourceType: COMPLETED, sourceReference: trainerId },
           {
             sourceType: { notIn: [COMPLETED, REVERSAL] },
+            sourceReference: trainerId,
+          },
+          // Taken by the door before the trainer was written on it.
+          {
+            sourceType: { notIn: [COMPLETED, REVERSAL] },
+            sourceReference: null,
             subscription: { trainerId },
           },
         ],

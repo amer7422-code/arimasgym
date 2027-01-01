@@ -339,6 +339,7 @@ model Branch {
   memberFeedback                     MemberFeedback[]
   staffTasks                         StaffTask[]
   salesTargets                       SalesTarget[]
+  trainerTargets                     TrainerTarget[]
   commissionRates                    CommissionRate[]
   commissionEntries                  CommissionEntry[]
   salaryAdvanceSettings              SalaryAdvanceSettings?
@@ -465,6 +466,7 @@ model User {
   feedbackAssigned                            MemberFeedback[]                           @relation("FeedbackAssignee")
   tasksAssigned                               StaffTask[]                                @relation("TaskAssignee")
   salesTargets                                SalesTarget[]                              @relation("TargetSeller")
+  trainerTargets                              TrainerTarget[]                            @relation("TargetTrainer")
   commissionRates                             CommissionRate[]
   commissionEntries                           CommissionEntry[]
   membersMerged              Member[]                    @relation("MemberMergedBy")
@@ -1075,6 +1077,7 @@ model PayrollSlip {
   paymentEntry    JournalEntry?     @relation("PayrollPayment", fields: [paymentEntryId], references: [id], onDelete: Restrict)
   lines           PayrollSlipLine[]
   commissions     CommissionEntry[]
+  trainerBonuses  TrainerTargetBonus[]
   advances        SalaryAdvance[]
   overtime        OvertimeApproval[]
 
@@ -5117,4 +5120,52 @@ model OvertimeApproval {
   @@index([shiftId])
   @@index([payrollSlipId])
   @@map("overtime_approvals")
+}
+
+// ---------- TRN-TARGETS-01: trainers' monthly targets ----------
+// What one trainer should do at one branch in one calendar month: sessions, and optionally the percentage of the
+// subscriptions that end in it that should be renewed. month is its first day. What was done is never stored: it is counted
+// from the recorded sessions and the subscriptions. bonus is paid on the payslip once every written part is reached.
+model TrainerTarget {
+  id             String   @id @default(uuid()) @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  trainerId      String   @map("trainer_id") @db.Uuid
+  month          DateTime @db.Date
+  sessions       Int
+  renewalPercent Int?     @map("renewal_percent")
+  bonus          Decimal? @db.Decimal(12, 2)
+  currency       String   @db.Char(3)
+  note           String?  @db.VarChar(300)
+  createdById    String   @map("created_by_id") @db.Uuid
+  updatedById    String   @map("updated_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch  Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  trainer User                @relation("TargetTrainer", fields: [trainerId], references: [id], onDelete: Restrict)
+  paid    TrainerTargetBonus?
+
+  @@unique([branchId, trainerId, month])
+  @@index([branchId, month])
+  @@index([trainerId, month])
+  @@map("trainer_targets")
+}
+
+// A bonus that a payslip holds, with the figures it was earned on. Rebuilt whenever the payroll month is calculated, frozen
+// by a trigger once it is approved. The unique target keeps one target from being paid for twice.
+model TrainerTargetBonus {
+  id            String   @id @default(uuid()) @db.Uuid
+  targetId      String   @unique @map("target_id") @db.Uuid
+  payrollSlipId String   @map("payroll_slip_id") @db.Uuid
+  sessions      Int
+  ended         Int
+  renewed       Int
+  amount        Decimal  @db.Decimal(12, 2)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  target TrainerTarget @relation(fields: [targetId], references: [id], onDelete: Restrict)
+  slip   PayrollSlip   @relation(fields: [payrollSlipId], references: [id], onDelete: Cascade)
+
+  @@index([payrollSlipId])
+  @@map("trainer_target_bonuses")
 }

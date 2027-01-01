@@ -74,6 +74,8 @@ export const HOME_PAGES: HomePage[] = [
   // ADV-01.
   { key: 'advances', name: ['السلف', 'Salary advances'], allowed: (has) => has('advance.own') || has('advance.read') },
   // PAY-EXTRAS-01.
+  // TRN-TARGETS-01.
+  { key: 'trainerTargets', name: ['أهداف المدربين', "Trainers' targets"], allowed: (has) => has('trainer.target.own') || has('trainer.target.read') || has('trainer.target.manage') },
   { key: 'payExtras', name: ['البدلات والإضافي', 'Allowances and overtime'], allowed: (has) => has('overtime.own') || has('overtime.approve') || has('allowance.record') || has('allowance.approve') },
 ];
 

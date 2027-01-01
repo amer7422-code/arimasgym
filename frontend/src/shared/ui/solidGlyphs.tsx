@@ -516,6 +516,15 @@ const BANKNOTE_UP_PARTS: readonly GlyphPart[] = [
   { kind: 'fill', d: 'M12 1.6l4.6 4.7h-2.9v3.5h-3.4V6.3H7.4z' },
 ];
 
+// TRN-TARGETS-01: a cup with two handles on a foot, for a trainer who reaches the month's target.
+const TROPHY_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M8.2 2.4h7.6a1.4 1.4 0 0 1 1.4 1.4v5.9a5.2 5.2 0 0 1 -10.4 0V3.8a1.4 1.4 0 0 1 1.4 -1.4z' },
+  { kind: 'fill', d: 'M7 4.2H3.9a1.5 1.5 0 0 0 -1.5 1.5c0 3.2 2 5.4 5.2 5.6L7 9.3C5.4 9 4.5 7.9 4.4 6.2H7z' },
+  { kind: 'fill', d: 'M17 4.2h3.1a1.5 1.5 0 0 1 1.5 1.5c0 3.2 -2 5.4 -5.2 5.6L17 9.3c1.6 -.3 2.5 -1.4 2.6 -3.1H17z' },
+  { kind: 'fill', d: 'M10.8 14.2h2.4v3.6h-2.4z' },
+  { kind: 'fill', d: 'M8.3 17.2h7.4a1.5 1.5 0 0 1 1.5 1.5v1.4a1.5 1.5 0 0 1 -1.5 1.5H8.3a1.5 1.5 0 0 1 -1.5 -1.5v-1.4a1.5 1.5 0 0 1 1.5 -1.5z' },
+];
+
 // PAY-EXTRAS-01: a clock with a plus beside it, for time and pay added to the usual.
 const CLOCK_PLUS_PARTS: readonly GlyphPart[] = [
   { kind: 'evenodd', d: 'M18.05 12.4A8.4 8.4 0 1 0 12.4 18.05A5.6 5.6 0 0 1 18.05 12.4zM9.05 5.2h1.9v4.1h3.3v1.9h-5.2z' },
@@ -657,6 +666,7 @@ export const SolidHandshake = solidGlyph('handshake', HANDSHAKE_PARTS, ['handsha
 export const SolidTarget = solidGlyph('target', TARGET_PARTS, ['target']);
 export const SolidHandCoin = solidGlyph('hand-coins', HAND_COIN_PARTS, ['hand-coins']);
 export const SolidBanknoteUp = solidGlyph('banknote-arrow-up', BANKNOTE_UP_PARTS, ['banknote-arrow-up']);
+export const SolidTrophy = solidGlyph('trophy', TROPHY_PARTS, ['trophy']);
 export const SolidClockPlus = solidGlyph('clock-plus', CLOCK_PLUS_PARTS, ['clock-plus']);
 export const SolidMessageStar = solidGlyph('message-star', MESSAGE_STAR_PARTS, ['message-star']);
 export const SolidScale = solidGlyph('scale', SCALE_PARTS, ['scale']);
@@ -791,6 +801,7 @@ export const SOLID_GLYPHS = {
   target: SolidTarget,
   'hand-coins': SolidHandCoin,
   'banknote-arrow-up': SolidBanknoteUp,
+  trophy: SolidTrophy,
   'clock-plus': SolidClockPlus,
   'message-star': SolidMessageStar,
   scale: SolidScale,
@@ -934,6 +945,7 @@ export const Handshake = SolidHandshake;
 export const Target = SolidTarget;
 export const HandCoin = SolidHandCoin;
 export const BanknoteUp = SolidBanknoteUp;
+export const Trophy = SolidTrophy;
 export const ClockPlus = SolidClockPlus;
 export const MessageStar = SolidMessageStar;
 export const Scale = SolidScale;

@@ -12,6 +12,7 @@ import {
 import { toDbDate } from "../common/dates";
 import { PrismaService } from "../prisma/prisma.service";
 import { trainersAtBranch } from "../subscriptions/sale-rules";
+import { takenBackSessions } from "./trainer-figures";
 
 // TRN-FILE-01: who may open what. The trainers page's readers (subscription.edit with member.read) see every trainer of
 // the branch; a trainer sees their own file, schedule and report and nobody else's.
@@ -137,11 +138,6 @@ export class TrainerAccessService {
 
   /** The trainer sessions that were taken back, by the id of the session. */
   async takenBack(db: Db, ids: string[]): Promise<Set<string>> {
-    if (ids.length === 0) return new Set();
-    const rows = await db.trainerSessionConsumption.findMany({
-      where: { sourceType: "REVERSAL", sourceReference: { in: ids } },
-      select: { sourceReference: true },
-    });
-    return new Set(rows.map((row) => row.sourceReference!));
+    return takenBackSessions(db, ids);
   }
 }

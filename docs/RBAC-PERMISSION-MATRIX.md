@@ -174,6 +174,9 @@
 | `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
 | `target.manage` (write, change, copy and take off sales targets, and read them all; TARGETS-01) | ✓ | — | — | — | — | — |
+| `trainer.target.own` (one's own monthly target as a trainer, what was done of it and its bonus; TRN-TARGETS-01) | ✓ | — | — | — | ✓ | — |
+| `trainer.target.read` (every trainer's target at the branch and where each stands, without the bonuses; TRN-TARGETS-01) | ✓ | ✓ | — | — | — | — |
+| `trainer.target.manage` (write, change, copy and take off trainers' targets and bonuses, never one's own, and read them all; TRN-TARGETS-01) | ✓ | — | — | — | — | — |
 | `commission.own` (what one earned oneself on collected money and on sessions, with one's rates; COMM-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `commission.read` (everybody's commissions at the branch; COMM-01) | ✓ | — | — | — | — | — |
 | `commission.manage` (the commission rates of a branch and of one person, never one's own, and reading everybody's; COMM-01) | ✓ | — | — | — | — | — |
@@ -196,7 +199,7 @@
 | `notify.feedback` (receive new and late complaints and suggestions with `feedback.read`, and one's own cases with `feedback.create`; CARE-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `notify.tasks` (receive one's own tasks with `task.create`, and the branch's overdue ones with `task.read`; TASKS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.shifts` (receive what a colleague asks and the answers with `hr.requests.create`, the swaps waiting with `hr.swaps.approve`, and the permits waiting with `hr.permits.approve`; SHIFT-SWAP-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01; the same for trainers' targets with `trainer.target.own`, `trainer.target.read` and `trainer.target.manage`; TRN-TARGETS-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `notify.advances` (the answer to one's own advance with `advance.own`, the ones waiting for approval with `advance.approve`, and the ones to pay with `advance.pay`; ADV-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.overtime` (decisions on one's own overtime with `overtime.own`, the days waiting with `overtime.approve`, and the allowances waiting with `allowance.approve`; PAY-EXTRAS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.reviews` (one's own review to read with `hr.reviews.own`; last month's missing reviews and the replies with `hr.reviews.write`; REVIEWS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
@@ -304,6 +307,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /targets` (TARGETS-01) | Staff authentication, branch in scope, and one of `target.own`, `target.read`, `target.manage`; in the service one's own row, the branch's with `target.read`, `target.manage` or `report.view` (or the setting that opens it to every seller), everybody's with `target.read` or `target.manage` |
 | `GET /targets/history` (TARGETS-01) | The same; another seller's months only with `target.read` or `target.manage` |
 | `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead |
+| `GET /trainer-targets`, `GET /trainer-targets/history` (TRN-TARGETS-01) | Staff authentication, branch in scope, and one of `trainer.target.own`, `trainer.target.read`, `trainer.target.manage`; in the service one's own, everybody's with `trainer.target.read` or `trainer.target.manage`, and bonuses of others only with `trainer.target.manage` |
+| `PUT /trainer-targets`, `POST /trainer-targets/copy` (TRN-TARGETS-01) | `trainer.target.manage`, branch in scope; this month or up to 12 months ahead, never one's own |
 | `GET /commissions`, `GET /commissions/detail` (COMM-01) | Staff authentication, branch in scope, and one of `commission.own`, `commission.read`, `commission.manage`; in the service one's own, everybody's only with `commission.read` or `commission.manage` |
 | `GET /advances/me`, `POST /advances/me` (ADV-01) | `advance.own`; always the caller's own, at the branch that pays them |
 | `GET /advances`, `GET /advances/options` (ADV-01) | `advance.read`, branch in scope |

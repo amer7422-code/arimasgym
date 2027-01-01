@@ -50,6 +50,11 @@ export type NotificationKind =
   | 'targets.branch_reached'
   | 'targets.branch_behind'
   | 'targets.not_set'
+  // TRN-TARGETS-01: trainers' targets.
+  | 'targets.trainer_reached'
+  | 'targets.trainer_behind'
+  | 'targets.trainers_behind'
+  | 'targets.trainers_not_set'
   // REVIEWS-01: monthly reviews of the team.
   | 'reviews.shared'
   | 'reviews.missing'
@@ -93,6 +98,7 @@ export interface NotificationItem {
   // tasks.due: how many of count passed their day (TASKS-01); absent when none did.
   lateCount?: number;
   // targets.*: how much of the target is sold, in whole percent, and the days left with today (TARGETS-01).
+  // targets.trainer_*: the same for a trainer's target; targets.trainers_behind: count trainers (TRN-TARGETS-01).
   percent?: number;
   daysLeft?: number;
   // reviews.shared and reviews.missing: the month reviewed, as YYYY-MM (REVIEWS-01). advances.*: the month of the salary.

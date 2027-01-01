@@ -89,7 +89,7 @@ describe('notification centre linked to the app (e2e)', () => {
     const accountant = (await list(tok.accountantB).expect(200)).body;
     expect(kinds(accountant.items as Item[])).toEqual(['stock.low']);
     expect(accountant.receiving).toEqual(['cash', 'stock', 'tasks', 'shifts', 'reviews', 'advances', 'overtime']);
-    expect((await list(tok.trainerA).expect(200)).body).toEqual({ items: [], unreadCount: 0, truncated: false, receiving: ['feedback', 'tasks', 'shifts', 'reviews', 'advances', 'overtime'] });
+    expect((await list(tok.trainerA).expect(200)).body).toEqual({ items: [], unreadCount: 0, truncated: false, receiving: ['feedback', 'tasks', 'shifts', 'targets', 'reviews', 'advances', 'overtime'] });
   });
 
   it('follows the new switches in Roles and the employee exceptions', async () => {

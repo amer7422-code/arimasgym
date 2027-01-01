@@ -30,7 +30,7 @@ export const KIND_LABELS: Record<KnownReceiveKind, { ar: string; en: string }> =
   feedback: { ar: 'الشكاوى والمقترحات', en: 'Complaints and suggestions' },
   tasks: { ar: 'مهام الفريق', en: 'Team tasks' },
   shifts: { ar: 'تبديل الورديات والأذونات', en: 'Shift swaps and permits' },
-  targets: { ar: 'أهداف المبيعات', en: 'Sales targets' },
+  targets: { ar: 'أهداف المبيعات والمدربين', en: "Sales and trainers' targets" },
   reviews: { ar: 'تقييمات الفريق', en: 'Team reviews' },
   accounting: { ar: 'قيود يدوية بانتظار الموافقة', en: 'Journals waiting for approval' },
   advances: { ar: 'سلف الموظفين', en: 'Salary advances' },

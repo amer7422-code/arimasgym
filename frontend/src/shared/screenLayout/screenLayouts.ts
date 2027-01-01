@@ -430,6 +430,31 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       updatedAt: { ar: 'تاريخ آخر تعديل', en: 'The day of the last change' },
     },
   },
+  // TRN-TARGETS-01.
+  trainerTargets: {
+    title: { ar: 'تخصيص أهداف المدربين', en: "Customise the trainers' targets" },
+    description: { ar: 'يسري على كل الموظفين. من يكتب الأهداف ومن يرى المكافآت يُحدد من الأدوار. إخفاء خانة يُبقي ما كُتب فيها.', en: 'Applies to all staff. Who writes the targets and who sees the bonuses is set in Roles. Hiding a field keeps what was written in it.' },
+    fields: {
+      renewal: { ar: 'نسبة التجديد', en: 'Renewal percentage' },
+      bonus: { ar: 'المكافأة', en: 'Bonus' },
+      note: { ar: 'ملاحظة الهدف', en: 'Note on the target' },
+    },
+    neverRequired: ['renewal', 'bonus', 'note'],
+    buttons: {
+      copy: { ar: 'نسخ أهداف الشهر السابق', en: 'Copy the month before' },
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      pace: { ar: 'المقارنة بأيام الشهر والمطلوب كل يوم', en: 'The comparison with the days of the month' },
+      ranking: { ar: 'عمود الترتيب', en: 'The place of each trainer' },
+      history: { ar: 'آخر ستة أشهر', en: 'The last six months' },
+      withoutTarget: { ar: 'المدربون بلا هدف', en: 'Trainers without a target' },
+      workspace: { ar: 'البطاقة في مساحة المدرب', en: 'The card in the trainer workspace' },
+      trainerFile: { ar: 'البطاقة في ملف المدرب', en: "The card in the trainer's file" },
+      rankingForTrainers: { ar: 'ترتيب المدربين لكل مدرب، دون المكافآت', en: 'Every trainer sees where each of them stands, without bonuses' },
+    },
+  },
   // COMM-01.
   commissions: {
     title: { ar: 'تخصيص العمولات', en: 'Customise commissions' },

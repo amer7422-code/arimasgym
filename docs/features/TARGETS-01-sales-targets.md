@@ -47,7 +47,7 @@ need their own yes.
 | `target.own`: one's own target | Owner, branch manager, receptionist |
 | `target.read`: the branch's and everybody's | Owner |
 | `target.manage`: write them | Owner |
-| `notify.targets`: the bell's cards | Owner, branch manager, receptionist |
+| `notify.targets`: the bell's cards | Owner, branch manager, receptionist; the trainer too since TRN-TARGETS-01 |
 
 - Whoever also has `report.view`, such as a branch manager, sees the branch's target, because the reports show them its
   sales already. The names and figures of the sellers stay with `target.read`, as in the sellers report.

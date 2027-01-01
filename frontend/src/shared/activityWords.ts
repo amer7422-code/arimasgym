@@ -465,6 +465,9 @@ export const ACTIVITY_WORDS: Record<string, Words> = {
   SALES_TARGET_SET: ["تحديد هدف مبيعات", "Sales target set"],
   SALES_TARGET_REMOVED: ["حذف هدف مبيعات", "Sales target removed"],
   SALES_TARGETS_COPIED: ["نسخ أهداف الشهر السابق", "Sales targets copied"],
+  TRAINER_TARGET_SET: ["تحديد هدف مدرب", "Trainer's target set"],
+  TRAINER_TARGET_REMOVED: ["حذف هدف مدرب", "Trainer's target removed"],
+  TRAINER_TARGETS_COPIED: ["نسخ أهداف المدربين من الشهر السابق", "Trainers' targets copied"],
   COMMISSION_RATES_SET: ["تحديد نسب العمولة", "Commission rates set"],
   ADVANCE_SETTINGS_UPDATED: [
     "تعديل إعدادات السلف",
@@ -654,6 +657,7 @@ const SECTIONS: [start: string, section: AppIconName][] = [
   ["MEMBER_MERGED", "duplicates"],
   ["MEMBER_DUPLICATE", "duplicates"],
   ["COUPON", "offers"],
+  ["TRAINER_TARGET", "trainerTargets"],
   ["TRAINER", "trainerWorkspace"],
   ["GUIDE", "guides"],
   ["PAYMENT_METHODS", "paymentMethods"],

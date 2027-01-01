@@ -243,8 +243,8 @@ export default function FeedbackCase({
               <>
                 {fromWhom(row, isArabic)}
                 {row.contactPhone && (
-                  <span className="ms-2" dir="ltr">
-                    {row.contactPhone}
+                  <span className="ms-2">
+                    <bdi dir="ltr">{row.contactPhone}</bdi>
                   </span>
                 )}
               </>

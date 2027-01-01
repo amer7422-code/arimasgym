@@ -85,6 +85,29 @@ describe("charts (APPLE-06)", () => {
     );
   });
 
+  it("ends a score at its top, and opens on the newest number when asked", () => {
+    show(
+      <BarSeries
+        bars={[...days, { key: "e", label: "Thursday", short: "Thu", value: null }].map(
+          (bar) => ({ ...bar, value: bar.value && bar.value / 10 }),
+        )}
+        isArabic={false}
+        locale="en-GB"
+        name="Scores"
+        opensOn="newest"
+        outOf={5}
+        summary="Scores"
+        valueText={(value) => `${value} of 5`}
+      />,
+    );
+    expect(slider().getAttribute("aria-valuetext")).toBe("Wednesday: 0.8 of 5");
+    expect(
+      [...host.querySelectorAll(".bar-chart-line")].map((line) =>
+        line.getAttribute("data-label"),
+      ),
+    ).toEqual(["5", "2.5", "0"]);
+  });
+
   it("follows the arrow keys in the direction of the language", () => {
     show(chart(false));
     press("ArrowRight");

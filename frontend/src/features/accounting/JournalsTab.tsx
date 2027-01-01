@@ -254,7 +254,6 @@ export default function JournalsTab({
     {
       key: "amount",
       header: p("المبلغ", "Amount"),
-      align: "end",
       cell: (row) => (
         <Amount
           className="font-bold"

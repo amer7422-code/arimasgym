@@ -40,6 +40,10 @@ type BarSeriesProps = {
   summary: string;
   valueText: (value: number) => string;
   hiddenText?: string;
+  /** The end of a scale that has one, such as 5 for a score out of 5. */
+  outOf?: number;
+  /** The bar read out before one is picked: the highest, or the newest that has a number. */
+  opensOn?: "highest" | "newest";
   locale: string;
   isArabic: boolean;
 };
@@ -54,6 +58,8 @@ export function BarSeries({
   summary,
   valueText,
   hiddenText = "—",
+  outOf,
+  opensOn = "highest",
   locale,
   isArabic,
 }: BarSeriesProps) {
@@ -61,12 +67,15 @@ export function BarSeries({
   const highest = Math.max(0, ...bars.map((bar) => bar.value ?? 0));
   if (bars.length < 2 || highest <= 0) return null;
 
-  const peak = bars.findIndex((bar) => bar.value === highest);
+  const peak =
+    opensOn === "newest"
+      ? bars.reduce((last, bar, at) => (bar.value === null ? last : at), 0)
+      : bars.findIndex((bar) => bar.value === highest);
   const found = bars.findIndex((bar) => bar.key === pickedKey);
   const index = found >= 0 ? found : peak;
   const shown = bars[index];
   if (!shown) return null;
-  const top = scaleTop(highest);
+  const top = outOf ?? scaleTop(highest);
   const reading = (bar: ChartBar) =>
     bar.value === null ? hiddenText : valueText(bar.value);
 

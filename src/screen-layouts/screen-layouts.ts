@@ -511,6 +511,23 @@ export const SCREENS = {
       payslip: { default: 'SHOWN' },
     },
   },
+  // PAY-EXTRAS-01: allowances and overtime (#/hr/pay-extras). Display only: what is counted and paid follows the branch's
+  // settings.
+  payExtras: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      record: { default: 'SHOWN' },
+    },
+    columns: {
+      mine: { default: 'SHOWN' },
+      figures: { default: 'SHOWN' },
+      clock: { default: 'SHOWN' },
+      dayNight: { default: 'SHOWN' },
+      decided: { default: 'SHOWN' },
+      payslip: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

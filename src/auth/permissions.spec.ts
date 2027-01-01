@@ -8,6 +8,7 @@ import { BrandingController } from '../branding/branding.controller';
 import { NotificationsController } from '../notifications/notifications.controller';
 import { ApprovalsController } from '../approvals/approvals.controller';
 import { AdvancesController } from '../advances/advances.controller';
+import { AllowancesController, OvertimeController } from '../pay-extras/pay-extras.controller';
 import { CounterCustomizationController } from '../dashboard-customization/counter-customization.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
@@ -112,6 +113,8 @@ const CONTROLLERS = [
   TargetsController,
   CommissionsController,
   AdvancesController,
+  OvertimeController,
+  AllowancesController,
   ReviewsController,
   MemberMergeController,
   PaymentMethodsController,
@@ -692,6 +695,21 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'AdvancesController.withdraw': { kind: 'staff' },
   'AdvancesController.pay': { kind: 'permission', permissions: ['advance.pay'] },
   'AdvancesController.giveBack': { kind: 'permission', permissions: ['advance.pay'] },
+  // PAY-EXTRAS-01: the list of allowances is for whoever writes or approves them, which the service checks.
+  'OvertimeController.mine': { kind: 'permission', permissions: ['overtime.own'] },
+  'OvertimeController.settings': { kind: 'permission', permissions: ['pay.extras.manage'] },
+  'OvertimeController.updateSettings': { kind: 'permission', permissions: ['pay.extras.manage'] },
+  'OvertimeController.month': { kind: 'permission', permissions: ['overtime.approve'] },
+  'OvertimeController.approve': { kind: 'permission', permissions: ['overtime.approve'] },
+  'OvertimeController.reject': { kind: 'permission', permissions: ['overtime.approve'] },
+  'OvertimeController.undo': { kind: 'permission', permissions: ['overtime.approve'] },
+  'AllowancesController.list': { kind: 'staff' },
+  'AllowancesController.people': { kind: 'permission', permissions: ['allowance.record'] },
+  'AllowancesController.record': { kind: 'permission', permissions: ['allowance.record'] },
+  'AllowancesController.approve': { kind: 'permission', permissions: ['allowance.approve'] },
+  'AllowancesController.reject': { kind: 'permission', permissions: ['allowance.approve'] },
+  'AllowancesController.withdraw': { kind: 'permission', permissions: ['allowance.record'] },
+  'AllowancesController.stop': { kind: 'permission', permissions: ['allowance.approve'] },
   // REVIEWS-01: a reader, a writer and the employee each see something else of one review; the service decides.
   'ReviewsController.month': { kind: 'staff' },
   'ReviewsController.one': { kind: 'staff' },
@@ -748,6 +766,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',
     'target.own', 'notify.targets', 'commission.own',
     'advance.own', 'advance.read', 'advance.record', 'advance.pay', 'notify.advances',
+    'overtime.own', 'overtime.approve', 'allowance.record', 'notify.overtime',
     'hr.reviews.own', 'hr.reviews.read', 'hr.reviews.write', 'notify.reviews',
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
@@ -765,6 +784,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
     'target.own', 'notify.targets', 'commission.own',
     'advance.own', 'notify.advances',
+    'overtime.own', 'notify.overtime',
     'hr.reviews.own', 'notify.reviews',
   ],
   ACCOUNTANT: [
@@ -774,8 +794,9 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
     'hr.reviews.own', 'notify.reviews',
     'advance.own', 'notify.advances',
+    'overtime.own', 'notify.overtime',
   ],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
@@ -793,7 +814,7 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
-    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances']);
+    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
       expect(permissionsFor([role]).has('member.finance.read')).toBe(true);

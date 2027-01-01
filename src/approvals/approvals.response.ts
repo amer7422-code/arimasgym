@@ -18,6 +18,11 @@ export const APPROVAL_TYPES = [
   'JOURNAL',
   // ADV-01: a salary advance, waiting for a holder of advance.approve.
   'SALARY_ADVANCE',
+  // PAY-EXTRAS-01: overtime the attendance counted, waiting for a holder of overtime.approve. While it waits its id is the
+  // shift's, because nothing is written until somebody decides.
+  'OVERTIME',
+  // PAY-EXTRAS-01: a fixed allowance, waiting for a holder of allowance.approve.
+  'ALLOWANCE',
 ] as const;
 export type ApprovalType = (typeof APPROVAL_TYPES)[number];
 
@@ -40,7 +45,9 @@ export type ApprovalLink =
   | { kind: 'expenses' }
   | { kind: 'shiftRequests' }
   | { kind: 'accounting' }
-  | { kind: 'advances' };
+  | { kind: 'advances' }
+  | { kind: 'overtime' }
+  | { kind: 'allowances' };
 
 export interface ApprovalItem {
   /** The request's own id; the actions go to that type's own routes. */

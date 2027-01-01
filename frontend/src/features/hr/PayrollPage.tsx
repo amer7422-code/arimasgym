@@ -13,6 +13,7 @@ import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { ADVANCES_HASH } from '../advances/advancesShared';
 import { COMMISSIONS_HASH, COMMISSION_READERS } from '../commissions/commissionsShared';
+import { ALLOWANCES_HASH, PAY_EXTRAS_HASH } from '../payExtras/payExtrasShared';
 import { errorText, isoDay, query } from './hrShared';
 import {
   AMOUNT_PATTERN, PAYROLL_BLOCKED_LABELS, PAYROLL_EXCLUDED_LABELS, PAYROLL_LINE_LABELS, PAYROLL_METHOD_LABELS, PAYROLL_STATUS_LABELS,
@@ -267,7 +268,7 @@ export default function PayrollPage({ isArabic }: Props) {
                     {expanded && <tr><td className="bg-slate-50/60 p-3" colSpan={9}>
                       <SlipLines busy={busy} canEdit={period.actions.editLines && !self} currency={period.currency} isArabic={isArabic} lines={slip.lines}
                         onAdd={(body) => void step(() => apiRequest<PayrollPeriod>(`/hr/payroll/periods/${period.id}/lines`, { method: 'POST', body: { ...body, slipId: slip.id } }), pick('أُضيف البند.', 'The line was added.'))}
-                        onRemove={(line, reason) => void step(() => apiRequest<PayrollPeriod>(`/hr/payroll/periods/${period.id}/lines/${line.id}/remove`, { method: 'POST', body: { reason } }), line.kind === 'ADVANCE' ? pick('تأجلت السلفة إلى راتب الشهر التالي.', "The advance waits for next month's salary.") : line.kind === 'COMMISSION' ? pick('استُبعدت العمولة من الراتب.', 'The commission was left out of the salary.') : line.auto ? pick('أُلغي الخصم التلقائي.', 'The automatic deduction was removed.') : pick('حُذف البند.', 'The line was removed.'))}
+                        onRemove={(line, reason) => void step(() => apiRequest<PayrollPeriod>(`/hr/payroll/periods/${period.id}/lines/${line.id}/remove`, { method: 'POST', body: { reason } }), line.kind === 'ADVANCE' ? pick('تأجلت السلفة إلى راتب الشهر التالي.', "The advance waits for next month's salary.") : line.kind === 'COMMISSION' ? pick('استُبعدت العمولة من الراتب.', 'The commission was left out of the salary.') : line.auto && line.kind === 'ALLOWANCE' ? pick('استُبعد البدل من راتب هذا الشهر.', "The allowance was left out of this month's salary.") : line.kind === 'OVERTIME' ? pick('استُبعد الإضافي من الراتب.', 'The overtime was left out of the salary.') : line.auto ? pick('أُلغي الخصم التلقائي.', 'The automatic deduction was removed.') : pick('حُذف البند.', 'The line was removed.'))}
                         dayRate={slip.dayRate} />
                     </td></tr>}
                   </Fragment>
@@ -334,14 +335,16 @@ function SlipLines({ isArabic, lines, currency, canEdit, busy, dayRate, onAdd, o
         {lines.map((line) => (
           <li className={`flex flex-wrap items-center gap-2 rounded-xl bg-white p-2 text-sm ${line.waived ? 'opacity-60' : ''}`} key={line.id}>
             <span className="font-bold">{isArabic ? PAYROLL_LINE_LABELS[line.kind].ar : PAYROLL_LINE_LABELS[line.kind].en}</span>
-            {!line.auto && <span>{line.label}</span>}
+            {(!line.auto || line.kind === 'ALLOWANCE') && <span>{line.label}</span>}
             {line.days !== null && <span className="text-xs text-slate-500">{pick(`${line.days} يوم`, `${line.days} days`)}</span>}
             <span className={line.waived ? 'line-through' : ''} dir="ltr">{moneyText(line.amount, currency)}</span>
             {line.reason && <span className="text-xs text-slate-500">{line.reason}</span>}
             {line.kind === 'COMMISSION' && canSeeCommissions && <a className="text-xs font-bold text-brand-primary hover:underline" href={COMMISSIONS_HASH}>{pick('تفاصيل العمولة', 'What it is made of')}</a>}
             {line.kind === 'ADVANCE' && hasPermission('advance.read') && <a className="text-xs font-bold text-brand-primary hover:underline" href={ADVANCES_HASH}>{pick('فتح السلف', 'Open the advances')}</a>}
+            {line.kind === 'OVERTIME' && hasPermission('overtime.approve') && <a className="text-xs font-bold text-brand-primary hover:underline" href={PAY_EXTRAS_HASH}>{pick('أيام الإضافي', 'The days')}</a>}
+            {line.auto && line.kind === 'ALLOWANCE' && (hasPermission('allowance.record') || hasPermission('allowance.approve')) && <a className="text-xs font-bold text-brand-primary hover:underline" href={ALLOWANCES_HASH}>{pick('فتح البدلات', 'Open the allowances')}</a>}
             {line.waived && <span className="text-xs text-slate-500">{line.kind === 'ADVANCE' ? pick('تأجلت للشهر التالي: ', 'Left for next month: ') : pick('أُلغي: ', 'Removed: ')}{line.waiveReason}</span>}
-            {canEdit && !line.waived && removing !== line.id && <button className="ms-auto text-xs font-bold text-rose-700 hover:underline" onClick={() => { setRemoving(line.id); setRemoveReason(''); }} type="button"><CircleSlash className="inline h-3 w-3" /> {line.kind === 'ADVANCE' ? pick('تأجيل للشهر التالي', 'Leave for next month') : line.kind === 'COMMISSION' ? pick('استبعاد العمولة', 'Leave the commission out') : line.auto ? pick('إلغاء الخصم', 'Remove the deduction') : pick('حذف', 'Delete')}</button>}
+            {canEdit && !line.waived && removing !== line.id && <button className="ms-auto text-xs font-bold text-rose-700 hover:underline" onClick={() => { setRemoving(line.id); setRemoveReason(''); }} type="button"><CircleSlash className="inline h-3 w-3" /> {line.kind === 'ADVANCE' ? pick('تأجيل للشهر التالي', 'Leave for next month') : line.kind === 'COMMISSION' ? pick('استبعاد العمولة', 'Leave the commission out') : line.auto && line.kind === 'ALLOWANCE' ? pick('استبعاد البدل هذا الشهر', 'Leave it out this month') : line.kind === 'OVERTIME' ? pick('استبعاد الإضافي', 'Leave the overtime out') : line.auto ? pick('إلغاء الخصم', 'Remove the deduction') : pick('حذف', 'Delete')}</button>}
             {removing === line.id && <span className="ms-auto flex items-center gap-1">
               <input aria-label={pick('السبب', 'Reason')} className="form-control w-56" maxLength={300} onChange={(e) => setRemoveReason(e.target.value)} placeholder={pick('السبب', 'Reason')} value={removeReason} />
               <button className="secondary-button" disabled={busy || removeReason.trim().length < 3} onClick={() => onRemove(line, removeReason.trim())} type="button"><Check className="h-4 w-4" /></button>

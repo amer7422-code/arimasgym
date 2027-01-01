@@ -1,6 +1,6 @@
 // APPROVALS-01: what the approvals center lists, as the server sends it (GET /approvals).
 
-export type ApprovalType = 'SUBSCRIPTION_TRANSFER' | 'SUBSCRIPTION_CANCEL' | 'LEAVE' | 'ATTENDANCE_CORRECTION' | 'CONTRACT' | 'PAYROLL' | 'INVITE_OVERRIDE' | 'EXPENSE' | 'SHIFT_SWAP' | 'TIME_PERMIT' | 'JOURNAL' | 'SALARY_ADVANCE';
+export type ApprovalType = 'SUBSCRIPTION_TRANSFER' | 'SUBSCRIPTION_CANCEL' | 'LEAVE' | 'ATTENDANCE_CORRECTION' | 'CONTRACT' | 'PAYROLL' | 'INVITE_OVERRIDE' | 'EXPENSE' | 'SHIFT_SWAP' | 'TIME_PERMIT' | 'JOURNAL' | 'SALARY_ADVANCE' | 'OVERTIME' | 'ALLOWANCE';
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export type ApprovalLink =
@@ -13,7 +13,9 @@ export type ApprovalLink =
   | { kind: 'expenses' }
   | { kind: 'shiftRequests' }
   | { kind: 'accounting' }
-  | { kind: 'advances' };
+  | { kind: 'advances' }
+  | { kind: 'overtime' }
+  | { kind: 'allowances' };
 
 export type ApprovalItem = {
   id: string;
@@ -43,7 +45,7 @@ export type ApprovalsResponse = {
   truncated: boolean;
 };
 
-export const APPROVAL_TYPE_ORDER: ApprovalType[] = ['SUBSCRIPTION_TRANSFER', 'SUBSCRIPTION_CANCEL', 'INVITE_OVERRIDE', 'EXPENSE', 'JOURNAL', 'LEAVE', 'SHIFT_SWAP', 'TIME_PERMIT', 'ATTENDANCE_CORRECTION', 'CONTRACT', 'SALARY_ADVANCE', 'PAYROLL'];
+export const APPROVAL_TYPE_ORDER: ApprovalType[] = ['SUBSCRIPTION_TRANSFER', 'SUBSCRIPTION_CANCEL', 'INVITE_OVERRIDE', 'EXPENSE', 'JOURNAL', 'LEAVE', 'SHIFT_SWAP', 'TIME_PERMIT', 'ATTENDANCE_CORRECTION', 'OVERTIME', 'CONTRACT', 'ALLOWANCE', 'SALARY_ADVANCE', 'PAYROLL'];
 
 // Anyone holding one of these may open the center; the server shows each request only to those who may decide it.
 export const APPROVAL_PERMISSIONS = [
@@ -60,6 +62,8 @@ export const APPROVAL_PERMISSIONS = [
   'hr.swaps.approve', 'hr.permits.approve',
   // ADV-01: salary advances.
   'advance.approve', 'advance.record',
+  // PAY-EXTRAS-01: overtime and fixed allowances.
+  'overtime.approve', 'allowance.approve', 'allowance.record',
 ] as const;
 
 // The route each type's buttons call. Contracts and payroll are decided on their own screens.
@@ -73,6 +77,8 @@ export function actionPath(item: Pick<ApprovalItem, 'type' | 'id'>, action: 'app
     case 'INVITE_OVERRIDE': return `/leads/invite-override-requests/${id}/${action}`;
     case 'EXPENSE': return `/expenses/${id}/${action}`;
     case 'SALARY_ADVANCE': return `/advances/${id}/${action}`;
+    case 'OVERTIME': return action === 'withdraw' ? null : `/overtime/shifts/${id}/${action}`;
+    case 'ALLOWANCE': return `/allowances/${id}/${action}`;
     case 'JOURNAL': return `/accounting/journals/${id}/${action}`;
     case 'SHIFT_SWAP': return action === 'withdraw' ? null : `/hr/shift-swaps/${id}/${action}`;
     case 'TIME_PERMIT': return action === 'withdraw' ? null : `/hr/time-permits/${id}/${action}`;
@@ -93,6 +99,8 @@ export function linkRoute(link: ApprovalLink): string {
     case 'accounting': return '#/finance/accounting';
     case 'shiftRequests': return '#/hr/requests';
     case 'advances': return '#/advances';
+    case 'overtime': return '#/hr/pay-extras';
+    case 'allowances': return '#/hr/pay-extras/allowances';
   }
 }
 

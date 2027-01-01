@@ -76,7 +76,7 @@ Settings > Staff > Customise commissions hides the two buttons and each part of 
 ## Not built
 
 - Commission on a monthly target, rates in steps, and a share between two people.
-- Fixed allowances, overtime pay and targets for trainers. Salary advances were built later: ADV-01.
+- Targets for trainers. Salary advances, fixed allowances and overtime pay were built later: ADV-01 and PAY-EXTRAS-01.
 
 Tests: `src/commissions/commissions.rules.spec.ts`, `src/hr/payroll-math.spec.ts`, `test/commissions.e2e-spec.ts`,
 `CommissionsPage.test.tsx`. Verification pending: none of them was run before the first push.

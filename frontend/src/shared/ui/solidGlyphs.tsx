@@ -516,6 +516,12 @@ const BANKNOTE_UP_PARTS: readonly GlyphPart[] = [
   { kind: 'fill', d: 'M12 1.6l4.6 4.7h-2.9v3.5h-3.4V6.3H7.4z' },
 ];
 
+// PAY-EXTRAS-01: a clock with a plus beside it, for time and pay added to the usual.
+const CLOCK_PLUS_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M18.05 12.4A8.4 8.4 0 1 0 12.4 18.05A5.6 5.6 0 0 1 18.05 12.4zM9.05 5.2h1.9v4.1h3.3v1.9h-5.2z' },
+  { kind: 'fill', d: 'M16.9 13.9h2.2v3h3v2.2h-3v3h-2.2v-3h-3v-2.2h3z' },
+];
+
 // COMM-01: an open hand with a coin above it.
 const HAND_COIN_PARTS: readonly GlyphPart[] = [
   { kind: 'evenodd', d: 'M7.4 6.4a5 5 0 1 0 10 0a5 5 0 1 0 -10 0zM10.7 6.4a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z' },
@@ -651,6 +657,7 @@ export const SolidHandshake = solidGlyph('handshake', HANDSHAKE_PARTS, ['handsha
 export const SolidTarget = solidGlyph('target', TARGET_PARTS, ['target']);
 export const SolidHandCoin = solidGlyph('hand-coins', HAND_COIN_PARTS, ['hand-coins']);
 export const SolidBanknoteUp = solidGlyph('banknote-arrow-up', BANKNOTE_UP_PARTS, ['banknote-arrow-up']);
+export const SolidClockPlus = solidGlyph('clock-plus', CLOCK_PLUS_PARTS, ['clock-plus']);
 export const SolidMessageStar = solidGlyph('message-star', MESSAGE_STAR_PARTS, ['message-star']);
 export const SolidScale = solidGlyph('scale', SCALE_PARTS, ['scale']);
 export const SolidActivity = solidGlyph('activity', ACTIVITY_PARTS, ['activity']);
@@ -784,6 +791,7 @@ export const SOLID_GLYPHS = {
   target: SolidTarget,
   'hand-coins': SolidHandCoin,
   'banknote-arrow-up': SolidBanknoteUp,
+  'clock-plus': SolidClockPlus,
   'message-star': SolidMessageStar,
   scale: SolidScale,
   activity: SolidActivity,
@@ -926,6 +934,7 @@ export const Handshake = SolidHandshake;
 export const Target = SolidTarget;
 export const HandCoin = SolidHandCoin;
 export const BanknoteUp = SolidBanknoteUp;
+export const ClockPlus = SolidClockPlus;
 export const MessageStar = SolidMessageStar;
 export const Scale = SolidScale;
 export const Activity = SolidActivity;

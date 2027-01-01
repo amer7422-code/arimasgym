@@ -40111,7 +40111,9 @@
                 "SHIFT_SWAP",
                 "TIME_PERMIT",
                 "JOURNAL",
-                "SALARY_ADVANCE"
+                "SALARY_ADVANCE",
+                "OVERTIME",
+                "ALLOWANCE"
               ]
             }
           },
@@ -64526,6 +64528,1232 @@
           }
         }
       }
+    },
+    "/overtime/me": {
+      "get": {
+        "operationId": "get_overtime_me",
+        "summary": "PAY-EXTRAS-01: the caller's own overtime of a month and their fixed allowances",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "overtime.own"
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "description": "The branch's current month when left out"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPayExtrasResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/overtime/settings": {
+      "get": {
+        "operationId": "get_overtime_settings",
+        "summary": "PAY-EXTRAS-01: what a branch allows",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "pay.extras.manage"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayExtraSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_overtime_settings",
+        "summary": "PAY-EXTRAS-01: changes what a branch allows; a decision already made keeps its own rates",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "pay.extras.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayExtraSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePayExtraSettingsDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/overtime": {
+      "get": {
+        "operationId": "get_overtime",
+        "summary": "PAY-EXTRAS-01: a branch's overtime in a month: what the attendance counted and waits, and what was decided",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "overtime.approve"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "description": "The branch's current month when left out"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OvertimeMonthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/overtime/shifts/{shiftId}/approve": {
+      "post": {
+        "operationId": "post_overtime_shifts_shiftId_approve",
+        "summary": "PAY-EXTRAS-01: approves the minutes worked after a shift, or fewer; never one's own",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "overtime.approve"
+        ],
+        "parameters": [
+          {
+            "name": "shiftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OvertimeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decided, no longer counted by the attendance, or overtime is off at the branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveOvertimeDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/overtime/shifts/{shiftId}/reject": {
+      "post": {
+        "operationId": "post_overtime_shifts_shiftId_reject",
+        "summary": "PAY-EXTRAS-01: refuses the minutes worked after a shift, with a reason; never one's own",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "overtime.approve"
+        ],
+        "parameters": [
+          {
+            "name": "shiftId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OvertimeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decided, no longer counted by the attendance, or overtime is off at the branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPayExtraDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/overtime/{id}/undo": {
+      "post": {
+        "operationId": "post_overtime_id_undo",
+        "summary": "PAY-EXTRAS-01: takes a decision back, so the day waits again",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "overtime.approve"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OvertimeUndoneResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The payroll that pays it is reviewed or approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/allowances": {
+      "get": {
+        "operationId": "get_allowances",
+        "summary": "PAY-EXTRAS-01: a branch's fixed monthly allowances, for a holder of allowance.record or allowance.approve",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllowancesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_allowances",
+        "summary": "PAY-EXTRAS-01: writes a fixed allowance for an employee; somebody else approves it",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "allowance.record"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllowanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Fixed allowances are switched off for the branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The Idempotency-Key was used with another body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordAllowanceDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/allowances/people": {
+      "get": {
+        "operationId": "get_allowances_people",
+        "summary": "PAY-EXTRAS-01: who can have a fixed allowance at the branch",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "allowance.record"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AllowancePersonResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/allowances/{id}/approve": {
+      "post": {
+        "operationId": "post_allowances_id_approve",
+        "summary": "PAY-EXTRAS-01: approves an allowance somebody else wrote; never one's own",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "allowance.approve"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllowanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveAllowanceDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/allowances/{id}/reject": {
+      "post": {
+        "operationId": "post_allowances_id_reject",
+        "summary": "PAY-EXTRAS-01: refuses an allowance, with a reason",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "allowance.approve"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllowanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPayExtraDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/allowances/{id}/withdraw": {
+      "post": {
+        "operationId": "post_allowances_id_withdraw",
+        "summary": "PAY-EXTRAS-01: whoever wrote an allowance takes it back before it is decided",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "allowance.record"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllowanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already decided",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/allowances/{id}/stop": {
+      "post": {
+        "operationId": "post_allowances_id_stop",
+        "summary": "PAY-EXTRAS-01: sets the last month an approved allowance is paid",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "allowance.approve"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllowanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not being paid, or it stops earlier already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopAllowanceDto"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -64914,7 +66142,8 @@
               "accounting",
               "offers",
               "commissions",
-              "advances"
+              "advances",
+              "payExtras"
             ]
           },
           "photo": {
@@ -65024,6 +66253,7 @@
               "accounting",
               "commissions",
               "advances",
+              "payExtras",
               null,
               "offers"
             ]
@@ -80723,7 +81953,10 @@
               "advances.rejected",
               "advances.paid",
               "advances.waiting",
-              "advances.to_pay"
+              "advances.to_pay",
+              "overtime.decided",
+              "overtime.waiting",
+              "allowances.waiting"
             ]
           },
           "category": {
@@ -80866,7 +82099,8 @@
                 "targets",
                 "reviews",
                 "accounting",
-                "advances"
+                "advances",
+                "overtime"
               ]
             },
             "description": "Alert kinds the reader receives somewhere; empty means no bell."
@@ -81098,7 +82332,8 @@
               "targets",
               "reviews",
               "accounting",
-              "advances"
+              "advances",
+              "overtime"
             ]
           },
           "mode": {
@@ -81162,7 +82397,8 @@
               "targets",
               "reviews",
               "accounting",
-              "advances"
+              "advances",
+              "overtime"
             ]
           },
           "mode": {
@@ -81237,7 +82473,8 @@
                     "targets",
                     "reviews",
                     "accounting",
-                    "advances"
+                    "advances",
+                    "overtime"
                   ]
                 },
                 "enabled": {
@@ -81291,7 +82528,8 @@
                 "targets",
                 "reviews",
                 "accounting",
-                "advances"
+                "advances",
+                "overtime"
               ]
             }
           },
@@ -86407,7 +87645,9 @@
               "SHIFT_SWAP",
               "TIME_PERMIT",
               "JOURNAL",
-              "SALARY_ADVANCE"
+              "SALARY_ADVANCE",
+              "OVERTIME",
+              "ALLOWANCE"
             ]
           },
           "status": {
@@ -86552,7 +87792,9 @@
                   "expenses",
                   "shiftRequests",
                   "accounting",
-                  "advances"
+                  "advances",
+                  "overtime",
+                  "allowances"
                 ]
               },
               "memberId": {
@@ -86622,7 +87864,9 @@
               "SHIFT_SWAP",
               "TIME_PERMIT",
               "JOURNAL",
-              "SALARY_ADVANCE"
+              "SALARY_ADVANCE",
+              "OVERTIME",
+              "ALLOWANCE"
             ],
             "properties": {
               "SUBSCRIPTION_TRANSFER": {
@@ -86672,6 +87916,14 @@
               "SALARY_ADVANCE": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "OVERTIME": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ALLOWANCE": {
+                "type": "integer",
+                "minimum": 0
               }
             },
             "description": "Requests waiting for this staff member's decision, per type, whatever the tab"
@@ -86696,7 +87948,9 @@
                 "SHIFT_SWAP",
                 "TIME_PERMIT",
                 "JOURNAL",
-                "SALARY_ADVANCE"
+                "SALARY_ADVANCE",
+                "OVERTIME",
+                "ALLOWANCE"
               ]
             },
             "description": "The types this staff member can see"
@@ -107734,6 +108988,938 @@
           "referenceRequired": {
             "type": "boolean",
             "description": "For a bank transfer or a wallet"
+          }
+        }
+      },
+      "PayExtraSettingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "currency",
+          "overtimeEnabled",
+          "dayPercent",
+          "nightPercent",
+          "nightFromMinute",
+          "nightUntilMinute",
+          "minMinutes",
+          "hoursPerDay",
+          "withAllowances",
+          "allowancesEnabled",
+          "templatesWithOvertime"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "overtimeEnabled": {
+            "type": "boolean",
+            "description": "Off until the owner switches it on"
+          },
+          "dayPercent": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
+            "description": "Added to the pay of an hour by day, 0 to 300"
+          },
+          "nightPercent": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
+            "description": "Added to the pay of an hour by night, 0 to 300"
+          },
+          "nightFromMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Minutes from midnight on the branch's own clock"
+          },
+          "nightUntilMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "May come before nightFromMinute: the night passes midnight"
+          },
+          "minMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 240,
+            "description": "Shorter overtime is not listed"
+          },
+          "hoursPerDay": {
+            "type": "string",
+            "pattern": "^\\d{1,2}(\\.\\d{1,2})?$",
+            "description": "1 to 24; the pay of an hour is the month's salary over the payroll's days and these hours"
+          },
+          "withAllowances": {
+            "type": "boolean",
+            "description": "The fixed allowances count in the pay of an hour"
+          },
+          "allowancesEnabled": {
+            "type": "boolean",
+            "description": "Off until the owner switches it on"
+          },
+          "templatesWithOvertime": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Shift templates in use that allow overtime: without one, none is counted"
+          }
+        }
+      },
+      "OvertimeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "shiftId",
+          "branchId",
+          "branchName",
+          "timeZone",
+          "employee",
+          "workDate",
+          "shiftName",
+          "from",
+          "to",
+          "state",
+          "minutes",
+          "approvedMinutes",
+          "dayMinutes",
+          "nightMinutes",
+          "dayPercent",
+          "nightPercent",
+          "decidedBy",
+          "decidedAt",
+          "note",
+          "changed",
+          "payslip",
+          "amount",
+          "actions"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The decision, or null while it waits"
+          },
+          "shiftId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Null when the plan no longer holds the shift of a decision"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "The branch's own clock, for from and to"
+          },
+          "employee": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "workDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "shiftName": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The end of the shift"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The last clock-out"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "APPROVED",
+              "REJECTED"
+            ]
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "What the attendance counted: now while it waits, at the decision afterwards"
+          },
+          "approvedMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dayMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The approved minutes by day; all of them while it waits"
+          },
+          "nightMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "dayPercent": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+          },
+          "nightPercent": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+          },
+          "decidedBy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "The attendance was corrected after the decision"
+          },
+          "payslip": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "month",
+              "approved"
+            ],
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "approved": {
+                "type": "boolean"
+              }
+            },
+            "description": "The payslip that pays it"
+          },
+          "amount": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{1,12}\\.\\d{2}$",
+            "description": "What the payslip pays for it; null for a caller without hr.payroll.read"
+          },
+          "actions": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "decide",
+              "undo"
+            ],
+            "properties": {
+              "decide": {
+                "type": "boolean"
+              },
+              "undo": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "OvertimeMonthResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "month",
+          "currency",
+          "enabled",
+          "templatesWithOvertime",
+          "items",
+          "waiting",
+          "approved",
+          "rejected",
+          "waitingBefore"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "templatesWithOvertime": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OvertimeResponse"
+            }
+          },
+          "waiting": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "minutes"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "approved": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count",
+              "minutes"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minutes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "rejected": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "count"
+            ],
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "waitingBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Waiting in the month before, which the payroll is about to pay"
+          }
+        }
+      },
+      "OvertimeUndoneResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "undone"
+        ],
+        "properties": {
+          "undone": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        }
+      },
+      "AllowanceResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "employee",
+          "name",
+          "amount",
+          "currency",
+          "startsMonth",
+          "endsMonth",
+          "status",
+          "state",
+          "requestedBy",
+          "requestedAt",
+          "decidedBy",
+          "decidedAt",
+          "decisionNote",
+          "stoppedBy",
+          "stoppedAt",
+          "actions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employee": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,12}\\.\\d{2}$"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "startsMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "The first month paid"
+          },
+          "endsMonth": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "The last month paid; null until it is stopped"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED",
+              "CANCELLED"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "UPCOMING",
+              "ACTIVE",
+              "ENDED",
+              "REJECTED",
+              "CANCELLED"
+            ],
+            "description": "Where it stands this month"
+          },
+          "requestedBy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "decidedBy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "decisionNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stoppedBy": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "stoppedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "actions": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "approve",
+              "reject",
+              "withdraw",
+              "stop"
+            ],
+            "properties": {
+              "approve": {
+                "type": "boolean"
+              },
+              "reject": {
+                "type": "boolean"
+              },
+              "withdraw": {
+                "type": "boolean"
+              },
+              "stop": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "AllowancesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "month",
+          "currency",
+          "enabled",
+          "items",
+          "waiting",
+          "monthTotal"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AllowanceResponse"
+            }
+          },
+          "waiting": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "monthTotal": {
+            "type": "string",
+            "pattern": "^\\d{1,12}\\.\\d{2}$",
+            "description": "What the allowances of this month come to, for everybody at the branch"
+          }
+        }
+      },
+      "AllowancePersonResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "employeeProfileId",
+          "name"
+        ],
+        "properties": {
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "MyPayExtrasResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "month",
+          "branch",
+          "overtimeEnabled",
+          "allowancesEnabled",
+          "overtime",
+          "waitingMinutes",
+          "approvedMinutes",
+          "allowances"
+        ],
+        "properties": {
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "branch": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "currency"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 3
+              }
+            },
+            "description": "Null when no branch pays the caller this month"
+          },
+          "overtimeEnabled": {
+            "type": "boolean"
+          },
+          "allowancesEnabled": {
+            "type": "boolean"
+          },
+          "overtime": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OvertimeResponse"
+            }
+          },
+          "waitingMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "approvedMinutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "allowances": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "amount",
+                "currency",
+                "startsMonth",
+                "endsMonth"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^\\d{1,12}\\.\\d{2}$"
+                },
+                "currency": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 3
+                },
+                "startsMonth": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                "endsMonth": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ApproveOvertimeDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "description": "Fewer than were counted, from the end of the shift on; all of them when left out"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "RejectPayExtraDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "note"
+        ],
+        "properties": {
+          "note": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        }
+      },
+      "RecordAllowanceDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "employeeProfileId",
+          "name",
+          "amount",
+          "startsMonth"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "Each month"
+          },
+          "startsMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "This month or up to 12 months ahead"
+          },
+          "endsMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "The last month paid; without one it goes on until it is stopped"
+          }
+        }
+      },
+      "ApproveAllowanceDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "StopAllowanceDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lastMonth"
+        ],
+        "properties": {
+          "lastMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "The last month it is still paid; last month at the earliest"
+          }
+        }
+      },
+      "UpdatePayExtraSettingsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "overtimeEnabled": {
+            "type": "boolean",
+            "description": "Off until the owner switches it on"
+          },
+          "dayPercent": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
+            "description": "Added to the pay of an hour by day, 0 to 300"
+          },
+          "nightPercent": {
+            "type": "string",
+            "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
+            "description": "Added to the pay of an hour by night, 0 to 300"
+          },
+          "nightFromMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Minutes from midnight on the branch's own clock"
+          },
+          "nightUntilMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "May come before nightFromMinute: the night passes midnight"
+          },
+          "minMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 240,
+            "description": "Shorter overtime is not listed"
+          },
+          "hoursPerDay": {
+            "type": "string",
+            "pattern": "^\\d{1,2}(\\.\\d{1,2})?$",
+            "description": "1 to 24; the pay of an hour is the month's salary over the payroll's days and these hours"
+          },
+          "withAllowances": {
+            "type": "boolean",
+            "description": "The fixed allowances count in the pay of an hour"
+          },
+          "allowancesEnabled": {
+            "type": "boolean",
+            "description": "Off until the owner switches it on"
           }
         }
       }

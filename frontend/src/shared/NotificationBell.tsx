@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target, MessageStar, Scale, BanknoteUp } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target, MessageStar, Scale, BanknoteUp, ClockPlus } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { formatDate } from './formatters';
 import { runOptimistic } from './liveSync/optimistic';
@@ -66,7 +66,10 @@ export type KnownNotificationKind =
   | 'advances.rejected'
   | 'advances.paid'
   | 'advances.waiting'
-  | 'advances.to_pay';
+  | 'advances.to_pay'
+  | 'overtime.decided'
+  | 'overtime.waiting'
+  | 'allowances.waiting';
 
 export type NotificationKind = KnownNotificationKind | (string & {});
 
@@ -143,7 +146,7 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
     case 'subscriptions': return item.kind.startsWith('subscriptions.');
     case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.') || item.kind.startsWith('feedback.');
     case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('accounting.') || item.kind.startsWith('payroll.') || item.kind.startsWith('targets.');
-    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.') || item.kind.startsWith('reviews.') || item.kind.startsWith('advances.');
+    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.') || item.kind.startsWith('reviews.') || item.kind.startsWith('advances.') || item.kind.startsWith('overtime.') || item.kind.startsWith('allowances.');
     case 'messages': return item.kind.startsWith('whatsapp.');
     case 'services': return item.kind.startsWith('bookings.');
     case 'store': return item.kind.startsWith('stock.');
@@ -205,6 +208,9 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'advances.paid': BanknoteUp,
   'advances.waiting': BanknoteUp,
   'advances.to_pay': BanknoteUp,
+  'overtime.decided': ClockPlus,
+  'overtime.waiting': ClockPlus,
+  'allowances.waiting': ClockPlus,
 };
 
 export function notificationIcon(item: NotificationItem): LucideIcon {
@@ -314,6 +320,17 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
     case 'advances.waiting':
       return [
         { id: 'advances', label: isArabic ? 'فتح السلف' : 'Open salary advances', route: '#/advances', icon: BanknoteUp },
+        { id: 'approvals', label: isArabic ? 'مركز الموافقات' : 'Approvals center', route: '#/system/approvals', icon: ClipboardList },
+      ];
+    // PAY-EXTRAS-01: both are decided on their part of the page or in the approvals center.
+    case 'overtime.decided':
+      return [{ id: 'overtime', label: isArabic ? 'فتح البدلات والإضافي' : 'Open allowances and overtime', route: '#/hr/pay-extras', icon: ClockPlus }];
+    case 'overtime.waiting':
+    case 'allowances.waiting':
+      return [
+        item.kind === 'overtime.waiting'
+          ? { id: 'overtime', label: isArabic ? 'فتح العمل الإضافي' : 'Open overtime', route: '#/hr/pay-extras', icon: ClockPlus }
+          : { id: 'allowances', label: isArabic ? 'فتح البدلات' : 'Open the allowances', route: '#/hr/pay-extras/allowances', icon: ClockPlus },
         { id: 'approvals', label: isArabic ? 'مركز الموافقات' : 'Approvals center', route: '#/system/approvals', icon: ClipboardList },
       ];
     // HR-PEOPLE-09.
@@ -660,6 +677,25 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: waiting ? 'سلف بانتظار الموافقة' : 'سلف بانتظار الصرف', body: `عددها في فرع ${branch}: ${item.count ?? 0}.`, time: `آخرها ${when}` }
         : { title: waiting ? 'Advances waiting for approval' : 'Advances waiting to be paid', body: `At ${branch}: ${item.count ?? 0}.`, time: `Latest ${when}` };
+    }
+    // PAY-EXTRAS-01: how many days or allowances, never how much they are worth.
+    case 'overtime.decided': {
+      const when = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'صدر الرد على عملك الإضافي', body: `أيام صدر فيها قرار في فرع ${branch}: ${item.count ?? 0}. المدة والسبب في صفحة البدلات والإضافي.`, time: `آخر قرار ${when}` }
+        : { title: 'Your overtime was decided', body: `Days decided at ${branch}: ${item.count ?? 0}. The time and the reason are on the allowances and overtime page.`, time: `Latest ${when}` };
+    }
+    case 'overtime.waiting': {
+      const when = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'عمل إضافي ينتظر الموافقة', body: `الأيام المنتظرة في فرع ${branch}: ${item.count ?? 0}. لا تدخل الراتب قبل الموافقة.`, time: `آخرها ${when}` }
+        : { title: 'Overtime waiting for approval', body: `Days waiting at ${branch}: ${item.count ?? 0}. They are not paid before an approval.`, time: `Latest ${when}` };
+    }
+    case 'allowances.waiting': {
+      const when = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'بدلات تنتظر الموافقة', body: `عددها في فرع ${branch}: ${item.count ?? 0}.`, time: `آخرها ${when}` }
+        : { title: 'Allowances waiting for approval', body: `At ${branch}: ${item.count ?? 0}.`, time: `Latest ${when}` };
     }
     // TASKS-01: team tasks. The words of a task stay on its page.
     case 'tasks.assigned':

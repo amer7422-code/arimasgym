@@ -23,6 +23,7 @@ export const STAFF_HOME_PAGES = [
   'offers',
   'commissions',
   'advances',
+  'payExtras',
 ] as const;
 
 export type StaffHomePage = (typeof STAFF_HOME_PAGES)[number];

@@ -96,7 +96,7 @@ with an advance as without one, and so is the staff cost report.
 
 ## Not built
 
-- Instalments over several months, fixed allowances and overtime pay.
+- Instalments over several months. Fixed allowances and overtime pay were built later: PAY-EXTRAS-01.
 
 Tests: `src/advances/advances.rules.spec.ts`, `src/hr/payroll-math.spec.ts`, `test/advances.e2e-spec.ts`,
 `AdvancesPage.test.tsx`. Verification pending: none of them was run before the first push.

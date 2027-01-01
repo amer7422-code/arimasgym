@@ -61,7 +61,11 @@ export type NotificationKind =
   | 'advances.rejected'
   | 'advances.paid'
   | 'advances.waiting'
-  | 'advances.to_pay';
+  | 'advances.to_pay'
+  // PAY-EXTRAS-01: the answer to one's own overtime, and what waits for an approval.
+  | 'overtime.decided'
+  | 'overtime.waiting'
+  | 'allowances.waiting';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.

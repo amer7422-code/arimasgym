@@ -12,6 +12,7 @@ import { AttendanceCorrectionForm } from './AttendanceCorrections';
 import { LeaveRequestForm } from './LeaveRequestForm';
 import { MyPayslips } from './MyPayslips';
 import MyAdvances from '../advances/MyAdvances';
+import MyPayExtras from '../payExtras/MyPayExtras';
 import MyRecordsSection from '../people/MyRecordsSection';
 import MyReviews from '../reviews/MyReviews';
 import MyRequestsCard from '../shiftRequests/MyRequestsCard';
@@ -176,6 +177,8 @@ export default function MyAttendancePage({ isArabic }: Props) {
       <MyReviews compact isArabic={isArabic} />
 
       <MyAdvances compact isArabic={isArabic} />
+
+      <MyPayExtras compact isArabic={isArabic} />
 
       <MyPayslips isArabic={isArabic} />
 

@@ -73,6 +73,8 @@ export const HOME_PAGES: HomePage[] = [
   { key: 'commissions', name: ['العمولات', 'Commissions'], allowed: (has) => has('commission.own') || has('commission.read') || has('commission.manage') },
   // ADV-01.
   { key: 'advances', name: ['السلف', 'Salary advances'], allowed: (has) => has('advance.own') || has('advance.read') },
+  // PAY-EXTRAS-01.
+  { key: 'payExtras', name: ['البدلات والإضافي', 'Allowances and overtime'], allowed: (has) => has('overtime.own') || has('overtime.approve') || has('allowance.record') || has('allowance.approve') },
 ];
 
 export function homePageName(key: string | null, isArabic: boolean): string {

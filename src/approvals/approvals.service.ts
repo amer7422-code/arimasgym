@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { holdsAtOrganizationLevel, hasPermission, scopeForPermissions, type StaffContext } from '../auth/staff-scope';
 import type { Permission } from '../common/permissions';
 import { addDays, fromDbDate, localMidnightUtc } from '../common/dates';
-import { fmt } from '../common/money';
+import { fmt, moneyText } from '../common/money';
 import { liveSwaps, PERMIT, SWAP, toPermit, toSwap } from '../hr/requests/shift-requests.common';
 import { PrismaService } from '../prisma/prisma.service';
 import { requestDecision } from '../subscriptions/transfer.service';
@@ -109,6 +109,7 @@ export class ApprovalsService {
       case 'EXPENSE': return any(['expense.approve', 'expense.record']);
       case 'SHIFT_SWAP': return any(['hr.swaps.approve']);
       case 'TIME_PERMIT': return any(['hr.permits.approve']);
+      case 'JOURNAL': return any(['accounting.journal.approve', 'accounting.journal.create']);
     }
   }
 
@@ -123,6 +124,7 @@ export class ApprovalsService {
     EXPENSE: (staff, status, window) => this.expenses(staff, status, window),
     SHIFT_SWAP: (staff, status, window) => this.shiftSwaps(staff, status, window),
     TIME_PERMIT: (staff, status, window) => this.timePermits(staff, status, window),
+    JOURNAL: (staff, status, window) => this.journals(staff, status, window),
   };
 
   // SUB-INVITES-02: invitations a limit stopped. Approvers see their branches' requests; staff see their own.
@@ -171,6 +173,32 @@ export class ApprovalsService {
         decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
         branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'expenses' },
         actions: { approve: decides, reject: decides, withdraw: pending && own && hasPermission(staff, 'expense.record', row.branchId) }, rejectNeedsNote: true,
+      };
+    });
+  }
+
+  // ACC-02: manual journals that needed somebody else. One reversed later was still approved here; the accounting screen
+  // shows the reversal, and the lines of every journal.
+  private async journals(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const scope = this.twoStepScope(staff, ['accounting.journal.approve']) as Prisma.ManualJournalWhereInput;
+    const rows = await this.prisma.manualJournal.findMany({
+      where: {
+        ...scope, approvalRequired: true, status: status === 'APPROVED' ? { in: ['POSTED', 'REVERSED'] } : status, ...(window ? { requestedAt: window } : {}),
+      },
+      orderBy: { requestedAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => {
+      const pending = row.status === 'PENDING';
+      const own = row.requestedById === staff.userId;
+      const decides = pending && !own && hasPermission(staff, 'accounting.journal.approve', row.branchId);
+      return {
+        id: row.id, type: 'JOURNAL', status: row.status === 'POSTED' || row.status === 'REVERSED' ? 'APPROVED' : (row.status as ApprovalStatus), step: null,
+        subject: row.journalNo, detail: `${moneyText(row.total)} ${row.currency} · ${fromDbDate(row.entryDate)}`, reason: row.memo,
+        requestedBy: { id: row.requestedById, name: null }, requestedAt: row.requestedAt.toISOString(),
+        decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'accounting' },
+        actions: { approve: decides, reject: decides, withdraw: pending && own && hasPermission(staff, 'accounting.journal.create', row.branchId) }, rejectNeedsNote: true,
       };
     });
   }

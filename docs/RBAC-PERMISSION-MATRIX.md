@@ -1,7 +1,7 @@
 # RBAC Permission Matrix
 
 **Version:** 1.1  
-**Date:** 2026-12-15 (SEC-RBAC-01 PR 1)  
+**Date:** 2026-12-15 (SEC-RBAC-01 PR 1) — note (`2026-12-30`): `src/common/permissions.ts` now defines **159** permissions on `main @ 6fa1b61`; verify newer domain permissions directly in code and [`openapi.json`](./openapi.json).  
 **Source of truth:** `src/common/permissions.ts`, `src/auth/auth.guard.ts`, controller decorators and service-level branch-scope checks.  
 **Model:** one organization with multiple branches. The table below is the code default of each system role. Since SEC-RBAC-01 PR 1 the owner (or a holder of `role.manage` for all branches) can switch a permission on or off per role, organization-wide or per branch for BRANCH-level permissions, and create custom roles (§5). With no settings rows, access is exactly this table. Tenant isolation is not implemented.
 
@@ -49,6 +49,17 @@
 | `expense.reverse` (take back an approved expense with a reason; EXP-01) | ✓ | — | — | — | — | — |
 | `expense.settings.manage` (each branch's expense rules and the club's categories; organization-level; EXP-01) | ✓ | — | — | — | — | — |
 | `notify.expenses` (bell card for expenses waiting for approval; needs `expense.approve` too; EXP-01) | ✓ | — | — | — | — | — |
+| `accounting.read` (the accounting page: entries, accounts, ledger, statements, other income and months of a branch; ACC-02) | ✓ | — | — | — | — | — |
+| `accounting.accounts.manage` (add, rename, move and switch accounts; organization-level; ACC-02) | ✓ | — | — | — | — | — |
+| `accounting.journal.create` (write a journal or the opening balances; withdraw one's own while it waits; ACC-02) | ✓ | — | — | — | — | — |
+| `accounting.journal.approve` (approve or refuse a journal, never one's own; one's own is posted at once unless the branch asks for a second person; ACC-02) | ✓ | — | — | — | — | — |
+| `accounting.journal.reverse` (take a posted journal back with a reason; ACC-02) | ✓ | — | — | — | — | — |
+| `accounting.income.record` (record other income; ACC-02) | ✓ | — | — | — | — | — |
+| `accounting.income.reverse` (take other income back with a reason; ACC-02) | ✓ | — | — | — | — | — |
+| `accounting.month.close` (close a finished month of a branch; ACC-02) | ✓ | — | — | — | — | — |
+| `accounting.month.reopen` (open the latest closed month again with a reason; ACC-02) | ✓ | — | — | — | — | — |
+| `accounting.settings.manage` (each branch's accounting rules; organization-level; ACC-02) | ✓ | — | — | — | — | — |
+| `notify.accounting` (bell card for journals waiting for approval; needs `accounting.journal.approve` too; ACC-02) | ✓ | — | — | — | — | — |
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
@@ -148,6 +159,10 @@
 | `hr.requests.create` (ask a colleague to exchange or cover one's own shift, answer a colleague, ask for a permit in one's own shift; SHIFT-SWAP-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `hr.swaps.approve` (approve or refuse a swap both people agreed on, never one's own; SHIFT-SWAP-01) | ✓ | ✓ | — | — | — | — |
 | `hr.permits.approve` (approve, refuse or cancel somebody else's permit, and write one for them, approved at once; SHIFT-SWAP-01) | ✓ | ✓ | — | — | — | — |
+| `hr.reviews.own` (one's own monthly reviews once they are shared, and confirming that one read them; REVIEWS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `hr.reviews.read` (the branch's shared reviews, with the note for the management; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
+| `hr.reviews.write` (write, share and take back the reviews of a branch, never one's own; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
+| `hr.reviews.criteria` (the items every review scores, for the whole club; organization level; REVIEWS-01) | ✓ | — | — | — | — | — |
 | `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
 | `target.manage` (write, change, copy and take off sales targets, and read them all; TARGETS-01) | ✓ | — | — | — | — | — |
@@ -160,6 +175,7 @@
 | `notify.tasks` (receive one's own tasks with `task.create`, and the branch's overdue ones with `task.read`; TASKS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.shifts` (receive what a colleague asks and the answers with `hr.requests.create`, the swaps waiting with `hr.swaps.approve`, and the permits waiting with `hr.permits.approve`; SHIFT-SWAP-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.reviews` (one's own review to read with `hr.reviews.own`; last month's missing reviews and the replies with `hr.reviews.write`; REVIEWS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
@@ -264,6 +280,12 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /targets` (TARGETS-01) | Staff authentication, branch in scope, and one of `target.own`, `target.read`, `target.manage`; in the service one's own row, the branch's with `target.read`, `target.manage` or `report.view` (or the setting that opens it to every seller), everybody's with `target.read` or `target.manage` |
 | `GET /targets/history` (TARGETS-01) | The same; another seller's months only with `target.read` or `target.manage` |
 | `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead |
+| `GET /hr/reviews` (REVIEWS-01) | Staff authentication, branch in scope, and `hr.reviews.read` or `hr.reviews.write`; a draft's average only for whoever writes |
+| `GET /hr/reviews/one`, `GET /hr/reviews/history` (REVIEWS-01) | Staff authentication; one's own with `hr.reviews.own`, shared months only; anybody else's with `hr.reviews.read` (shared ones) or `hr.reviews.write`, branch in scope |
+| `GET /hr/reviews/mine`, `GET /hr/reviews/mine/:id`, `POST /hr/reviews/:id/acknowledge` (REVIEWS-01) | `hr.reviews.own`, one's own shared reviews only |
+| `PUT /hr/reviews`, `POST /hr/reviews/:id/reopen`, `DELETE /hr/reviews/:id` (REVIEWS-01) | `hr.reviews.write`, branch in scope, never one's own; this month or the 12 before it; taken back only until it is read; only a draft is deleted |
+| `GET /hr/reviews/criteria` (REVIEWS-01) | Staff authentication |
+| `PUT /hr/reviews/criteria` (REVIEWS-01) | `hr.reviews.criteria` at organization level |
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |
@@ -342,6 +364,14 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /expenses/:id/withdraw` | `expense.record` + branch scope; only the person who recorded it, while it waits |
 | `POST /expenses/:id/reverse` | `expense.reverse` + branch scope; Idempotency-Key |
 | `GET/PUT /expenses/settings`, `POST /expenses/categories`, `PATCH /expenses/categories/:id`, `GET /expenses/accounts` | `expense.settings.manage` (organization-level) |
+| `GET /accounting/overview`, `options`, `accounts`, `entries`, `entries/:id`, `ledger`, `statements/*`, `journals`, `income`, `months` (ACC-02) | `accounting.read` + branch scope; a member's name on an entry also needs `member.read` in that branch |
+| `POST /accounting/journals` | `accounting.read` and `accounting.journal.create` + branch scope; Idempotency-Key; it waits unless the caller holds `accounting.journal.approve` there and the branch asks for no second person |
+| `POST /accounting/journals/:id/approve`, `reject` | `accounting.journal.approve` + branch scope; never the caller's own; Idempotency-Key to approve |
+| `POST /accounting/journals/:id/withdraw` | `accounting.journal.create` + branch scope; only the person who wrote it, while it waits |
+| `POST /accounting/journals/:id/reverse` | `accounting.journal.reverse` + branch scope; Idempotency-Key |
+| `POST /accounting/income`, `POST /accounting/income/:id/reverse` | `accounting.read` and `accounting.income.record`; `accounting.income.reverse`; branch scope; Idempotency-Key; cash needs an open drawer |
+| `POST /accounting/months/close`, `reopen` | `accounting.read` with `accounting.month.close` or `accounting.month.reopen` + branch scope |
+| `GET/PUT /accounting/settings`; `POST /accounting/accounts`, `PATCH /accounting/accounts/:code` | `accounting.settings.manage`; `accounting.accounts.manage` (both organization-level) |
 | `POST /payments`, `GET /payments`, `GET /payments/:id` | `payment.collect` |
 | `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | `payment.allocate` |
 | `POST /payments/:id/refund` | `payment.refund` |

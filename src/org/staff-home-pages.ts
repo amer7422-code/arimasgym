@@ -18,6 +18,8 @@ export const STAFF_HOME_PAGES = [
   'tasks',
   'shiftRequests',
   'targets',
+  'reviews',
+  'accounting',
 ] as const;
 
 export type StaffHomePage = (typeof STAFF_HOME_PAGES)[number];

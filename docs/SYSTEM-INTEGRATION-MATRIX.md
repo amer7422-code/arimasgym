@@ -4,7 +4,7 @@
 **Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
 **Depends on:** DOC-002 Master Feature Catalog; DOC-003 Domain Relationship Map  
 **Source evidence:** `src/domain.modules.ts`, `docs/openapi.json`, `docs/RBAC-PERMISSION-MATRIX.md`, `docs/DASHBOARD-SCREEN-MAP.md`, `docs/ADMIN-ACTION-CATALOG.md`, `prisma/schema.prisma`  
-**Last reviewed:** 2026-12-07
+**Last reviewed:** 2026-12-07 (historical baseline `4226731`; see [`CURRENT-STATE-2026-12.md`](./CURRENT-STATE-2026-12.md) for modules added through `6fa1b61`)
 
 > This matrix describes integrations present in the current operational repository. An API route does not prove a mobile app, complete UI workflow, provider connection or production readiness. Missing layers are explicitly marked.
 
@@ -158,7 +158,7 @@ Therefore:
 | Integration | Current configuration / evidence | Readiness status |
 |---|---|---|
 | PostgreSQL | Prisma datasource uses `DATABASE_URL`; `GET /health/ready` runs `SELECT 1` with a 2-second timeout | Configured in code; actual Render connectivity must be verified in deployed environment |
-| Render web service | Service `srv-dcan75e8bjmc73anv25g` (Frankfurt, auto-deploy `main`), domain `www.arimasgym.com` (apex redirects to www); start runs `scripts/migrate-deploy.cjs` (direct connection) then `node dist/main`; `render.yaml` mirrors it with health path `/health/ready` | Verified 2026-12-07: `/health/live` and `/health/ready` 200 on www.arimasgym.com (see `docs/RENDER-READINESS-VERIFICATION.md`) |
+| Render web service | Service `srv-dcan75e8bjmc73anv25g` (Frankfurt, auto-deploy `main`), domain `www.arimasgym.com` (apex redirects to www); start runs `scripts/check-settings.cjs` (stops on a wrong setting before any database change), `scripts/migrate-deploy.cjs` (direct connection), then `node dist/main`; `render.yaml` mirrors it with health path `/health/ready` | Verified 2026-12-07: `/health/live` and `/health/ready` 200 on www.arimasgym.com (see `docs/RENDER-READINESS-VERIFICATION.md`) |
 | Neon PostgreSQL | Production database (eu-central-1), pooled host for the app, direct host for migrations | Host confirmed from the Render deploy log; credentials only in the Render dashboard |
 | GitHub Actions | CI provisions disposable PostgreSQL 18 (production: Neon PostgreSQL 18), validates schema/migrations, lint, typecheck, OpenAPI, build, unit/e2e and browser tests | Latest main run must be checked to completion |
 | Secrets | `DATABASE_URL` is declared as non-synced Render environment value; GitHub secret is used only if a workflow explicitly references it | Secret presence reported by operator; value is never read or printed |

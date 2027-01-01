@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-08  
 **Decision:** The owner confirmed there are no active gym operations and authorized retirement of the legacy console.  
+**Status (`2026-12-30`):** Code cutover is **complete on `main`** (`src/app.setup.ts` serves `admin-v2/` at `/admin/` and redirects `/admin-v2/` with `301`; legacy `admin/` directory is removed). Release-gate checkboxes below remain unchecked because they require exact-head CI and live production verification evidence.  
 **Canonical staff UI:** `/admin/`  
 **Implementation:** React + Vite from `frontend/`, production bundle in generated `admin-v2/`.
 

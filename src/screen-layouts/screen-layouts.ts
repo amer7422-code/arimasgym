@@ -378,6 +378,55 @@ export const SCREENS = {
       branchForSellers: { default: 'HIDDEN' },
     },
   },
+  // REVIEWS-01: monthly reviews of the team (#/hr/reviews). ReviewsService enforces the fields (REQUIRED: a review cannot be
+  // shared without it) and leaves out the figures of a hidden column. The buttons and the other parts are display only.
+  reviews: {
+    manage: 'role.manage',
+    fields: {
+      strengths: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      improvements: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      scoreNote: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      privateNote: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      reply: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      attendance: { default: 'SHOWN' },
+      tasks: { default: 'SHOWN' },
+      target: { default: 'SHOWN' },
+      sessions: { default: 'SHOWN' },
+      warnings: { default: 'SHOWN' },
+      history: { default: 'SHOWN' },
+      employeeFile: { default: 'SHOWN' },
+      myRecords: { default: 'SHOWN' },
+    },
+  },
+  // ACC-02: accounting (#/finance/accounting). OtherIncomeService enforces the two fields of the income form when they are
+  // REQUIRED. The rest is display only: a hidden tab is never a permission.
+  accounting: {
+    manage: 'role.manage',
+    fields: {
+      payer: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      incomeNote: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      lineDescription: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      export: { default: 'SHOWN' },
+      openingBalances: { default: 'SHOWN' },
+    },
+    columns: {
+      trend: { default: 'SHOWN' },
+      cashAccounts: { default: 'SHOWN' },
+      entriesTab: { default: 'SHOWN' },
+      accountsTab: { default: 'SHOWN' },
+      ledgerTab: { default: 'SHOWN' },
+      statementsTab: { default: 'SHOWN' },
+      incomeTab: { default: 'SHOWN' },
+      monthsTab: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

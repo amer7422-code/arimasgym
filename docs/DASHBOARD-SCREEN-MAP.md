@@ -1,9 +1,9 @@
 # Dashboard Screen Map — Current Admin Console
 
-**Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
-**Legacy runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript), retained as fallback.  
-**Target runtime:** React + TypeScript + Vite + Tailwind is implemented in parallel at `/admin-v2/`; migration is incremental.  
-**MEM-PKG-04 feature-branch extension:** PR #173 adds an OWNER-only Membership Policies workspace at `#/system/membership-policies`; this is not yet part of `main`.
+**Baseline of table below:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289` (historical snapshot before cutover)  
+**Current status (`2026-12-30`):** The legacy plain-JS `admin/` console has been **retired and removed**. The React + TypeScript + Vite console (`frontend/`, built into `admin-v2/`) is now served directly at `/admin/` with `/admin-v2/` returning a `301` redirect (`src/app.setup.ts`). It now contains **27** feature directories under `frontend/src/features/`; see [`CURRENT-STATE-2026-12.md`](./CURRENT-STATE-2026-12.md).  
+**Legacy runtime (at original baseline):** `admin/index.html` + `admin/app.js` (plain browser JavaScript), now retired.  
+**MEM-PKG-04 note (at original baseline):** PR #173 has since been tracked via [`features/MEM-PKG-04-membership-policy/spec.md`](./features/MEM-PKG-04-membership-policy/spec.md) and `src/membership-policies/` is present on `main`.
 
 | Screen ID | Screen | Permission | API contracts | Real actions | Status |
 |---|---|---|---|---|---|

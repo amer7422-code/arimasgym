@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LayoutPanelTop, PanelsTopLeft, RefreshCw, Repeat, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
-import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, Timer, TimerOff, TrendingUp, Boxes, ClipboardList, Award, Briefcase, HeartPulse, CheckCircle2, Target } from './solidGlyphs';
+import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, Timer, TimerOff, TrendingUp, Boxes, ClipboardList, Award, Briefcase, HeartPulse, CheckCircle2, Target, MessageStar, Scale } from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the
@@ -53,6 +53,8 @@ const ENTRIES = {
   invoices: { icon: FileText, tone: 'var(--acc-invoices)' },
   // EXP-01: the expenses page and its settings.
   expenses: { icon: CircleDollarSign, tone: '#bc592d' },
+  // ACC-02: the accounts, their statements and their settings.
+  accounting: { icon: Scale, tone: '#1a8c83' },
   reports: { icon: SolidClipboard, tone: '#6c6ecb' },
   staffUsers: { icon: UserRoundCheck, tone: '#4978cc' },
   staffCreate: { icon: UserRoundPlus, tone: '#4e77cd' },
@@ -65,6 +67,8 @@ const ENTRIES = {
   staffLeaves: { icon: CalendarPlus, tone: '#1a8f6b' },
   // SHIFT-SWAP-01: shift swaps and time permits.
   shiftRequests: { icon: Timer, tone: '#bd5833' },
+  // REVIEWS-01: monthly reviews of the team.
+  reviews: { icon: MessageStar, tone: '#9160b9' },
   payroll: { icon: Banknote, tone: '#398f43' },
   // TARGETS-01: monthly sales targets.
   targets: { icon: Target, tone: '#5e8a21' },

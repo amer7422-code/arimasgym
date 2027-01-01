@@ -383,6 +383,16 @@ describe('notification centre linked to the app', () => {
     expect(notificationCopy({ ...target, kind: 'targets.branch_reached', percent: 104 }, false, NOW).body).toBe("Sales are 104% of this month's target at الخرطوم.");
     expect(notificationCopy({ ...target, kind: 'targets.not_set', branchName: 'فرع الرياض' }, true, NOW).body).toBe('كان لفرع الرياض أهداف في الشهر السابق، وليس له أهداف هذا الشهر بعد.');
     expect(notificationActions(target, true).map((a) => a.route)).toEqual(['#/targets']);
+    // REVIEWS-01: that there is a review, never its score.
+    const review: NotificationItem = { ...leads, key: 'reviews.shared:r1:1', kind: 'reviews.shared', count: undefined, month: '2026-11' };
+    expect(notificationCopy(review, true, NOW)).toMatchObject({ title: 'تقييمك الشهري جاهز للقراءة', body: 'شاركت الإدارة معك تقييم نوفمبر 2026 في فرع الخرطوم.' });
+    expect(notificationCopy({ ...review, kind: 'reviews.missing', count: 3 }, false, NOW).body).toBe('Employees at الخرطوم without a shared review for November 2026: 3.');
+    expect(notificationCopy({ ...review, kind: 'reviews.replied', count: 2 }, true, NOW).body).toBe('عدد من كتبوا رداً على تقييمهم في فرع الخرطوم: 2.');
+    expect(notificationActions(review, true).map((a) => a.route)).toEqual(['#/hr/reviews']);
+    // ACC-02: how many wait, never what they say or how much.
+    const journals: NotificationItem = { ...leads, key: 'accounting.journal_waiting:b1:1', kind: 'accounting.journal_waiting', count: 2 };
+    expect(notificationCopy(journals, true, NOW)).toMatchObject({ title: 'قيود تنتظر الموافقة', body: 'القيود اليدوية التي تنتظر الموافقة في فرع الخرطوم: 2. لا تدخل الحسابات قبلها.' });
+    expect(notificationActions(journals, true).map((a) => a.route)).toContain('#/finance/accounting');
     expect(notificationCopy(stock, true, NOW)).toMatchObject({ title: 'مخزون منخفض', body: '3 منتجات في فرع الخرطوم نفد أو وصل إلى حد إعادة الطلب، منها 1 نفد تماماً.' });
     expect(notificationCopy(failed, false, NOW)).toMatchObject({ title: 'WhatsApp messages not sent' });
     expect(notificationActions(followUps, true).map((a) => a.route)).toEqual(['#/club/follow-ups']);

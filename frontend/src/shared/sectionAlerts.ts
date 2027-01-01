@@ -20,6 +20,7 @@ export const ALERT_SECTIONS: Readonly<Record<KnownNotificationKind, string>> = {
   "leads.follow_up_due": "leads",
   "cash.session_left_open": "cash",
   "expenses.approval_pending": "expenses",
+  "accounting.journal_waiting": "accounting",
   "whatsapp.account_disconnected": "whatsappAccounts",
   "whatsapp.messages_failed": "whatsappMessages",
   "attendance.late_today": "staffAttendance",
@@ -53,6 +54,9 @@ export const ALERT_SECTIONS: Readonly<Record<KnownNotificationKind, string>> = {
   "targets.branch_reached": "targets",
   "targets.branch_behind": "targets",
   "targets.not_set": "targets",
+  "reviews.shared": "reviews",
+  "reviews.missing": "reviews",
+  "reviews.replied": "reviews",
 };
 
 /** Unread alerts for each page. A page with none is left out, so no icon ever shows a zero. */

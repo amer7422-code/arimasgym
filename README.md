@@ -1,103 +1,77 @@
 # arimas-gym-one
 
-نظام لإدارة **نادٍ رياضي واحد له عدة فروع**. لا يوجد tenants ولا RLS: قاعدة بيانات واحدة لنادٍ واحد، والتقييد بالفرع يتم في طبقة التطبيق. منفصل تماماً عن منصة `arimasgym-platform` متعددة المستأجرين.
+نظام متكامل لإدارة **نادٍ رياضي واحد له عدة فروع**. لا يوجد tenants ولا RLS: قاعدة بيانات تشغيلية واحدة لنادٍ واحد، ويُفرض العزل بين الفروع في طبقة التطبيق والخادم. منفصل تماماً عن منصة `arimasgym-platform` متعددة المستأجرين.
 
-> **الحالة (2026-12-04):** وحدات الإصدار الأول العشر مبنية ومختبرة. يشمل ذلك واجهة API ولوحة موظفين عربية على `/admin/`.
-> **غير مبني بعد:** تطبيقا Flutter، ومزوّد رسائل OTP، والنسخ الاحتياطي، والمراقبة. القائمة الكاملة في [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §16.
+> **الحالة الحالية (مراجعة `2026-12-30` على `main @ 6fa1b61`):**
+> - **الواجهة الخلفية:** NestJS + Prisma + PostgreSQL 18 — **31 وحدة تطبيق** (+ `HealthController`)، **52** ملف controller، **125** نموذج Prisma عبر **94** migration، و**352** مساراً / **435** عملية موثّقة آلياً في [`docs/openapi.json`](docs/openapi.json).
+> - **لوحة الموظفين:** تطبيق React 19 + Vite + Tailwind في [`frontend/`](frontend/) يضم **27** وحدة ميزة، يُبنى إلى `admin-v2/` ويُخدم مباشرةً على **`/admin/`** (مع تحويل `301` من `/admin-v2/`). تم إيقاف لوحة JavaScript القديمة.
+> - **غير مبني بعد:** تطبيقا Flutter (للعضو والموظف)، مزوّد OTP خارجي للإنتاج، النسخ الاحتياطي الآلي مع اختبار الاستعادة، مراقبة الأخطاء المركزية، المصادقة الثنائية، واختبار التحمل والمراجعة الأمنية المستقلة. التفاصيل في [`docs/CURRENT-STATE-2026-12.md`](docs/CURRENT-STATE-2026-12.md).
 
-## المرجع الهندسي المعتمد
+## نقطة الدخول للوثائق
 
-> **المرجع الحالي الملزم:** [ARIMAS GYM Master Specification v1.2.1](docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md). النسخة v1.0 محفوظة للأرشيف فقط ولا تُستخدم كمرجع تنفيذ حالي.
->
-> - [مطابقة المواصفة مع main](docs/MAIN-RECONCILIATION-v1.2.1.md)
-> - [Execution Backlog v1.2.1](docs/EXECUTION-BACKLOG-v1.2.1.md)
+ابدأ من **[فهرس الوثائق الموحّد (`docs/README.md`)](docs/README.md)**.
 
-## الوثائق
-
-| الملف | المحتوى |
+| الدليل | الغرض |
 |---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | المعمارية كاملة: الوحدات، نموذج البيانات، الصلاحيات، الدفتر، قواعد الدخول |
-| [`docs/FINANCIAL-ARCHITECTURE.md`](docs/FINANCIAL-ARCHITECTURE.md) | تصميم الفواتير والإشعارات الدائنة وتوزيع الدفعات (غير مبني بعد) |
-| [`docs/BLUEPRINT-v1.md`](docs/BLUEPRINT-v1.md) | المعمارية المستهدفة: تدقيق كل مجال (مبني/جزئي/ناقص)، الربط مع arimasgym-platform، الأولويات، قرارات المالك |
-| [`docs/SCOPE.md`](docs/SCOPE.md) | النطاق المعتمد والقرارات وسجل التنفيذ |
-| [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | 50 ميزة مقابل المنافسين والمشاريع المفتوحة، مع الحالة |
-| [`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md) | المشاريع مفتوحة المصدر وتراخيصها |
-| [`docs/plan/`](docs/plan/) و[`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md) | خطة المالك ومطابقتها |
+| [`AGENTS.md`](AGENTS.md) | اتفاقية العمل المشتركة، حدود الصلاحيات، بوابات الموافقة، وقاعدة تصميم Apple للشاشات الجديدة |
+| [`docs/CURRENT-STATE-2026-12.md`](docs/CURRENT-STATE-2026-12.md) | الجرد الفعلي المحدّث لكل وحدات الخلفية والواجهة والـ API وقاعدة البيانات |
+| [`docs/DEVELOPMENT-GUIDE.md`](docs/DEVELOPMENT-GUIDE.md) | إعداد بيئة التطوير المحلية، المتغيرات البيئية، الأوامر، وهيكل المشروع |
+| [`docs/DEPLOYMENT-GUIDE.md`](docs/DEPLOYMENT-GUIDE.md) | دليل النشر على Render وNeon (يشمل `DIRECT_URL` وفحوصات الجاهزية) |
+| [`docs/TESTING-STRATEGY.md`](docs/TESTING-STRATEGY.md) | جرد الاختبارات وبوابات CI وضوابط الموافقة على التشغيل |
+| [`docs/GLOSSARY.md`](docs/GLOSSARY.md) | معجم المصطلحات الموحّد (عربي / إنجليزي / كود) |
+| [`docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`](docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md) | المرجع الهندسي والمنتجي الملزم (`v1.2.1` — `v1.0` للأرشيف فقط) |
+| [`docs/features/README.md`](docs/features/README.md) | فهرس **90** مواصفة ميزة تفصيلية مصنّفة حسب المجال |
+| [`docs/openapi.json`](docs/openapi.json) | عقد OpenAPI 3.1.0 الحيّ (**352** مساراً / **435** عملية) |
 
-## المكدس
+## المجالات المبنية على `main`
 
-Node 22 · NestJS 11.2.12 · TypeScript 5.9.3 · Prisma 6.19.3 · PostgreSQL 18 (Neon في الإنتاج، ونفس الإصدار في CI). كل الإصدارات مثبتة بالضبط في `package.json` و`package-lock.json`.
+- **الأساس والهوية والصلاحيات:** الصحة، المصادقة وتجديد الجلسات، الفروع والموظفون، الأدوار النظامية الستة + الأدوار المخصّصة (`159` صلاحية في `src/common/permissions.ts`)، سجل التدقيق.
+- **الأعضاء والقبول والاشتراكات:** العملاء المحتملون، الأعضاء ورموزهم وملفهم الصحي والمتابعات، إضافة العضو والاشتراك، الباقات وسياسات العضوية، التجميد/التحويل/التغيير/الإلغاء/التجديد/الأقساط/النقاط، مركز الموافقات.
+- **الحضور والخدمات والمدربون:** تسجيل الدخول وQR وتحليلات الحضور وحدود أيام الباقة، كتالوج الخدمات وحجوزاتها وربطها بتطبيق العضو، جلسات المدربين ولوحة المدربين.
+- **المتجر ونقطة البيع والمشتريات:** الكتالوج والمنتجات، المخزون، نقطة البيع والطلبات المعلّقة، الموردون والمشتريات والتحويلات بين الفروع.
+- **المالية والتقارير:** جلسات الصندوق، الدفعات والاسترداد، دفتر القيود (`LedgerService`)، الفواتير وتوزيع الدفعات، الفترات المالية، المصروفات وحد الاعتماد لكل فرع، المحاسبة (القيود والحسابات والقوائم المالية وإغلاق الأشهر)، التقارير والقوائم التفصيلية، الاستيراد بـ CSV.
+- **الموارد البشرية (HR):** ملفات الموظفين، التصنيفات والفرق، العقود، الورديات والحضور، الإجازات والأرصدة، الرواتب الشهرية، تقارير الموظفين.
+- **التكاملات والتخصيص:** الـ Transactional Outbox والعامل الخلفي (`start:outbox-worker`)، الإشعارات، وحدة WhatsApp (الإعداد، الربط، الطابور، الأتمتة، أرقام الفروع، الملخص اليومي)، تخصيص الهوية واللوحة وتخطيط الشاشات، API تطبيق العضو.
 
-## التشغيل محلياً
+## المكدس التقني
+
+- **الخلفية:** Node 22 (`22.23.5` في CI وRender) · NestJS 11.2.12 · TypeScript 5.9.3 · Prisma 6.19.3 · PostgreSQL 18 (Neon في الإنتاج وCI).
+- **الواجهة (`frontend/`):** React 19.3.1 · Vite 8.4.0 · TypeScript 6.0.2 · Tailwind CSS 4.3.5 · React Router 7.18.7 · Lucide React 1.85.0.
+- **الاختبارات:** Jest (وحدة + E2E) · Vitest (وحدة الواجهة) · Playwright Chromium (اختبارات المتصفح).
+
+## التشغيل السريع محلياً
 
 ```bash
 npm ci
-cp .env.example .env              # DATABASE_URL و JWT_ACCESS_SECRET (32 حرفاً على الأقل)
+npm ci --prefix frontend
+cp .env.example .env              # اضبط DATABASE_URL و JWT_ACCESS_SECRET (32 حرفاً على الأقل)
 npx prisma migrate deploy
-npm run build
+npm run build                     # يبني React إلى admin-v2/ ثم الخلفية إلى dist/
 OWNER_PHONE=+249912345678 OWNER_PASSWORD='كلمة-مرور-طويلة' npm run owner:create   # مرة واحدة
 npm run start:dev
 ```
 
-ثم افتح `http://localhost:3000/admin/` وادخل بحساب المالك. ابدأ من تبويب **الإدارة**: أضف فرعاً ثم خطط الاشتراك ثم الموظفين.
+لتطوير الواجهة بالتوازي: `npm run dev --prefix frontend` (راجع التفاصيل في [`docs/DEVELOPMENT-GUIDE.md`](docs/DEVELOPMENT-GUIDE.md) و[`frontend/README.md`](frontend/README.md)).
 
-## الأوامر
+ثم افتح `http://localhost:3000/admin/` وادخل بحساب المالك.
 
-| الأمر | ماذا يفعل |
+## الأوامر الأساسية
+
+| الأمر | الوصف |
 |---|---|
-| `npm run build` / `npm run start:prod` | بناء وتشغيل الإنتاج |
-| `npm run lint` / `npm run typecheck` | ESLint وفحص الأنواع |
-| `npm test` | اختبارات الوحدة |
-| `npm run test:e2e` | اختبارات تكاملية على `DATABASE_URL` حقيقي. **تمسح الجداول**، فلا تشغّلها على قاعدة الإنتاج |
-| `npm run owner:create` | ينشئ المالك الأول؛ يرفض إن وُجد مالك |
+| `npm run build` / `npm run start:prod` | بناء الواجهة والخلفية / فحص الإعدادات عبر `scripts/check-settings.cjs` ثم تشغيل migrations عبر `scripts/migrate-deploy.cjs` ثم تشغيل الخادم |
+| `npm run start:outbox-worker` | تشغيل عامل الـ Transactional Outbox |
+| `npm run lint` / `npm run typecheck` | ESLint وفحص أنواع الخلفية |
+| `npm run api:verify` | مطابقة كل مسارات الـ controllers وصلاحياتها مع `docs/openapi.json` |
+| `npm test` / `npm run test:e2e` | اختبارات الوحدة / اختبارات التكامل على PostgreSQL (تمسح الجداول!) |
+| `npm run test:ui` | اختبارات Playwright للواجهة على `/admin/` |
+| `npm run typecheck --prefix frontend` / `npm run test --prefix frontend` | فحص الأنواع واختبارات وحدة الواجهة |
+| `npm run owner:create` | إنشاء المالك الأول لمرة واحدة |
 
-## واجهة الـ API (مختصر)
+> **مهم (`AGENTS.md` §7):** لا تُشغَّل أوامر التحقق والاختبارات أو CI تلقائياً من قِبل الوكلاء إلا بعد موافقة صريحة من المالك.
 
-كل المسارات تحتاج `Authorization: Bearer <accessToken>` ما عدا `/health/*`، و`/admin/*`، ومسارات الدخول والتجديد والخروج. مسارات البيع والدفع والاسترداد تحتاج أيضاً ترويسة `Idempotency-Key`.
+## النشر وCI
 
-| المجال | المسارات |
-|---|---|
-| الصحة | `GET /health/live`، `GET /health/ready` |
-| دخول الموظفين | `POST /auth/staff/login`، `/auth/refresh`، `/auth/logout`، `/auth/password`، `GET /auth/me` |
-| الفروع والموظفون | `GET/POST /branches`، `PATCH /branches/:id`، `GET/POST /staff`، `PATCH /staff/me` (بيانات الحساب الحالي)، `PATCH /staff/:id` (حساب آخر فقط)، `PUT /staff/:id/assignments`، `POST /staff/:id/password`، `POST /staff/:id/disable` و`/enable` |
-| الأعضاء | `GET/POST /members`، `GET/PATCH /members/:id`، `POST /members/:id/transfer`، `GET /members/:id/statement` |
-| العملاء المحتملون | `GET/POST /leads`، `PATCH /leads/:id`، `POST /leads/:id/follow-ups`، `POST /leads/:id/convert` |
-| الخطط والاشتراكات | `GET/POST /plans`، `PATCH /plans/:id`، `POST /subscriptions`، `GET /subscriptions/:id`، `POST /subscriptions/:id/freeze`، `/unfreeze`، `/cancel` |
-| المالية | `GET /cash-sessions`، `POST /cash-sessions/open`، `POST /cash-sessions/:id/close`، `GET/POST /payments`، `GET /payments/:id`، `POST /payments/:id/refund` |
-| الحضور | `POST /check-ins`، `GET /check-ins?branchId=` |
-| التقارير والتدقيق | `GET /reports/summary`، `/reports/expiring`، `/reports/debtors`، `/reports/trial-balance`، `GET /audit-logs` |
-| الاستيراد | `POST /imports/members` |
-| تطبيق العضو | `POST /member/auth/otp/request`، `/verify`، `/refresh`، `/logout`، `GET /member/me`، `/member/me/qr`، `/member/me/visits` |
-
-## CI
-
-يعمل `.github/workflows/ci.yml` على كل push إلى `main` وكل PR، بالخطوات التالية:
-1. تشغيل PostgreSQL 18 فارغ.
-2. `prisma validate`.
-3. تطبيق الـ migrations.
-4. التحقق أن المخطط يطابق الـ migrations.
-5. فحص عدم وجود tenant.
-6. ESLint.
-7. typecheck.
-8. build.
-9. اختبارات الوحدة.
-10. الاختبارات التكاملية.
-
-## النشر
-
-الكود الجديد يعمل بإعدادات خدمة v1 القديمة كما هي (المرجع: `git show 4dbdc77:DEPLOYMENT.md`)، دون تعديل أي قيمة:
-
-| الإعداد | القيمة القديمة | ماذا يحدث الآن |
-|---|---|---|
-| Build Command | `npm ci && npx prisma generate && npm run build` | ينجح حتى مع `NODE_ENV=production`، لأن أدوات البناء في `dependencies` |
-| Start Command | `npm run start:prod` | يطبّق الـ migrations ثم يشغّل الخادم |
-| Health check | `/health` | يرد `{"status":"ok"}`؛ و`/health/ready` يفحص قاعدة البيانات |
-| `DATABASE_URL`، `JWT_ACCESS_SECRET`، `PORT`، `NODE_ENV` | كما هي | مستخدمة كما هي؛ المفتاح يجب أن يكون 32 حرفاً على الأقل |
-| `FRONTEND_DOMAIN` | `https://arimasgym.com` | يُستخدم لـ CORS إن لم يوجد `CORS_ORIGINS` |
-| `JWT_REFRESH_SECRET`، `API_DOMAIN`، `TZ`، `JWT_*_EXPIRATION` | | لم تعد مستخدمة؛ لا ضرر من بقائها |
-
-- **قاعدة البيانات:** قاعدة v1 القديمة فيها جداول بأسماء يستخدمها النظام الجديد بشكل مختلف (`users`، `memberships`...). الـ migrations تحتاج قاعدة **فارغة**.
-- **بعد أول نشر:** شغّل مرة واحدة `OWNER_PHONE=... OWNER_PASSWORD=... npm run owner:create`.
-- **لوحة الموظفين:** `https://<النطاق>/admin/`.
-- **`render.yaml`:** يحمل نفس القيم إن أردت Blueprint.
-- **`OTP_SENDER`:** يبقى `disabled` حتى يُربط مزوّد رسائل.
+- **CI:** يعمل [`.github/workflows/ci.yml`](.github/workflows/ci.yml) على كل push إلى `main` وكل PR (PostgreSQL 18، `npm audit`، فحص الواجهة وبناؤها، `prisma validate` و`migrate deploy` و`migrate diff`، فحص عدم وجود `tenant`، `lint`، `typecheck`، `api:verify`، `build`، `test`، `test:e2e`، و`test:ui`).
+- **الإنتاج:** Render (`arimasgym`، Frankfurt، `autoDeploy` من `main`) مع Neon PostgreSQL. كل دمج إلى `main` يشغّل `prisma migrate deploy` تلقائياً عبر `start:prod` (باستخدام `DIRECT_URL` إن وُجد أو تحويل رابط Neon pooler تلقائياً). التفاصيل الكاملة في [`docs/DEPLOYMENT-GUIDE.md`](docs/DEPLOYMENT-GUIDE.md) و[`docs/RENDER-READINESS-VERIFICATION.md`](docs/RENDER-READINESS-VERIFICATION.md).
+- **`OTP_SENDER`:** يبقى `disabled` إلزامياً في الإنتاج (`src/config/env.ts` يرفض غير ذلك).

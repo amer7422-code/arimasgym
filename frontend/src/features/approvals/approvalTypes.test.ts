@@ -15,6 +15,10 @@ describe('approvals center routes', () => {
     expect(actionPath({ type: 'EXPENSE', id: 'e-1' }, 'approve')).toBe('/expenses/e-1/approve');
     expect(needsIdempotencyKey({ type: 'EXPENSE' }, 'approve')).toBe(true);
     expect(linkRoute({ kind: 'expenses' })).toBe('#/finance/expenses');
+    // ACC-02.
+    expect(actionPath({ type: 'JOURNAL', id: 'j-1' }, 'withdraw')).toBe('/accounting/journals/j-1/withdraw');
+    expect(needsIdempotencyKey({ type: 'JOURNAL' }, 'approve')).toBe(true);
+    expect(linkRoute({ kind: 'accounting' })).toBe('#/finance/accounting');
     // SHIFT-SWAP-01: whoever asked withdraws on the page itself.
     expect(actionPath({ type: 'SHIFT_SWAP', id: 'w-1' }, 'approve')).toBe('/hr/shift-swaps/w-1/approve');
     expect(actionPath({ type: 'TIME_PERMIT', id: 'p-1' }, 'reject')).toBe('/hr/time-permits/p-1/reject');

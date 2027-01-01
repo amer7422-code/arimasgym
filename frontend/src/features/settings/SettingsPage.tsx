@@ -10,6 +10,7 @@ import BrandIdentityPanel from './BrandIdentityPanel';
 import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
 import PayrollSettingsPanel from './PayrollSettingsPanel';
 import ExpenseSettingsPanel from './ExpenseSettingsPanel';
+import AccountingSettingsPanel from './AccountingSettingsPanel';
 import AttendanceSettingsPanel from './AttendanceSettingsPanel';
 import MemberEntrySettingsPanel from './MemberEntrySettingsPanel';
 import StaffScreensSettingsPanel from './StaffScreensSettingsPanel';
@@ -23,7 +24,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'shiftRequests' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -43,6 +44,8 @@ export type SettingsAccess = {
   payroll: boolean;
   // EXP-01: the expenses switch, approval limit and categories (expense.settings.manage).
   expenses?: boolean;
+  // ACC-02: journals, other income and closing months, per branch (accounting.settings.manage).
+  accounting?: boolean;
   // SET-ATT-01: grace minutes and the first day of the week, per branch (hr.shifts.manage).
   attendance: boolean;
   // HR-SCREENS-06: which tabs, reports and the trainer workspace show (hr.screens.manage).
@@ -108,6 +111,8 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'feedbackLayout', view: 'feedbackLayout', icon: 'suggestions', allowed: access.salesLayout, ar: ['تخصيص الشكاوى والمقترحات', 'إظهار وإخفاء التسجيل والتقييم والأرقام، وما يُطلب في كل حالة، وظهورها في تطبيق الأعضاء'], en: ['Customise complaints and suggestions', "Show or hide recording, rating and figures, what a case asks for, and the members' app"] },
         // SHIFT-SWAP-01: role.manage, as for team tasks.
         { id: 'shiftRequestsLayout', view: 'shiftRequestsLayout', icon: 'shiftRequests', allowed: access.salesLayout, ar: ['تخصيص طلبات الورديات', 'تشغيل وإيقاف تبديل الورديات وكل نوع من الأذونات، والسبب المطلوب، وأماكن ظهورها'], en: ['Customise shift requests', 'Switch shift swaps and each kind of permit on or off, the reason asked for, and where they show'] },
+        // REVIEWS-01.
+        { id: 'reviewsLayout', view: 'reviewsLayout', icon: 'reviews', allowed: access.salesLayout, ar: ['تخصيص تقييمات الفريق', 'ما يُكتب في التقييم وما يُلزم قبل مشاركته، وأرقام الشهر التي تظهر بجانبه'], en: ['Customise team reviews', "What a review asks for, what sharing requires, and which of the month's figures stand beside it"] },
         // TASKS-01.
         { id: 'tasksLayout', view: 'tasksLayout', icon: 'tasks', allowed: access.salesLayout, ar: ['تخصيص مهام الفريق', 'إظهار وإخفاء الأرقام ومقارنة الفريق والتكرار والخطوات، وما يُطلب في كل مهمة'], en: ['Customise team tasks', 'Show or hide figures, the team comparison, repeating and steps, and what a task asks for'] },
         { id: 'staffLayout', view: 'staffLayout', icon: 'staffUsers', allowed: access.staffScreens, ar: ['تخصيص شاشة الموظفين', 'إظهار وإخفاء الأزرار ومنها «إضافة إلى الموارد البشرية»، وأجزاء الصف'], en: ['Customise the staff screen', 'Show or hide buttons, including Add to HR, and parts of each row'] },
@@ -151,9 +156,12 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
     },
     {
       id: 'finance', icon: 'cash',
-      ar: ['الإدارة المالية', 'المصروفات وقوائم التقارير وأهداف المبيعات'], en: ['Finance', 'Expenses, report lists and sales targets'],
+      ar: ['الإدارة المالية', 'المصروفات والمحاسبة وقوائم التقارير وأهداف المبيعات'], en: ['Finance', 'Expenses, accounting, report lists and sales targets'],
       items: [
         { id: 'expenses', view: 'expenses', icon: 'expenses', allowed: access.expenses ?? false, ar: ['المصروفات', 'التشغيل وحد الموافقة والحقول الإلزامية والفئات'], en: ['Expenses', 'On or off, approval limit, required fields and categories'] },
+        // ACC-02.
+        { id: 'accounting', view: 'accounting', icon: 'accounting', allowed: access.accounting ?? false, ar: ['المحاسبة', 'القيود اليدوية والإيرادات الأخرى وإغلاق الأشهر'], en: ['Accounting', 'Manual journals, other income and closing months'] },
+        { id: 'accountingLayout', view: 'accountingLayout', icon: 'accounting', allowed: access.salesLayout, ar: ['تخصيص صفحة المحاسبة', 'التبويبات والأزرار، وما يُطلب عند تسجيل الإيراد'], en: ['Customise the accounting page', 'Tabs and buttons, and what recording income asks for'] },
         // REP-LISTS-01: same permission as the other sales and money screens (role.manage).
         { id: 'reportListsLayout', view: 'reportListsLayout', icon: 'reports', allowed: access.salesLayout, ar: ['تخصيص قوائم التقارير', 'إظهار وإخفاء كل قائمة وزر التنزيل وهاتف العضو'], en: ['Customise the report lists', 'Show or hide each list, the download button and the member phone'] },
         // TARGETS-01.
@@ -292,6 +300,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'fitnessLayout' && access.salesLayout && <ScreenLayoutPanel icon="fitness" isArabic={isArabic} screen="fitness" />}
           {view === 'feedbackLayout' && access.salesLayout && <ScreenLayoutPanel icon="suggestions" isArabic={isArabic} screen="feedback" />}
           {view === 'shiftRequestsLayout' && access.salesLayout && <ScreenLayoutPanel icon="shiftRequests" isArabic={isArabic} screen="shiftRequests" />}
+          {view === 'reviewsLayout' && access.salesLayout && <ScreenLayoutPanel icon="reviews" isArabic={isArabic} screen="reviews" />}
           {view === 'tasksLayout' && access.salesLayout && <ScreenLayoutPanel icon="tasks" isArabic={isArabic} screen="tasks" />}
           {view === 'staffLayout' && access.staffScreens && <ScreenLayoutPanel icon="staffUsers" isArabic={isArabic} screen="staff" />}
           {view === 'receptionLayout' && access.receptionLayout && <ScreenLayoutPanel icon="checkins" isArabic={isArabic} screen="reception" />}
@@ -305,6 +314,8 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'notificationCenter' && access.notificationCenter && <NotificationSettingsPanel canOpenRoles={access.roles} canOpenSubscriptionSettings={access.subscriptionSettings ?? false} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}
           {view === 'expenses' && access.expenses && <ExpenseSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
+          {view === 'accounting' && access.accounting && <AccountingSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
+          {view === 'accountingLayout' && access.salesLayout && <ScreenLayoutPanel icon="accounting" isArabic={isArabic} screen="accounting" />}
           {view === 'attendance' && access.attendance && <AttendanceSettingsPanel isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'staffScreens' && access.staffScreens && <StaffScreensSettingsPanel isArabic={isArabic} />}
           {view === 'liveSync' && <LiveSyncSettings isArabic={isArabic} />}

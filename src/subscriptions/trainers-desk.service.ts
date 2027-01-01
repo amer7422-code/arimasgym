@@ -16,7 +16,7 @@ import {
   todayIn,
 } from "../common/dates";
 import { PrismaService } from "../prisma/prisma.service";
-import { trainerAtBranch } from "./sale-rules";
+import { trainerAtBranch, trainersAtBranch } from "./sale-rules";
 import type { MoveTrainerMembersDto } from "./trainers-desk.dto";
 import type {
   TrainerCompareResponse,
@@ -131,29 +131,6 @@ export class TrainersDeskService {
     return settings?.trainerCapacity ?? 40;
   }
 
-  // The same people as the trainer picker of a sale: the trainer role here, or classified as a trainer.
-  private async trainersHere(branchId: string): Promise<Map<string, string>> {
-    const rows = await this.prisma.staffAssignment.findMany({
-      where: {
-        role: { not: "KIOSK" },
-        user: { status: "ACTIVE" },
-        AND: [
-          { OR: [{ branchId: null }, { branchId }] },
-          {
-            OR: [
-              { role: "TRAINER" },
-              { user: { staffClassifications: { has: "TRAINER" } } },
-            ],
-          },
-        ],
-      },
-      select: { user: { select: { id: true, fullName: true, phone: true } } },
-    });
-    return new Map(
-      rows.map(({ user }) => [user.id, user.fullName ?? user.phone]),
-    );
-  }
-
   private async names(
     ids: Iterable<string | null>,
   ): Promise<Map<string, string>> {
@@ -208,7 +185,7 @@ export class TrainersDeskService {
     const soon = addDays(today, ENDING_SOON_DAYS);
     const [capacity, here, subs, unassigned] = await Promise.all([
       this.capacity(this.prisma),
-      this.trainersHere(branchId),
+      trainersAtBranch(this.prisma, branchId),
       this.prisma.subscription.findMany({
         where: { ...this.running(branchId, today), trainerId: { not: null } },
         select: {

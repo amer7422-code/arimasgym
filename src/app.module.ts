@@ -37,6 +37,7 @@ import { PeopleModule } from './hr/people/people.module';
 import { FitnessModule } from './fitness/fitness.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { TasksModule } from './team-tasks/tasks.module';
+import { TrainersModule } from './trainers/trainers.module';
 import { TargetsModule } from './targets/targets.module';
 import { ReviewsModule } from './hr/reviews/reviews.module';
 import { PayrollModule } from './hr/payroll.module';
@@ -92,6 +93,7 @@ import { ServicesModule } from './services/services.module';
     FitnessModule,
     FeedbackModule,
     TasksModule,
+    TrainersModule,
     TargetsModule,
     ReviewsModule,
     AccountingModule,

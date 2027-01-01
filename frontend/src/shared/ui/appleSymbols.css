@@ -159,6 +159,16 @@
 }
 .text-center > .level-bar { margin-inline: auto; }
 
+/* TRN-FILE-01: how busy each hour of the week is. Every cell holds its number, so the colour is never the only sign. */
+.heat-table { border-collapse: separate; border-spacing: 0.1875rem; }
+.heat-table th { padding: 0.25rem 0.375rem; font-weight: 600; white-space: nowrap; text-align: start; }
+.heat-table thead th:not(:first-child) { text-align: center; font-weight: 400; }
+.heat-table td { min-width: 2.25rem; padding: 0.5rem 0.25rem; border-radius: 0.5rem; background: color-mix(in srgb, #1e6ef4 var(--heat, 4%), transparent); }
+.heat-table td[data-heat="1"] { --heat: 14%; }
+.heat-table td[data-heat="2"] { --heat: 26%; }
+.heat-table td[data-heat="3"] { --heat: 40%; font-weight: 600; }
+.heat-table td[data-heat="4"] { --heat: 56%; font-weight: 700; }
+
 /* APPLE-07: less and more beside a small whole number. The field keeps its own typing, limits and name. */
 .stepper { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .stepper > input { min-width: 3.25rem; appearance: textfield; }

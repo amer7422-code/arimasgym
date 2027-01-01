@@ -8,6 +8,7 @@ const OTHER_PAGES: Record<string, { ar: string; en: string }> = {
   services: { ar: 'الخدمات', en: 'Services' },
   serviceBookings: { ar: 'حجوزات الخدمات', en: 'Service bookings' },
   employeeFile: { ar: 'ملف الموظف', en: 'Employee file' },
+  trainerFile: { ar: 'ملف المدرب', en: 'Trainer file' },
 };
 
 export function windowTitle(

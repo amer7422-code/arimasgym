@@ -184,18 +184,39 @@ export const SCREENS = {
     },
   },
   // TRN-TEAM-01: the trainers page (#/hr/trainers). Display only: the page and the move need subscription.edit.
+  // TRN-FILE-01: a trainer's file, schedule and report (#/hr/trainers/<id>), and where the schedule shows elsewhere.
   trainers: {
     manage: 'role.manage',
-    fields: {},
+    fields: {
+      bio: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      experienceSince: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      certificateIssuer: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      certificateDates: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      sessionNote: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
     buttons: {
       move: { default: 'SHOWN' },
       export: { default: 'SHOWN' },
+      plan: { default: 'SHOWN' },
+      repeat: { default: 'SHOWN' },
+      decide: { default: 'SHOWN' },
+      makeUp: { default: 'SHOWN' },
+      print: { default: 'SHOWN' },
     },
     columns: {
       load: { default: 'SHOWN' },
       unassigned: { default: 'SHOWN' },
+      today: { default: 'SHOWN' },
+      schedule: { default: 'SHOWN' },
       sessions: { default: 'SHOWN' },
+      missed: { default: 'SHOWN' },
+      hours: { default: 'SHOWN' },
       compare: { default: 'SHOWN' },
+      profile: { default: 'SHOWN' },
+      certificates: { default: 'SHOWN' },
+      report: { default: 'SHOWN' },
+      workspace: { default: 'SHOWN' },
+      memberFile: { default: 'SHOWN' },
     },
   },
   // INV-01: the inventory page (#/store/inventory). The three fields belong to the purchase form, and PurchasesService

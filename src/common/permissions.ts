@@ -295,6 +295,11 @@ export const PERMISSIONS = [
   'coupon.manage',
   'payment.methods.manage',
   'guide.manage',
+  // TRN-FILE-01 (owner asked for the trainer's file on 2027-01-01): what the club writes about a trainer is the owner's until
+  // granted. The branch manager plans every trainer's sessions; a trainer plans and marks their own.
+  'trainer.profile.manage',
+  'trainer.schedule.manage',
+  'trainer.schedule.own',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -510,6 +515,9 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'coupon.manage': 'ORG',
   'payment.methods.manage': 'BRANCH',
   'guide.manage': 'ORG',
+  'trainer.profile.manage': 'BRANCH',
+  'trainer.schedule.manage': 'BRANCH',
+  'trainer.schedule.own': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -553,6 +561,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'fitness.library.manage',
     'fitness.plan.read',
     'fitness.plan.manage',
+    'trainer.schedule.manage',
     'feedback.create',
     'feedback.read',
     'feedback.manage',
@@ -681,7 +690,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.reviews',
   ],
   ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews'],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 

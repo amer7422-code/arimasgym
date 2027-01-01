@@ -334,6 +334,8 @@ export class TrainerSessionsService {
     actor: StaffContext,
     subscriptionId: string,
     dto: CompleteTrainerSessionDto,
+    // TRN-FILE-01: the planned session this one completes, when it was marked done in the schedule.
+    appointmentId?: string,
   ): Promise<TrainerSessionResult> {
     assertBranch(actor, dto.branchId);
     const first = await this.prisma.subscription.findUnique({
@@ -410,6 +412,16 @@ export class TrainerSessionsService {
           sourceReference: sub.trainerId,
         },
       });
+      const plannedId = await this.closeAppointment(tx, {
+        sessionId: id,
+        subscriptionId,
+        trainerId: sub.trainerId,
+        branchId: dto.branchId,
+        day: today,
+        timezone: branch.timezone,
+        actorId: actor.userId,
+        appointmentId,
+      });
       const remaining = (sub.remainingTrainerSessions ?? 1) - 1;
       await this.audit.record(
         {
@@ -422,12 +434,69 @@ export class TrainerSessionsService {
             memberId: sub.memberId,
             trainerId: sub.trainerId,
             remaining,
+            appointmentId: plannedId,
           },
         },
         tx,
       );
       return { id, subscriptionId, remaining };
     });
+  }
+
+  // TRN-FILE-01: a recorded session marks its planned one done, so the schedule never asks for it again. Recorded from
+  // the member's file or the trainer's page, it is the first session planned for this subscription on the same day.
+  private async closeAppointment(
+    tx: Prisma.TransactionClient,
+    input: {
+      sessionId: string;
+      subscriptionId: string;
+      trainerId: string | null;
+      branchId: string;
+      day: string;
+      timezone: string;
+      actorId: string;
+      appointmentId?: string;
+    },
+  ): Promise<string | null> {
+    const planned = input.appointmentId
+      ? { id: input.appointmentId }
+      : input.trainerId
+        ? await tx.trainerAppointment.findFirst({
+            where: {
+              subscriptionId: input.subscriptionId,
+              trainerId: input.trainerId,
+              branchId: input.branchId,
+              status: 'PLANNED',
+              startsAt: {
+                gte: localMidnightUtc(input.day, input.timezone),
+                lt: localMidnightUtc(addDays(input.day, 1), input.timezone),
+              },
+            },
+            select: { id: true },
+            orderBy: { startsAt: 'asc' },
+          })
+        : null;
+    if (!planned) return null;
+    const closed = await tx.trainerAppointment.updateMany({
+      where: {
+        id: planned.id,
+        subscriptionId: input.subscriptionId,
+        status: 'PLANNED',
+      },
+      data: {
+        status: 'DONE',
+        sessionId: input.sessionId,
+        decidedById: input.actorId,
+        decidedAt: new Date(),
+      },
+    });
+    if (closed.count === 1) return planned.id;
+    // Somebody marked it in the meantime: nothing is recorded twice.
+    if (input.appointmentId)
+      throw new ConflictException(
+        'ALREADY_DECIDED: this session was already changed',
+      );
+    return null;
   }
 
   async reverse(
@@ -482,6 +551,16 @@ export class TrainerSessionsService {
           idempotencyKey: reversalKey(id),
           sourceType: REVERSAL,
           sourceReference: id,
+        },
+      });
+      // TRN-FILE-01: its planned session waits to be marked again.
+      await tx.trainerAppointment.updateMany({
+        where: { sessionId: id },
+        data: {
+          status: 'PLANNED',
+          sessionId: null,
+          decidedById: null,
+          decidedAt: null,
         },
       });
       const after = await tx.subscription.findUniqueOrThrow({

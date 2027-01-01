@@ -19,7 +19,7 @@
     "prisma:validate": "prisma validate",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:prod": "node scripts/migrate-deploy.cjs && node dist/main",
+    "start:prod": "node scripts/check-settings.cjs && node scripts/migrate-deploy.cjs && node dist/main",
     "start:server": "node dist/main",
     "test": "jest",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand",

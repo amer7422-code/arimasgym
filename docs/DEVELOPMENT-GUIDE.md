@@ -28,6 +28,7 @@ arimasgym/
 │   ├── schema.prisma         # المصدر المعتمد للبيانات (125 نموذجاً، 64 enum)
 │   └── migrations/           # 94 migration
 ├── scripts/
+│   ├── check-settings.cjs    # فحص الإعدادات قبل migrations عند التشغيل في الإنتاج
 │   ├── migrate-deploy.cjs    # تشغيل migrations عبر DIRECT_URL أو رابط Neon المباشر
 │   └── verify-openapi-routes.cjs  # فحص مطابقة المسارات والصلاحيات مع docs/openapi.json
 ├── src/                      # الخلفية (NestJS 11 — 32 مجلداً، 52 controller)

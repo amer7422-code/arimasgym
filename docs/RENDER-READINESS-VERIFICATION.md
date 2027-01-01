@@ -35,6 +35,7 @@ It does not run migrations, issue SQL from GitHub Actions, read or print secrets
 
 - Every merge to `main` deploys, and `npm run start:prod` runs `prisma migrate deploy` first: **merging a migration applies it to the production database.** Such merges need the owner's explicit approval.
 - Recommended dashboard setting: Health Check Path `/health/ready`, so a deploy that cannot reach the database is not promoted (`render.yaml` records this; the live service was created in the dashboard and does not read `render.yaml`).
+- The settings are checked before the migrations (`scripts/check-settings.cjs`, since 2027-01-01): a wrong one stops the deploy with the database unchanged and the previous release still serving.
 - Migrations run over a direct (non-pooled) connection: `npm run start:prod` calls `scripts/migrate-deploy.cjs`, which uses `DIRECT_URL` when set, otherwise turns the Neon pooler host in `DATABASE_URL` (`<endpoint>-pooler.<region>…neon.tech`) into Neon's direct host, otherwise uses `DATABASE_URL` unchanged. The app itself keeps the pooled `DATABASE_URL`. The script logs only the host it used. Reason: Prisma migrations need a stable session; through a transaction-mode pooler they can fail with lock or prepared-statement errors.
 
 ## Network and environment cautions

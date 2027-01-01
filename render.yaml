@@ -1,8 +1,8 @@
 # Mirrors the live Render service (srv-dcan75e8bjmc73anv25g, "arimasgym", Frankfurt), which was
 # created in the dashboard, not from this file. Keep the two in step when either changes.
 # Database: Neon PostgreSQL (eu-central-1); DATABASE_URL is set in the Render dashboard only.
-# start:prod runs `prisma migrate deploy` before the server, so every deploy of main applies
-# pending migrations to production.
+# start:prod checks the settings, then runs `prisma migrate deploy` before the server, so every deploy
+# of main applies pending migrations to production. A wrong setting stops it before the migrations.
 services:
   - type: web
     name: arimasgym

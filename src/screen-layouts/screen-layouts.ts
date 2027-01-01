@@ -503,6 +503,40 @@ export const SCREENS = {
       rankingForTrainers: { default: 'HIDDEN' },
     },
   },
+  // FOLLOW-UP-01: calls and follow-up (#/calls), with the form that records a contact on the leads, in the member's file and
+  // in the follow-up list. Requiring the result or the note is checked by the server too (contact-fields.ts); the rest is
+  // display only. Hiding a result takes it off the form and keeps what was recorded with it.
+  followUp: {
+    manage: 'role.manage',
+    fields: {
+      channel: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      result: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      note: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      nextDate: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      call: { default: 'SHOWN' },
+      whatsapp: { default: 'SHOWN' },
+      readyText: { default: 'SHOWN' },
+      recordContact: { default: 'SHOWN' },
+      startSteps: { default: 'SHOWN' },
+    },
+    columns: {
+      log: { default: 'SHOWN' },
+      templates: { default: 'SHOWN' },
+      steps: { default: 'SHOWN' },
+      onTime: { default: 'SHOWN' },
+      funnel: { default: 'SHOWN' },
+      answered: { default: 'SHOWN' },
+      interested: { default: 'SHOWN' },
+      callLater: { default: 'SHOWN' },
+      visitBooked: { default: 'SHOWN' },
+      notInterested: { default: 'SHOWN' },
+      messageSent: { default: 'SHOWN' },
+      noAnswer: { default: 'SHOWN' },
+      wrongNumber: { default: 'SHOWN' },
+    },
+  },
   // COMM-01: commissions on collected money (#/commissions). Display only: what is earned follows the rates.
   commissions: {
     manage: 'role.manage',

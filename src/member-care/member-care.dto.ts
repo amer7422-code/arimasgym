@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { CONTACT_RESULTS, type ContactResult } from '../follow-up/follow-up.rules';
 
 // MEM-ADD-002: member follow-ups and the sport and health profile.
 
@@ -26,6 +27,18 @@ export class UpdateFollowUpDto {
   @IsOptional() @IsString() @MaxLength(500) note?: string;
   // null unassigns.
   @IsOptional() @IsUUID() assignedToId?: string | null;
+  // FOLLOW-UP-01: what came of it, and when to contact the member again. Without a date, the next of the member's steps
+  // opens, if there is one.
+  @IsOptional() @IsIn(CONTACT_RESULTS) result?: ContactResult;
+  @IsOptional() @IsDateString({ strict: true }) nextDueAt?: string;
+}
+
+// FOLLOW-UP-01: a contact that nobody had planned, written down after it was made.
+export class RecordContactDto {
+  @IsIn(FOLLOW_UP_CHANNELS) channel!: FollowUpChannel;
+  @IsOptional() @IsIn(CONTACT_RESULTS) result?: ContactResult;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+  @IsOptional() @IsDateString({ strict: true }) nextDueAt?: string;
 }
 
 export class ListFollowUpsDto {

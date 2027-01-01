@@ -67,6 +67,10 @@
 | `member.export` (the members list as a file; SMALL-01) | ✓ | — | — | — | — | — |
 | `lead.manage` | ✓ | ✓ | ✓ | — | — | — |
 | `lead.assign` (give a lead to another staff member; LEADS-02) | ✓ | ✓ | — | — | — | — |
+| `followup.log.view` (everybody's contacts with leads and members at the branch; one's own need only `lead.manage` or `member.followup.manage`; FOLLOW-UP-01) | ✓ | ✓ | — | — | — | — |
+| `followup.report.view` (everybody's on-time figures, and the sales funnel; FOLLOW-UP-01) | ✓ | ✓ | — | — | — | — |
+| `followup.template.manage` (write the ready texts; organization; FOLLOW-UP-01) | ✓ | — | — | — | — | — |
+| `followup.settings.manage` (write the steps of follow-up and a branch's days of grace and goal; organization; FOLLOW-UP-01) | ✓ | — | — | — | — | — |
 | `lead.invite.override` (SUB-INVITES-01: record an invitation past the guest or staff limits, with a reason) | ✓ | — | — | — | — | — |
 | `plan.manage` | ✓ | — | — | — | — | — |
 | `coupon.manage` (write the club's coupons and see their uses; organization level; SMALL-01) | ✓ | — | — | — | — | — |
@@ -416,6 +420,13 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /pos/sales/:id/cancel` | `pos.cancel` + branch scope; Idempotency-Key. Point-of-sale payments are refused by the manual refund, allocation and allocation-reversal routes |
 | All `/leads/*` operations except conversion | `lead.manage` |
 | `POST /leads/assign`, and `assignedToId` on `POST /leads` and `/leads/import` (LEADS-02) | `lead.manage`; giving a lead to anyone but oneself, or changing a colleague's, also needs `lead.assign` at the branch (checked in the service) |
+| `GET /follow-up/contacts`, `GET /follow-up/on-time` (FOLLOW-UP-01) | Staff authentication, branch in scope, and `lead.manage` for leads or `member.followup.manage` for members; in the service one's own, everybody's only with `followup.log.view` and `followup.report.view` |
+| `GET /follow-up/funnel` (FOLLOW-UP-01) | `followup.report.view`, branch in scope |
+| `GET /follow-up/templates`, `GET /follow-up/sequences`, `GET /follow-up/settings` (FOLLOW-UP-01) | Staff authentication and one of `lead.manage`, `member.followup.manage`, or the permission that writes them; what is switched off only for whoever writes it |
+| `POST`, `PUT`, `DELETE /follow-up/templates`, `POST /follow-up/templates/starters` (FOLLOW-UP-01) | `followup.template.manage` |
+| `POST`, `PUT`, `DELETE /follow-up/sequences`, `PUT /follow-up/settings` (FOLLOW-UP-01) | `followup.settings.manage` |
+| `GET`, `POST /follow-up/runs`, `POST /follow-up/runs/:id/stop` (FOLLOW-UP-01) | `lead.manage` for a lead, `member.followup.manage` for a member, at the person's branch (checked in the service) |
+| `POST /members/:memberId/contacts` (FOLLOW-UP-01) | `member.followup.manage` at the member's home branch |
 | `POST /leads/:id/convert` | `lead.manage` and `member.write` |
 | All `/cash-sessions/*` operations | `cash.session` |
 | `GET /expenses`, `GET /expenses/options`, `GET /expenses/categories` | `expense.read` + branch scope |

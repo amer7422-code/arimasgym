@@ -455,6 +455,41 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       rankingForTrainers: { ar: 'ترتيب المدربين لكل مدرب، دون المكافآت', en: 'Every trainer sees where each of them stands, without bonuses' },
     },
   },
+  // FOLLOW-UP-01.
+  followUp: {
+    title: { ar: 'تخصيص المكالمات والمتابعة', en: 'Customise calls and follow-up' },
+    description: { ar: 'يسري على كل الموظفين، في العملاء المحتملين وملف العضو وقائمة المتابعات. إخفاء نتيجة يُبقي ما سُجّل بها.', en: "Applies to all staff, on the leads, in a member's file and in the follow-up list. Hiding a result keeps what was recorded with it." },
+    fields: {
+      channel: { ar: 'طريقة التواصل', en: 'How the contact was made' },
+      result: { ar: 'النتيجة', en: 'What came of it' },
+      note: { ar: 'الملاحظة', en: 'Note' },
+      nextDate: { ar: 'الموعد القادم', en: 'Next contact' },
+    },
+    neverRequired: ['channel', 'nextDate'],
+    buttons: {
+      call: { ar: 'اتصال', en: 'Call' },
+      whatsapp: { ar: 'فتح واتساب', en: 'Open WhatsApp' },
+      readyText: { ar: 'النص الجاهز', en: 'Ready text' },
+      recordContact: { ar: 'تسجيل التواصل مع العضو', en: 'Record a contact with a member' },
+      startSteps: { ar: 'بدء الخطوات وإيقافها', en: 'Start and stop the steps' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة والنتائج', en: 'Parts of the page, and the results' },
+    columns: {
+      log: { ar: 'السجل', en: 'Log' },
+      templates: { ar: 'النصوص الجاهزة', en: 'Ready texts' },
+      steps: { ar: 'خطوات المتابعة', en: 'Follow-up steps' },
+      onTime: { ar: 'الالتزام', en: 'On time' },
+      funnel: { ar: 'قمع المبيعات', en: 'Sales funnel' },
+      answered: { ar: 'النتيجة: رد وتحدثنا', en: 'Result: answered' },
+      interested: { ar: 'النتيجة: مهتم', en: 'Result: interested' },
+      callLater: { ar: 'النتيجة: طلب التواصل لاحقاً', en: 'Result: asked for later' },
+      visitBooked: { ar: 'النتيجة: حدد موعد زيارة', en: 'Result: visit arranged' },
+      notInterested: { ar: 'النتيجة: غير مهتم', en: 'Result: not interested' },
+      messageSent: { ar: 'النتيجة: أُرسلت رسالة', en: 'Result: message sent' },
+      noAnswer: { ar: 'النتيجة: لم يرد', en: 'Result: no answer' },
+      wrongNumber: { ar: 'النتيجة: رقم خاطئ', en: 'Result: wrong number' },
+    },
+  },
   // COMM-01.
   commissions: {
     title: { ar: 'تخصيص العمولات', en: 'Customise commissions' },

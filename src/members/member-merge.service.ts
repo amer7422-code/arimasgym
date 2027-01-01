@@ -16,6 +16,7 @@ import { daysBetween, fromDbDate, toDbDate, todayIn } from "../common/dates";
 import { fmt, ZERO } from "../common/money";
 import { OutboxService } from "../events/outbox.service";
 import { ACCOUNTS } from "../finance/ledger.service";
+import { stopRuns } from "../follow-up/follow-up-runs";
 import { PrismaService } from "../prisma/prisma.service";
 import { readPlanPolicy } from "../subscriptions/plan-policy";
 import type {
@@ -562,6 +563,9 @@ export class MemberMergeService {
     await tx.memberFitnessPlan.updateMany(move);
     await tx.serviceBooking.updateMany(move);
     await tx.trainerAppointment.updateMany(move);
+    // FOLLOW-UP-01: the kept member may be going through steps of their own, and nobody goes through two.
+    await stopRuns(tx, this.audit, { memberId: fromId }, "MERGED", userId, now);
+    await tx.followUpRun.updateMany(move);
     await tx.memberFollowUp.updateMany(move);
     await tx.memberFeedback.updateMany(move);
     await tx.staffTask.updateMany(move);

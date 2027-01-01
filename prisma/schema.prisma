@@ -304,6 +304,9 @@ model Branch {
   posHeldOrders                      PosHeldOrder[]
   enrollmentDrafts                   MemberEnrollmentDraft[]
   memberFollowUps                    MemberFollowUp[]
+  followUpSequences                  FollowUpSequence[]
+  followUpRuns                       FollowUpRun[]
+  followUpSettings                   FollowUpSettings?
   whatsappAccounts                   WhatsappAccount[]
   employmentPlacements               EmploymentPlacement[]
   staffTeams                         StaffTeam[]
@@ -451,6 +454,7 @@ model User {
   followUpsAssigned                           MemberFollowUp[]                           @relation("FollowUpAssignee")
   leadsAssigned                               Lead[]                                     @relation("LeadAssignee")
   followUpsDone                               MemberFollowUp[]                           @relation("FollowUpDoneBy")
+  followUpRuns                                FollowUpRun[]                              @relation("FollowUpRunAssignee")
   followUpsCreated                            MemberFollowUp[]                           @relation("FollowUpCreatedBy")
   healthProfilesUpdated                       MemberHealthProfile[]
   createdEmployeeContracts                    EmployeeContract[]                         @relation("EmployeeContractCreatedBy")
@@ -1400,6 +1404,7 @@ model Member {
   serviceBookings ServiceBooking[]
   serviceSales    ServiceSale[]
   followUps       MemberFollowUp[]
+  followUpRuns    FollowUpRun[]
   healthProfile   MemberHealthProfile?
   photo           MemberPhoto?
   notifications   MemberNotification[]
@@ -1488,6 +1493,11 @@ model Lead {
   ratedAt              DateTime?  @map("rated_at") @db.Timestamptz(6)
   // LEADS-02: the staff member who looks after the lead; null when nobody does.
   assignedToId         String?    @map("assigned_to_id") @db.Uuid
+  // FOLLOW-UP-01: when the lead first reached each stage. Written by the trigger leads_stage_times alone.
+  contactedAt          DateTime?  @map("contacted_at") @db.Timestamptz(6)
+  trialAt              DateTime?  @map("trial_at") @db.Timestamptz(6)
+  convertedAt          DateTime?  @map("converted_at") @db.Timestamptz(6)
+  lostAt               DateTime?  @map("lost_at") @db.Timestamptz(6)
   createdById          String?    @map("created_by_id") @db.Uuid
   createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1499,10 +1509,12 @@ model Lead {
   inviteSubscription Subscription?    @relation("LeadInviteSubscription", fields: [inviteSubscriptionId], references: [id], onDelete: SetNull)
   rewardSubscription Subscription?    @relation("LeadRewardSubscription", fields: [rewardSubscriptionId], references: [id], onDelete: SetNull)
   followUps          LeadFollowUp[]
+  followUpRuns       FollowUpRun[]
   accessDecisions    AccessDecision[]
   serviceBookings    ServiceBooking[]
 
   @@index([branchId, status])
+  @@index([branchId, createdAt])
   @@index([nextFollowUpAt])
   @@index([assignedToId, status])
   @@index([referredByMemberId])
@@ -1512,15 +1524,20 @@ model Lead {
 }
 
 model LeadFollowUp {
-  id          String   @id @default(uuid()) @db.Uuid
-  leadId      String   @map("lead_id") @db.Uuid
+  id          String    @id @default(uuid()) @db.Uuid
+  leadId      String    @map("lead_id") @db.Uuid
   note        String
-  createdById String?  @map("created_by_id") @db.Uuid
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  // FOLLOW-UP-01: how it was made and what came of it (CHECK constraints), and the day it was due, when it had one.
+  channel     String?   @db.VarChar(16)
+  result      String?   @db.VarChar(20)
+  dueAt       DateTime? @map("due_at") @db.Timestamptz(6)
+  createdById String?   @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId])
+  @@index([createdAt])
   @@map("lead_follow_ups")
 }
 
@@ -3434,8 +3451,15 @@ model MemberFollowUp {
   updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
   // SUB-INST-02: the late instalment that opened this follow-up by itself; null for one staff opened.
   instalmentId String?              @unique @map("instalment_id") @db.Uuid
+  // FOLLOW-UP-01: what came of it (CHECK constraint); false for a contact that nobody had planned; and the run and the
+  // step (from 0) that opened it.
+  result       String?              @db.VarChar(20)
+  planned      Boolean              @default(true)
+  runId        String?              @map("run_id") @db.Uuid
+  runStep      Int?                 @map("run_step")
 
   instalment SubscriptionInstalment? @relation(fields: [instalmentId], references: [id], onDelete: SetNull)
+  run        FollowUpRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
   member     Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
   branch     Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
   assignedTo User?  @relation("FollowUpAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
@@ -3445,7 +3469,98 @@ model MemberFollowUp {
   @@index([branchId, status, dueAt])
   @@index([memberId, createdAt])
   @@index([assignedToId, status])
+  @@index([branchId, doneAt])
+  @@index([runId])
   @@map("member_follow_ups")
+}
+
+// FOLLOW-UP-01: a ready text for a message or a call. Nothing here is sent by the server.
+model FollowUpTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  // NEW_LEAD, NO_ANSWER, TRIAL, EXPIRING, ENDED, ABSENT or GENERAL (CHECK constraint).
+  situation   String   @db.VarChar(20)
+  title       String   @db.VarChar(120)
+  body        String   @db.VarChar(1000)
+  isActive    Boolean  @default(true) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdById String   @map("created_by_id") @db.Uuid
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([isActive, sortOrder])
+  @@map("follow_up_templates")
+}
+
+// FOLLOW-UP-01: steps with days. Without a branch it serves every branch. At most one active sequence starts by itself for
+// the new leads of a branch (partial unique index).
+model FollowUpSequence {
+  id          String   @id @default(uuid()) @db.Uuid
+  branchId    String?  @map("branch_id") @db.Uuid
+  name        String   @db.VarChar(120)
+  // LEAD or MEMBER; MANUAL or NEW_LEAD (CHECK constraints).
+  audience    String   @db.VarChar(10)
+  starts      String   @default("MANUAL") @db.VarChar(10)
+  // [{ afterDays, channel, templateId, note }], checked by readSteps().
+  steps       Json
+  isActive    Boolean  @default(true) @map("is_active")
+  createdById String   @map("created_by_id") @db.Uuid
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch?       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  runs   FollowUpRun[]
+
+  @@index([audience, isActive])
+  @@map("follow_up_sequences")
+}
+
+// FOLLOW-UP-01: one lead or one member going through a sequence, with a copy of its steps. One running run a person
+// (partial unique indexes).
+model FollowUpRun {
+  id           String    @id @default(uuid()) @db.Uuid
+  sequenceId   String    @map("sequence_id") @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  leadId       String?   @map("lead_id") @db.Uuid
+  memberId     String?   @map("member_id") @db.Uuid
+  steps        Json
+  stepIndex    Int       @default(0) @map("step_index")
+  startedOn    DateTime  @map("started_on") @db.Date
+  assignedToId String?   @map("assigned_to_id") @db.Uuid
+  // RUNNING, FINISHED or STOPPED, with SUBSCRIBED, CONVERTED, LOST, STAFF or MERGED for a stop (CHECK constraints).
+  status       String    @default("RUNNING") @db.VarChar(10)
+  stopReason   String?   @map("stop_reason") @db.VarChar(20)
+  startedById  String?   @map("started_by_id") @db.Uuid
+  startedAt    DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  endedById    String?   @map("ended_by_id") @db.Uuid
+  endedAt      DateTime? @map("ended_at") @db.Timestamptz(6)
+
+  sequence   FollowUpSequence @relation(fields: [sequenceId], references: [id], onDelete: Restrict)
+  branch     Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  lead       Lead?            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  member     Member?          @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  assignedTo User?            @relation("FollowUpRunAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  followUps  MemberFollowUp[]
+
+  @@index([branchId, status])
+  @@index([leadId])
+  @@index([memberId])
+  @@index([sequenceId])
+  @@map("follow_up_runs")
+}
+
+// FOLLOW-UP-01: the on-time report of a branch. No row: no grace and no goal.
+model FollowUpSettings {
+  branchId    String   @id @map("branch_id") @db.Uuid
+  graceDays   Int      @default(0) @map("grace_days") @db.SmallInt
+  goalPercent Int?     @map("goal_percent") @db.SmallInt
+  updatedById String   @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@map("follow_up_settings")
 }
 
 // Health data: read and written only with member.health.read and member.health.write. Eleven answers;

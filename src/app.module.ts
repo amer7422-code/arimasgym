@@ -40,6 +40,7 @@ import { TasksModule } from './team-tasks/tasks.module';
 import { TrainersModule } from './trainers/trainers.module';
 import { TargetsModule } from './targets/targets.module';
 import { TrainerTargetsModule } from './trainer-targets/trainer-targets.module';
+import { FollowUpModule } from './follow-up/follow-up.module';
 import { AdvancesModule } from './advances/advances.module';
 import { PayExtrasModule } from './pay-extras/pay-extras.module';
 import { CommissionsModule } from './commissions/commissions.module';
@@ -100,6 +101,7 @@ import { ServicesModule } from './services/services.module';
     TrainersModule,
     TargetsModule,
     TrainerTargetsModule,
+    FollowUpModule,
     CommissionsModule,
     AdvancesModule,
     PayExtrasModule,

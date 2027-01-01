@@ -520,6 +520,9 @@ export default function TrainerTargetsPage({
           me={me}
           onClose={() => setWriting(false)}
           onSaved={(answer) => {
+            // A refresh that is still on its way holds the targets from before.
+            version.current += 1;
+            setLoading(false);
             setWriting(false);
             setData(answer);
             notify(p("حُفظت الأهداف.", "Targets saved."), { tone: "success" });

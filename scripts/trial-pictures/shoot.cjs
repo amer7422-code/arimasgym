@@ -104,6 +104,9 @@ const measure = (page) =>
     }
     return {
       sideways: document.documentElement.scrollWidth - width,
+      tables: [...document.querySelectorAll(".overflow-x-auto")]
+        .filter((el) => el.scrollWidth > el.clientWidth)
+        .map((el) => `${el.clientWidth}<${el.scrollWidth}`),
       out: out.slice(0, 6),
       small: small.slice(0, 8),
       smallCount: small.length,

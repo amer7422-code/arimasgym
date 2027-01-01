@@ -7,6 +7,7 @@ import { ClearSearchButton } from '../../shared/ui/SearchField';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { ApiError } from '../../api/client';
 import { formatCurrency } from '../../shared/formatters';
+import { missingReferenceText, referenceLabel, usePaymentWays } from '../../shared/paymentWays';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
@@ -69,7 +70,6 @@ function readPendingSale(branchId: string | null, cashierId: string | null): Pen
 }
 
 const QUANTITY = /^\d{1,10}(\.\d{1,3})?$/;
-const METHODS: PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'];
 const messageOf = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
 const unresumedClaimKey = (branchId: string, cashierId: string | null, orderId: string) => `${branchId}:${cashierId ?? ''}:${orderId}`;
 
@@ -172,7 +172,6 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     amount: isArabic ? 'مبلغ' : 'Amount',
     percent: isArabic ? 'نسبة %' : 'Percent %',
     payment: isArabic ? 'طريقة الدفع' : 'Payment method',
-    reference: isArabic ? 'مرجع العملية (اختياري)' : 'Transaction reference (optional)',
     subtotal: isArabic ? 'المجموع' : 'Subtotal',
     discountLine: isArabic ? 'الخصم' : 'Discount',
     total: isArabic ? 'الإجمالي' : 'Total',
@@ -428,6 +427,12 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   }, [can.discount, cart, discountType, discountValue]);
 
   const currency = branch?.currency ?? cart[0]?.product.currency ?? '';
+  // SMALL-01: only the ways this branch takes, and its reference number where it asks for one. A sale that waits to be
+  // sent again keeps what it was.
+  const ways = usePaymentWays(branchId);
+  const paymentLocked = Boolean(pendingSale) || heldRecoveryPending;
+  useEffect(() => { if (!paymentLocked && !ways.isOn(method)) setMethod(ways.first); }, [ways, method, paymentLocked]);
+  const referenceMissing = ways.missesReference([{ method, reference }]);
   const ready = Boolean(branchId) && cart.length > 0 && totals.valid && totals.discount !== null && totals.total > 0n &&
     !busy && !pendingSale && !saleRecoveryBlocked && !heldRecoveryPending;
 
@@ -1040,7 +1045,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
             <section aria-label={t.payment} className="grid gap-2 border-t border-slate-100 pt-4">
               <p className="text-sm font-bold text-slate-700">{t.payment}</p>
               <div className="grid grid-cols-2 gap-2" role="group" aria-label={t.payment}>
-                {METHODS.map((value) => (
+                {(ways.isOn(method) ? ways.on : [method, ...ways.on]).map((value) => (
                   <button
                     aria-pressed={method === value}
                     disabled={Boolean(pendingSale) || heldRecoveryPending}
@@ -1054,8 +1059,8 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                 ))}
               </div>
               {method === 'CASH' ? <p className="text-xs text-slate-500">{t.cashNote}</p> : (
-                <label className="grid gap-1 text-sm font-bold text-slate-700">{t.reference}
-                  <input className="form-control" disabled={Boolean(pendingSale) || heldRecoveryPending} maxLength={100} onChange={(event) => setReference(event.target.value)} value={reference} />
+                <label className="grid gap-1 text-sm font-bold text-slate-700">{referenceLabel(ways.needsReference(method), isArabic)}
+                  <input className="form-control" disabled={paymentLocked} maxLength={100} onChange={(event) => setReference(event.target.value)} required={ways.needsReference(method)} value={reference} />
                 </label>
               )}
             </section>
@@ -1069,7 +1074,8 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
             </dl>
             {cart.length > 0 && !totals.valid && <p className="text-xs font-bold text-rose-700">{t.badQuantity}</p>}
 
-            <button className="primary-button min-h-12 justify-center text-base" disabled={busy || saleRecoveryBlocked || heldRecoveryPending || (!pendingSale && !ready)} onClick={() => void completeSale()} type="button">
+            {ready && referenceMissing && <p className="text-xs font-bold text-amber-700" role="status">{missingReferenceText(isArabic)}</p>}
+            <button className="primary-button min-h-12 justify-center text-base" disabled={busy || saleRecoveryBlocked || heldRecoveryPending || (!pendingSale && (!ready || referenceMissing))} onClick={() => void completeSale()} type="button">
               {busy && <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />}{pendingSale ? t.retrySale : t.complete}
             </button>
           </aside>

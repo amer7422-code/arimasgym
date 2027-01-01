@@ -78,6 +78,8 @@ export class EnrollmentSubscriptionDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(2) @Max(24) instalmentCount?: number;
   // SUB-REASONS-01: the reason for a discount, when the settings ask for one.
   @IsOptional() @IsString() @MaxLength(500) discountReason?: string;
+  // SMALL-01: a coupon code, off the price after the discount above.
+  @IsOptional() @IsString() @Length(1, 40) couponCode?: string;
   // SUB-START-01: start on the member's first attendance (a start today or later); omitted = the package's policy.
   @IsOptional() @IsBoolean() startOnFirstVisit?: boolean;
   // MEM-ADD-002: extra preferences for the trainer.

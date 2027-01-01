@@ -76,10 +76,15 @@ export const SCREENS = {
       statement: { default: 'SHOWN' },
       // TRN-SESS-01: record a completed trainer session from the member's file.
       trainerSession: { default: 'SHOWN' },
+      // SMALL-01: the list as a file, and the review of duplicates. Each still needs its own permission.
+      exportMembers: { default: 'SHOWN' },
+      duplicates: { default: 'SHOWN' },
     },
     columns: {
       phone: { default: 'SHOWN' },
       branch: { default: 'SHOWN' },
+      // SMALL-01: files closed by a merge, found when somebody searches for them.
+      mergedFiles: { default: 'SHOWN' },
     },
   },
   // SET-LAYOUT-02: staff directory (#/staff). The Add to HR button (HR-ENROLL-07, PR 237) gets its switch here, so no
@@ -425,6 +430,33 @@ export const SCREENS = {
       statementsTab: { default: 'SHOWN' },
       incomeTab: { default: 'SHOWN' },
       monthsTab: { default: 'SHOWN' },
+    },
+  },
+  // SMALL-01: coupons and offers (#/plans/offers). Display only: couponInSale hides the code field of the two sale forms.
+  offers: {
+    manage: 'role.manage',
+    fields: {
+      note: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      export: { default: 'SHOWN' },
+      couponInSale: { default: 'SHOWN' },
+    },
+    columns: {
+      uses: { default: 'SHOWN' },
+      given: { default: 'SHOWN' },
+    },
+  },
+  // SMALL-01: the library of how-to articles and videos (#/guides). Display only.
+  guides: {
+    manage: 'role.manage',
+    fields: {
+      section: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      videoUrl: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {},
+    columns: {
+      updatedAt: { default: 'SHOWN' },
     },
   },
 } as const satisfies Record<string, ScreenSpec>;

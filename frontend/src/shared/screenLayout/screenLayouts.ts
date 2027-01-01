@@ -67,10 +67,14 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       branchTransfer: { ar: 'زر النقل إلى فرع آخر', en: 'Move to another branch button' },
       statement: { ar: 'زر كشف الحساب', en: 'Account statement button' },
       trainerSession: { ar: 'زر «اكتملت الجلسة» لجلسات المدرب', en: 'Trainer session completed button' },
+      // SMALL-01.
+      exportMembers: { ar: 'زر تنزيل قائمة الأعضاء', en: 'Download the members list button' },
+      duplicates: { ar: 'زر مراجعة المكرر', en: 'Review of duplicates button' },
     },
     columns: {
       phone: { ar: 'عمود الهاتف', en: 'Phone column' },
       branch: { ar: 'عمود الفرع', en: 'Branch column' },
+      mergedFiles: { ar: 'الملفات المدموجة في ملف العضو', en: 'The merged files in a member file' },
     },
   },
   staff: {
@@ -373,6 +377,37 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       dashboardCard: { ar: 'البطاقة في لوحة التحكم', en: 'The card on the dashboard' },
       employeeFile: { ar: 'البطاقة في ملف الموظف', en: 'The card in the employee file' },
       branchForSellers: { ar: 'هدف الفرع لكل بائع', en: 'The branch target for every seller' },
+    },
+  },
+  // SMALL-01.
+  offers: {
+    title: { ar: 'تخصيص العروض والكوبونات', en: 'Customise offers and coupons' },
+    description: { ar: 'يسري على كل الموظفين. إخفاء خانة الكوبون يوقف كتابة الرموز عند البيع، وتبقى الكوبونات محفوظة.', en: 'Applies to all staff. Hiding the coupon box stops codes from being typed in a sale; the coupons stay saved.' },
+    fields: {
+      note: { ar: 'ملاحظة للفريق', en: 'Note for the team' },
+    },
+    neverRequired: ['note'],
+    buttons: {
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+      couponInSale: { ar: 'خانة الكوبون عند بيع الاشتراك', en: 'The coupon box when a subscription is sold' },
+    },
+    columns: {
+      uses: { ar: 'عدد مرات الاستخدام', en: 'Number of uses' },
+      given: { ar: 'ما خُصم حتى الآن', en: 'What was taken off so far' },
+    },
+  },
+  guides: {
+    title: { ar: 'تخصيص مكتبة الشروحات', en: 'Customise the how-to library' },
+    description: { ar: 'يسري على كل الموظفين. من يكتب الشروحات يُحدد من الأدوار.', en: 'Applies to all staff. Who writes the guides is set in Roles.' },
+    fields: {
+      section: { ar: 'القسم', en: 'Section' },
+      videoUrl: { ar: 'رابط الفيديو', en: 'Video link' },
+    },
+    neverRequired: ['section', 'videoUrl'],
+    buttons: {},
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      updatedAt: { ar: 'تاريخ آخر تعديل', en: 'The day of the last change' },
     },
   },
   // ACC-02.

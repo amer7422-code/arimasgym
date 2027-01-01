@@ -15,6 +15,7 @@ import { discountFloor, fmtPercent, staffAtBranch, trainerAtBranch } from './sal
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
 import { activeRate, awardInvitePoints, awardSalePoints, expireMemberPoints, lockMemberPoints, pointsValue, readPointsSettings, returnDiscountPoints, reverseSalePoints, spendPoints } from '../members/points';
 import { grantReferralReward } from '../members/referrals';
+import { takeCoupon } from '../offers/coupon.store';
 import { copyServiceBalances } from '../services/balances';
 import { assignPackageTemplates } from '../fitness/package-templates';
 import { assessCancel, readCancelSettings } from './cancel-rules';
@@ -630,6 +631,15 @@ export class SubscriptionsService {
       const discounted = charged.lessThan(basePrice);
       const discountRule = discounted ? reasonFor((await readFinancialReasons(tx)).discountReasonMode, dto.discountReason) : { reason: null, problem: null };
       if (discountRule.problem) throw new BadRequestException('A reason is required for the discount');
+      // SMALL-01: a coupon, off the price staff quote. It is not a staff discount either: the rules above count the
+      // price before it, and discountAmount does not hold it.
+      if (dto.couponCode && change) throw new BadRequestException('A package change cannot use a coupon');
+      const coupon = dto.couponCode
+        ? await takeCoupon(tx, {
+          code: dto.couponCode, memberId: member.id, today: todayIn(branch.timezone), planId: plan.id, branchId: branch.id, currency, price: quoted, discounted,
+        })
+        : null;
+      const afterCoupon = coupon ? quoted.minus(coupon.discount) : quoted;
       // SUB-POINTS-01: points off the price at the active rate of the sale's currency, with member.points.redeem.
       // They are not a staff discount: the discount rules above count the price before them.
       let pointsUsed = 0;
@@ -643,14 +653,14 @@ export class SubscriptionsService {
         if (!rate) throw new ConflictException(`No points rate for ${currency}`);
         pointsDiscount = pointsValue(dto.pointsUsed, rate);
         if (!pointsDiscount.greaterThan(0)) throw new BadRequestException('Too few points for any discount');
-        if (pointsDiscount.greaterThan(quoted)) throw new BadRequestException('The points are worth more than the price');
+        if (pointsDiscount.greaterThan(afterCoupon)) throw new BadRequestException('The points are worth more than the price');
         await lockMemberPoints(tx, member.id);
         await expireMemberPoints(tx, member.id, member.homeBranchId, todayIn(branch.timezone));
         const fresh = await tx.member.findUnique({ where: { id: member.id }, select: { pointsBalance: true } });
         if ((fresh?.pointsBalance ?? 0) < dto.pointsUsed) throw new ConflictException('The member does not have that many points');
         pointsUsed = dto.pointsUsed;
       }
-      const price = quoted.minus(pointsDiscount);
+      const price = afterCoupon.minus(pointsDiscount);
       const sellerId = dto.sellerId ?? staff.userId;
       if (dto.sellerId && !(await staffAtBranch(tx, dto.sellerId, branch.id))) throw new BadRequestException('The seller is not active staff at this branch');
       if (dto.trainerId && !(await trainerAtBranch(tx, dto.trainerId, branch.id))) throw new BadRequestException('The trainer is not an active trainer at this branch');
@@ -803,6 +813,9 @@ export class SubscriptionsService {
           discountAmount: discounted ? basePrice.minus(charged) : new Prisma.Decimal(0),
           pointsUsed,
           pointsDiscount,
+          couponId: coupon?.id ?? null,
+          couponCode: coupon?.code ?? null,
+          couponDiscount: coupon?.discount ?? new Prisma.Decimal(0),
         },
       });
       // SRV-01: the services the package includes become this subscription's own balances.
@@ -864,6 +877,7 @@ export class SubscriptionsService {
             ...(discountAboveCap ? { discountAboveCap: true } : {}),
             ...(discountRule.reason ? { discountReason: discountRule.reason } : {}),
             ...(pointsUsed > 0 ? { pointsUsed, pointsDiscount: fmt(pointsDiscount) } : {}),
+            ...(coupon ? { couponCode: coupon.code, couponDiscount: fmt(coupon.discount) } : {}),
             ...(overrideReason ? { overrideReason } : {}),
             ...(overridden.length ? { overridden } : {}),
             ...(change ? { changeCredit: fmt(credit), changedFromSubscriptionId: change.fromSubscriptionId } : {}),

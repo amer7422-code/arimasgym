@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { Trash2 } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
 import { formatAmount, formatCurrency } from '../../shared/formatters';
+import { missingReferenceText, referenceLabel, usePaymentWays, type PaymentWays } from '../../shared/paymentWays';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { InlineAlert, LoadingState } from '../../shared/ui/Primitives';
@@ -29,7 +30,12 @@ type Props = {
 
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
 
-export function PaymentRows({ isArabic, rows, onChange, due, split }: { isArabic: boolean; rows: PaymentRow[]; onChange: (rows: PaymentRow[]) => void; due: string; split: boolean }) {
+export function PaymentRows({ isArabic, rows, onChange, due, split, ways }: { isArabic: boolean; rows: PaymentRow[]; onChange: (rows: PaymentRow[]) => void; due: string; split: boolean; ways: PaymentWays }) {
+  // SMALL-01: a way the branch switched off gives its place to the first one that is on.
+  useEffect(() => {
+    const allowed = ways.keepAllowed(rows);
+    if (allowed) onChange(allowed);
+  }, [ways, rows, onChange]);
   const pick = (ar: string, en: string) => (isArabic ? ar : en);
   const set = (i: number, patch: Partial<PaymentRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const total = sumMoney(rows.map((r) => r.amount));
@@ -39,24 +45,25 @@ export function PaymentRows({ isArabic, rows, onChange, due, split }: { isArabic
         <div className="flex flex-wrap items-end gap-2" key={i}>
           <label className="grid gap-1 text-xs font-bold text-slate-600">{pick('طريقة الدفع', 'Method')}
             <select className="form-control" onChange={(e) => set(i, { method: e.target.value as PaymentMethod })} value={row.method}>
-              {(Object.keys(METHOD_LABELS) as PaymentMethod[]).map((m) => <option key={m} value={m}>{isArabic ? METHOD_LABELS[m].ar : METHOD_LABELS[m].en}</option>)}
+              {ways.on.map((m) => <option key={m} value={m}>{isArabic ? METHOD_LABELS[m].ar : METHOD_LABELS[m].en}</option>)}
             </select>
           </label>
           <label className="grid gap-1 text-xs font-bold text-slate-600">{pick('المبلغ', 'Amount')}
             <input className="form-control w-32 tabular-nums" dir="ltr" inputMode="decimal" onChange={(e) => set(i, { amount: e.target.value })} value={row.amount} />
           </label>
           {row.method !== 'CASH' && (
-            <label className="grid flex-1 gap-1 text-xs font-bold text-slate-600">{pick('مرجع العملية', 'Reference')}
-              <input className="form-control" maxLength={100} onChange={(e) => set(i, { reference: e.target.value })} value={row.reference} />
+            <label className="grid flex-1 gap-1 text-xs font-bold text-slate-600">{referenceLabel(ways.needsReference(row.method), isArabic)}
+              <input className="form-control" maxLength={100} onChange={(e) => set(i, { reference: e.target.value })} required={ways.needsReference(row.method)} value={row.reference} />
             </label>
           )}
           {rows.length > 1 && <button aria-label={pick('حذف', 'Remove')} className="secondary-button px-2" onClick={() => onChange(rows.filter((_, j) => j !== i))} type="button"><Trash2 className="h-4 w-4" /></button>}
         </div>
       ))}
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        {split && rows.length < 5 ? <button className="secondary-button" onClick={() => onChange([...rows, { method: 'CARD', amount: '', reference: '' }])} type="button"><Plus className="h-4 w-4" />{pick('طريقة أخرى', 'Another method')}</button> : <span />}
+        {split && rows.length < 5 ? <button className="secondary-button" onClick={() => onChange([...rows, { method: ways.isOn('CARD') ? 'CARD' : ways.first, amount: '', reference: '' }])} type="button"><Plus className="h-4 w-4" />{pick('طريقة أخرى', 'Another method')}</button> : <span />}
         <span className={total === due ? 'font-bold text-emerald-700' : 'font-bold text-amber-700'} dir="ltr">{formatAmount(total)} / {formatAmount(due)}</span>
       </div>
+      {ways.missesReference(rows) && <p className="text-xs font-bold text-amber-700" role="status">{missingReferenceText(isArabic)}</p>}
       {rows.some((r) => r.method === 'CASH') && <p className="text-xs text-slate-500">{pick('الدفع النقدي يحتاج درج نقدية مفتوحاً في الفرع.', 'Cash needs an open cash drawer at the branch.')}</p>}
     </div>
   );
@@ -88,6 +95,7 @@ export default function NewBookingModal({ isArabic, branchId, date: initialDate,
   const [discount, setDiscount] = useState('');
   const [payNow, setPayNow] = useState(payNowRequired);
   const [rows, setRows] = useState<PaymentRow[]>([{ method: 'CASH', amount: '', reference: '' }]);
+  const ways = usePaymentWays(branchId);
   const [note, setNote] = useState('');
   const [key] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
@@ -160,6 +168,7 @@ export default function NewBookingModal({ isArabic, branchId, date: initialDate,
   if (noteMode === 'REQUIRED' && !note.trim()) problems.push(pick('اكتب ملاحظة الحجز', 'Write the booking note'));
   if (!free && !price) problems.push(pick('لا يوجد سعر لهذه الخدمة في الفرع', 'This service has no price at the branch'));
   if (discount && (!MONEY.test(discount) || (price && Number(discount) > Number(price)))) problems.push(pick('الخصم غير صحيح', 'The discount is not valid'));
+  if (paying && ways.missesReference(rows)) problems.push(missingReferenceText(isArabic));
   if (paying && sumMoney(rows.map((r) => r.amount)) !== total) problems.push(pick('مجموع الدفعات يجب أن يساوي المبلغ', 'The payments must add up to the amount'));
 
   async function submit() {
@@ -302,7 +311,7 @@ export default function NewBookingModal({ isArabic, branchId, date: initialDate,
                   <button aria-pressed={payNow} className={chip(payNow)} onClick={() => setPayNow(true)} type="button">{pick('الدفع الآن', 'Pay now')}</button>
                 </div>
               ))}
-              {paying && <PaymentRows due={total} isArabic={isArabic} onChange={setRows} rows={rows} split={layout.buttons.bookingSplitPayment === 'SHOWN'} />}
+              {paying && <PaymentRows due={total} isArabic={isArabic} onChange={setRows} rows={rows} split={layout.buttons.bookingSplitPayment === 'SHOWN'} ways={ways} />}
             </>
           )}
         </section>

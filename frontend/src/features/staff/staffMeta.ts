@@ -67,6 +67,8 @@ export const HOME_PAGES: HomePage[] = [
   { key: 'targets', name: ['أهداف المبيعات', 'Sales targets'], allowed: (has) => has('target.own') || has('target.read') || has('target.manage') },
   { key: 'reviews', name: ['تقييمات الفريق', 'Team reviews'], allowed: (has) => has('hr.reviews.own') || has('hr.reviews.read') || has('hr.reviews.write') },
   { key: 'accounting', name: ['المحاسبة', 'Accounting'], allowed: (has) => has('accounting.read') },
+  // SMALL-01.
+  { key: 'offers', name: ['العروض والكوبونات', 'Offers and coupons'], allowed: (has) => has('coupon.manage') },
 ];
 
 export function homePageName(key: string | null, isArabic: boolean): string {

@@ -288,6 +288,13 @@ export const PERMISSIONS = [
   'accounting.month.reopen',
   'accounting.settings.manage',
   'notify.accounting',
+  // SMALL-01 (owner approved the rules on 2027-01-01): merging two files of one person, the members as a file, coupons, the
+  // ways of paying and the how-to library. All the owner's until granted.
+  'member.merge',
+  'member.export',
+  'coupon.manage',
+  'payment.methods.manage',
+  'guide.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -498,6 +505,11 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'accounting.month.reopen': 'BRANCH',
   'accounting.settings.manage': 'ORG',
   'notify.accounting': 'BRANCH',
+  'member.merge': 'BRANCH',
+  'member.export': 'BRANCH',
+  'coupon.manage': 'ORG',
+  'payment.methods.manage': 'BRANCH',
+  'guide.manage': 'ORG',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the

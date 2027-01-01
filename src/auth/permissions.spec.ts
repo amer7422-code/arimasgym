@@ -57,6 +57,10 @@ import { OutboxWorkersController } from '../events/outbox-workers.controller';
 import { OutboxDeadLettersController } from '../events/outbox.controller';
 import { MemberAppController } from '../member-app/member-app.controller';
 import { LeadsController, MembersController } from '../members/members.controller';
+import { MemberMergeController } from '../members/member-merge.controller';
+import { PaymentMethodsController } from '../finance/payment-methods.controller';
+import { CouponsController } from '../offers/coupons.controller';
+import { GuidesController } from '../guides/guides.controller';
 import { InviteRatingsController } from '../members/invite-ratings.controller';
 import { MemberPointsController } from '../members/points.controller';
 import { PointRatesController } from '../members/point-rates.controller';
@@ -104,6 +108,10 @@ const CONTROLLERS = [
   TimePermitsController,
   TargetsController,
   ReviewsController,
+  MemberMergeController,
+  PaymentMethodsController,
+  CouponsController,
+  GuidesController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -341,6 +349,24 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'SubscriptionsController.updateSeller': { kind: 'permission', permissions: ['subscription.seller.update'] },
   'SubscriptionsController.suspend': { kind: 'permission', permissions: ['subscription.activation'] },
   'SubscriptionsController.resume': { kind: 'permission', permissions: ['subscription.activation'] },
+  // SMALL-01. Any staff member reads the ways of paying of their branch, and the how-to library.
+  'MemberMergeController.duplicates': { kind: 'permission', permissions: ['member.merge'] },
+  'MemberMergeController.dismiss': { kind: 'permission', permissions: ['member.merge'] },
+  'MemberMergeController.preview': { kind: 'permission', permissions: ['member.merge'] },
+  'MemberMergeController.merge': { kind: 'permission', permissions: ['member.merge'] },
+  'MemberMergeController.overlaps': { kind: 'permission', permissions: ['member.read'] },
+  'MemberMergeController.export': { kind: 'permission', permissions: ['member.export'] },
+  'PaymentMethodsController.read': { kind: 'staff' },
+  'PaymentMethodsController.set': { kind: 'permission', permissions: ['payment.methods.manage'] },
+  'CouponsController.list': { kind: 'permission', permissions: ['coupon.manage'] },
+  'CouponsController.create': { kind: 'permission', permissions: ['coupon.manage'] },
+  'CouponsController.check': { kind: 'permission', permissions: ['subscription.sell'] },
+  'CouponsController.update': { kind: 'permission', permissions: ['coupon.manage'] },
+  'CouponsController.remove': { kind: 'permission', permissions: ['coupon.manage'] },
+  'GuidesController.list': { kind: 'staff' },
+  'GuidesController.create': { kind: 'permission', permissions: ['guide.manage'] },
+  'GuidesController.update': { kind: 'permission', permissions: ['guide.manage'] },
+  'GuidesController.remove': { kind: 'permission', permissions: ['guide.manage'] },
   'MembersController.search': { kind: 'permission', permissions: ['member.read'] },
   'MembersController.create': { kind: 'permission', permissions: ['member.write'] },
   'MembersController.get': { kind: 'permission', permissions: ['member.read'] },

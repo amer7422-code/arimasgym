@@ -5,7 +5,7 @@ import { SettingToggleRow } from '../../shared/ui/SettingToggleRow';
 import { EmptyState } from '../../shared/ui/Primitives';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeftRight, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
-import { AlertCircle, UserRound, Search } from '../../shared/ui/solidGlyphs';
+import { AlertCircle, Copy, Download, UserRound, Search } from '../../shared/ui/solidGlyphs';
 import { BackChevron, ForwardChevron } from '../../shared/ui/DirectionIcons';
 import { ClearSearchButton } from '../../shared/ui/SearchField';
 import { PhoneBackButton, showFromTop } from '../../shared/ui/PhoneBackButton';
@@ -30,6 +30,11 @@ import MemberFitnessPanel from '../fitness/MemberFitnessPanel';
 import ServiceBalancesPanel from '../services/ServiceBalancesPanel';
 import MemberBookingsPanel from '../services/MemberBookingsPanel';
 import FreezeDaysSalePanel from '../services/FreezeDaysSalePanel';
+import { downloadText } from '../hr/attendanceCsv';
+import { membersCsv, type MembersExport } from './membersExport';
+
+// SMALL-01: a member by name, for a file merged into another one.
+type MemberRef = { id: string; memberNo: number; fullName: string };
 
 type MemberListItem = {
   id: string;
@@ -40,6 +45,8 @@ type MemberListItem = {
   status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
   homeBranchId: string;
   homeBranch: { code: string; name: string };
+  // SMALL-01: the member this file was merged into; such a file shows only in a search.
+  mergedInto?: MemberRef | null;
 };
 
 type MemberSubscription = {
@@ -92,6 +99,11 @@ type MemberDetail = {
   changeCount?: number;
   changeIndicator?: boolean;
   changeHistory?: MemberChangeEntry[] | null;
+  // SMALL-01: this file is closed and its work goes on in that member's file, or these files were merged into it.
+  mergedInto?: MemberRef | null;
+  mergedAt?: string | null;
+  mergeReason?: string | null;
+  mergedFrom?: MemberRef[];
   createdAt: string;
 };
 
@@ -114,7 +126,13 @@ type StatementLine = {
   currency: string;
 };
 
-type Props = { isArabic: boolean; initialMemberId?: string | null; initialAction?: 'edit' | 'sell' | null };
+type Props = {
+  isArabic: boolean;
+  initialMemberId?: string | null;
+  initialAction?: 'edit' | 'sell' | null;
+  /** Opens the review of duplicates; left out for staff who may not use it. */
+  onOpenDuplicates?: (() => void) | undefined;
+};
 
 type MemberForm = {
   fullName: string;
@@ -174,7 +192,7 @@ function statusLabel(status: MemberDetail['status'] | MemberSubscription['state'
   return pair[isArabic ? 0 : 1];
 }
 
-export default function MembersPage({ isArabic, initialMemberId = null, initialAction = null }: Props) {
+export default function MembersPage({ isArabic, initialMemberId = null, initialAction = null, onOpenDuplicates }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
   const activeBranch = useRef(branchId);
@@ -211,6 +229,9 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
   const [targetBranchId, setTargetBranchId] = useState('');
   const [moveSubscriptions, setMoveSubscriptions] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
+  const canExport = auth.hasPermission('member.export') && show('buttons', 'exportMembers');
+  const [exporting, setExporting] = useState(false);
+  const [exportNote, setExportNote] = useState<{ bad: boolean; text: string } | null>(null);
   // SET-PHONE-01: below xl the open file (or form) takes the place of the list instead of opening under it.
   const fileShown = Boolean(formMode || selectedId);
   const filePane = useRef<HTMLElement>(null);
@@ -286,6 +307,11 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
     moveSubscriptions: isArabic ? 'نقل اشتراك الفرع الأساسي معه' : 'Move the home-branch subscription too',
     moveSubscriptionsOn: isArabic ? 'يدخل العضو الفرع الجديد باشتراكه الحالي، ولا يتغير السعر أو التاريخ أو الرصيد.' : 'The member enters the new branch with the current subscription. Price, dates and balances stay the same.',
     moveSubscriptionsOff: isArabic ? 'يبقى الاشتراك صالحاً في الفرع القديم فقط، ولن يدخل به العضو الفرع الجديد.' : 'The subscription stays valid at the old branch only, so it does not open the new branch.',
+    exportMembers: isArabic ? 'تنزيل القائمة' : 'Download the list',
+    duplicates: isArabic ? 'مراجعة المكرر' : 'Review duplicates',
+    merged: isArabic ? 'مدموج في' : 'Merged into',
+    mergedFile: isArabic ? 'هذا الملف مغلق لأنه دُمج في ملف آخر. يكمل العمل في الملف الآخر، وتبقى هنا الدفعات القديمة.' : 'This file is closed because it was merged into another one. Work goes on in the other file; the old payments stay here.',
+    mergedFrom: isArabic ? 'ملفات دُمجت في هذا الملف' : 'Files merged into this one',
     required: isArabic ? 'الاسم والهاتف مطلوبان.' : 'Name and phone are required.',
   };
 
@@ -301,7 +327,11 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
     setListError(null);
     try {
       const params = new URLSearchParams({ branchId, page: String(nextPage), pageSize: '50' });
-      if (nextQuery.trim()) params.set('q', nextQuery.trim());
+      if (nextQuery.trim()) {
+        params.set('q', nextQuery.trim());
+        // A search also finds a file that was merged, so an old member number still leads to the right one.
+        params.set('includeMerged', 'true');
+      }
       const result = await apiRequest<MemberPageResponse>(`/members?${params.toString()}`);
       if (version !== listRequestVersion.current || activeBranch.current !== branchId) return;
       setData(result);
@@ -554,6 +584,33 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
     }
   }
 
+  async function exportMembers() {
+    if (!branchId || exporting) return;
+    setExporting(true);
+    setExportNote(null);
+    try {
+      const params = new URLSearchParams({ branchId });
+      if (query.trim()) params.set('q', query.trim());
+      const result = await apiRequest<MembersExport>(`/members/export?${params.toString()}`);
+      if (activeBranch.current !== branchId) return;
+      downloadText(`members-${new Date().toISOString().slice(0, 10)}.csv`, membersCsv(result.rows, isArabic));
+      const count = formatNumber(result.rows.length, locale);
+      setExportNote({
+        bad: false,
+        text: result.cut
+          ? (isArabic ? `نُزّل أول ${count} عضو من ${formatNumber(result.total, locale)}. ابحث لتنزيل مجموعة أصغر.` : `The first ${count} of ${formatNumber(result.total, locale)} members were downloaded. Search to download a smaller group.`)
+          : (isArabic ? `عدد الأعضاء في الملف: ${count}.` : `Members in the file: ${count}.`),
+      });
+    } catch (error) {
+      setExportNote({ bad: true, text: errorMessage(error, isArabic ? 'تعذر تنزيل القائمة.' : 'Could not download the list.') });
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  // SMALL-01: a merged file is only read; what goes on is in the other member's file.
+  const closed = Boolean(detail?.mergedInto);
+  const mergedFrom = detail?.mergedFrom ?? [];
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const branches = auth.branches.filter((branch) => branch.id !== detail?.homeBranchId);
 
@@ -565,13 +622,16 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
           <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="members" />{text.title}</h1>
           <p className="mt-2 text-sm leading-7 text-slate-500">{text.description}</p>
         </div>
-        {canWrite && (
+        {(canWrite || canExport || onOpenDuplicates) && (
           <div className="flex flex-wrap gap-2">
-            {show('buttons', 'quickAdd') && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={startCreate} type="button">{text.quickAdd}</button>}
-            <a className="primary-button" href="#/members/new"><Plus className="h-4 w-4" />{text.add}</a>
+            {onOpenDuplicates && show('buttons', 'duplicates') && <button className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={onOpenDuplicates} type="button"><Copy aria-hidden="true" className="h-4 w-4" />{text.duplicates}</button>}
+            {canExport && <button className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" disabled={exporting || !branchId} onClick={() => void exportMembers()} type="button">{exporting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download aria-hidden="true" className="h-4 w-4" />}{text.exportMembers}</button>}
+            {canWrite && show('buttons', 'quickAdd') && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={startCreate} type="button">{text.quickAdd}</button>}
+            {canWrite && <a className="primary-button" href="#/members/new"><Plus className="h-4 w-4" />{text.add}</a>}
           </div>
         )}
       </header>
+      {exportNote && <p className={`rounded-2xl p-3 text-sm ${exportNote.bad ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-800'}`} role={exportNote.bad ? 'alert' : 'status'}>{exportNote.text}</p>}
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.9fr)]">
         <section className={`min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${fileShown ? 'hidden xl:block' : ''}`}>
@@ -615,7 +675,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                           const nextHash = `#/members/${encodeURIComponent(member.id)}`;
                           if (window.location.hash === nextHash) void loadMember(member.id);
                           else window.location.hash = nextHash;
-                        }} type="button">{member.fullName}</button></span></td>
+                        }} type="button">{member.fullName}{member.mergedInto && <span className="block text-xs font-normal text-slate-500">{text.merged} #{formatNumber(member.mergedInto.memberNo, locale)}</span>}</button></span></td>
                         {show('columns', 'phone') && <td className="px-3 py-3 tabular-nums" dir="ltr">{member.phone || '—'}</td>}
                         {show('columns', 'branch') && <td className="px-3 py-3 text-slate-500">{member.homeBranch.code}</td>}
                       </tr>
@@ -696,8 +756,23 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.created}</p><p className="mt-1 text-sm">{formatDate(detail.createdAt, locale)}</p></div>
                 {!detail.contactsHidden && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>}
               </div>
-              {canWrite && (show('buttons', 'edit') || show('buttons', 'branchTransfer')) && <div className="flex flex-wrap gap-2">{show('buttons', 'edit') && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>}{auth.branches.length > 1 && show('buttons', 'branchTransfer') && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setMoveSubscriptions(true); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
-              {transferOpen && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label>{detail.subscriptions.some((item) => item.access === 'HOME_BRANCH' && !['EXPIRED', 'CANCELLED'].includes(item.state)) && <SettingToggleRow checked={moveSubscriptions} description={moveSubscriptions ? text.moveSubscriptionsOn : text.moveSubscriptionsOff} isArabic={isArabic} label={text.moveSubscriptions} onChange={setMoveSubscriptions} />}<div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}
+              {detail.mergedInto && (
+                <div className="space-y-1 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="member-merged-into" role="status">
+                  <p>{text.mergedFile}</p>
+                  <p className="font-bold">{text.merged} <a className="underline underline-offset-4" href={`#/members/${encodeURIComponent(detail.mergedInto.id)}`}>{detail.mergedInto.fullName} (#{formatNumber(detail.mergedInto.memberNo, locale)})</a>{detail.mergedAt && <> · {formatDate(detail.mergedAt, locale)}</>}</p>
+                  {detail.mergeReason && <p>{detail.mergeReason}</p>}
+                </div>
+              )}
+              {mergedFrom.length > 0 && show('columns', 'mergedFiles') && (
+                <div className="rounded-2xl bg-slate-50 p-3 text-sm" data-testid="member-merged-from">
+                  <p className="text-xs text-slate-500">{text.mergedFrom}</p>
+                  <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                    {mergedFrom.map((file) => <li key={file.id}><a className="font-semibold underline underline-offset-4" href={`#/members/${encodeURIComponent(file.id)}`}>{file.fullName} (#{formatNumber(file.memberNo, locale)})</a></li>)}
+                  </ul>
+                </div>
+              )}
+              {canWrite && !closed && (show('buttons', 'edit') || show('buttons', 'branchTransfer')) && <div className="flex flex-wrap gap-2">{show('buttons', 'edit') && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>}{auth.branches.length > 1 && show('buttons', 'branchTransfer') && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setMoveSubscriptions(true); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
+              {transferOpen && !closed && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label>{detail.subscriptions.some((item) => item.access === 'HOME_BRANCH' && !['EXPIRED', 'CANCELLED'].includes(item.state)) && <SettingToggleRow checked={moveSubscriptions} description={moveSubscriptions ? text.moveSubscriptionsOn : text.moveSubscriptionsOff} isArabic={isArabic} label={text.moveSubscriptions} onChange={setMoveSubscriptions} />}<div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}
               <SubscriptionsPanel
                 key={`subscriptions-${detail.id}`}
                 memberId={detail.id}
@@ -705,7 +780,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                 subscriptions={detail.subscriptions}
                 branchId={branchId}
                 canDiscount={auth.hasPermission('discount.apply')}
-                canSell={auth.hasPermission('subscription.sell')}
+                canSell={auth.hasPermission('subscription.sell') && !closed}
                 canFreeze={auth.hasPermission('subscription.freeze')}
                 canCancel={auth.hasPermission('subscription.cancel')}
                 // Both screens list trainers, sources or sellers from /enrollments/options, which needs member.write.
@@ -731,6 +806,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               {detail.changeHistory && <MemberChangeHistory entries={detail.changeHistory} isArabic={isArabic} />}
               {/* TRN-SESS-01: trainer sessions left, and recording a completed one. */}
               {detail.subscriptions.some((item) => typeof item.remainingTrainerSessions === 'number') && <TrainerSessionsPanel key={`trainer-sessions-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} showComplete={show('buttons', 'trainerSession')} />}
+              {!closed && <>
               {/* FIT-PLANS-01: workout and meal plans; shows nothing without one of their permissions. */}
               <MemberFitnessPanel key={`fitness-${detail.id}`} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} version={detail.subscriptions.map((item) => item.id).join()} />
               <MemberFeedbackPanel key={`feedback-${detail.id}`} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} />
@@ -741,23 +817,26 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               {/* SRV-03: sell extra freeze days; shows nothing while services are off or the button is hidden. */}
               {auth.hasPermission('service.sell') && <FreezeDaysSalePanel key={`freeze-sale-${detail.id}`} branchId={branchId} isArabic={isArabic} onChanged={() => loadMember(detail.id, true, true)} subscriptions={detail.subscriptions} />}
               {auth.hasPermission('service.booking.read') && <MemberBookingsPanel key={`bookings-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}
+              </>}
               <PaymentsPanel
                 key={`payments-${detail.id}`}
                 memberId={detail.id}
                 branchId={branchId}
                 branchCurrency={auth.branches.find((branch) => branch.id === branchId)?.currency ?? detail.homeBranch.currency}
                 subscriptions={detail.subscriptions}
-                canCollect={auth.hasPermission('payment.collect')}
+                canCollect={auth.hasPermission('payment.collect') && !closed}
                 canReadInvoices={auth.hasPermission('invoice.read')}
                 canManageCash={auth.hasPermission('cash.session')}
                 canRefund={auth.hasPermission('payment.refund')}
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}
               />
+              {!closed && <>
               <MemberCodeCard isArabic={isArabic} key={`code-${detail.id}`} memberId={detail.id} />
               {auth.hasPermission('member.followup.manage') && <MemberFollowUpsPanel isArabic={isArabic} key={`follow-ups-${detail.id}`} memberId={detail.id} />}
               {auth.hasPermission('member.health.read') && <MemberHealthPanel canWrite={auth.hasPermission('member.health.write')} isArabic={isArabic} key={`health-${detail.id}`} memberId={detail.id} />}
               <MemberPointsPanel isArabic={isArabic} key={`points-${detail.id}`} memberId={detail.id} onChanged={() => loadMember(detail.id, true, true)} />
+              </>}
               {canReadFinancials && show('buttons', 'statement') && (
                 <div className="border-t border-slate-100 pt-4">
                   <button

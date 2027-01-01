@@ -151,6 +151,9 @@ export class SellSubscriptionDto {
   // SUB-POINTS-01: the member's points to take off the price, at the active rate of the sale's currency
   // (member.points.redeem). Not for a package change.
   @IsOptional() @IsInt() @Min(1) @Max(10000000) pointsUsed?: number;
+  // SMALL-01: a coupon code. It comes off the price after the staff discount and before the points, and needs only the
+  // right to sell. Not for a package change.
+  @IsOptional() @IsString() @Length(1, 40) couponCode?: string;
 }
 
 export class FreezeDto {

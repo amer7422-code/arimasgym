@@ -75,19 +75,19 @@
   },
   "overrides": {
     "@nestjs/cli": {
-      "glob": "14.0.6"
+      "glob": "15.0.14"
     },
     "@jest/reporters": {
-      "glob": "14.0.6"
+      "glob": "15.0.14"
     },
     "jest-config": {
-      "glob": "14.0.6"
+      "glob": "15.0.14"
     },
     "jest-runtime": {
-      "glob": "14.0.6"
+      "glob": "15.0.14"
     },
     "test-exclude": {
-      "glob": "14.0.6"
+      "glob": "15.0.14"
     },
     "@prisma/config": {
       "deepmerge-ts": "8.0.2",

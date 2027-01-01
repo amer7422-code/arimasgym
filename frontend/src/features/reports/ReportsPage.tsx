@@ -62,7 +62,7 @@ function CollectionsByMethod({ methods, isArabic }: { methods: Record<string, st
   );
 }
 
-export default function ReportsPage({ isArabic, onOpenLists }: Props) {
+export default function ReportsPage({ isArabic, onOpenLists, onOpenAccounting }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
   const activeBranch = useRef(branchId);

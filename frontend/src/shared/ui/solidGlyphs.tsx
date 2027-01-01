@@ -510,6 +510,12 @@ const SCALE_PARTS: readonly GlyphPart[] = [
   { kind: 'fill', d: 'M13.4 13.6h9.2a4.6 4.6 0 0 1 -9.2 0z' },
 ];
 
+// ADV-01: a banknote with an arrow leaving it, for money paid before its day.
+const BANKNOTE_UP_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M4 11.8h16a2.2 2.2 0 0 1 2.2 2.2v5.4a2.2 2.2 0 0 1 -2.2 2.2H4a2.2 2.2 0 0 1 -2.2 -2.2V14a2.2 2.2 0 0 1 2.2 -2.2zM9.6 16.7a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0z' },
+  { kind: 'fill', d: 'M12 1.6l4.6 4.7h-2.9v3.5h-3.4V6.3H7.4z' },
+];
+
 // COMM-01: an open hand with a coin above it.
 const HAND_COIN_PARTS: readonly GlyphPart[] = [
   { kind: 'evenodd', d: 'M7.4 6.4a5 5 0 1 0 10 0a5 5 0 1 0 -10 0zM10.7 6.4a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z' },
@@ -644,6 +650,7 @@ export const SolidScanLine = solidGlyph('scan-line', SCAN_LINE_PARTS, ['scan-lin
 export const SolidHandshake = solidGlyph('handshake', HANDSHAKE_PARTS, ['handshake']);
 export const SolidTarget = solidGlyph('target', TARGET_PARTS, ['target']);
 export const SolidHandCoin = solidGlyph('hand-coins', HAND_COIN_PARTS, ['hand-coins']);
+export const SolidBanknoteUp = solidGlyph('banknote-arrow-up', BANKNOTE_UP_PARTS, ['banknote-arrow-up']);
 export const SolidMessageStar = solidGlyph('message-star', MESSAGE_STAR_PARTS, ['message-star']);
 export const SolidScale = solidGlyph('scale', SCALE_PARTS, ['scale']);
 export const SolidActivity = solidGlyph('activity', ACTIVITY_PARTS, ['activity']);
@@ -776,6 +783,7 @@ export const SOLID_GLYPHS = {
   handshake: SolidHandshake,
   target: SolidTarget,
   'hand-coins': SolidHandCoin,
+  'banknote-arrow-up': SolidBanknoteUp,
   'message-star': SolidMessageStar,
   scale: SolidScale,
   activity: SolidActivity,
@@ -917,6 +925,7 @@ export const ScanLine = SolidScanLine;
 export const Handshake = SolidHandshake;
 export const Target = SolidTarget;
 export const HandCoin = SolidHandCoin;
+export const BanknoteUp = SolidBanknoteUp;
 export const MessageStar = SolidMessageStar;
 export const Scale = SolidScale;
 export const Activity = SolidActivity;

@@ -305,6 +305,15 @@ export const PERMISSIONS = [
   'commission.own',
   'commission.read',
   'commission.manage',
+  // ADV-01 (owner chose the month's advance on 2027-01-01, "ابنِ سلفة الشهر"): everybody on the staff asks for their own.
+  // The branch manager records and pays; approving and the rules are the owner's until granted.
+  'advance.own',
+  'advance.read',
+  'advance.record',
+  'advance.approve',
+  'advance.pay',
+  'advance.settings.manage',
+  'notify.advances',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -526,6 +535,13 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'commission.own': 'BRANCH',
   'commission.read': 'BRANCH',
   'commission.manage': 'BRANCH',
+  'advance.own': 'BRANCH',
+  'advance.read': 'BRANCH',
+  'advance.record': 'BRANCH',
+  'advance.approve': 'BRANCH',
+  'advance.pay': 'BRANCH',
+  'advance.settings.manage': 'ORG',
+  'notify.advances': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -584,6 +600,11 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.shifts',
     'target.own',
     'commission.own',
+    'advance.own',
+    'advance.read',
+    'advance.record',
+    'advance.pay',
+    'notify.advances',
     'notify.targets',
     'hr.reviews.own',
     'hr.reviews.read',
@@ -695,12 +716,14 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.shifts',
     'target.own',
     'commission.own',
+    'advance.own',
+    'notify.advances',
     'notify.targets',
     'hr.reviews.own',
     'notify.reviews',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews'],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'advance.own', 'notify.advances'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 

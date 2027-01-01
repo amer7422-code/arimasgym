@@ -112,6 +112,7 @@ export type EntryLink =
   | { kind: "member"; memberId: string }
   | { kind: "expenses" }
   | { kind: "payroll" }
+  | { kind: "advances" }
   | { kind: "cash" }
   | { kind: "invoices" }
   | { kind: "journals" }

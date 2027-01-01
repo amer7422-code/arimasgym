@@ -54,4 +54,11 @@ describe('payroll math (HR-PAYROLL-05)', () => {
     expect(line('-500').deductions.toFixed(2)).toBe('500.00');
     expect(line('400', true).additions.toFixed(2)).toBe('0.00');
   });
+
+  it('takes a salary advance away, and nothing while it waits for the next month (ADV-01)', () => {
+    const line = (waived: boolean) => lineTotals([{ kind: 'ADVANCE', amount: d('600'), waived }]);
+    expect(line(false).deductions.toFixed(2)).toBe('600.00');
+    expect(line(false).additions.toFixed(2)).toBe('0.00');
+    expect(line(true).deductions.toFixed(2)).toBe('0.00');
+  });
 });

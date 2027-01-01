@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { holdsAtOrganizationLevel, hasPermission, scopeForPermissions, type StaffContext } from '../auth/staff-scope';
 import type { Permission } from '../common/permissions';
-import { addDays, fromDbDate, localMidnightUtc } from '../common/dates';
+import { addDays, fromDbDate, localMidnightUtc, todayIn } from '../common/dates';
 import { fmt, moneyText } from '../common/money';
 import { liveSwaps, PERMIT, SWAP, toPermit, toSwap } from '../hr/requests/shift-requests.common';
+import { isExpired } from '../advances/advances.rules';
 import { PrismaService } from '../prisma/prisma.service';
 import { requestDecision } from '../subscriptions/transfer.service';
 import type { ApprovalsQueryDto } from './approvals.dto';
@@ -110,6 +111,7 @@ export class ApprovalsService {
       case 'SHIFT_SWAP': return any(['hr.swaps.approve']);
       case 'TIME_PERMIT': return any(['hr.permits.approve']);
       case 'JOURNAL': return any(['accounting.journal.approve', 'accounting.journal.create']);
+      case 'SALARY_ADVANCE': return any(['advance.approve', 'advance.record']);
     }
   }
 
@@ -125,6 +127,7 @@ export class ApprovalsService {
     SHIFT_SWAP: (staff, status, window) => this.shiftSwaps(staff, status, window),
     TIME_PERMIT: (staff, status, window) => this.timePermits(staff, status, window),
     JOURNAL: (staff, status, window) => this.journals(staff, status, window),
+    SALARY_ADVANCE: (staff, status, window) => this.advances(staff, status, window),
   };
 
   // SUB-INVITES-02: invitations a limit stopped. Approvers see their branches' requests; staff see their own.
@@ -199,6 +202,32 @@ export class ApprovalsService {
         decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
         branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'accounting' },
         actions: { approve: decides, reject: decides, withdraw: pending && own && hasPermission(staff, 'accounting.journal.create', row.branchId) }, rejectNeedsNote: true,
+      };
+    });
+  }
+
+  // ADV-01: salary advances. One whose month is over can no longer be approved, so it is left to its own screen. A paid or
+  // returned one was approved here.
+  private async advances(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const scope = this.twoStepScope(staff, ['advance.approve']) as Prisma.SalaryAdvanceWhereInput;
+    const rows = await this.prisma.salaryAdvance.findMany({
+      where: { ...scope, status: status === 'APPROVED' ? { in: ['APPROVED', 'PAID', 'RETURNED'] } : status, ...(window ? { requestedAt: window } : {}) },
+      include: { employeeProfile: { select: { fullName: true, userId: true } }, branch: { select: { timezone: true } } },
+      orderBy: { requestedAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    const live = rows.filter((row) => status !== 'PENDING' || !isExpired(row.status, fromDbDate(row.month).slice(0, 7), todayIn(row.branch.timezone).slice(0, 7)));
+    return live.map((row): ApprovalItem => {
+      const pending = row.status === 'PENDING';
+      const own = row.employeeProfile.userId === staff.userId;
+      const decides = pending && !own && hasPermission(staff, 'advance.approve', row.branchId);
+      return {
+        id: row.id, type: 'SALARY_ADVANCE', status, step: null, subject: row.employeeProfile.fullName,
+        detail: `${moneyText(row.amount)} ${row.currency} · ${fromDbDate(row.month).slice(0, 7)}`, reason: row.reason,
+        requestedBy: { id: row.requestedById, name: null }, requestedAt: row.requestedAt.toISOString(),
+        decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'advances' },
+        actions: { approve: decides, reject: decides, withdraw: pending && (own || row.requestedById === staff.userId) }, rejectNeedsNote: true,
       };
     });
   }

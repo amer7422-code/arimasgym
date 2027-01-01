@@ -65,5 +65,5 @@ migration header.
 
 ## Not in this phase
 
-Commissions (built later: COMM-01), salary advances, lateness deductions, overtime pay, tax and social insurance, bank
+Commissions and salary advances (built later: COMM-01 and ADV-01), lateness deductions, overtime pay, tax and social insurance, bank
 file export, hourly pay.

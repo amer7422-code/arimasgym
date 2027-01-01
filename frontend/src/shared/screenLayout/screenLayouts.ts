@@ -495,6 +495,23 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       planner: { ar: 'الزر في مخطط الأسبوع', en: 'The button in the weekly planner' },
     },
   },
+  // ADV-01.
+  advances: {
+    title: { ar: 'تخصيص صفحة السلف', en: 'Customise the advances page' },
+    description: { ar: 'يسري على كل الموظفين. من يوافق ومن يصرف يُحدد من الأدوار، والنسبة والأيام من إعدادات السلف. الإخفاء لا يغيّر ما يُخصم.', en: 'Applies to all staff. Who approves and who pays is set in Roles, the percentage and the days in the advance settings. Hiding changes nothing that is taken from a salary.' },
+    fields: {},
+    buttons: {
+      record: { ar: 'تسجيل سلفة لموظف', en: 'Record an advance' },
+      ask: { ar: 'طلب سلفة', en: 'Ask for an advance' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      mine: { ar: 'سلفتي والمتاح منها', en: 'My advances and what is left' },
+      figures: { ar: 'أرقام الفرع وما على الموظفين', en: "The branch's figures and what the staff owe" },
+      requested: { ar: 'من سجّل ومن صرف ومتى', en: 'Who recorded and who paid, and when' },
+      payslip: { ar: 'الراتب الذي خُصمت منه', en: 'The salary it is taken from' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

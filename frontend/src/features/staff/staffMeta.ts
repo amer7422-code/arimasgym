@@ -71,6 +71,8 @@ export const HOME_PAGES: HomePage[] = [
   { key: 'offers', name: ['العروض والكوبونات', 'Offers and coupons'], allowed: (has) => has('coupon.manage') },
   // COMM-01.
   { key: 'commissions', name: ['العمولات', 'Commissions'], allowed: (has) => has('commission.own') || has('commission.read') || has('commission.manage') },
+  // ADV-01.
+  { key: 'advances', name: ['السلف', 'Salary advances'], allowed: (has) => has('advance.own') || has('advance.read') },
 ];
 
 export function homePageName(key: string | null, isArabic: boolean): string {

@@ -405,6 +405,7 @@ export class StaffScreensService {
 
   // Approved and closed payroll months of the branch, in the branch's currency. Months still being calculated or
   // reviewed are not a cost yet and are left out. One branch has one currency, so totals never mix currencies.
+  // ADV-01: a salary advance on a payslip was paid earlier, so it is part of the cost and not a deduction from it.
   async payrollCost(actor: StaffContext, branchId: string, year: number): Promise<PayrollCostReport> {
     assertBranch(actor, branchId);
     await this.requireReport('reportPayrollCost');
@@ -412,7 +413,7 @@ export class StaffScreensService {
     if (!branch) throw new NotFoundException('Branch not found');
     const periods = await this.prisma.payrollPeriod.findMany({
       where: { branchId, year, status: { in: ['APPROVED', 'CLOSED'] } },
-      select: { id: true, month: true, status: true, currency: true, slips: { select: { basePay: true, additions: true, deductions: true, net: true, paidAt: true } } },
+      select: { id: true, month: true, status: true, currency: true, slips: { select: { basePay: true, additions: true, deductions: true, net: true, paidAt: true, lines: { where: { kind: 'ADVANCE', waived: false }, select: { amount: true } } } } },
       orderBy: { month: 'asc' },
     });
     const totals = { basePay: ZERO, additions: ZERO, deductions: ZERO, net: ZERO };
@@ -421,8 +422,9 @@ export class StaffScreensService {
       for (const s of p.slips) {
         sum.basePay = sum.basePay.plus(s.basePay);
         sum.additions = sum.additions.plus(s.additions);
-        sum.deductions = sum.deductions.plus(s.deductions);
-        sum.net = sum.net.plus(s.net);
+        const advances = s.lines.reduce((total, line) => total.plus(line.amount), ZERO);
+        sum.deductions = sum.deductions.plus(s.deductions).minus(advances);
+        sum.net = sum.net.plus(s.net).plus(advances);
       }
       totals.basePay = totals.basePay.plus(sum.basePay);
       totals.additions = totals.additions.plus(sum.additions);

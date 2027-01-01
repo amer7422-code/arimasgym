@@ -758,6 +758,7 @@ export function entryLink(
   if (sourceType.startsWith("OTHER_INCOME")) return { kind: "income" };
   if (sourceType.startsWith("EXPENSE")) return { kind: "expenses" };
   if (sourceType.startsWith("PAYROLL")) return { kind: "payroll" };
+  if (sourceType.startsWith("SALARY_ADVANCE")) return { kind: "advances" };
   if (sourceType === "CASH_OVER_SHORT") return { kind: "cash" };
   if (memberId) return { kind: "member", memberId };
   return ["INVOICE", "CREDIT_NOTE", "PAYMENT", "REFUND"].includes(sourceType)

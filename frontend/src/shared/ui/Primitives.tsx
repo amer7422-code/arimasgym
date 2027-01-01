@@ -21,7 +21,7 @@ export function PageHeader({ icon, eyebrow, title, description, actions }: PageH
         <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name={icon} />{title}</h1>
         {description && <p className="mt-2 text-sm text-slate-500">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

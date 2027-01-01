@@ -144,6 +144,7 @@ export default function CommissionDetails({
       hidden: !states,
       cell: (row) => (
         <StatusBadge
+          className="whitespace-nowrap"
           status={STATES[row.state].key}
           tone={STATES[row.state].tone}
         >

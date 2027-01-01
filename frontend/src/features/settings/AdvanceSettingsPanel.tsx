@@ -261,9 +261,9 @@ export default function AdvanceSettingsPanel({
           />
           <div className="grid gap-4 sm:grid-cols-3">
             {numbers.map((field) => (
-              <label className="block text-sm" key={field.key}>
+              <label className="flex flex-col text-sm" key={field.key}>
                 <span className="block font-bold">{field.label}</span>
-                <span className="mb-1 block text-xs text-slate-500">
+                <span className="mb-1 block text-xs text-slate-500 sm:mb-auto sm:pb-1">
                   {field.help}
                 </span>
                 <Stepper>

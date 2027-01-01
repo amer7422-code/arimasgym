@@ -215,17 +215,17 @@ export default function MyPayExtras({ isArabic, compact = false }: Props) {
             <ul className="space-y-1 text-sm">
               {data.allowances.map((one) => (
                 <li
-                  className="flex flex-wrap justify-between gap-3"
+                  className="flex items-baseline justify-between gap-3"
                   key={one.id}
                 >
-                  <span>
+                  <span className="min-w-0">
                     {one.name}
                     <span className="text-xs text-slate-500">
                       {" · "}
                       {monthsText(one, isArabic)}
                     </span>
                   </span>
-                  <span className="font-bold tabular-nums">
+                  <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">
                     {money(one.amount, one.currency, isArabic)}
                   </span>
                 </li>

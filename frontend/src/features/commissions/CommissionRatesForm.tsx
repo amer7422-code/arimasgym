@@ -84,6 +84,15 @@ export default function CommissionRatesForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const version = useRef(0);
+  const form = useRef<HTMLFormElement>(null);
+  const [refused, setRefused] = useState(0);
+  // On a phone the save button is a screen below the first field, so the refusal takes the person to it.
+  useEffect(() => {
+    if (refused > 0)
+      form.current
+        ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+        ?.focus();
+  }, [refused]);
 
   const load = useCallback(async () => {
     const mine = ++version.current;
@@ -133,6 +142,7 @@ export default function CommissionRatesForm({
 
   async function save() {
     setChecked(true);
+    if (mistakes) setRefused((times) => times + 1);
     if (!data || saving || mistakes || nothingPaid) return;
     setSaving(true);
     setError(null);
@@ -242,6 +252,7 @@ export default function CommissionRatesForm({
       <form
         className="space-y-4"
         noValidate
+        ref={form}
         onSubmit={(event) => {
           event.preventDefault();
           void save();

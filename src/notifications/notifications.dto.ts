@@ -53,7 +53,9 @@ export type NotificationKind =
   // REVIEWS-01: monthly reviews of the team.
   | 'reviews.shared'
   | 'reviews.missing'
-  | 'reviews.replied';
+  | 'reviews.replied'
+  // ACC-02: manual journals that wait for approval.
+  | 'accounting.journal_waiting';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.

@@ -32,7 +32,8 @@ type MonthlySeller = { sellerId: string | null; sellerName: string | null; curre
 type Monthly = { month: string; branches: { branch: { id: string; code: string; name: string; currency: string }; byCurrency: Record<string, MonthlyCurrency>; salesView?: 'own' | 'all'; salesBySeller?: MonthlySeller[] }[]; totalByCurrency: Record<string, MonthlyCurrency>; salesViewOptions?: Array<'own' | 'all'> };
 type ReportData = { summary: Summary; monthly: Monthly; expiring: Expiring[]; debtors: Debtor[]; trialBalance: TrialBalance[] };
 // REP-LISTS-01: the lists behind these figures open on their own page.
-type Props = { isArabic: boolean; onOpenLists?: () => void };
+// ACC-02: and the accounts behind them on theirs.
+type Props = { isArabic: boolean; onOpenLists?: () => void; onOpenAccounting?: () => void };
 const initialDate = new Date().toLocaleDateString('en-CA');
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
 const currencyValues = (values: Record<string, string> | undefined) => Object.entries(values ?? {});
@@ -171,7 +172,12 @@ export default function ReportsPage({ isArabic, onOpenLists }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        actions={onOpenLists && <button className="secondary-button" onClick={onOpenLists} type="button">{isArabic ? 'قوائم التقارير' : 'Report lists'}</button>}
+        actions={(onOpenLists || onOpenAccounting) && (
+          <>
+            {onOpenAccounting && <button className="secondary-button" onClick={onOpenAccounting} type="button">{isArabic ? 'المحاسبة' : 'Accounting'}</button>}
+            {onOpenLists && <button className="secondary-button" onClick={onOpenLists} type="button">{isArabic ? 'قوائم التقارير' : 'Report lists'}</button>}
+          </>
+        )}
         description={`${everyBranch ? t.everyBranch : branch?.name ?? ''} · ${t.description}`}
         eyebrow={isArabic ? 'التقارير والتحليلات' : 'ANALYTICS'}
         icon="reports"

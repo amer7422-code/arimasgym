@@ -52,7 +52,7 @@ export class FinancialPeriodService {
       const period = await tx.financialPeriod.findUniqueOrThrow({ where: { id } });
       if (!canAccessBranch(staff, period.branchId)) throw new NotFoundException('Financial period not found');
       if (period.status === 'CLOSED') throw new ConflictException('Financial period is already closed');
-      const updated = await tx.financialPeriod.update({ where: { id }, data: { status: 'CLOSED', closedAt: new Date(), closedById: staff.userId, closeReason: dto.reason.trim(), reopenedAt: null, reopenedById: null, reopenReason: null } });
+      const updated = await tx.financialPeriod.update({ where: { id }, data: { status: 'CLOSED', closedAt: new Date(), closedById: staff.userId, isAutomated: false, closeReason: dto.reason.trim(), reopenedAt: null, reopenedById: null, reopenReason: null } });
       await this.audit.record({ action: 'FINANCIAL_PERIOD_CLOSED', entity: 'financial_period', entityId: id, branchId: period.branchId, data: { reason: dto.reason.trim(), startsOn: period.startsOn.toISOString(), endsOn: period.endsOn.toISOString() } }, tx);
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -71,6 +71,30 @@ export class FinancialPeriodService {
       await this.audit.record({ action: 'FINANCIAL_PERIOD_REOPENED', entity: 'financial_period', entityId: id, branchId: period.branchId, data: { reason: dto.reason.trim() } }, tx);
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+  // ACC-02: closes whole months from the accounting section, by a person or by the app itself (closedById null). Posting an
+  // entry takes the same lock in the database, so an entry is either in the month that closes, where check sees it, or refused.
+  async closeRange(input: {
+    branchId: string; name: string; startsOn: string; endsOn: string; closedById: string | null; reason: string; check: (tx: Prisma.TransactionClient) => Promise<void>;
+  }) {
+    const startsOn = this.date(input.startsOn), endsOn = this.date(input.endsOn);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${input.branchId}::text, 71031))`;
+      await input.check(tx);
+      const inTheWay = await tx.financialPeriod.findMany({ where: { branchId: input.branchId, startsOn: { lte: endsOn }, endsOn: { gte: startsOn } } });
+      const same = inTheWay.find((p) => p.startsOn.getTime() === startsOn.getTime() && p.endsOn.getTime() === endsOn.getTime());
+      if (inTheWay.length > (same ? 1 : 0)) throw new ConflictException('A financial period already overlaps these dates in this branch');
+      if (same?.status === 'CLOSED') throw new ConflictException('Financial period is already closed');
+      const closing = { status: 'CLOSED' as const, closedAt: new Date(), closedById: input.closedById, closeReason: input.reason, isAutomated: input.closedById === null };
+      const period = same
+        ? await tx.financialPeriod.update({ where: { id: same.id }, data: { ...closing, reopenedAt: null, reopenedById: null, reopenReason: null } })
+        : await tx.financialPeriod.create({ data: { branchId: input.branchId, name: input.name, startsOn, endsOn, createdById: input.closedById, ...closing } });
+      await this.audit.record({
+        action: 'FINANCIAL_PERIOD_CLOSED', entity: 'financial_period', entityId: period.id, branchId: input.branchId,
+        data: { reason: input.reason, startsOn: input.startsOn, endsOn: input.endsOn, automatic: input.closedById === null },
+      }, tx);
+      return period;
+    });
   }
   private date(value: string): Date {
     const date = new Date(`${value}T00:00:00.000Z`);

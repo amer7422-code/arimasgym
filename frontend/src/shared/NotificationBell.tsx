@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target, MessageStar } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target, MessageStar, Scale } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { formatDate } from './formatters';
 import { runOptimistic } from './liveSync/optimistic';
@@ -25,6 +25,7 @@ export type KnownNotificationKind =
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
   | 'expenses.approval_pending'
+  | 'accounting.journal_waiting'
   | 'whatsapp.account_disconnected'
   | 'attendance.late_today'
   | 'attendance.correction_pending'
@@ -135,7 +136,7 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
   switch (filter) {
     case 'subscriptions': return item.kind.startsWith('subscriptions.');
     case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.') || item.kind.startsWith('feedback.');
-    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('payroll.') || item.kind.startsWith('targets.');
+    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('accounting.') || item.kind.startsWith('payroll.') || item.kind.startsWith('targets.');
     case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.') || item.kind.startsWith('reviews.');
     case 'messages': return item.kind.startsWith('whatsapp.');
     case 'services': return item.kind.startsWith('bookings.');
@@ -156,6 +157,7 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'leads.follow_up_due': Bell,
   'cash.session_left_open': Wallet,
   'expenses.approval_pending': Receipt,
+  'accounting.journal_waiting': Scale,
   'whatsapp.account_disconnected': WifiOff,
   'attendance.late_today': Clock3,
   'attendance.correction_pending': ClipboardList,
@@ -232,6 +234,12 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
     case 'expenses.approval_pending':
       return [
         { id: 'expenses', label: isArabic ? 'فتح المصروفات' : 'Open expenses', route: '#/finance/expenses', icon: Receipt },
+        { id: 'approvals', label: isArabic ? 'مركز الموافقات' : 'Approvals center', route: '#/system/approvals', icon: ClipboardList },
+      ];
+    // ACC-02: a journal is decided on the accounting page or in the approvals center.
+    case 'accounting.journal_waiting':
+      return [
+        { id: 'accounting', label: isArabic ? 'فتح المحاسبة' : 'Open accounting', route: '#/finance/accounting', icon: Scale },
         { id: 'approvals', label: isArabic ? 'مركز الموافقات' : 'Approvals center', route: '#/system/approvals', icon: ClipboardList },
       ];
     case 'whatsapp.account_disconnected':
@@ -449,6 +457,13 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'مصروفات تنتظر الموافقة', body: `يوجد ${n} ${n === 1 ? 'مصروف' : 'مصروفات'} في فرع ${branch} فوق حد الفرع. لا تُسجَّل في الحسابات حتى الموافقة.`, time: `أحدثها ${newest}` }
         : { title: 'Expenses waiting for approval', body: `${n} ${n === 1 ? 'expense is' : 'expenses are'} above the limit at ${branch}. Nothing is posted until they are approved.`, time: `Newest ${newest}` };
+    }
+    case 'accounting.journal_waiting': {
+      const n = item.count ?? 0;
+      const newest = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'قيود تنتظر الموافقة', body: `القيود اليدوية التي تنتظر الموافقة في فرع ${branch}: ${n}. لا تدخل الحسابات قبلها.`, time: `أحدثها ${newest}` }
+        : { title: 'Journals waiting for approval', body: `${n} manual ${n === 1 ? 'journal is' : 'journals are'} waiting at ${branch}. Nothing enters the accounts until then.`, time: `Newest ${newest}` };
     }
     case 'payroll.review_pending': {
       const when = relativeTime(item.at, now, isArabic);

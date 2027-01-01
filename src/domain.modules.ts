@@ -69,7 +69,7 @@ import { MembershipPolicyCapabilitiesService } from './membership-policies/membe
 @Module({
   controllers: [CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, FinancialPeriodsController],
   providers: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService],
-  exports: [LedgerService, InvoicesService, FinanceService],
+  exports: [LedgerService, InvoicesService, FinanceService, FinancialPeriodService],
 })
 export class FinanceModule {}
 

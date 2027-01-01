@@ -51,6 +51,9 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Sales targets | `SALES_TARGET_SET`, `SALES_TARGET_REMOVED`, `SALES_TARGETS_COPIED` | sales_target | A monthly sales target written, changed, taken off or copied from the month before, with its amount and the one before, without its note (TARGETS-01) |
 | Staff reviews | `HR_REVIEW_SAVED`, `HR_REVIEW_SHARED`, `HR_REVIEW_REOPENED`, `HR_REVIEW_REMOVED`, `HR_REVIEW_ACKNOWLEDGED` | staff_review | A monthly review of an employee saved as a draft, shared, taken back, deleted or read, without its words (REVIEWS-01) |
 | Staff reviews | `HR_REVIEW_CRITERIA_UPDATED` | staff_review_criteria | The items every review scores, changed for the whole club (REVIEWS-01) |
+| Accounting | `MANUAL_JOURNAL_CREATED`, `MANUAL_JOURNAL_APPROVED`, `MANUAL_JOURNAL_REJECTED`, `MANUAL_JOURNAL_WITHDRAWN`, `MANUAL_JOURNAL_REVERSED` | manual_journal | A journal written and its steps, with its number and total, without its note (ACC-02) |
+| Accounting | `OTHER_INCOME_RECORDED`, `OTHER_INCOME_REVERSED` | other_income | Money in that is no subscription, sale or booking, recorded or taken back (ACC-02) |
+| Accounting | `LEDGER_ACCOUNT_CREATED`, `LEDGER_ACCOUNT_UPDATED`, `ACCOUNTING_SETTINGS_UPDATED` | ledger_account, accounting_settings | The chart of accounts or a branch's accounting rules changed, before and after (ACC-02) |
 
 ## 4. Current event-delivery architecture
 
@@ -147,6 +150,10 @@ The following contracts describe approved event shapes. The following producer c
 | operations.members.imported | ImportsService atomic member import + audit | branch | importId, branchId, importedCount, withSubscription, openingBalanceTotal, currency | Import reporting, branch member projection | eventId; per-branch sequence (enabled) |
 | finance.expense.posted | ExpensesService record or approve + journal + audit (EXP-01) | expense | expenseId, branchId, categoryId, amount, currency, method | Reporting, reconciliation | eventId; per-expense sequence (enabled) |
 | finance.expense.reversed | ExpensesService reverse + opposite journal entry + audit (EXP-01) | expense | expenseId, branchId, amount, currency | Reporting, reconciliation | eventId; per-expense sequence (enabled) |
+| finance.manual_journal.posted | JournalsService create or approve + journal + audit (ACC-02) | manual_journal | journalId, branchId, total, currency, entryDate | Reporting, reconciliation | eventId; per-journal sequence (enabled) |
+| finance.manual_journal.reversed | JournalsService reverse + opposite journal entry + audit (ACC-02) | manual_journal | journalId, branchId, total, currency | Reporting, reconciliation | eventId; per-journal sequence (enabled) |
+| finance.other_income.posted | OtherIncomeService record + journal + audit (ACC-02) | other_income | incomeId, branchId, accountCode, amount, currency, method | Reporting, reconciliation | eventId; per-income sequence (enabled) |
+| finance.other_income.reversed | OtherIncomeService reverse + opposite journal entry + audit (ACC-02) | other_income | incomeId, branchId, amount, currency | Reporting, reconciliation | eventId; per-income sequence (enabled) |
 | finance.cash_session.closed | FinanceService close session + reconciliation effects + audit | cash_session | cashSessionId, branchId, countedCash, expectedCash, difference, currency | Daily reconciliation, manager alert | eventId; per-session sequence (enabled) |
 
 ### Delivery and retry contract (for EVT-002)

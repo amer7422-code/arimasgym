@@ -51,6 +51,7 @@ import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type 
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
 import { ExpensesController } from '../finance/expenses.controller';
+import { AccountingController } from '../accounting/accounting.controller';
 import { ImportsController } from '../imports/imports.controller';
 import { OutboxWorkersController } from '../events/outbox-workers.controller';
 import { OutboxDeadLettersController } from '../events/outbox.controller';
@@ -79,7 +80,7 @@ import {
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, TrainersDeskController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
-  CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, ExpensesController,
+  CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, ExpensesController, AccountingController,
   SuppliersController, PurchasesController, StockTransfersController,
   AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, ReportListsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
@@ -403,6 +404,33 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ExpensesController.reject': { kind: 'permission', permissions: ['expense.approve'] },
   'ExpensesController.withdraw': { kind: 'permission', permissions: ['expense.record'] },
   'ExpensesController.reverse': { kind: 'permission', permissions: ['expense.reverse'] },
+  // ACC-02.
+  'AccountingController.overview': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.options': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.accounts': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.entries': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.entry': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.ledger': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.trialBalance': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.incomeStatement': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.balanceSheet': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.cashFlow': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.listJournals': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.listIncome': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.listMonths': { kind: 'permission', permissions: ['accounting.read'] },
+  'AccountingController.settings': { kind: 'permission', permissions: ['accounting.settings.manage'] },
+  'AccountingController.updateSettings': { kind: 'permission', permissions: ['accounting.settings.manage'] },
+  'AccountingController.createAccount': { kind: 'permission', permissions: ['accounting.accounts.manage'] },
+  'AccountingController.updateAccount': { kind: 'permission', permissions: ['accounting.accounts.manage'] },
+  'AccountingController.createJournal': { kind: 'permission', permissions: ['accounting.read', 'accounting.journal.create'] },
+  'AccountingController.approveJournal': { kind: 'permission', permissions: ['accounting.journal.approve'] },
+  'AccountingController.rejectJournal': { kind: 'permission', permissions: ['accounting.journal.approve'] },
+  'AccountingController.withdrawJournal': { kind: 'permission', permissions: ['accounting.journal.create'] },
+  'AccountingController.reverseJournal': { kind: 'permission', permissions: ['accounting.journal.reverse'] },
+  'AccountingController.recordIncome': { kind: 'permission', permissions: ['accounting.read', 'accounting.income.record'] },
+  'AccountingController.reverseIncome': { kind: 'permission', permissions: ['accounting.income.reverse'] },
+  'AccountingController.closeMonth': { kind: 'permission', permissions: ['accounting.read', 'accounting.month.close'] },
+  'AccountingController.reopenMonth': { kind: 'permission', permissions: ['accounting.read', 'accounting.month.reopen'] },
   // TRN-SESS-01: the desk completes with service.booking.complete, a trainer their own with service.booking.own (in the service).
   'TrainerSessionsController.forMember': { kind: 'permission', permissions: ['member.read'] },
   'TrainerSessionsController.complete': { kind: 'staff' },

@@ -1,6 +1,6 @@
 # فهرس مواصفات الميزات (`docs/features/`)
 
-يضم هذا المجلد **94 وثيقة ميزة وتصميم** بالإضافة إلى لقطات واجهة تحت `assets/`.
+يضم هذا المجلد **95 وثيقة ميزة وتصميم** بالإضافة إلى لقطات واجهة تحت `assets/`.
 تُعرض هنا مصنّفةً حسب المجال دون نقل الملفات، حفاظاً على جميع الإشارات الداخلية في الكود وطلبات الدمج المفتوحة.
 
 > **قاعدة الواجهات الإلزامية:** قبل بناء أو تعديل أي شاشة جديدة، اقرأ [`APPLE-DESIGN-FOR-NEW-SCREENS.md`](APPLE-DESIGN-FOR-NEW-SCREENS.md) (راجع [`../../AGENTS.md`](../../AGENTS.md) §12).
@@ -22,7 +22,7 @@
 | [`APPLE-07-controls-and-messages.md`](APPLE-07-controls-and-messages.md) | عناصر التحكم والرسائل |
 | [`APPLE-08-navigation-steps-and-new-screens.md`](APPLE-08-navigation-steps-and-new-screens.md) | شريط الهاتف، أيقونات الصفحات، الخطوات، وقاعدة الشاشات الجديدة |
 
-## 2. الأعضاء وإضافة العضو والدعوات (9 ملفات)
+## 2. الأعضاء وإضافة العضو والدعوات (11 ملفاً)
 
 | الملف | الوصف |
 |---|---|
@@ -34,6 +34,7 @@
 | [`MEM-APP-PHOTO-member-changes-photo.md`](MEM-APP-PHOTO-member-changes-photo.md) | تغيير صورة العضو من تطبيق العضو |
 | [`BR-LINK-01-member-move-subscription.md`](BR-LINK-01-member-move-subscription.md) | انتقال الاشتراك مع العضو عند نقل الفرع |
 | [`LEADS-01-stages-calendar-report-import.md`](LEADS-01-stages-calendar-report-import.md) | العملاء المحتملون: المراحل والتقويم والتقرير والاستيراد |
+| [`FOLLOW-UP-01-calls-and-follow-up.md`](FOLLOW-UP-01-calls-and-follow-up.md) | المكالمات والمتابعة: سجل التواصل، قوالب الرسائل، خطوات المتابعة، الالتزام بالمواعيد، وقمع المبيعات |
 | [`SMALL-01-small-pages.md`](SMALL-01-small-pages.md) | دمج الأعضاء المكررين، مراجعة الاشتراكات المكررة، تصدير القائمة، الكوبونات، طرق الدفع، ومكتبة الشروحات |
 | [`REF-001-invite-friend.md`](REF-001-invite-friend.md) | ميزة «دعوة صديق» |
 

@@ -49,6 +49,7 @@ import { TasksController } from '../team-tasks/tasks.controller';
 import { ShiftRequestsController, ShiftSwapsController, TimePermitsController } from '../hr/requests/shift-requests.controller';
 import { TargetsController } from '../targets/targets.controller';
 import { TrainerTargetsController } from '../trainer-targets/trainer-targets.controller';
+import { FollowUpController } from '../follow-up/follow-up.controller';
 import { CommissionsController } from '../commissions/commissions.controller';
 import { ReviewsController } from '../hr/reviews/reviews.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
@@ -113,6 +114,7 @@ const CONTROLLERS = [
   TimePermitsController,
   TargetsController,
   TrainerTargetsController,
+  FollowUpController,
   CommissionsController,
   AdvancesController,
   OvertimeController,
@@ -574,6 +576,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'FinancialReasonsController.get': { kind: 'staff' },
   'MemberCareController.followUps': { kind: 'permission', permissions: ['member.followup.manage'] },
   'MemberCareController.createFollowUp': { kind: 'permission', permissions: ['member.followup.manage'] },
+  'MemberCareController.recordContact': { kind: 'permission', permissions: ['member.followup.manage'] },
   'MemberCareController.memberCode': { kind: 'permission', permissions: ['member.read'] },
   'MemberCareController.health': { kind: 'permission', permissions: ['member.health.read'] },
   'MemberCareController.saveHealth': { kind: 'permission', permissions: ['member.health.write'] },
@@ -683,6 +686,25 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'TrainerTargetsController.history': { kind: 'staff' },
   'TrainerTargetsController.set': { kind: 'permission', permissions: ['trainer.target.manage'] },
   'TrainerTargetsController.copy': { kind: 'permission', permissions: ['trainer.target.manage'] },
+  // FOLLOW-UP-01: whoever works on leads or members' follow-ups gets their own contacts and figures, or everybody's with
+  // followup.log.view and followup.report.view; the service decides, and it checks who a run is started or stopped for.
+  'FollowUpController.contacts': { kind: 'staff' },
+  'FollowUpController.onTime': { kind: 'staff' },
+  'FollowUpController.funnel': { kind: 'permission', permissions: ['followup.report.view'] },
+  'FollowUpController.templates': { kind: 'staff' },
+  'FollowUpController.createTemplate': { kind: 'permission', permissions: ['followup.template.manage'] },
+  'FollowUpController.addStarterTemplates': { kind: 'permission', permissions: ['followup.template.manage'] },
+  'FollowUpController.updateTemplate': { kind: 'permission', permissions: ['followup.template.manage'] },
+  'FollowUpController.removeTemplate': { kind: 'permission', permissions: ['followup.template.manage'] },
+  'FollowUpController.sequences': { kind: 'staff' },
+  'FollowUpController.createSequence': { kind: 'permission', permissions: ['followup.settings.manage'] },
+  'FollowUpController.updateSequence': { kind: 'permission', permissions: ['followup.settings.manage'] },
+  'FollowUpController.removeSequence': { kind: 'permission', permissions: ['followup.settings.manage'] },
+  'FollowUpController.runs': { kind: 'staff' },
+  'FollowUpController.start': { kind: 'staff' },
+  'FollowUpController.stop': { kind: 'staff' },
+  'FollowUpController.settings': { kind: 'staff' },
+  'FollowUpController.saveSettings': { kind: 'permission', permissions: ['followup.settings.manage'] },
   // COMM-01: whoever reads gets their own commissions, or everybody's; the service decides.
   'CommissionsController.month': { kind: 'staff' },
   'CommissionsController.detail': { kind: 'staff' },
@@ -768,6 +790,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
     'hr.hiring.read', 'hr.hiring.manage', 'hr.warnings.read', 'hr.warnings.manage', 'hr.training.read', 'hr.training.manage', 'hr.announcements.manage', 'notify.people',
     'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'trainer.schedule.manage', 'trainer.target.read', 'lead.assign',
+    'followup.log.view', 'followup.report.view',
     'feedback.create', 'feedback.read', 'feedback.manage', 'notify.feedback',
     'task.create', 'task.read', 'task.manage', 'notify.tasks',
     'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',

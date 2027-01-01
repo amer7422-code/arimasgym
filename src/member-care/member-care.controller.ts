@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
-import { CreateFollowUpDto, HealthProfileDto, ListFollowUpsDto, UpdateFollowUpDto } from './member-care.dto';
+import { CreateFollowUpDto, HealthProfileDto, ListFollowUpsDto, RecordContactDto, UpdateFollowUpDto } from './member-care.dto';
 import { MemberCareService } from './member-care.service';
 import type { FollowUpPageResponse, FollowUpResponse, HealthProfileResponse, MemberCodeResponse } from './member-care.response';
 
@@ -21,6 +21,13 @@ export class MemberCareController {
   @RequirePermission('member.followup.manage', { scope: 'branch' })
   createFollowUp(@CurrentStaff() staff: StaffContext, @Param('memberId', ParseUUIDPipe) memberId: string, @Body() dto: CreateFollowUpDto): Promise<FollowUpResponse> {
     return this.care.create(staff, memberId, dto);
+  }
+
+  // FOLLOW-UP-01: a contact that nobody had planned.
+  @Post('contacts')
+  @RequirePermission('member.followup.manage', { scope: 'branch' })
+  recordContact(@CurrentStaff() staff: StaffContext, @Param('memberId', ParseUUIDPipe) memberId: string, @Body() dto: RecordContactDto): Promise<FollowUpResponse> {
+    return this.care.recordContact(staff, memberId, dto);
   }
 
   @Get('member-code')

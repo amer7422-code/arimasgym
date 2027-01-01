@@ -2,7 +2,7 @@ import { Monogram } from '../../shared/ui/Shapes';
 import { DataTable, type DataTableColumn } from '../../shared/ui/DataTable';
 import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, LoaderCircle, Plus, X } from 'lucide-react';
+import { LoaderCircle, Plus } from 'lucide-react';
 import { AlertCircle, UserRoundPlus } from '../../shared/ui/solidGlyphs';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { apiRequest } from '../../api/client';
@@ -16,6 +16,8 @@ import { AssignBar, AssigneeFilter, AssigneeSelect } from './LeadAssign';
 import LeadBoard from './LeadBoard';
 import LeadCalendar from './LeadCalendar';
 import LeadFunnel from './LeadFunnel';
+import LeadContactDialog from '../followUp/LeadContactDialog';
+import { CALLS_HASH } from '../followUp/followUpShared';
 import LeadImport from './LeadImport';
 import { LEAD_TONES, OPEN_STAGES, assigneeChoices, leadStatusLabels, messageFor, type Lead, type LeadStaff } from './leadsShared';
 
@@ -65,9 +67,8 @@ export default function LeadsPage({ isArabic }: Props) {
   const [form, setForm] = useState<LeadForm>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [followUpLead, setFollowUpLead] = useState<string | null>(null);
-  const [followUpNote, setFollowUpNote] = useState('');
-  const [followUpNext, setFollowUpNext] = useState('');
+  // FOLLOW-UP-01: the lead whose contact is being written down.
+  const [followUpLead, setFollowUpLead] = useState<Lead | null>(null);
   const [chosenView, setView] = useState<View>('list');
   const view: View = chosenView === 'list' || isShown(layout, 'columns', chosenView) ? chosenView : 'list';
   // Goes up after each change, so the stages, the calendar and the report load again.
@@ -104,7 +105,6 @@ export default function LeadsPage({ isArabic }: Props) {
     search: isArabic ? 'ابحث باسم العميل أو رقمه' : 'Search by name or phone',
     clearSearch: isArabic ? 'مسح البحث' : 'Clear search',
     importLeads: isArabic ? 'استيراد من ملف' : 'Import a file',
-    nextDate: isArabic ? 'موعد المتابعة القادمة (اختياري)' : 'Next follow-up (optional)',
     noMatch: isArabic ? 'لا نتائج لهذا البحث.' : 'Nothing matches this search.',
     noneWithEmployee: isArabic ? 'لا عملاء مع هذا الاختيار.' : 'No leads with this choice.',
     due: isArabic ? 'مستحقة المتابعة' : 'Follow-ups due',
@@ -125,6 +125,7 @@ export default function LeadsPage({ isArabic }: Props) {
     save: isArabic ? 'حفظ الاستفسار' : 'Save enquiry',
     saving: isArabic ? 'جارٍ الحفظ…' : 'Saving…',
     follow: isArabic ? 'تسجيل متابعة' : 'Record follow-up',
+    calls: isArabic ? 'المكالمات والمتابعة' : 'Calls and follow-up',
     convert: isArabic ? 'تحويل إلى عضو' : 'Convert to member',
     lost: isArabic ? 'تحديد كمفقود' : 'Mark lost',
     assignee: isArabic ? 'موظف المتابعة' : 'Looked after by',
@@ -132,9 +133,6 @@ export default function LeadsPage({ isArabic }: Props) {
     take: isArabic ? 'أتابعه أنا' : 'I will follow it',
     giveBack: isArabic ? 'لن أتابعه' : 'Give it back',
     choose: isArabic ? 'اختيار' : 'Choose',
-    note: isArabic ? 'ملاحظة المتابعة' : 'Follow-up note',
-    saveNote: isArabic ? 'حفظ المتابعة' : 'Save follow-up',
-    cancel: isArabic ? 'إلغاء' : 'Cancel',
     previous: isArabic ? 'السابق' : 'Previous',
     next: isArabic ? 'التالي' : 'Next',
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
@@ -177,7 +175,7 @@ export default function LeadsPage({ isArabic }: Props) {
     }
   }, [branchId, dueOnly, search, assignee, isArabic]);
 
-  // The list refreshes itself, but not while a follow-up note is being written or saved.
+  // The list refreshes itself, but not while a contact is being written down.
   useAutoRefresh(() => load(page, dueOnly, true), { enabled: !loading && followUpLead === null && !actionBusy });
 
   // The search asks the server once the typing stops.
@@ -260,27 +258,6 @@ export default function LeadsPage({ isArabic }: Props) {
     }
   }
 
-  async function recordFollowUp(lead: Lead) {
-    if (!followUpNote.trim()) return;
-    const nextFollowUpAt = localDateTime(followUpNext);
-    setActionBusy(lead.id);
-    setActionError(null);
-    try {
-      await apiRequest(`/leads/${lead.id}/follow-ups`, {
-        method: 'POST',
-        body: { note: followUpNote.trim(), ...(nextFollowUpAt ? { nextFollowUpAt } : {}) },
-      });
-      setFollowUpLead(null);
-      setFollowUpNote('');
-      setNotice(isArabic ? 'تم حفظ المتابعة.' : 'Follow-up saved.');
-      await changed();
-    } catch (error) {
-      setActionError(messageFor(error, isArabic ? 'تعذر حفظ المتابعة.' : 'Could not save follow-up.'));
-    } finally {
-      setActionBusy(null);
-    }
-  }
-
   async function convertLead(lead: Lead) {
     setActionBusy(lead.id);
     setActionError(null);
@@ -342,26 +319,12 @@ export default function LeadsPage({ isArabic }: Props) {
     <>
       {lead.status !== 'CONVERTED' && lead.status !== 'LOST' && (
         <div className="flex flex-wrap gap-2">
-          {isShown(layout, 'buttons', 'followUp') && <button className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50" disabled={actionBusy === lead.id} onClick={() => { setFollowUpLead(lead.id); setFollowUpNote(''); setFollowUpNext(''); setActionError(null); }} type="button">{text.follow}</button>}
+          {isShown(layout, 'buttons', 'followUp') && <button className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50" disabled={actionBusy === lead.id} onClick={() => { setFollowUpLead(lead); setActionError(null); setNotice(null); }} type="button">{text.follow}</button>}
           {canConvert && isShown(layout, 'buttons', 'convert') && <button className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-700" disabled={actionBusy === lead.id} onClick={() => void convertLead(lead)} type="button">{text.convert}</button>}
           {isShown(layout, 'buttons', 'markLost') && <button className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50" disabled={actionBusy === lead.id} onClick={() => void markLost(lead)} type="button">{text.lost}</button>}
           {canTake && !lead.assignedToId && <button className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50" disabled={actionBusy === lead.id} onClick={() => void assign([lead.id], me ?? null)} type="button">{text.take}</button>}
           {canTake && Boolean(me) && lead.assignedToId === me && <button className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50" disabled={actionBusy === lead.id} onClick={() => void assign([lead.id], null)} type="button">{text.giveBack}</button>}
         </div>
-      )}
-      {followUpLead === lead.id && (
-        <form className="mt-3 min-w-64 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); void recordFollowUp(lead); }}>
-          <label className="block text-xs font-semibold text-slate-700">{text.note}
-            <textarea className="form-control mt-2 min-h-20" onChange={(event) => setFollowUpNote(event.target.value)} required value={followUpNote} />
-          </label>
-          <label className="block text-xs font-semibold text-slate-700">{text.nextDate}
-            <input className="form-control mt-2" onChange={(event) => setFollowUpNext(event.target.value)} type="datetime-local" value={followUpNext} />
-          </label>
-          <div className="flex gap-2">
-            <button className="primary-button !px-3 !py-2 text-xs" disabled={!followUpNote.trim() || actionBusy === lead.id} type="submit"><Check className="h-3.5 w-3.5" />{text.saveNote}</button>
-            <button aria-label={text.cancel} className="icon-button" onClick={() => setFollowUpLead(null)} type="button"><X className="h-4 w-4" /></button>
-          </div>
-        </form>
       )}
     </>
   );
@@ -402,10 +365,25 @@ export default function LeadsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon="leads" eyebrow="CRM" title={text.title} description={text.description} actions={<span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{data?.total ?? '—'} {isArabic ? 'استفسار' : 'leads'}</span>} />
+      <PageHeader icon="leads" eyebrow="CRM" title={text.title} description={text.description} actions={<><a className="secondary-button" href={CALLS_HASH}>{text.calls}</a><span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{data?.total ?? '—'} {isArabic ? 'استفسار' : 'leads'}</span></>} />
 
       {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
       {actionError && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{actionError}</p>}
+      {followUpLead && branchId && (
+        <LeadContactDialog
+          branchId={branchId}
+          isArabic={isArabic}
+          key={followUpLead.id}
+          lead={followUpLead}
+          onChanged={() => void changed()}
+          onClose={() => setFollowUpLead(null)}
+          onSaved={() => {
+            setFollowUpLead(null);
+            setNotice(isArabic ? 'تم حفظ المتابعة.' : 'Follow-up saved.');
+            void changed();
+          }}
+        />
+      )}
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">

@@ -9,6 +9,7 @@ import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { readVisitDays } from '../entitlements/visit-days.store';
+import { stopRuns } from '../follow-up/follow-up-runs';
 import { WAITING_FOR_FIRST_VISIT } from './start-rules';
 import { readPlanPolicy, sameTypeWhere } from './plan-policy';
 import { subscriptionState } from './state';
@@ -553,6 +554,8 @@ export class SubscriptionTransferService {
     await this.audit.record({ action: 'SUBSCRIPTION_TRANSFERRED', entity: 'subscription', entityId: current.id, branchId: current.soldAtBranchId, data }, tx);
     // Each member's activity timeline shows its side of the transfer.
     await this.audit.record({ action: 'SUBSCRIPTION_TRANSFERRED_OUT', entity: 'member', entityId: giver.id, branchId: giver.homeBranchId, data: { ...data, otherMemberNo: receiver.memberNo } }, tx);
+    // FOLLOW-UP-01: whoever received a subscription has one, so the steps meant to bring them back end.
+    await stopRuns(tx, this.audit, { memberId: receiver.id }, 'SUBSCRIBED', actorUserId);
     await this.audit.record({ action: 'SUBSCRIPTION_TRANSFERRED_IN', entity: 'member', entityId: receiver.id, branchId: receiver.homeBranchId, data: { ...data, otherMemberNo: giver.memberNo } }, tx);
     // Two events, one per member, so each WhatsApp automation has its own (SUBSCRIPTION_TRANSFERRED_OUT and _IN).
     await this.outbox.append(tx, {

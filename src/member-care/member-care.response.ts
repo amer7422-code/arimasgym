@@ -14,6 +14,13 @@ export interface FollowUpResponse {
   doneBy: { id: string; name: string } | null;
   createdBy: { id: string; name: string };
   createdAt: string;
+  // FOLLOW-UP-01: what came of it, and false for a contact that nobody had planned.
+  result: string | null;
+  planned: boolean;
+  // Null for a reader who may not see members' contact details.
+  memberPhone: string | null;
+  // The steps that opened it: which one of how many, from 1, and its ready text. Null for one that staff planned.
+  step: { name: string; number: number; of: number; templateId: string | null } | null;
 }
 
 // The member's permanent code (the membership number) and its QR and barcode card as a PNG data URL.

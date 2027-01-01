@@ -525,6 +525,15 @@ const TROPHY_PARTS: readonly GlyphPart[] = [
   { kind: 'fill', d: 'M8.3 17.2h7.4a1.5 1.5 0 0 1 1.5 1.5v1.4a1.5 1.5 0 0 1 -1.5 1.5H8.3a1.5 1.5 0 0 1 -1.5 -1.5v-1.4a1.5 1.5 0 0 1 1.5 -1.5z' },
 ];
 
+// FOLLOW-UP-01: a headset with its microphone, for the calls and the follow-up that comes after them.
+const HEADSET_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M12 2.2a8.9 8.9 0 0 0 -8.9 8.9v2.4h2.4v-2.4a6.5 6.5 0 0 1 13 0v2.4h2.4v-2.4A8.9 8.9 0 0 0 12 2.2z' },
+  { kind: 'fill', d: 'M4.5 12h1.8a1.7 1.7 0 0 1 1.7 1.7v3.6A1.7 1.7 0 0 1 6.3 19H4.5a2.1 2.1 0 0 1 -2.1 -2.1v-2.8A2.1 2.1 0 0 1 4.5 12z' },
+  { kind: 'fill', d: 'M17.7 12h1.8a2.1 2.1 0 0 1 2.1 2.1v2.8a2.1 2.1 0 0 1 -2.1 2.1h-1.8a1.7 1.7 0 0 1 -1.7 -1.7v-3.6a1.7 1.7 0 0 1 1.7 -1.7z' },
+  { kind: 'fill', d: 'M18.4 18.4h2.2a4 4 0 0 1 -3.9 3.2H14v-2h2.7a1.9 1.9 0 0 0 1.7 -1.2z' },
+  { kind: 'fill', d: 'M11.2 19h2.4a1.6 1.6 0 0 1 0 3.2h-2.4a1.6 1.6 0 0 1 0 -3.2z' },
+];
+
 // PAY-EXTRAS-01: a clock with a plus beside it, for time and pay added to the usual.
 const CLOCK_PLUS_PARTS: readonly GlyphPart[] = [
   { kind: 'evenodd', d: 'M18.05 12.4A8.4 8.4 0 1 0 12.4 18.05A5.6 5.6 0 0 1 18.05 12.4zM9.05 5.2h1.9v4.1h3.3v1.9h-5.2z' },
@@ -667,6 +676,7 @@ export const SolidTarget = solidGlyph('target', TARGET_PARTS, ['target']);
 export const SolidHandCoin = solidGlyph('hand-coins', HAND_COIN_PARTS, ['hand-coins']);
 export const SolidBanknoteUp = solidGlyph('banknote-arrow-up', BANKNOTE_UP_PARTS, ['banknote-arrow-up']);
 export const SolidTrophy = solidGlyph('trophy', TROPHY_PARTS, ['trophy']);
+export const SolidHeadset = solidGlyph('headset', HEADSET_PARTS, ['headset']);
 export const SolidClockPlus = solidGlyph('clock-plus', CLOCK_PLUS_PARTS, ['clock-plus']);
 export const SolidMessageStar = solidGlyph('message-star', MESSAGE_STAR_PARTS, ['message-star']);
 export const SolidScale = solidGlyph('scale', SCALE_PARTS, ['scale']);
@@ -802,6 +812,7 @@ export const SOLID_GLYPHS = {
   'hand-coins': SolidHandCoin,
   'banknote-arrow-up': SolidBanknoteUp,
   trophy: SolidTrophy,
+  headset: SolidHeadset,
   'clock-plus': SolidClockPlus,
   'message-star': SolidMessageStar,
   scale: SolidScale,
@@ -946,6 +957,7 @@ export const Target = SolidTarget;
 export const HandCoin = SolidHandCoin;
 export const BanknoteUp = SolidBanknoteUp;
 export const Trophy = SolidTrophy;
+export const Headset = SolidHeadset;
 export const ClockPlus = SolidClockPlus;
 export const MessageStar = SolidMessageStar;
 export const Scale = SolidScale;

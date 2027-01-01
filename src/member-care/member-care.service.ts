@@ -1,11 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, type MemberFollowUpStatus, type MemberHealthProfile } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
-import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
 import { addDays, localMidnightUtc, todayIn } from '../common/dates';
+import { assertContactFields } from '../follow-up/contact-fields';
+import { nextForMember } from '../follow-up/follow-up-runs';
+import { readSteps } from '../follow-up/follow-up.rules';
 import { PrismaService } from '../prisma/prisma.service';
 import { staffAtBranch } from '../subscriptions/sale-rules';
-import type { CreateFollowUpDto, HealthProfileDto, ListFollowUpsDto, UpdateFollowUpDto } from './member-care.dto';
+import type { CreateFollowUpDto, HealthProfileDto, ListFollowUpsDto, RecordContactDto, UpdateFollowUpDto } from './member-care.dto';
 import { memberCodePng } from '../whatsapp/member-code';
 import type { FollowUpPageResponse, FollowUpResponse, HealthProfileResponse, MemberCodeResponse } from './member-care.response';
 import { cleanText, HEALTH_FIELDS, healthCompletion } from './health-profile';
@@ -14,10 +17,12 @@ type Db = Prisma.TransactionClient | PrismaService;
 
 const PAGE_SIZE = 50;
 const FOLLOW_UP_INCLUDE = {
-  member: { select: { memberNo: true, fullName: true } },
+  member: { select: { memberNo: true, fullName: true, phone: true } },
   assignedTo: { select: { id: true, fullName: true, phone: true } },
   doneBy: { select: { id: true, fullName: true, phone: true } },
   createdBy: { select: { id: true, fullName: true, phone: true } },
+  // FOLLOW-UP-01: the steps that opened it.
+  run: { select: { steps: true, sequence: { select: { name: true } } } },
 } as const;
 type FollowUpRow = Prisma.MemberFollowUpGetPayload<{ include: typeof FOLLOW_UP_INCLUDE }>;
 
@@ -25,7 +30,13 @@ function person(user: { id: string; fullName: string | null; phone: string } | n
   return user ? { id: user.id, name: user.fullName ?? user.phone } : null;
 }
 
-function followUpView(row: FollowUpRow): FollowUpResponse {
+function stepOf(row: FollowUpRow): FollowUpResponse['step'] {
+  if (!row.run || row.runStep === null) return null;
+  const steps = readSteps(row.run.steps);
+  return { name: row.run.sequence.name, number: row.runStep + 1, of: steps.length, templateId: steps[row.runStep]?.templateId ?? null };
+}
+
+function followUpView(staff: StaffContext, row: FollowUpRow): FollowUpResponse {
   return {
     id: row.id,
     memberId: row.memberId,
@@ -42,6 +53,10 @@ function followUpView(row: FollowUpRow): FollowUpResponse {
     doneBy: person(row.doneBy),
     createdBy: person(row.createdBy)!,
     createdAt: row.createdAt.toISOString(),
+    result: row.result,
+    planned: row.planned,
+    memberPhone: hasPermission(staff, 'member.contact.read', row.branchId) ? row.member.phone : null,
+    step: stepOf(row),
   };
 }
 
@@ -106,7 +121,7 @@ export class MemberCareService {
       }),
       this.prisma.memberFollowUp.count({ where }),
     ]);
-    return { items: rows.map(followUpView), page, pageSize: PAGE_SIZE, total };
+    return { items: rows.map((row) => followUpView(staff, row)), page, pageSize: PAGE_SIZE, total };
   }
 
   async listForMember(staff: StaffContext, memberId: string): Promise<FollowUpResponse[]> {
@@ -117,7 +132,7 @@ export class MemberCareService {
       orderBy: [{ status: 'asc' }, { dueAt: 'desc' }],
       take: 100,
     });
-    return rows.map(followUpView);
+    return rows.map((row) => followUpView(staff, row));
   }
 
   async create(staff: StaffContext, memberId: string, dto: CreateFollowUpDto, db: Db = this.prisma): Promise<FollowUpResponse> {
@@ -145,9 +160,45 @@ export class MemberCareService {
         branchId: member.homeBranchId,
         data: { memberId, channel: dto.channel, assignedToId: dto.assignedToId ?? null },
       }, tx);
-      return followUpView(row);
+      return followUpView(staff, row);
     };
     return db === this.prisma ? this.prisma.$transaction(run) : run(db as Prisma.TransactionClient);
+  }
+
+  // FOLLOW-UP-01: a contact that nobody had planned, kept beside the planned ones as done. It never counts as one made on
+  // time or late, since nobody had set it a day.
+  async recordContact(staff: StaffContext, memberId: string, dto: RecordContactDto): Promise<FollowUpResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      const member = await this.memberInScope(tx, staff, memberId);
+      await assertContactFields(tx, { result: dto.result, note: dto.note });
+      const now = new Date();
+      const row = await tx.memberFollowUp.create({
+        data: {
+          memberId,
+          branchId: member.homeBranchId,
+          dueAt: now,
+          channel: dto.channel,
+          assignedToId: staff.userId,
+          status: 'DONE',
+          result: dto.result ?? null,
+          outcome: cleanText(dto.note) ?? null,
+          planned: false,
+          doneAt: now,
+          doneById: staff.userId,
+          createdById: staff.userId,
+        },
+        include: FOLLOW_UP_INCLUDE,
+      });
+      await this.audit.record({
+        action: 'MEMBER_CONTACT_RECORDED',
+        entity: 'member_follow_up',
+        entityId: row.id,
+        branchId: member.homeBranchId,
+        data: { memberId, channel: dto.channel, result: dto.result ?? null },
+      }, tx);
+      if (dto.nextDueAt) await this.create(staff, memberId, { dueAt: dto.nextDueAt, channel: dto.channel, assignedToId: staff.userId }, tx);
+      return followUpView(staff, row);
+    });
   }
 
   async update(staff: StaffContext, id: string, dto: UpdateFollowUpDto): Promise<FollowUpResponse> {
@@ -160,6 +211,8 @@ export class MemberCareService {
       const status: MemberFollowUpStatus = dto.status ?? before.status;
       const closing = status !== 'OPEN' && before.status === 'OPEN';
       const reopening = status === 'OPEN' && before.status !== 'OPEN';
+      if (closing && status === 'DONE') await assertContactFields(tx, { result: dto.result, note: dto.outcome });
+      const now = new Date();
       const row = await tx.memberFollowUp.update({
         where: { id },
         data: {
@@ -169,8 +222,9 @@ export class MemberCareService {
           ...(dto.note !== undefined ? { note: cleanText(dto.note) ?? null } : {}),
           ...(dto.assignedToId !== undefined ? { assignedToId: dto.assignedToId } : {}),
           ...(dto.outcome !== undefined ? { outcome: cleanText(dto.outcome) ?? null } : {}),
-          ...(closing ? { doneAt: new Date(), doneById: staff.userId } : {}),
-          ...(reopening ? { doneAt: null, doneById: null } : {}),
+          ...(dto.result !== undefined ? { result: dto.result } : {}),
+          ...(closing ? { doneAt: now, doneById: staff.userId } : {}),
+          ...(reopening ? { doneAt: null, doneById: null, result: null } : {}),
         },
         include: FOLLOW_UP_INCLUDE,
       });
@@ -179,9 +233,20 @@ export class MemberCareService {
         entity: 'member_follow_up',
         entityId: id,
         branchId: before.branchId,
-        data: { memberId: before.memberId, changedFieldNames: Object.keys(dto), from: before.status, to: status },
+        data: { memberId: before.memberId, changedFieldNames: Object.keys(dto), from: before.status, to: status, ...(dto.result ? { result: dto.result } : {}) },
       }, tx);
-      return followUpView(row);
+      // FOLLOW-UP-01: what comes after it: the next of the member's steps, or the date staff chose.
+      if (closing) {
+        const nextDueAt = status === 'DONE' && dto.nextDueAt ? new Date(dto.nextDueAt) : null;
+        const opened = await nextForMember(tx, this.audit, before, nextDueAt, staff.userId, now);
+        if (!opened && nextDueAt) {
+          // It stays with whoever had this one, unless they no longer work here.
+          const stays = row.assignedToId !== null && (await staffAtBranch(tx, row.assignedToId, row.branchId));
+          const assignedToId = stays && row.assignedToId ? row.assignedToId : staff.userId;
+          await this.create(staff, before.memberId, { dueAt: nextDueAt.toISOString(), channel: row.channel as CreateFollowUpDto['channel'], assignedToId }, tx);
+        }
+      }
+      return followUpView(staff, row);
     });
   }
 

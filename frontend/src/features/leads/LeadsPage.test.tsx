@@ -92,12 +92,13 @@ describe('LEADS-01: the leads screen', () => {
     expect(view.textContent).toContain('متأخرة: 2');
     await click('تسجيل متابعة');
     const form = view.querySelector('textarea')?.closest('form') as HTMLFormElement;
+    await click('حدد موعد زيارة');
     await act(async () => {
       type(form.querySelector('textarea') as HTMLTextAreaElement, 'طلبت موعد زيارة');
       type(form.querySelector('input') as HTMLInputElement, '2027-01-10T10:00');
     });
     await act(async () => form.requestSubmit());
-    expect(mocks.apiRequest).toHaveBeenCalledWith('/leads/l1/follow-ups', { method: 'POST', body: { note: 'طلبت موعد زيارة', nextFollowUpAt: new Date('2027-01-10T10:00').toISOString() } });
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/leads/l1/follow-ups', { method: 'POST', body: { channel: 'CALL', result: 'VISIT_BOOKED', note: 'طلبت موعد زيارة', nextFollowUpAt: new Date('2027-01-10T10:00').toISOString() } });
   });
 
   it('shows how many became members, and by source', async () => {

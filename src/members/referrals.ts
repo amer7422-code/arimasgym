@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import type { AuditService } from '../audit/audit.service';
 import type { OutboxService } from '../events/outbox.service';
 import { addDays, fromDbDate, todayIn, toDbDate } from '../common/dates';
+import { stopRuns } from '../follow-up/follow-up-runs';
 
 // REF-001: invite a friend. The inviter's current subscription grants the invitations (copied from the package at
 // sale). The friend is a lead with a one-visit pass, shown as a QR code and a barcode of the code below. When the
@@ -108,6 +109,7 @@ async function closeInvitedLead(
     data: { status: 'CONVERTED', convertedMemberId: memberId, nextFollowUpAt: null },
   });
   if (closed.count !== 1) return false;
+  await stopRuns(tx, audit, { leadId: lead.id }, 'CONVERTED');
   await audit.record({ action: 'LEAD_CONVERTED', entity: 'lead', entityId: lead.id, branchId: lead.branchId, data: { memberId, ...how } }, tx);
   await outbox.append(tx, {
     eventType: 'crm.lead.converted', aggregateType: 'lead', aggregateId: lead.id,

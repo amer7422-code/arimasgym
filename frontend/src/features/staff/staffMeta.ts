@@ -73,8 +73,9 @@ export const HOME_PAGES: HomePage[] = [
   { key: 'commissions', name: ['العمولات', 'Commissions'], allowed: (has) => has('commission.own') || has('commission.read') || has('commission.manage') },
   // ADV-01.
   { key: 'advances', name: ['السلف', 'Salary advances'], allowed: (has) => has('advance.own') || has('advance.read') },
-  // PAY-EXTRAS-01.
-  // TRN-TARGETS-01.
+  // FOLLOW-UP-01.
+  { key: 'calls', name: ['المكالمات والمتابعة', 'Calls and follow-up'], allowed: (has) => has('lead.manage') || has('member.followup.manage') || has('followup.report.view') },
+  // PAY-EXTRAS-01 and TRN-TARGETS-01.
   { key: 'trainerTargets', name: ['أهداف المدربين', "Trainers' targets"], allowed: (has) => has('trainer.target.own') || has('trainer.target.read') || has('trainer.target.manage') },
   { key: 'payExtras', name: ['البدلات والإضافي', 'Allowances and overtime'], allowed: (has) => has('overtime.own') || has('overtime.approve') || has('allowance.record') || has('allowance.approve') },
 ];

@@ -2,7 +2,12 @@ import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { ContactChannelMark, DateTile } from '../../shared/ui/Shapes';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
-import { CheckCircle2, CalendarClock, Printer, QrCode, HeartPulse, Download } from '../../shared/ui/solidGlyphs';
+import { CheckCircle2, CalendarClock, PhoneCall, Printer, QrCode, HeartPulse, Download } from '../../shared/ui/solidGlyphs';
+import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
+import { askText } from '../../shared/ui/ConfirmDialog';
+import MemberContactDialog from '../followUp/MemberContactDialog';
+import PersonSteps from '../followUp/PersonSteps';
+import { RESULTS, say, type ContactResult } from '../followUp/followUpShared';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatDate, formatTime } from '../../shared/formatters';
 import { CHANNELS, extrasText, GOALS, LEVELS, TIMES } from './EnrollmentExtras';
@@ -15,6 +20,8 @@ export type FollowUp = {
   id: string; memberId: string; memberNo: number; memberName: string; branchId: string; dueAt: string; channel: string;
   note: string | null; assignedTo: { id: string; name: string } | null; status: 'OPEN' | 'DONE' | 'CANCELLED';
   outcome: string | null; doneAt: string | null; doneBy: { id: string; name: string } | null; createdBy: { id: string; name: string }; createdAt: string;
+  // FOLLOW-UP-01: what came of it, whether it was planned, and the steps that opened it.
+  result?: string | null; planned?: boolean; memberPhone?: string | null; step?: { name: string; number: number; of: number; templateId: string | null } | null;
 };
 
 type Health = {
@@ -46,7 +53,12 @@ function texts(ar: boolean) {
     done: pick('تمت', 'Done'),
     cancel: pick('إلغاء المتابعة', 'Cancel follow-up'),
     reopen: pick('إعادة فتح', 'Reopen'),
-    outcome: pick('النتيجة (اختياري)', 'Outcome (optional)'),
+    record: pick('تسجيل التواصل', 'Record the contact'),
+    unplanned: pick('تواصل دون موعد سابق', 'Nobody had planned it'),
+    step: (name: string, number: number, of: number) => pick(`الخطوة ${number} من ${of} · ${name}`, `Step ${number} of ${of} · ${name}`),
+    cancelTitle: pick('إلغاء هذه المتابعة؟', 'Cancel this follow-up?'),
+    reason: pick('السبب (اختياري)', 'Reason (optional)'),
+    back: pick('رجوع', 'Go back'),
     status: { OPEN: pick('مفتوحة', 'Open'), DONE: pick('تمت', 'Done'), CANCELLED: pick('ملغاة', 'Cancelled') } as Record<string, string>,
     overdue: pick('متأخرة', 'Overdue'),
     by: pick('المسؤول', 'Assigned to'),
@@ -117,9 +129,11 @@ export function FollowUpRow({ item, isArabic, onChange }: { item: FollowUp; isAr
   const t = texts(isArabic);
   const x = extrasText(isArabic);
   const locale = isArabic ? 'ar-EG' : 'en-GB';
-  const [outcome, setOutcome] = useState('');
+  const layout = useScreenLayout('followUp');
+  const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const result = item.result ? RESULTS[item.result as ContactResult] : undefined;
   const overdue = item.status === 'OPEN' && new Date(item.dueAt).getTime() < Date.now();
 
   async function patch(body: Record<string, unknown>) {
@@ -127,12 +141,17 @@ export function FollowUpRow({ item, isArabic, onChange }: { item: FollowUp; isAr
     setError(null);
     try {
       onChange(await apiRequest<FollowUp>(`/member-follow-ups/${encodeURIComponent(item.id)}`, { method: 'PATCH', body }));
-      setOutcome('');
     } catch (reason) {
       setError(errorOf(reason, t.failed));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function cancel() {
+    const reason = await askText({ title: t.cancelTitle, label: t.reason, maxLength: 500, tone: 'danger', confirmLabel: t.cancel, cancelLabel: t.back });
+    if (reason === null) return;
+    await patch({ status: 'CANCELLED', ...(reason.trim() ? { outcome: reason.trim() } : {}) });
   }
 
   return (
@@ -148,23 +167,46 @@ export function FollowUpRow({ item, isArabic, onChange }: { item: FollowUp; isAr
         </p>
         <StatusBadge status={item.status} tone={item.status === 'DONE' ? 'success' : item.status === 'OPEN' ? 'info' : 'neutral'}>{t.status[item.status]}</StatusBadge>
       </div>
+      {(result || item.step || item.planned === false) && (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+          {result && <StatusBadge status={result.status} tone={result.tone}>{say(result, isArabic)}</StatusBadge>}
+          {item.step && <span>{t.step(item.step.name, item.step.number, item.step.of)}</span>}
+          {item.planned === false && <span>{t.unplanned}</span>}
+        </p>
+      )}
       {item.note && <p className="text-slate-600">{item.note}</p>}
       <p className="text-xs text-slate-500">{t.by}: {item.assignedTo?.name ?? '—'}{item.outcome ? ` · ${item.outcome}` : ''}</p>
       {item.status === 'OPEN' ? (
         <div className="flex flex-wrap gap-2">
-          <input aria-label={t.outcome} className="form-control h-9 min-w-40 flex-1 text-sm" maxLength={500} onChange={(e) => setOutcome(e.target.value)} placeholder={t.outcome} value={outcome} />
-          <button className={smallButton} disabled={busy} onClick={() => void patch({ status: 'DONE', ...(outcome.trim() ? { outcome: outcome.trim() } : {}) })} type="button"><CheckCircle2 className="h-3.5 w-3.5" />{t.done}</button>
-          <button className={smallButton} disabled={busy} onClick={() => void patch({ status: 'CANCELLED', ...(outcome.trim() ? { outcome: outcome.trim() } : {}) })} type="button"><X className="h-3.5 w-3.5" />{t.cancel}</button>
+          {isShown(layout, 'buttons', 'recordContact')
+            ? <button className={smallButton} disabled={busy} onClick={() => setRecording(true)} type="button"><PhoneCall className="h-3.5 w-3.5" />{t.record}<span className="sr-only">{item.memberName}</span></button>
+            : <button className={smallButton} disabled={busy} onClick={() => void patch({ status: 'DONE' })} type="button"><CheckCircle2 className="h-3.5 w-3.5" />{t.done}</button>}
+          <button className={smallButton} disabled={busy} onClick={() => void cancel()} type="button"><X className="h-3.5 w-3.5" />{t.cancel}</button>
         </div>
-      ) : (
+      ) : item.planned === false ? null : (
         <button className={smallButton} disabled={busy} onClick={() => void patch({ status: 'OPEN' })} type="button"><RotateCcw className="h-3.5 w-3.5" />{t.reopen}</button>
       )}
       {error && <p className="text-xs text-rose-700" role="alert">{error}</p>}
+      {recording && (
+        <MemberContactDialog<FollowUp>
+          followUp={item}
+          inSteps={Boolean(item.step && item.step.number < item.step.of)}
+          isArabic={isArabic}
+          member={{ id: item.memberId, name: item.memberName, phone: item.memberPhone ?? null }}
+          onClose={() => setRecording(false)}
+          onSaved={(saved) => { setRecording(false); onChange(saved); }}
+        />
+      )}
     </li>
   );
 }
 
-export function MemberFollowUpsPanel({ memberId, isArabic }: { memberId: string; isArabic: boolean }) {
+export function MemberFollowUpsPanel({ member, isArabic }: { member: { id: string; name: string; phone: string | null; branchId: string }; isArabic: boolean }) {
+  const memberId = member.id;
+  const layout = useScreenLayout('followUp');
+  const [recording, setRecording] = useState(false);
+  // Goes up when a contact was recorded, which can open the next of the member's steps.
+  const [version, setVersion] = useState(0);
   const t = texts(isArabic);
   const x = extrasText(isArabic);
   const [items, setItems] = useState<FollowUp[] | null>(null);
@@ -183,6 +225,12 @@ export function MemberFollowUpsPanel({ memberId, isArabic }: { memberId: string;
   }, [memberId, t.failed]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // A contact can open another follow-up, so the whole list is read again.
+  const recorded = () => {
+    setVersion((current) => current + 1);
+    void load();
+  };
 
   async function add(event: FormEvent) {
     event.preventDefault();
@@ -208,8 +256,20 @@ export function MemberFollowUpsPanel({ memberId, isArabic }: { memberId: string;
     <div className={panel}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-bold text-slate-800"><CalendarClock className="me-1 inline h-4 w-4 text-teal-700" />{t.followUps}</p>
-        {!adding && <button className={smallButton} onClick={() => setAdding(true)} type="button"><Plus className="h-3.5 w-3.5" />{t.add}</button>}
+        <span className="flex flex-wrap gap-2">
+          {isShown(layout, 'buttons', 'recordContact') && <button className={smallButton} onClick={() => setRecording(true)} type="button"><PhoneCall className="h-3.5 w-3.5" />{t.record}</button>}
+          {!adding && <button className={smallButton} onClick={() => setAdding(true)} type="button"><Plus className="h-3.5 w-3.5" />{t.add}</button>}
+        </span>
       </div>
+      {recording && (
+        <MemberContactDialog<FollowUp>
+          isArabic={isArabic}
+          member={member}
+          onClose={() => setRecording(false)}
+          onSaved={() => { setRecording(false); recorded(); }}
+        />
+      )}
+      <PersonSteps branchId={member.branchId} isArabic={isArabic} onChanged={() => void load()} person={{ kind: 'MEMBER', id: memberId, name: member.name }} version={version} />
       {adding && (
         <form className="grid gap-2 rounded-2xl bg-slate-50 p-3 sm:grid-cols-4" onSubmit={add}>
           <input aria-label={x.date} className="form-control" onChange={(e) => setDraft({ ...draft, date: e.target.value })} required type="date" value={draft.date} />
@@ -229,7 +289,7 @@ export function MemberFollowUpsPanel({ memberId, isArabic }: { memberId: string;
         <p className="text-sm text-slate-500">{t.noFollowUps}</p>
       ) : (
         <ul className="space-y-2">
-          {items.map((item) => <FollowUpRow isArabic={isArabic} item={item} key={item.id} onChange={(updated) => setItems((list) => list?.map((i) => (i.id === updated.id ? updated : i)) ?? null)} />)}
+          {items.map((item) => <FollowUpRow isArabic={isArabic} item={item} key={item.id} onChange={recorded} />)}
         </ul>
       )}
     </div>

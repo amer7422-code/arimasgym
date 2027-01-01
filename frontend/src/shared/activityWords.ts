@@ -51,6 +51,7 @@ export const ACTIVITY_WORDS: Record<string, Words> = {
   MEMBER_LOGOUT: ["خروج عضو من التطبيق", "Member signed out"],
   MEMBER_FOLLOW_UP_CREATED: ["إضافة متابعة لعضو", "Member follow-up added"],
   MEMBER_FOLLOW_UP_UPDATED: ["تعديل متابعة عضو", "Member follow-up changed"],
+  MEMBER_CONTACT_RECORDED: ["تسجيل تواصل مع عضو", "Contact with a member recorded"],
   MEMBER_FOLLOW_UP_DONE: ["إتمام متابعة عضو", "Member follow-up done"],
   MEMBER_FOLLOW_UP_CANCELLED: [
     "إلغاء متابعة عضو",
@@ -465,6 +466,23 @@ export const ACTIVITY_WORDS: Record<string, Words> = {
   SALES_TARGET_SET: ["تحديد هدف مبيعات", "Sales target set"],
   SALES_TARGET_REMOVED: ["حذف هدف مبيعات", "Sales target removed"],
   SALES_TARGETS_COPIED: ["نسخ أهداف الشهر السابق", "Sales targets copied"],
+  FOLLOW_UP_TEMPLATE_CREATED: ["إضافة نص جاهز للمتابعة", "Ready text added"],
+  FOLLOW_UP_TEMPLATE_UPDATED: ["تعديل نص جاهز للمتابعة", "Ready text changed"],
+  FOLLOW_UP_TEMPLATE_DELETED: ["حذف نص جاهز للمتابعة", "Ready text deleted"],
+  FOLLOW_UP_TEMPLATES_ADDED: [
+    "إضافة النصوص المقترحة للمتابعة",
+    "Suggested ready texts added",
+  ],
+  FOLLOW_UP_SEQUENCE_CREATED: ["إضافة خطوات متابعة", "Follow-up steps added"],
+  FOLLOW_UP_SEQUENCE_UPDATED: ["تعديل خطوات متابعة", "Follow-up steps changed"],
+  FOLLOW_UP_SEQUENCE_DELETED: ["حذف خطوات متابعة", "Follow-up steps deleted"],
+  FOLLOW_UP_RUN_STARTED: ["بدء خطوات المتابعة", "Follow-up steps started"],
+  FOLLOW_UP_RUN_STOPPED: ["إيقاف خطوات المتابعة", "Follow-up steps stopped"],
+  FOLLOW_UP_RUN_FINISHED: ["اكتمال خطوات المتابعة", "Follow-up steps finished"],
+  FOLLOW_UP_SETTINGS_UPDATED: [
+    "تعديل إعدادات المكالمات والمتابعة",
+    "Calls and follow-up settings changed",
+  ],
   TRAINER_TARGET_SET: ["تحديد هدف مدرب", "Trainer's target set"],
   TRAINER_TARGET_REMOVED: ["حذف هدف مدرب", "Trainer's target removed"],
   TRAINER_TARGETS_COPIED: ["نسخ أهداف المدربين من الشهر السابق", "Trainers' targets copied"],
@@ -649,6 +667,8 @@ export function activityText(action: string, isArabic: boolean): string {
 // colour the step carries, the same as in the menu.
 const SECTIONS: [start: string, section: AppIconName][] = [
   ["MEMBER_FOLLOW_UP", "followUps"],
+  ["MEMBER_CONTACT", "calls"],
+  ["FOLLOW_UP", "calls"],
   ["MEMBERSHIP_POLICY", "policies"],
   ["MEMBERS_IMPORTED", "import"],
   ["LEADS_IMPORTED", "import"],

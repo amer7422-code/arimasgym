@@ -833,7 +833,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               />
               {!closed && <>
               <MemberCodeCard isArabic={isArabic} key={`code-${detail.id}`} memberId={detail.id} />
-              {auth.hasPermission('member.followup.manage') && <MemberFollowUpsPanel isArabic={isArabic} key={`follow-ups-${detail.id}`} memberId={detail.id} />}
+              {auth.hasPermission('member.followup.manage') && <MemberFollowUpsPanel isArabic={isArabic} key={`follow-ups-${detail.id}`} member={{ id: detail.id, name: detail.fullName, phone: detail.phone, branchId: detail.homeBranchId }} />}
               {auth.hasPermission('member.health.read') && <MemberHealthPanel canWrite={auth.hasPermission('member.health.write')} isArabic={isArabic} key={`health-${detail.id}`} memberId={detail.id} />}
               <MemberPointsPanel isArabic={isArabic} key={`points-${detail.id}`} memberId={detail.id} onChanged={() => loadMember(detail.id, true, true)} />
               </>}

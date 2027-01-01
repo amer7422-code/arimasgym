@@ -12,6 +12,7 @@ import PayrollSettingsPanel from './PayrollSettingsPanel';
 import ExpenseSettingsPanel from './ExpenseSettingsPanel';
 import AdvanceSettingsPanel from './AdvanceSettingsPanel';
 import PayExtraSettingsPanel from './PayExtraSettingsPanel';
+import FollowUpSettingsPanel from './FollowUpSettingsPanel';
 import AccountingSettingsPanel from './AccountingSettingsPanel';
 import PaymentMethodsSettingsPanel from './PaymentMethodsSettingsPanel';
 import AttendanceSettingsPanel from './AttendanceSettingsPanel';
@@ -27,7 +28,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'shiftRequests' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'trainerTargetsLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'commissionsLayout' | 'advances' | 'advancesLayout' | 'payExtras' | 'payExtrasLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'followUp' | 'followUpLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'trainerTargetsLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'commissionsLayout' | 'advances' | 'advancesLayout' | 'payExtras' | 'payExtrasLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -51,6 +52,8 @@ export type SettingsAccess = {
   advances?: boolean;
   // PAY-EXTRAS-01: fixed allowances and overtime, per branch (pay.extras.manage).
   payExtras?: boolean;
+  // FOLLOW-UP-01: the days allowed and the share to reach, per branch (followup.settings.manage).
+  followUp?: boolean;
   // ACC-02: journals, other income and closing months, per branch (accounting.settings.manage).
   accounting?: boolean;
   // SMALL-01: the ways each branch takes money from members (payment.methods.manage).
@@ -151,6 +154,9 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         // UI-KIT-02: same permission as the registration rules (subscription.settings.manage).
         { id: 'leadsLayout', view: 'leadsLayout', icon: 'leads', allowed: access.registration, ar: ['تخصيص شاشة العملاء المحتملين', 'إظهار وإخفاء الحقول والأزرار والأعمدة وما هو إلزامي'], en: ['Customise the leads screen', 'Show or hide fields, buttons and columns, and what is required'] },
         { id: 'membersLayout', view: 'membersLayout', icon: 'members', allowed: access.registration, ar: ['تخصيص شاشة الأعضاء', 'إظهار وإخفاء الأزرار وأعمدة الجدول'], en: ['Customise the members screen', 'Show or hide buttons and table columns'] },
+        // FOLLOW-UP-01: the texts and the steps themselves are written on the page.
+        { id: 'followUp', view: 'followUp', icon: 'calls', allowed: access.followUp ?? false, ar: ['المكالمات والمتابعة', 'أيام السماح بعد الموعد، ونسبة الالتزام المطلوبة من كل فرع'], en: ['Calls and follow-up', 'The days allowed after a date, and the share asked of each branch'] },
+        { id: 'followUpLayout', view: 'followUpLayout', icon: 'calls', allowed: access.salesLayout, ar: ['تخصيص المكالمات والمتابعة', 'ما يُكتب عن كل تواصل وما هو إلزامي، والنتائج، وأزرار الصفحة وأجزاؤها'], en: ['Customise calls and follow-up', 'What is written about a contact and what is required, the results, and the buttons and parts of the page'] },
         // REF-001: same permission as the registration rules (subscription.settings.manage).
         { id: 'inviteFriend', view: 'inviteFriend', icon: 'inviteFriend', allowed: access.registration, ar: ['دعوة صديق', 'التفعيل وصلاحية رمز الصديق ومكافأة الداعي'], en: ['Invite a friend', "On or off, the friend's pass and the inviter's reward"] },
       ],
@@ -328,6 +334,8 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'advances' && access.advances && <AdvanceSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'advancesLayout' && access.salesLayout && <ScreenLayoutPanel icon="advances" isArabic={isArabic} screen="advances" />}
           {view === 'payExtras' && access.payExtras && <PayExtraSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
+          {view === 'followUp' && access.followUp && <FollowUpSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} onOpenLayout={access.salesLayout ? () => showView('followUpLayout') : undefined} />}
+          {view === 'followUpLayout' && access.salesLayout && <ScreenLayoutPanel icon="calls" isArabic={isArabic} screen="followUp" />}
           {view === 'trainerTargetsLayout' && access.salesLayout && <ScreenLayoutPanel icon="trainerTargets" isArabic={isArabic} screen="trainerTargets" />}
           {view === 'payExtrasLayout' && access.salesLayout && <ScreenLayoutPanel icon="payExtras" isArabic={isArabic} screen="payExtras" />}
           {view === 'commissionsLayout' && access.salesLayout && <ScreenLayoutPanel icon="commissions" isArabic={isArabic} screen="commissions" />}

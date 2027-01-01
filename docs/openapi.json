@@ -22440,6 +22440,129 @@
         "x-branch-scope": "member.health.write in the member's home branch."
       }
     },
+    "/members/{memberId}/contacts": {
+      "post": {
+        "operationId": "post_members_memberId_contacts",
+        "summary": "FOLLOW-UP-01: records a contact with a member that nobody had planned",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.followup.manage"
+        ],
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "description": "Member id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The contact, as a follow-up that is done",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordContactDto"
+              }
+            }
+          }
+        },
+        "x-branch-scope": "member.followup.manage in the member's home branch."
+      }
+    },
     "/member-follow-ups": {
       "get": {
         "operationId": "get_member_follow_ups",
@@ -63288,6 +63411,1319 @@
         }
       }
     },
+    "/follow-up/contacts": {
+      "get": {
+        "operationId": "get_follow_up_contacts",
+        "summary": "FOLLOW-UP-01: every recorded contact with a lead or a member, newest first, for whoever works on them; another staff member's only with followup.log.view",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "A year after the first day at most"
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LEAD",
+                "MEMBER"
+              ]
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CALL",
+                "WHATSAPP",
+                "VISIT",
+                "OTHER"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ANSWERED",
+                "INTERESTED",
+                "CALL_LATER",
+                "VISIT_BOOKED",
+                "NOT_INTERESTED",
+                "MESSAGE_SENT",
+                "NO_ANSWER",
+                "WRONG_NUMBER"
+              ]
+            }
+          },
+          {
+            "name": "staffId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactLogResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow-up/on-time": {
+      "get": {
+        "operationId": "get_follow_up_on_time",
+        "summary": "FOLLOW-UP-01: how many of the contacts that were due were made on time; everybody's with followup.report.view, one's own otherwise",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "A year after the first day at most"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnTimeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow-up/funnel": {
+      "get": {
+        "operationId": "get_follow_up_funnel",
+        "summary": "FOLLOW-UP-01: how far the leads recorded in the period have come, where the others stopped, and how long each stage takes",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "followup.report.view"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "A year after the first day at most"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StageFunnelResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow-up/templates": {
+      "get": {
+        "operationId": "get_follow_up_templates",
+        "summary": "FOLLOW-UP-01: the ready texts, the ones switched off only for whoever writes them",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpTemplatesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_follow_up_templates",
+        "summary": "FOLLOW-UP-01: writes a ready text",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "followup.template.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFollowUpTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow-up/templates/starters": {
+      "post": {
+        "operationId": "post_follow_up_templates_starters",
+        "summary": "FOLLOW-UP-01: adds the suggested text of each situation that has none yet",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "followup.template.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpTemplatesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow-up/templates/{id}": {
+      "put": {
+        "operationId": "put_follow_up_templates_id",
+        "summary": "FOLLOW-UP-01: changes a ready text or switches it off",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "followup.template.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFollowUpTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_follow_up_templates_id",
+        "summary": "FOLLOW-UP-01: deletes a ready text; the steps that used it go on without one",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "followup.template.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow-up/sequences": {
+      "get": {
+        "operationId": "get_follow_up_sequences",
+        "summary": "FOLLOW-UP-01: the steps that can be used at a branch, or every one for whoever writes them",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Left out: every sequence, for whoever writes them"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpSequencesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_follow_up_sequences",
+        "summary": "FOLLOW-UP-01: writes steps of follow-up",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "followup.settings.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFollowUpSequenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpSequenceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow-up/sequences/{id}": {
+      "put": {
+        "operationId": "put_follow_up_sequences_id",
+        "summary": "FOLLOW-UP-01: changes the steps for whoever starts them from now on, or switches them off",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "followup.settings.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFollowUpSequenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpSequenceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_follow_up_sequences_id",
+        "summary": "FOLLOW-UP-01: deletes steps that nobody has gone through",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "followup.settings.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow-up/runs": {
+      "get": {
+        "operationId": "get_follow_up_runs",
+        "summary": "FOLLOW-UP-01: who is going through steps at a branch, or one person's steps, the ended ones included",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "leadId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRunsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_follow_up_runs",
+        "summary": "FOLLOW-UP-01: starts steps for a lead (lead.manage) or a member (member.followup.manage)",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartFollowUpRunDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow-up/runs/{id}/stop": {
+      "post": {
+        "operationId": "post_follow_up_runs_id_stop",
+        "summary": "FOLLOW-UP-01: stops the steps; the follow-up that is open stays",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/follow-up/settings": {
+      "get": {
+        "operationId": "get_follow_up_settings",
+        "summary": "FOLLOW-UP-01: the days allowed after a date and the share a branch asks for",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_follow_up_settings",
+        "summary": "FOLLOW-UP-01: sets them for a branch",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "followup.settings.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFollowUpSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/commissions": {
       "get": {
         "operationId": "get_commissions",
@@ -67338,21 +68774,42 @@
       },
       "FollowUpDto": {
         "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "note"
-        ],
+        "required": [],
         "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "CALL",
+              "WHATSAPP",
+              "VISIT",
+              "OTHER"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ANSWERED",
+              "INTERESTED",
+              "CALL_LATER",
+              "VISIT_BOOKED",
+              "NOT_INTERESTED",
+              "MESSAGE_SENT",
+              "NO_ANSWER",
+              "WRONG_NUMBER"
+            ]
+          },
           "note": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 2000
+            "maxLength": 2000,
+            "description": "Needed without a result"
           },
           "nextFollowUpAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "ConvertLeadDto": {
         "type": "object",
@@ -70427,7 +71884,11 @@
           "ratingScore",
           "ratingComment",
           "ratedAt",
-          "assignedToId"
+          "assignedToId",
+          "contactedAt",
+          "trialAt",
+          "convertedAt",
+          "lostAt"
         ],
         "properties": {
           "id": {
@@ -70638,6 +72099,34 @@
               }
             ],
             "description": "LEADS-02: the staff member who looks after the lead"
+          },
+          "contactedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "trialAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "convertedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lostAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -70649,7 +72138,10 @@
           "leadId",
           "note",
           "createdById",
-          "createdAt"
+          "createdAt",
+          "channel",
+          "result",
+          "dueAt"
         ],
         "properties": {
           "id": {
@@ -70677,6 +72169,44 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "CALL",
+              "WHATSAPP",
+              "VISIT",
+              "OTHER",
+              null
+            ]
+          },
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ANSWERED",
+              "INTERESTED",
+              "CALL_LATER",
+              "VISIT_BOOKED",
+              "NOT_INTERESTED",
+              "MESSAGE_SENT",
+              "NO_ANSWER",
+              "WRONG_NUMBER",
+              null
+            ]
+          },
+          "dueAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The date this contact was due, when the lead had one"
           }
         }
       },
@@ -80338,6 +81868,23 @@
               "null"
             ],
             "format": "uuid"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ANSWERED",
+              "INTERESTED",
+              "CALL_LATER",
+              "VISIT_BOOKED",
+              "NOT_INTERESTED",
+              "MESSAGE_SENT",
+              "NO_ANSWER",
+              "WRONG_NUMBER"
+            ]
+          },
+          "nextDueAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -80359,7 +81906,11 @@
           "doneAt",
           "doneBy",
           "createdBy",
-          "createdAt"
+          "createdAt",
+          "result",
+          "planned",
+          "memberPhone",
+          "step"
         ],
         "properties": {
           "id": {
@@ -80482,6 +82033,66 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "ANSWERED",
+              "INTERESTED",
+              "CALL_LATER",
+              "VISIT_BOOKED",
+              "NOT_INTERESTED",
+              "MESSAGE_SENT",
+              "NO_ANSWER",
+              "WRONG_NUMBER",
+              null
+            ]
+          },
+          "planned": {
+            "type": "boolean",
+            "description": "False for a contact that nobody had planned"
+          },
+          "memberPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Null for a reader without member.contact.read"
+          },
+          "step": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "name",
+              "number",
+              "of",
+              "templateId"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "type": "integer"
+              },
+              "of": {
+                "type": "integer"
+              },
+              "templateId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            },
+            "additionalProperties": false,
+            "description": "The steps that opened it; null for one that staff planned"
           }
         }
       },
@@ -108169,6 +109780,1128 @@
           "month": {
             "type": "string",
             "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FollowUpTemplateResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "situation",
+          "title",
+          "body",
+          "isActive",
+          "sortOrder",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "situation": {
+            "type": "string",
+            "enum": [
+              "NEW_LEAD",
+              "NO_ANSWER",
+              "TRIAL",
+              "EXPIRING",
+              "ENDED",
+              "ABSENT",
+              "GENERAL"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "description": "May hold {name}, {first_name}, {staff}, {branch} and {club}, which the screen fills in"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FollowUpTemplatesResponse": {
+        "type": "object",
+        "required": [
+          "templates",
+          "actions"
+        ],
+        "properties": {
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FollowUpTemplateResponse"
+            }
+          },
+          "actions": {
+            "type": "object",
+            "required": [
+              "manage"
+            ],
+            "properties": {
+              "manage": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "FollowUpSequenceResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "branchId",
+          "branchName",
+          "name",
+          "audience",
+          "starts",
+          "steps",
+          "isActive",
+          "running",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Null: every branch"
+          },
+          "branchName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "LEAD",
+              "MEMBER"
+            ]
+          },
+          "starts": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "NEW_LEAD"
+            ],
+            "description": "NEW_LEAD starts by itself for a new lead that was given no follow-up date"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "afterDays",
+                "channel",
+                "templateId",
+                "note"
+              ],
+              "properties": {
+                "afterDays": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 365,
+                  "description": "Days after the start; 0 is the same day"
+                },
+                "channel": {
+                  "type": "string",
+                  "enum": [
+                    "CALL",
+                    "WHATSAPP",
+                    "VISIT",
+                    "OTHER"
+                  ]
+                },
+                "templateId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "integer",
+            "description": "People who are going through the steps now"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FollowUpSequencesResponse": {
+        "type": "object",
+        "required": [
+          "sequences",
+          "actions"
+        ],
+        "properties": {
+          "sequences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FollowUpSequenceResponse"
+            }
+          },
+          "actions": {
+            "type": "object",
+            "required": [
+              "manage"
+            ],
+            "properties": {
+              "manage": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "FollowUpRunResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "sequence",
+          "kind",
+          "person",
+          "assignedTo",
+          "status",
+          "stopReason",
+          "step",
+          "steps",
+          "dueAt",
+          "channel",
+          "note",
+          "templateId",
+          "startedAt",
+          "byItself",
+          "endedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LEAD",
+              "MEMBER"
+            ]
+          },
+          "person": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "memberNo"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "memberNo": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "assignedTo": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "FINISHED",
+              "STOPPED"
+            ]
+          },
+          "stopReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "SUBSCRIBED",
+              "CONVERTED",
+              "LOST",
+              "STAFF",
+              "MERGED",
+              null
+            ]
+          },
+          "step": {
+            "type": "integer",
+            "description": "The step it waits for, from 1"
+          },
+          "steps": {
+            "type": "integer"
+          },
+          "dueAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "channel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "CALL",
+              "WHATSAPP",
+              "VISIT",
+              "OTHER",
+              null
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "templateId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "byItself": {
+            "type": "boolean"
+          },
+          "endedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FollowUpRunsResponse": {
+        "type": "object",
+        "required": [
+          "runs"
+        ],
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FollowUpRunResponse"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "FollowUpSettingsResponse": {
+        "type": "object",
+        "required": [
+          "branchId",
+          "graceDays",
+          "goalPercent",
+          "actions"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "graceDays": {
+            "type": "integer"
+          },
+          "goalPercent": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "actions": {
+            "type": "object",
+            "required": [
+              "manage"
+            ],
+            "properties": {
+              "manage": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "ContactLogResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize",
+          "summary",
+          "staff"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "kind",
+                "person",
+                "channel",
+                "result",
+                "note",
+                "staff",
+                "at",
+                "dueAt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "LEAD",
+                    "MEMBER"
+                  ]
+                },
+                "person": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "memberNo"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "memberNo": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "channel": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "CALL",
+                    "WHATSAPP",
+                    "VISIT",
+                    "OTHER",
+                    null
+                  ],
+                  "description": "Null for what was recorded before the channel was kept"
+                },
+                "result": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "ANSWERED",
+                    "INTERESTED",
+                    "CALL_LATER",
+                    "VISIT_BOOKED",
+                    "NOT_INTERESTED",
+                    "MESSAGE_SENT",
+                    "NO_ANSWER",
+                    "WRONG_NUMBER",
+                    null
+                  ]
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "staff": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "dueAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "When it was planned for; null for a contact that nobody had planned"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          },
+          "summary": {
+            "type": "object",
+            "required": [
+              "withResult",
+              "reached",
+              "results"
+            ],
+            "properties": {
+              "withResult": {
+                "type": "integer"
+              },
+              "reached": {
+                "type": "integer",
+                "description": "Contacts in which somebody was spoken to"
+              },
+              "results": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "result",
+                    "count"
+                  ],
+                  "properties": {
+                    "result": {
+                      "type": "string",
+                      "enum": [
+                        "ANSWERED",
+                        "INTERESTED",
+                        "CALL_LATER",
+                        "VISIT_BOOKED",
+                        "NOT_INTERESTED",
+                        "MESSAGE_SENT",
+                        "NO_ANSWER",
+                        "WRONG_NUMBER"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "Of everything the filters find, not of this page"
+          },
+          "staff": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "Who can be chosen; empty for a reader who sees their own only"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FollowUpTally": {
+        "type": "object",
+        "required": [
+          "onTime",
+          "late",
+          "missed",
+          "waiting"
+        ],
+        "properties": {
+          "onTime": {
+            "type": "integer"
+          },
+          "late": {
+            "type": "integer"
+          },
+          "missed": {
+            "type": "integer"
+          },
+          "waiting": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "OnTimeResponse": {
+        "type": "object",
+        "required": [
+          "branchId",
+          "from",
+          "to",
+          "graceDays",
+          "goalPercent",
+          "total",
+          "percent",
+          "rows",
+          "ownOnly"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "Never after today"
+          },
+          "graceDays": {
+            "type": "integer"
+          },
+          "goalPercent": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "total": {
+            "$ref": "#/components/schemas/FollowUpTally"
+          },
+          "percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Never rounded up; null while nothing has come due"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "staff",
+                "leads",
+                "members",
+                "percent"
+              ],
+              "properties": {
+                "staff": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "description": "Null for what nobody was given"
+                },
+                "leads": {
+                  "$ref": "#/components/schemas/FollowUpTally"
+                },
+                "members": {
+                  "$ref": "#/components/schemas/FollowUpTally"
+                },
+                "percent": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "ownOnly": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StageFunnelResponse": {
+        "type": "object",
+        "required": [
+          "branchId",
+          "from",
+          "to",
+          "total",
+          "contacted",
+          "trial",
+          "converted",
+          "convertedAfterTrial",
+          "convertedWithoutTrial",
+          "lost",
+          "lostAt",
+          "openAt",
+          "days"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "contacted": {
+            "type": "integer"
+          },
+          "trial": {
+            "type": "integer"
+          },
+          "converted": {
+            "type": "integer"
+          },
+          "convertedAfterTrial": {
+            "type": "integer"
+          },
+          "convertedWithoutTrial": {
+            "type": "integer"
+          },
+          "lost": {
+            "type": "integer"
+          },
+          "lostAt": {
+            "type": "object",
+            "required": [
+              "NEW",
+              "CONTACTED",
+              "TRIAL"
+            ],
+            "properties": {
+              "NEW": {
+                "type": "integer"
+              },
+              "CONTACTED": {
+                "type": "integer"
+              },
+              "TRIAL": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
+          },
+          "openAt": {
+            "type": "object",
+            "required": [
+              "NEW",
+              "CONTACTED",
+              "TRIAL"
+            ],
+            "properties": {
+              "NEW": {
+                "type": "integer"
+              },
+              "CONTACTED": {
+                "type": "integer"
+              },
+              "TRIAL": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": false
+          },
+          "days": {
+            "type": "object",
+            "required": [
+              "toContact",
+              "toTrial",
+              "toMember"
+            ],
+            "properties": {
+              "toContact": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "toTrial": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "toMember": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false,
+            "description": "Medians; null for none"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SaveFollowUpTemplateDto": {
+        "type": "object",
+        "required": [
+          "situation",
+          "title",
+          "body"
+        ],
+        "properties": {
+          "situation": {
+            "type": "string",
+            "enum": [
+              "NEW_LEAD",
+              "NO_ANSWER",
+              "TRIAL",
+              "EXPIRING",
+              "ENDED",
+              "ABSENT",
+              "GENERAL"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "body": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 1000
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999
+          }
+        },
+        "additionalProperties": false
+      },
+      "SaveFollowUpSequenceDto": {
+        "type": "object",
+        "required": [
+          "name",
+          "audience",
+          "starts",
+          "steps"
+        ],
+        "properties": {
+          "branchId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "LEAD",
+              "MEMBER"
+            ]
+          },
+          "starts": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "NEW_LEAD"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "description": "In the order of their days",
+            "items": {
+              "type": "object",
+              "required": [
+                "afterDays",
+                "channel"
+              ],
+              "properties": {
+                "afterDays": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 365,
+                  "description": "Days after the start; 0 is the same day"
+                },
+                "channel": {
+                  "type": "string",
+                  "enum": [
+                    "CALL",
+                    "WHATSAPP",
+                    "VISIT",
+                    "OTHER"
+                  ]
+                },
+                "templateId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 500
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "StartFollowUpRunDto": {
+        "type": "object",
+        "required": [
+          "sequenceId"
+        ],
+        "properties": {
+          "sequenceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leadId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignedToId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Exactly one of leadId and memberId"
+      },
+      "SaveFollowUpSettingsDto": {
+        "type": "object",
+        "required": [
+          "branchId",
+          "graceDays",
+          "goalPercent"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "graceDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 7
+          },
+          "goalPercent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      },
+      "RecordContactDto": {
+        "type": "object",
+        "required": [
+          "channel"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "CALL",
+              "WHATSAPP",
+              "VISIT",
+              "OTHER"
+            ]
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ANSWERED",
+              "INTERESTED",
+              "CALL_LATER",
+              "VISIT_BOOKED",
+              "NOT_INTERESTED",
+              "MESSAGE_SENT",
+              "NO_ANSWER",
+              "WRONG_NUMBER"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "nextDueAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Plans the next follow-up"
           }
         },
         "additionalProperties": false

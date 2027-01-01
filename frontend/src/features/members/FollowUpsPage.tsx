@@ -8,6 +8,7 @@ import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { FollowUpRow, type FollowUp } from './MemberCarePanels';
 import { TabPanel, Tabs } from '../../shared/ui/Tabs';
+import { CALLS_HASH } from '../followUp/followUpShared';
 
 // MEM-ADD-002: the branch's follow-up list: overdue, due today, upcoming and closed, with "mine only".
 type View = 'overdue' | 'today' | 'upcoming' | 'closed';
@@ -23,8 +24,9 @@ export default function FollowUpsPage({ isArabic }: { isArabic: boolean }) {
   const t = {
     eyebrow: isArabic ? 'إدارة النادي' : 'CLUB MANAGEMENT',
     title: isArabic ? 'متابعات الأعضاء' : 'Member follow-ups',
-    description: isArabic ? 'مواعيد التواصل مع الأعضاء في هذا الفرع. أنجز المتابعة أو ألغها واكتب النتيجة.' : 'Planned contacts with members at this branch. Mark them done or cancelled and note the outcome.',
+    description: isArabic ? 'مواعيد التواصل مع الأعضاء في هذا الفرع. سجّل التواصل ونتيجته، أو ألغِ المتابعة.' : 'Planned contacts with members at this branch. Record the contact and what came of it, or cancel it.',
     views: { overdue: isArabic ? 'متأخرة' : 'Overdue', today: isArabic ? 'اليوم' : 'Due today', upcoming: isArabic ? 'القادمة' : 'Upcoming', closed: isArabic ? 'المغلقة' : 'Closed' },
+    calls: isArabic ? 'المكالمات والمتابعة' : 'Calls and follow-up',
     mine: isArabic ? 'متابعاتي فقط' : 'Mine only',
     empty: isArabic ? 'لا توجد متابعات هنا.' : 'Nothing here.',
     chooseBranch: isArabic ? 'اختر الفرع أولاً.' : 'Choose a branch first.',
@@ -53,6 +55,7 @@ export default function FollowUpsPage({ isArabic }: { isArabic: boolean }) {
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{t.eyebrow}</p>
         <h1 className="mt-2 text-2xl font-black text-slate-950"><PageIcon name="followUps" />{t.title}</h1>
         <p className="mt-2 text-sm leading-7 text-slate-500">{t.description}</p>
+        <a className="secondary-button mt-3" href={CALLS_HASH}>{t.calls}</a>
       </header>
       <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">

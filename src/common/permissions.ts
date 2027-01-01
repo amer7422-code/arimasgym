@@ -305,6 +305,13 @@ export const PERMISSIONS = [
   'trainer.target.own',
   'trainer.target.read',
   'trainer.target.manage',
+  // FOLLOW-UP-01 (owner picked calls and follow-up on 2027-01-01, "ابنِ المكالمات أولاً"): whoever works on leads or on
+  // members' follow-ups records contacts and reads their own. The branch manager reads everybody's and the two reports.
+  // Writing the ready texts, the steps and the rules is the owner's until granted.
+  'followup.log.view',
+  'followup.report.view',
+  'followup.template.manage',
+  'followup.settings.manage',
   // COMM-01 (owner chose commissions on collected money on 2027-01-01): a seller or a trainer reads what they earned
   // themselves. Everybody's figures and the rates are the owner's until granted.
   'commission.own',
@@ -549,6 +556,10 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'trainer.target.own': 'BRANCH',
   'trainer.target.read': 'BRANCH',
   'trainer.target.manage': 'BRANCH',
+  'followup.log.view': 'BRANCH',
+  'followup.report.view': 'BRANCH',
+  'followup.template.manage': 'ORG',
+  'followup.settings.manage': 'ORG',
   'commission.own': 'BRANCH',
   'commission.read': 'BRANCH',
   'commission.manage': 'BRANCH',
@@ -610,6 +621,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'fitness.plan.manage',
     'trainer.schedule.manage',
     'trainer.target.read',
+    'followup.log.view',
+    'followup.report.view',
     'feedback.create',
     'feedback.read',
     'feedback.manage',

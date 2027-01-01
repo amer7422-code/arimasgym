@@ -1,0 +1,86 @@
+MEASURE computer 01-commissions {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"العمولة\" 55x16"],"smallCount":2,"tallest":1129}
+MEASURE phone 01-commissions {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"العمولة\" 55x16"],"smallCount":2,"tallest":2385}
+MEASURE computer 02-commission-details {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"العمولة\" 55x16","button \"اليوم\" 43x16","button \"المُحصّل\" 62x16","button \"العمولة\" 55x16"],"smallCount":5,"tallest":1129}
+MEASURE phone 02-commission-details {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"العمولة\" 55x16","button \"اليوم\" 43x16","button \"المُحصّل\" 62x16","button \"العمولة\" 55x16"],"smallCount":5,"tallest":2385}
+MEASURE computer 03-commission-rates {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"العمولة\" 55x16"],"smallCount":2,"tallest":1158}
+MEASURE phone 03-commission-rates {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"العمولة\" 55x16"],"smallCount":2,"tallest":2385}
+MEASURE computer 04-rates-refused {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"العمولة\" 55x16"],"smallCount":2,"tallest":1180}
+MEASURE phone 04-rates-refused {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"العمولة\" 55x16"],"smallCount":2,"tallest":2385}
+MEASURE computer 05-commissions-before {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":900}
+MEASURE phone 05-commissions-before {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":844}
+MEASURE computer 08-commission-settings {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":2066}
+MEASURE phone 08-commission-settings {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1082}
+MEASURE computer 10-advances {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":1021}
+MEASURE phone 10-advances {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":2559}
+MEASURE computer 11-advance-new {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":1041}
+MEASURE phone 11-advance-new {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":2579}
+MEASURE computer 12-advance-refused {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":1041}
+MEASURE phone 12-advance-refused {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":2579}
+MEASURE computer 20-advance-settings {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":2086}
+MEASURE phone 20-advance-settings {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1568}
+MEASURE computer 21-advance-layout {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":2066}
+MEASURE phone 21-advance-layout {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1037}
+MEASURE computer 30-overtime-now {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 133x36","button \"البدلات الثابتة\" 120x36"],"smallCount":2,"tallest":900}
+MEASURE phone 30-overtime-now {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1104}
+MEASURE computer 31-overtime {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 133x36","button \"البدلات الثابتة\" 120x36","button \"الموظف\" 61x16","button \"اليوم\" 43x16","button \"المدة\" 45x16"],"smallCount":5,"tallest":1020}
+MEASURE phone 31-overtime {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"اليوم\" 43x16","button \"المدة\" 45x16"],"smallCount":3,"tallest":2662}
+MEASURE computer 36-allowances {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 125x36","button \"البدلات الثابتة\" 128x36","button \"الموظف\" 61x16","button \"البدل\" 45x16","button \"كل شهر\" 60x16"],"smallCount":5,"tallest":1027}
+MEASURE phone 36-allowances {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"البدل\" 45x16","button \"كل شهر\" 42x32"],"smallCount":3,"tallest":2255}
+MEASURE computer 37-allowance-new {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 125x36","button \"البدلات الثابتة\" 128x36","button \"الموظف\" 61x16","button \"البدل\" 45x16","button \"كل شهر\" 60x16"],"smallCount":5,"tallest":1047}
+MEASURE phone 37-allowance-new {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"البدل\" 45x16","button \"كل شهر\" 42x32"],"smallCount":3,"tallest":2275}
+MEASURE computer 38-allowance-refused {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 125x36","button \"البدلات الثابتة\" 128x36","button \"الموظف\" 61x16","button \"البدل\" 45x16","button \"كل شهر\" 60x16"],"smallCount":5,"tallest":1047}
+MEASURE phone 38-allowance-refused {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"البدل\" 45x16","button \"كل شهر\" 42x32"],"smallCount":3,"tallest":2275}
+MEASURE computer 39-allowance-stop {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 125x36","button \"البدلات الثابتة\" 128x36","button \"الموظف\" 61x16","button \"البدل\" 45x16","button \"كل شهر\" 60x16"],"smallCount":5,"tallest":1047}
+MEASURE phone 39-allowance-stop {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"البدل\" 45x16","button \"كل شهر\" 42x32"],"smallCount":3,"tallest":2275}
+MEASURE computer 41-pay-extras-settings {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":2066}
+MEASURE phone 41-pay-extras-settings {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1806}
+MEASURE computer 42-pay-extras-layout {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":2066}
+MEASURE phone 42-pay-extras-layout {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1095}
+MEASURE computer 50-payroll-now {"sideways":0,"tables":[],"out":[],"small":["button \"إلغاء الخصم\" 81x20","button \"استبعاد البدل هذا الشهر\" 149x20","button \"استبعاد العمولة\" 101x20","button \"تأجيل للشهر التالي\" 118x20","button \"إضافة راتب شهري للاعتماد\" 150x20"],"smallCount":5,"tallest":1593}
+MEASURE phone 50-payroll-now {"sideways":0,"tables":["356<704","314<990"],"out":[],"small":["button \"إلغاء الخصم\" 81x20","button \"استبعاد البدل هذا الشهر\" 149x20","button \"استبعاد العمولة\" 101x20","button \"تأجيل للشهر التالي\" 118x20","button \"إضافة راتب شهري للاعتماد\" 150x20"],"smallCount":5,"tallest":2103}
+MEASURE computer 51-payroll-before {"sideways":0,"tables":[],"out":[],"small":["button \"استبعاد الإضافي\" 107x20","button \"إضافة راتب شهري للاعتماد\" 150x20"],"smallCount":2,"tallest":1473}
+MEASURE computer 52-approvals {"sideways":0,"tables":[],"out":[],"small":["button \"معلق15\" 103x36","button \"معتمد\" 72x36","button \"مرفوض\" 82x36","button \"ملغية\" 67x36","button \"الطلب\" 52x16","button \"طلب بواسطة\" 88x16","button \"التاريخ\" 52x16"],"smallCount":7,"tallest":1657}
+MEASURE phone 51-payroll-before {"sideways":0,"tables":["356<704","314<960"],"out":[],"small":["button \"استبعاد الإضافي\" 107x20","button \"إضافة راتب شهري للاعتماد\" 150x20"],"smallCount":2,"tallest":1919}
+MEASURE computer 53-owner-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح المصروفات\" 88x32","button \"فتح المحاسبة\" 76x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":3759}
+MEASURE phone 52-approvals {"sideways":0,"tables":[],"out":[],"small":["button \"الطلب\" 52x16","button \"طلب بواسطة\" 59x32","button \"التاريخ\" 52x16"],"smallCount":3,"tallest":5069}
+MEASURE phone 53-owner-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح المصروفات\" 88x32","button \"فتح المحاسبة\" 76x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"الكل24\" 105x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":16,"tallest":6503}
+MEASURE computer 13-advance-pay {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":1168}
+MEASURE phone 13-advance-pay {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":2671}
+MEASURE computer 14-advance-pay-refused {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":1168}
+STEP FAILED computer 15-advance-return: no button "أعادها الموظف" in ياسر حسن
+MEASURE computer 15-advance-return {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":1148}
+MEASURE computer 16-manager-advances {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":1148}
+MEASURE phone 14-advance-pay-refused {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":2671}
+STEP FAILED phone 15-advance-return: no button "أعادها الموظف" in ياسر حسن
+MEASURE phone 15-advance-return {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":2651}
+MEASURE computer 32-overtime-approve {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 133x36","button \"البدلات الثابتة\" 120x36","button \"الموظف\" 61x16","button \"اليوم\" 43x16","button \"المدة\" 45x16"],"smallCount":5,"tallest":1089}
+MEASURE phone 16-manager-advances {"sideways":0,"tables":[],"out":[],"small":["button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16","button \"عرضها: 1\" 43x16"],"smallCount":3,"tallest":2651}
+MEASURE computer 33-overtime-approve-night {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 133x36","button \"البدلات الثابتة\" 120x36","button \"الموظف\" 61x16","button \"اليوم\" 43x16","button \"المدة\" 45x16"],"smallCount":5,"tallest":1089}
+MEASURE phone 32-overtime-approve {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"اليوم\" 43x16","button \"المدة\" 45x16"],"smallCount":3,"tallest":2639}
+MEASURE computer 34-overtime-reject {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 133x36","button \"البدلات الثابتة\" 120x36","button \"الموظف\" 61x16","button \"اليوم\" 43x16","button \"المدة\" 45x16"],"smallCount":5,"tallest":1069}
+MEASURE phone 33-overtime-approve-night {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"اليوم\" 43x16","button \"المدة\" 45x16"],"smallCount":3,"tallest":2639}
+MEASURE computer 35-overtime-undo {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 133x36","button \"البدلات الثابتة\" 120x36","button \"الموظف\" 61x16","button \"اليوم\" 43x16","button \"المدة\" 45x16"],"smallCount":5,"tallest":1069}
+MEASURE computer 40-manager-allowances {"sideways":0,"tables":[],"out":[],"small":["button \"العمل الإضافي\" 125x36","button \"البدلات الثابتة\" 128x36","button \"الموظف\" 61x16","button \"البدل\" 45x16","button \"كل شهر\" 60x16"],"smallCount":5,"tallest":1088}
+MEASURE phone 34-overtime-reject {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"اليوم\" 43x16","button \"المدة\" 45x16"],"smallCount":3,"tallest":2619}
+MEASURE computer 54-manager-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح تقييمات الفريق\" 109x32","button \"فتح تقييمات الفريق\" 109x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":3646}
+MEASURE phone 35-overtime-undo {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"اليوم\" 43x16","button \"المدة\" 45x16"],"smallCount":3,"tallest":2619}
+MEASURE phone 40-manager-allowances {"sideways":0,"tables":[],"out":[],"small":["button \"الموظف\" 61x16","button \"البدل\" 45x16","button \"كل شهر\" 42x32"],"smallCount":3,"tallest":2106}
+MEASURE computer 06-sara-commission {"sideways":0,"tables":[],"out":[],"small":["button \"اليوم\" 43x16","button \"المُحصّل\" 62x16","button \"العمولة\" 55x16"],"smallCount":3,"tallest":1098}
+MEASURE phone 54-manager-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح تقييمات الفريق\" 109x32","button \"فتح تقييمات الفريق\" 109x32","button \"الكل17\" 101x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":15,"tallest":6575}
+MEASURE computer 17-sara-advances {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":900}
+MEASURE computer 18-sara-ask {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":900}
+MEASURE phone 06-sara-commission {"sideways":0,"tables":[],"out":[],"small":["button \"اليوم\" 43x16","button \"المُحصّل\" 62x16","button \"العمولة\" 55x16"],"smallCount":3,"tallest":2407}
+MEASURE computer 56-sara-attendance {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":2954}
+MEASURE phone 17-sara-advances {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":844}
+MEASURE phone 18-sara-ask {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":844}
+MEASURE computer 19-omar-advances {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":900}
+MEASURE phone 56-sara-attendance {"sideways":0,"tables":["356<704"],"out":[],"small":[],"smallCount":0,"tallest":3288}
+MEASURE computer 55-omar-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":2762}
+MEASURE computer 57-omar-attendance {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":3234}
+MEASURE phone 19-omar-advances {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":850}
+MEASURE phone 55-omar-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"فتح أهداف المبيعات\" 112x32","button \"الكل18\" 102x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":16,"tallest":4466}
+MEASURE computer 07-coach-commission {"sideways":0,"tables":[],"out":[],"small":["button \"اليوم\" 43x16","button \"المُحصّل\" 62x16","button \"العمولة\" 55x16"],"smallCount":3,"tallest":900}
+MEASURE computer 58-coach-workspace {"sideways":0,"tables":[],"out":[],"small":["button \"الكل\" 62x36","button \"ينتهي قريباً\" 101x36"],"smallCount":2,"tallest":1361}
+MEASURE phone 57-omar-attendance {"sideways":0,"tables":["356<704"],"out":[],"small":[],"smallCount":0,"tallest":3700}
+MEASURE phone 07-coach-commission {"sideways":0,"tables":[],"out":[],"small":["button \"اليوم\" 43x16","button \"المُحصّل\" 62x16","button \"العمولة\" 55x16"],"smallCount":3,"tallest":1075}
+MEASURE phone 58-coach-workspace {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":2221}

@@ -30,7 +30,7 @@ export function SettingToggleRow({
 
   return (
     <div className="setting-toggle-row border-b border-slate-100 py-3 last:border-b-0">
-      <div className="flex items-start justify-between gap-4">
+      <div className={`flex justify-between gap-4 ${description ? 'items-start' : 'items-center'}`}>
         <label className="min-w-0 flex-1 cursor-pointer" htmlFor={id}>
           <span className="block text-sm font-bold text-slate-900">{label}</span>
           {description && <span className="mt-1 block text-xs leading-5 text-slate-500" id={descriptionId}>{description}</span>}

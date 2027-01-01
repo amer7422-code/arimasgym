@@ -82,6 +82,19 @@ describe('Approvals center', () => {
     expect(view.textContent).toContain('\u20666,000.00 SDG\u2069');
   });
 
+  it('names the month of a payroll, an advance and an allowance', async () => {
+    answer = { ...answer, items: [
+      item({ id: 'm1', type: 'PAYROLL', subject: '2026-12', detail: '529231.60 SDG' }),
+      item({ id: 'm2', type: 'SALARY_ADVANCE', detail: '20,000.00 SDG · 2027-01' }),
+      item({ id: 'm3', type: 'ALLOWANCE', detail: 'بدل مواصلات · 5,000.00 SDG · 2027-02' }),
+      item({ id: 'm4', type: 'EXPENSE', detail: '2026-11-29 · 6000.00 SDG' }),
+    ] };
+    const view = await render();
+    for (const month of ['ديسمبر 2026', 'يناير 2027', 'فبراير 2027']) expect(view.textContent).toContain(month);
+    expect(view.textContent).not.toMatch(/2027-0[12]/);
+    expect(view.textContent).toContain('2026-11-29');
+  });
+
   it('asks for a reason before a rejection that needs one', async () => {
     const view = await render();
     await act(async () => { button(view, 'رفض')?.click(); });

@@ -11,6 +11,7 @@ import { notify } from '../../shared/ui/Toast';
 import { formatAmount, formatCurrency, formatDate } from '../../shared/formatters';
 import { registerRefresher } from '../../shared/liveSync/syncStore';
 import { newIdempotencyKey } from '../hr/hrShared';
+import { monthText } from '../targets/targetsShared';
 import {
   APPROVAL_TYPE_ORDER, actionPath, linkRoute, needsIdempotencyKey,
   type ApprovalItem, type ApprovalStatus, type ApprovalType, type ApprovalsResponse,
@@ -31,6 +32,12 @@ const keepOrder = (text: string) => text.replace(
   /\d{4}-\d{2}-\d{2}(?: → \d{4}-\d{2}-\d{2})?|\d{2}:\d{2} → \d{2}:\d{2}|(-?[\d,.]+)( [A-Z]{3})\b/g,
   (all: string, amount?: string, currency?: string) => `\u2066${amount && currency ? formatAmount(amount) + currency : all}\u2069`,
 );
+
+// What is asked for a whole month (a payroll, an advance, an allowance) names the month as its own page does.
+const OF_A_MONTH: ApprovalType[] = ['PAYROLL', 'SALARY_ADVANCE', 'ALLOWANCE'];
+const nameMonth = (row: ApprovalItem, text: string, isArabic: boolean) => (OF_A_MONTH.includes(row.type)
+  ? text.replace(/(?<![\d-])\d{4}-\d{2}(?![\d-])/g, (month) => monthText(month, isArabic))
+  : text);
 
 export default function ApprovalsPage({ isArabic }: Props) {
   const w = words(isArabic);
@@ -105,10 +112,10 @@ export default function ApprovalsPage({ isArabic }: Props) {
         <div className="min-w-0 space-y-0.5">
           <p className="flex flex-wrap items-center gap-2">
             <StatusBadge icon={null} tone="info">{w.type(row.type)}</StatusBadge>
-            <span className="font-bold text-slate-900">{row.subject}</span>
-            <span className="text-xs tabular-nums text-slate-400">#{row.id.slice(0, 8)}</span>
+            <span className="font-bold text-slate-900">{nameMonth(row, row.subject, isArabic)}</span>
+            <span className="text-xs tabular-nums text-slate-400"><bdi dir="ltr">#{row.id.slice(0, 8)}</bdi></span>
           </p>
-          {row.detail && <p className="text-xs text-slate-600">{keepOrder(row.detail)}</p>}
+          {row.detail && <p className="text-xs text-slate-600">{keepOrder(nameMonth(row, row.detail, isArabic))}</p>}
           {row.amounts && <p className="text-xs tabular-nums text-slate-600">{w.estimate(money(row.amounts.credit, row.amounts.currency), money(row.amounts.fee, row.amounts.currency))}</p>}
           {row.reason && <p className="text-xs text-slate-500">{row.reason}</p>}
           {row.decisionNote && <p className="text-xs text-rose-700">{row.decisionNote}</p>}

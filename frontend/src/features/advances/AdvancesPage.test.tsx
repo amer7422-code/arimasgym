@@ -334,7 +334,9 @@ describe("ADV-01 my advances", () => {
     );
     expect(calls).toHaveLength(2);
     // The same request keeps its key, so it is written once.
-    expect(calls[0][1].headers).toEqual(calls[1][1].headers);
+    const keys = calls.map(([, init]) => init?.headers);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toEqual(keys[0]);
     expect(mocks.notify).toHaveBeenCalled();
   });
 

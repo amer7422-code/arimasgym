@@ -275,6 +275,19 @@ export const PERMISSIONS = [
   'hr.reviews.write',
   'hr.reviews.criteria',
   'notify.reviews',
+  // ACC-02 (owner asked for the section on 2027-01-01): the books of each branch. Everything here is the owner's until
+  // granted. Two things belong to the whole club: the list of accounts and the settings.
+  'accounting.read',
+  'accounting.accounts.manage',
+  'accounting.journal.create',
+  'accounting.journal.approve',
+  'accounting.journal.reverse',
+  'accounting.income.record',
+  'accounting.income.reverse',
+  'accounting.month.close',
+  'accounting.month.reopen',
+  'accounting.settings.manage',
+  'notify.accounting',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -474,6 +487,17 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'hr.reviews.write': 'BRANCH',
   'hr.reviews.criteria': 'ORG',
   'notify.reviews': 'BRANCH',
+  'accounting.read': 'BRANCH',
+  'accounting.accounts.manage': 'ORG',
+  'accounting.journal.create': 'BRANCH',
+  'accounting.journal.approve': 'BRANCH',
+  'accounting.journal.reverse': 'BRANCH',
+  'accounting.income.record': 'BRANCH',
+  'accounting.income.reverse': 'BRANCH',
+  'accounting.month.close': 'BRANCH',
+  'accounting.month.reopen': 'BRANCH',
+  'accounting.settings.manage': 'ORG',
+  'notify.accounting': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the

@@ -66,6 +66,7 @@ export const HOME_PAGES: HomePage[] = [
   { key: 'shiftRequests', name: ['طلبات الورديات', 'Shift requests'], allowed: (has) => has('hr.requests.create') || has('hr.swaps.approve') || has('hr.permits.approve') },
   { key: 'targets', name: ['أهداف المبيعات', 'Sales targets'], allowed: (has) => has('target.own') || has('target.read') || has('target.manage') },
   { key: 'reviews', name: ['تقييمات الفريق', 'Team reviews'], allowed: (has) => has('hr.reviews.own') || has('hr.reviews.read') || has('hr.reviews.write') },
+  { key: 'accounting', name: ['المحاسبة', 'Accounting'], allowed: (has) => has('accounting.read') },
 ];
 
 export function homePageName(key: string | null, isArabic: boolean): string {

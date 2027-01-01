@@ -1,3 +1,4 @@
+import { journalsWaitingSource } from './accounting';
 import { staffAttendanceSource } from './attendance';
 import { bookingsSource } from './bookings';
 import { cashLeftOpenSource } from './cash';
@@ -30,6 +31,7 @@ import { whatsappDisconnectedSource, whatsappFailedSource } from './whatsapp';
 export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   cashLeftOpenSource,
   expensesPendingSource,
+  journalsWaitingSource,
   whatsappDisconnectedSource,
   whatsappFailedSource,
   leadFollowUpsSource,

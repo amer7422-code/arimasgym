@@ -403,6 +403,30 @@ export const SCREENS = {
       myRecords: { default: 'SHOWN' },
     },
   },
+  // ACC-02: accounting (#/finance/accounting). OtherIncomeService enforces the two fields of the income form when they are
+  // REQUIRED. The rest is display only: a hidden tab is never a permission.
+  accounting: {
+    manage: 'role.manage',
+    fields: {
+      payer: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      incomeNote: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      lineDescription: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      export: { default: 'SHOWN' },
+      openingBalances: { default: 'SHOWN' },
+    },
+    columns: {
+      trend: { default: 'SHOWN' },
+      cashAccounts: { default: 'SHOWN' },
+      entriesTab: { default: 'SHOWN' },
+      accountsTab: { default: 'SHOWN' },
+      ledgerTab: { default: 'SHOWN' },
+      statementsTab: { default: 'SHOWN' },
+      incomeTab: { default: 'SHOWN' },
+      monthsTab: { default: 'SHOWN' },
+    },
+  },
 } as const satisfies Record<string, ScreenSpec>;
 
 export type ScreenKey = keyof typeof SCREENS;

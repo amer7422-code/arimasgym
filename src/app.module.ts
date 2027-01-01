@@ -41,6 +41,7 @@ import { TargetsModule } from './targets/targets.module';
 import { ReviewsModule } from './hr/reviews/reviews.module';
 import { PayrollModule } from './hr/payroll.module';
 import { ExpensesModule } from './finance/expenses.module';
+import { AccountingModule } from './accounting/accounting.module';
 import { PurchasingModule } from './purchasing/purchasing.module';
 import { StaffScreensModule } from './hr/staff-screens.module';
 import { ScreenLayoutsModule } from './screen-layouts/screen-layouts.module';
@@ -91,6 +92,7 @@ import { ServicesModule } from './services/services.module';
     TasksModule,
     TargetsModule,
     ReviewsModule,
+    AccountingModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

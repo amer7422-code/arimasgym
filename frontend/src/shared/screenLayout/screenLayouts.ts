@@ -375,6 +375,32 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       branchForSellers: { ar: 'هدف الفرع لكل بائع', en: 'The branch target for every seller' },
     },
   },
+  // ACC-02.
+  accounting: {
+    title: { ar: 'تخصيص صفحة المحاسبة', en: 'Customise the accounting page' },
+    description: { ar: 'يسري على كل الموظفين، ولكل خطوة صلاحيتها أيضاً. تشغيل القيود والإيرادات وإغلاق الأشهر في إعدادات المحاسبة.', en: 'Applies to all staff, and each step keeps its own permission. Journals, other income and closing months are switched on in the accounting settings.' },
+    fields: {
+      payer: { ar: 'ممن استُلم الإيراد', en: 'Who the income came from' },
+      incomeNote: { ar: 'ملاحظة الإيراد', en: 'Note on the income' },
+      lineDescription: { ar: 'بيان كل سطر في القيد', en: 'A note on each journal line' },
+    },
+    neverRequired: ['lineDescription'],
+    buttons: {
+      export: { ar: 'تنزيل القوائم', en: 'Download the lists' },
+      openingBalances: { ar: 'الأرصدة الافتتاحية', en: 'Opening balances' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      trend: { ar: 'إيرادات آخر ستة أشهر', en: 'Revenue of the last six months' },
+      cashAccounts: { ar: 'أين المال الآن', en: 'Where the money is' },
+      entriesTab: { ar: 'القيود', en: 'Entries' },
+      accountsTab: { ar: 'دليل الحسابات', en: 'Accounts' },
+      ledgerTab: { ar: 'دفتر الأستاذ', en: 'Ledger' },
+      statementsTab: { ar: 'القوائم المالية', en: 'Statements' },
+      incomeTab: { ar: 'إيرادات أخرى', en: 'Other income' },
+      monthsTab: { ar: 'إغلاق الأشهر', en: 'Closing months' },
+    },
+  },
   shiftRequests: {
     title: { ar: 'تخصيص طلبات الورديات', en: 'Customise shift requests' },
     description: { ar: 'يسري على كل الموظفين، ولكل خطوة صلاحيتها أيضاً. إيقاف نوع يمنع طلبه، وتبقى الطلبات السابقة. حدود الأذونات ومهلة التبديل في «الحضور والورديات».', en: 'Applies to all staff, and each step keeps its own permission. Switching a kind off stops new requests; earlier ones stay. The limits of permits and the notice for swaps are in Attendance and shifts.' },

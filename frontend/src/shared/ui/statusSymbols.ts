@@ -14,6 +14,7 @@ import {
   Handshake,
   Hourglass,
   Info,
+  Lock,
   MapPin,
   MessageCircle,
   Moon,
@@ -90,6 +91,9 @@ const STATUS_SYMBOLS: Record<string, LucideIcon> = {
   LOST: CircleSlash,
   // EXP-01: posted, then taken back by an opposite entry.
   REVERSED: CircleSlash,
+  // ACC-02: an entry in the accounts, and a month nothing enters any more.
+  POSTED: CheckCircle2,
+  CLOSED: Lock,
 };
 
 const TONE_SYMBOLS: Record<SymbolTone, LucideIcon | null> = {

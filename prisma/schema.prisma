@@ -246,6 +246,8 @@ model FinancialPeriod {
   closedAt       DateTime?             @map("closed_at") @db.Timestamptz(6)
   closedById     String?               @map("closed_by_id") @db.Uuid
   closeReason    String?               @map("close_reason") @db.VarChar(500)
+  // ACC-02: a month the app closed by itself has no closedById.
+  isAutomated    Boolean               @default(false) @map("is_automated")
   reopenedAt     DateTime?             @map("reopened_at") @db.Timestamptz(6)
   reopenedById   String?               @map("reopened_by_id") @db.Uuid
   reopenReason   String?               @map("reopen_reason") @db.VarChar(500)
@@ -338,6 +340,9 @@ model Branch {
   staffTasks                         StaffTask[]
   salesTargets                       SalesTarget[]
   staffReviews                       StaffReview[]
+  accountingSettings                 AccountingSettings?
+  manualJournals                     ManualJournal[]
+  otherIncomes                       OtherIncome[]
   shiftSwapRequests                  ShiftSwapRequest[]
   timePermits                        TimePermit[]
 
@@ -2015,17 +2020,24 @@ model MembershipPolicyCapabilitySettingVersion {
 model LedgerAccount {
   code       String      @id
   name       String
+  // ACC-02: the name the Arabic screens show.
+  nameAr     String?     @map("name_ar") @db.VarChar(120)
   type       AccountType
   parentCode String?     @map("parent_code")
   isPosting  Boolean     @default(true) @map("is_posting")
   isActive   Boolean     @default(true) @map("is_active")
   sortOrder  Int         @default(0) @map("sort_order")
+  // ACC-02: money itself (drawer, cards, bank, wallet), and the accounts the app posts to, which stay on.
+  isCash     Boolean     @default(false) @map("is_cash")
+  isSystem   Boolean     @default(false) @map("is_system")
 
   parent      LedgerAccount?  @relation("LedgerAccountHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
   children    LedgerAccount[] @relation("LedgerAccountHierarchy")
   lines       JournalLine[]
   invoiceLines InvoiceLine[]
   expenseCategories ExpenseCategory[]
+  manualJournalLines ManualJournalLine[]
+  otherIncomes      OtherIncome[]
 
   @@index([parentCode, sortOrder])
   @@index([type, isActive])
@@ -2055,6 +2067,10 @@ model JournalEntry {
   payrollPayment PayrollSlip?   @relation("PayrollPayment")
   expense         Expense?       @relation("ExpenseEntry")
   expenseReversal Expense?       @relation("ExpenseReversalEntry")
+  manualJournal         ManualJournal? @relation("ManualJournalEntry")
+  manualJournalReversal ManualJournal? @relation("ManualJournalReversalEntry")
+  otherIncome           OtherIncome?   @relation("OtherIncomeEntry")
+  otherIncomeReversal   OtherIncome?   @relation("OtherIncomeReversalEntry")
 
   @@index([branchId, postedAt])
   @@index([sourceType, sourceId])
@@ -2098,6 +2114,8 @@ model CashSession {
   payrollSlips PayrollSlip[]
   expenses         Expense[] @relation("ExpenseDrawer")
   expenseReversals Expense[] @relation("ExpenseReversalDrawer")
+  otherIncomes         OtherIncome[] @relation("OtherIncomeDrawer")
+  otherIncomeReversals OtherIncome[] @relation("OtherIncomeReversalDrawer")
 
   @@unique([branchId, openMarker])
   @@map("cash_sessions")
@@ -4563,4 +4581,115 @@ model StaffReviewScore {
   @@unique([reviewId, criterionId])
   @@index([criterionId])
   @@map("staff_review_scores")
+}
+
+// ---------- Accounting (ACC-02) ----------
+
+// One row per branch once it is saved; a branch without a row uses the defaults.
+model AccountingSettings {
+  branchId                String   @id @map("branch_id") @db.Uuid
+  journalsEnabled         Boolean  @default(true) @map("journals_enabled")
+  // On: nobody posts a journal they wrote, whatever they may approve.
+  secondPersonRequired    Boolean  @default(false) @map("second_person_required")
+  backdateDays            Int      @default(31) @map("backdate_days") @db.SmallInt
+  incomeEnabled           Boolean  @default(true) @map("income_enabled")
+  incomeReferenceRequired Boolean  @default(true) @map("income_reference_required")
+  autoCloseMonth          Boolean  @default(false) @map("auto_close_month")
+  closeAfterDays          Int      @default(5) @map("close_after_days") @db.SmallInt
+  updatedById             String?  @map("updated_by_id") @db.Uuid
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@map("accounting_settings")
+}
+
+// An entry a person writes (GENERAL), or the branch's opening balances (OPENING). POSTED means it has its journal entry.
+model ManualJournal {
+  id               String    @id @default(uuid()) @db.Uuid
+  branchId         String    @map("branch_id") @db.Uuid
+  journalNo        String    @map("journal_no") @db.VarChar(60)
+  kind             String    @default("GENERAL") @db.VarChar(8)
+  entryDate        DateTime  @map("entry_date") @db.Date
+  memo             String    @db.VarChar(500)
+  currency         String    @db.Char(3)
+  total            Decimal   @db.Decimal(14, 2)
+  status           String    @default("PENDING") @db.VarChar(10)
+  approvalRequired Boolean   @map("approval_required")
+  requestedById    String    @map("requested_by_id") @db.Uuid
+  requestedAt      DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  decidedById      String?   @map("decided_by_id") @db.Uuid
+  decidedAt        DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote     String?   @map("decision_note") @db.VarChar(500)
+  entryId          String?   @unique @map("entry_id") @db.Uuid
+  reversedById     String?   @map("reversed_by_id") @db.Uuid
+  reversedAt       DateTime? @map("reversed_at") @db.Timestamptz(6)
+  reversalReason   String?   @map("reversal_reason") @db.VarChar(500)
+  reversalEntryId  String?   @unique @map("reversal_entry_id") @db.Uuid
+
+  branch        Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  entry         JournalEntry?       @relation("ManualJournalEntry", fields: [entryId], references: [id], onDelete: Restrict)
+  reversalEntry JournalEntry?       @relation("ManualJournalReversalEntry", fields: [reversalEntryId], references: [id], onDelete: Restrict)
+  lines         ManualJournalLine[]
+
+  @@unique([branchId, journalNo])
+  @@index([branchId, entryDate])
+  @@index([status, branchId])
+  @@map("manual_journals")
+}
+
+model ManualJournalLine {
+  id          String  @id @default(uuid()) @db.Uuid
+  journalId   String  @map("journal_id") @db.Uuid
+  lineNo      Int     @map("line_no") @db.SmallInt
+  accountCode String  @map("account_code")
+  debit       Decimal @default(0) @db.Decimal(14, 2)
+  credit      Decimal @default(0) @db.Decimal(14, 2)
+  description String? @db.VarChar(200)
+
+  journal ManualJournal @relation(fields: [journalId], references: [id], onDelete: Restrict)
+  account LedgerAccount @relation(fields: [accountCode], references: [code], onDelete: Restrict)
+
+  @@unique([journalId, lineNo])
+  @@index([accountCode])
+  @@map("manual_journal_lines")
+}
+
+// Money in that is neither a subscription, a shop sale nor a booking: rent of a corner, a sponsor, scrap sold.
+model OtherIncome {
+  id                    String        @id @default(uuid()) @db.Uuid
+  branchId              String        @map("branch_id") @db.Uuid
+  incomeNo              String        @map("income_no") @db.VarChar(60)
+  accountCode           String        @map("account_code")
+  amount                Decimal       @db.Decimal(12, 2)
+  currency              String        @db.Char(3)
+  method                PaymentMethod
+  payer                 String?       @db.VarChar(120)
+  reference             String?       @db.VarChar(80)
+  note                  String?       @db.VarChar(500)
+  receivedOn            DateTime      @map("received_on") @db.Date
+  status                String        @default("POSTED") @db.VarChar(8)
+  recordedById          String        @map("recorded_by_id") @db.Uuid
+  recordedAt            DateTime      @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  cashSessionId         String?       @map("cash_session_id") @db.Uuid
+  entryId               String        @unique @map("entry_id") @db.Uuid
+  reversedById          String?       @map("reversed_by_id") @db.Uuid
+  reversedAt            DateTime?     @map("reversed_at") @db.Timestamptz(6)
+  reversalReason        String?       @map("reversal_reason") @db.VarChar(500)
+  reversalCashSessionId String?       @map("reversal_cash_session_id") @db.Uuid
+  reversalEntryId       String?       @unique @map("reversal_entry_id") @db.Uuid
+
+  branch              Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  account             LedgerAccount @relation(fields: [accountCode], references: [code], onDelete: Restrict)
+  cashSession         CashSession?  @relation("OtherIncomeDrawer", fields: [cashSessionId], references: [id], onDelete: Restrict)
+  entry               JournalEntry  @relation("OtherIncomeEntry", fields: [entryId], references: [id], onDelete: Restrict)
+  reversalCashSession CashSession?  @relation("OtherIncomeReversalDrawer", fields: [reversalCashSessionId], references: [id], onDelete: Restrict)
+  reversalEntry       JournalEntry? @relation("OtherIncomeReversalEntry", fields: [reversalEntryId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, incomeNo])
+  @@index([branchId, receivedOn])
+  @@index([accountCode])
+  @@index([cashSessionId])
+  @@index([reversalCashSessionId])
+  @@map("other_incomes")
 }

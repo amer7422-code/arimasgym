@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ZERO } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
@@ -41,6 +41,9 @@ export interface PostEntry {
   memo?: string | null;
   createdById?: string | null;
   reversalOfId?: string | null;
+  // ACC-02: only an entry a person dates (a manual journal, the opening balances) says when it counts; every other
+  // entry counts the moment it is posted.
+  postedAt?: Date;
   lines: LedgerLine[];
 }
 
@@ -71,6 +74,7 @@ export class LedgerService {
     if (entry.lines.length < 2 || !debit.equals(credit) || debit.isZero()) {
       throw new Error(`unbalanced journal entry (${entry.sourceType}): debit ${debit.toFixed(2)} credit ${credit.toFixed(2)}`);
     }
+    await this.assertMonthOpen(tx, entry.branchId, entry.postedAt ?? new Date());
     const created = await tx.journalEntry.create({
       data: {
         branchId: entry.branchId,
@@ -80,6 +84,7 @@ export class LedgerService {
         memo: entry.memo ?? null,
         createdById: entry.createdById ?? null,
         reversalOfId: entry.reversalOfId ?? null,
+        ...(entry.postedAt ? { postedAt: entry.postedAt } : {}),
         lines: {
           create: entry.lines.map((l) => ({
             accountCode: l.account,
@@ -95,7 +100,7 @@ export class LedgerService {
   }
 
   // Reverses an entry line by line (debits become credits) and links the two.
-  async reverse(tx: Tx, entryId: string, sourceType: string, createdById: string | null, memo?: string): Promise<string> {
+  async reverse(tx: Tx, entryId: string, sourceType: string, createdById: string | null, memo?: string, postedAt?: Date): Promise<string> {
     const original = await tx.journalEntry.findUniqueOrThrow({ where: { id: entryId }, include: { lines: true } });
     return this.post(tx, {
       branchId: original.branchId,
@@ -105,8 +110,21 @@ export class LedgerService {
       memo: memo ?? `reversal of ${original.id}`,
       createdById,
       reversalOfId: original.id,
+      postedAt,
       lines: original.lines.map((l) => ({ account: l.accountCode, memberId: l.memberId, debit: l.credit, credit: l.debit })),
     });
+  }
+
+  // ACC-02: nothing is posted into a closed month. The database trigger is the guard; this says so in words. A branch
+  // that closed nothing has no row here, so its sales never stop.
+  private async assertMonthOpen(tx: Tx, branchId: string, at: Date): Promise<void> {
+    const closed = await tx.$queryRaw<{ startsOn: string; endsOn: string }[]>`
+      SELECT p."starts_on"::text AS "startsOn", p."ends_on"::text AS "endsOn"
+      FROM "financial_periods" p INNER JOIN "branches" b ON b."id" = p."branch_id"
+      WHERE p."branch_id" = ${branchId}::uuid AND p."status" = 'CLOSED'
+        AND (${at}::timestamptz AT TIME ZONE b."timezone")::date BETWEEN p."starts_on" AND p."ends_on"
+      LIMIT 1`;
+    if (closed.length > 0) throw new ConflictException(`The accounts from ${closed[0].startsOn} to ${closed[0].endsOn} are closed for this branch`);
   }
 
   // Positive = the member owes the gym; negative = the member has credit, in one currency only.

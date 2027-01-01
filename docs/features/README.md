@@ -88,6 +88,7 @@
 | الملف | الوصف |
 |---|---|
 | [`EXP-01-expenses.md`](EXP-01-expenses.md) | المصروفات وحد الاعتماد لكل فرع |
+| [`ACC-02-accounting.md`](ACC-02-accounting.md) | المحاسبة: القيود والحسابات والقوائم المالية وإغلاق الأشهر |
 | [`REP-BR-01-report-totals.md`](REP-BR-01-report-totals.md) | رقم إيراد موحّد وإجماليات كل الفروع |
 | [`REP-LISTS-01-report-lists.md`](REP-LISTS-01-report-lists.md) | القوائم التفصيلية خلف التقارير |
 

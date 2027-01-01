@@ -29,6 +29,7 @@ Plain HTML inside the app is styled for light, dark, more contrast, less motion 
 | an hour of the day | `HourSelect` | `shared/ui/HourSelect.tsx` |
 | something to turn on or off | `SettingToggleRow` | `shared/ui/SettingToggleRow.tsx` |
 | a state | `StatusBadge` with `status` | `shared/ui/StatusBadge.tsx` |
+| money | `formatCurrency`, or `formatAmount` with no currency: always 10,000.00 | `shared/formatters.ts` |
 | a person | `Monogram` | `shared/ui/Shapes.tsx` |
 | a date that matters | `DateTile` | `shared/ui/Shapes.tsx` |
 | how much is left or paid | `ProgressRing` for one, `LevelBar` in a list | `shared/ui/Shapes.tsx` |
@@ -44,7 +45,8 @@ Plain HTML inside the app is styled for light, dark, more contrast, less motion 
 ## What stops a screen without them
 
 - `shared/ui/appleScreens.test.ts`: a page with no title or section icon, a whole number with no buttons, a setting that
-  is a tick box, or the browser's own question window. The message names the part to use.
+  is a tick box, the browser's own question window, or an amount written straight from the server beside its currency. The
+  message names the part to use.
 - `shared/ui/iconBatch13.test.tsx`: a drawing from outside the registry.
 - `shared/activityWords.test.ts`: a history that would show a code in place of words.
 - The type check: `PageHeader` without `icon`, a subscription settings section without a drawing, or an alert without a page.

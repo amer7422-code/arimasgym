@@ -1,4 +1,4 @@
-import { buildDayRows, shiftInstants, templateMinutes, type EventLike, type ShiftLike } from './shift-math';
+import { buildDayRows, dueTimes, shiftInstants, templateMinutes, type EventLike, type PermitLike, type ShiftLike } from './shift-math';
 import { deriveStaffCodeKey, issueStaffCode, verifyStaffCode } from './staff-code';
 
 const TZ = 'Africa/Khartoum'; // UTC+2, no daylight saving
@@ -73,6 +73,29 @@ describe('daily attendance rows', () => {
     const rows = buildDayRows([], [ev('2', 'OUT', '2026-12-17T16:00:00Z'), ev('1', 'IN', '2026-12-17T12:00:00Z')], grace, now, dateOf);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ workDate: '2026-12-17', shift: null, status: 'PRESENT', workedMinutes: 240 });
+  });
+});
+
+// SHIFT-SWAP-01: a shift from 13:00 to 19:00 UTC, and what a manager allowed in it.
+describe('approved permits in a day', () => {
+  const now = at('2026-12-17T21:00:00Z');
+  const s = shift('a', '2026-12-17', 15 * 60, 21 * 60);
+  const permit = (from: string, to: string): PermitLike => ({ fromAt: at(`2026-12-17T${from}:00Z`), toAt: at(`2026-12-17T${to}:00Z`) });
+  const day = (come: string, go: string, permits: PermitLike[]) =>
+    buildDayRows([s], [ev('1', 'IN', `2026-12-17T${come}:00Z`), ev('2', 'OUT', `2026-12-17T${go}:00Z`)], grace, now, dateOf, permits)[0];
+
+  it('counts lateness and early leave from the times the permits leave', () => {
+    expect(day('14:00', '19:00', [permit('13:00', '14:00')])).toMatchObject({ lateMinutes: 0, earlyLeaveMinutes: 0, workedMinutes: 300 });
+    // Half an hour after the permitted hour is late by that half hour, not by all of it.
+    expect(day('14:30', '19:00', [permit('13:00', '14:00')])).toMatchObject({ lateMinutes: 30 });
+    expect(day('13:00', '17:00', [permit('17:00', '19:00')])).toMatchObject({ lateMinutes: 0, earlyLeaveMinutes: 0 });
+    expect(day('13:00', '16:00', [permit('17:00', '19:00')])).toMatchObject({ earlyLeaveMinutes: 60 });
+  });
+
+  it('changes nothing for a permit in the middle or on another shift', () => {
+    expect(day('14:00', '17:00', [permit('15:00', '16:00')])).toMatchObject({ lateMinutes: 60, earlyLeaveMinutes: 120 });
+    expect(dueTimes(s, [permit('08:00', '13:00'), permit('19:00', '20:00')])).toEqual({ startsAt: s.startsAt, endsAt: s.endsAt });
+    expect(dueTimes(s, [permit('13:00', '14:00'), permit('18:00', '19:00')])).toEqual({ startsAt: at('2026-12-17T14:00:00Z'), endsAt: at('2026-12-17T18:00:00Z') });
   });
 });
 

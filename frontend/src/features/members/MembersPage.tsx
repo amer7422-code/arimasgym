@@ -8,6 +8,7 @@ import { ArrowLeftRight, LoaderCircle, Plus, RefreshCw, X } from 'lucide-react';
 import { AlertCircle, UserRound, Search } from '../../shared/ui/solidGlyphs';
 import { BackChevron, ForwardChevron } from '../../shared/ui/DirectionIcons';
 import { ClearSearchButton } from '../../shared/ui/SearchField';
+import { PhoneBackButton, showFromTop } from '../../shared/ui/PhoneBackButton';
 import { ApiError, apiRequest } from '../../api/client';
 import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { useAuth } from '../../auth/AuthProvider';
@@ -23,6 +24,9 @@ import { Monogram } from '../../shared/ui/Shapes';
 import MemberPhotoPicker from './MemberPhotoPicker';
 import MemberProfilePhoto from './MemberProfilePhoto';
 import TrainerSessionsPanel from './TrainerSessionsPanel';
+import MemberFeedbackPanel from '../feedback/MemberFeedbackPanel';
+import LinkedTasks from '../tasks/LinkedTasks';
+import MemberFitnessPanel from '../fitness/MemberFitnessPanel';
 import ServiceBalancesPanel from '../services/ServiceBalancesPanel';
 import MemberBookingsPanel from '../services/MemberBookingsPanel';
 import FreezeDaysSalePanel from '../services/FreezeDaysSalePanel';
@@ -207,6 +211,10 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
   const [targetBranchId, setTargetBranchId] = useState('');
   const [moveSubscriptions, setMoveSubscriptions] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
+  // SET-PHONE-01: below xl the open file (or form) takes the place of the list instead of opening under it.
+  const fileShown = Boolean(formMode || selectedId);
+  const filePane = useRef<HTMLElement>(null);
+  useEffect(() => { if (fileShown) showFromTop(filePane.current, 'xl'); }, [fileShown, selectedId]);
 
   const text = {
     title: isArabic ? 'الأعضاء' : 'Members',
@@ -233,6 +241,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
     branch: isArabic ? 'الفرع' : 'Branch',
     status: isArabic ? 'الحالة' : 'Status',
     profile: isArabic ? 'ملف العضو' : 'Member profile',
+    backToList: isArabic ? 'كل الأعضاء' : 'All members',
     select: isArabic ? 'اختر عضوًا لعرض ملفه.' : 'Select a member to view their profile.',
     loading: isArabic ? 'جارٍ تحميل الأعضاء…' : 'Loading members…',
     loadingProfile: isArabic ? 'جارٍ تحميل ملف العضو…' : 'Loading member profile…',
@@ -348,6 +357,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
       return;
     }
     detailRequestVersion.current += 1;
+    setFormMode((mode) => (mode === 'edit' ? null : mode));
     setSelectedId(null);
     setDetail(null);
     setDetailError(null);
@@ -382,6 +392,14 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
     }
     if (initialAction === 'sell') document.getElementById('member-subscriptions-heading')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [detail?.id, formMode, initialAction, initialMemberId]);
+
+  // The address of an open file names the member, so going back to the list drops it too.
+  function closeFile() {
+    setFormMode(null);
+    setActionError(null);
+    if (/^#\/members\/./.test(window.location.hash)) window.location.hash = '#/members';
+    else { detailRequestVersion.current += 1; setSelectedId(null); setDetail(null); setDetailLoading(false); }
+  }
 
   async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -556,7 +574,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
       </header>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.9fr)]">
-        <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <section className={`min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${fileShown ? 'hidden xl:block' : ''}`}>
           <section aria-label={text.searchMethods} className="mb-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
             <div className="mb-2 flex items-center justify-between gap-3">
               <h2 className="text-sm font-bold text-slate-700">{text.searchMethods}</h2>
@@ -623,7 +641,8 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
           )}
         </section>
 
-        <section className="min-w-0 space-y-4">
+        <section className={`min-w-0 scroll-mt-24 space-y-4 ${fileShown ? '' : 'hidden xl:block'}`} ref={filePane}>
+          {fileShown && <PhoneBackButton label={text.backToList} onClick={closeFile} wideFrom="xl" />}
           {formMode ? (
             <form className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" onSubmit={submitMember}>
               <div className="flex items-center justify-between gap-3"><h2 className="font-extrabold text-slate-900">{formMode === 'create' ? text.create : text.edit}</h2><button aria-label={text.cancel} className="icon-button" onClick={() => setFormMode(null)} type="button"><X className="h-4 w-4" /></button></div>
@@ -712,6 +731,11 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               {detail.changeHistory && <MemberChangeHistory entries={detail.changeHistory} isArabic={isArabic} />}
               {/* TRN-SESS-01: trainer sessions left, and recording a completed one. */}
               {detail.subscriptions.some((item) => typeof item.remainingTrainerSessions === 'number') && <TrainerSessionsPanel key={`trainer-sessions-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} showComplete={show('buttons', 'trainerSession')} />}
+              {/* FIT-PLANS-01: workout and meal plans; shows nothing without one of their permissions. */}
+              <MemberFitnessPanel key={`fitness-${detail.id}`} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} version={detail.subscriptions.map((item) => item.id).join()} />
+              <MemberFeedbackPanel key={`feedback-${detail.id}`} isArabic={isArabic} memberId={detail.id} memberName={detail.fullName} />
+              {/* TASKS-01: the team's tasks about this member; shows nothing without one of their permissions. */}
+              <LinkedTasks key={`tasks-${detail.id}`} about={{ member: { id: detail.id, fullName: detail.fullName } }} className="border-t border-slate-100 pt-4" isArabic={isArabic} />
               {/* SRV-01: free services from the member's packages; shows nothing while services are off. */}
               {auth.hasPermission('service.read') && <ServiceBalancesPanel key={`services-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}
               {/* SRV-03: sell extra freeze days; shows nothing while services are off or the button is hidden. */}

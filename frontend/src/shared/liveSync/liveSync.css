@@ -23,7 +23,7 @@
 
 :root[data-cascade="on"] main tbody > tr,
 :root[data-cascade="on"] .cascade-list > * {
-  animation: live-sync-cascade-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: live-sync-cascade-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: 720ms;
 }
 
@@ -67,6 +67,10 @@
  * Timing: 180-240 ms, ease-out (cubic-bezier(0.22, 1, 0.36, 1)), short distances (4-6 px), opacity first.
  */
 
+/* Every entrance below fills backwards, never forwards: a finished animation that still holds its last frame
+   keeps its element a frame of its own, and a window (position: fixed) opened inside it is then laid over the
+   whole length of the page instead of the screen, out of sight at the bottom on a phone. */
+
 @keyframes motion-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -77,7 +81,7 @@
    movement: the screen's buttons stay in place from the first frame, so a click right after opening a
    screen lands where the pointer is (moving them made a click wait until the motion ended). */
 :root[data-page-motion="on"] main > * {
-  animation: motion-fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: motion-fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* Tactile press feedback on buttons, links styled as buttons and clickable cards. */
@@ -95,7 +99,7 @@
    (tables, lists, panels, cards) eases in over the same spot. */
 :root[data-crossfade="on"] [aria-busy="true"],
 :root[data-crossfade="on"] main :is(table, .cascade-list, section, article) {
-  animation: motion-fade-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: motion-fade-in 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* While the connection is lost, what is on screen dims a little ("last loaded"), and comes back to full
@@ -104,7 +108,8 @@
   transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1), filter 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-:root[data-crossfade="on"][data-offline="true"] main {
+/* Not while a window is open: a filter on main would take the window with it, as above. */
+:root[data-crossfade="on"][data-offline="true"] main:not(:has([role="dialog"], [role="alertdialog"])) {
   opacity: 0.78;
   filter: saturate(0.6);
 }
@@ -166,7 +171,7 @@
 }
 
 :root[data-kinetic="on"][data-page-motion="on"] main > * {
-  animation: motion-kinetic-glide 320ms var(--motion-spring) both;
+  animation: motion-kinetic-glide 320ms var(--motion-spring) backwards;
 }
 
 :root[data-kinetic="on"][data-cascade="on"] main tbody > tr,
@@ -178,11 +183,11 @@
 
 :root[data-kinetic="on"][data-crossfade="on"] [aria-busy="true"],
 :root[data-kinetic="on"][data-crossfade="on"] main :is(table, .cascade-list, section, article) {
-  animation: motion-kinetic-rise 380ms var(--motion-spring) both;
+  animation: motion-kinetic-rise 380ms var(--motion-spring) backwards;
 }
 
 :root[data-reconnect-motion="on"][data-reconnected="true"] main {
-  animation: motion-kinetic-settle 520ms var(--motion-spring) both;
+  animation: motion-kinetic-settle 520ms var(--motion-spring) backwards;
 }
 
 :root[data-reconnect-motion="on"][data-reconnected="true"] main::after {

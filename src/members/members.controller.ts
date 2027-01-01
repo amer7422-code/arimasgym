@@ -1,9 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
+import { LeadAssignService } from './lead-assign.service';
 import { LeadViewsService } from './lead-views.service';
 import { LeadsService } from './leads.service';
 import {
+  AssignLeadsDto,
   ConvertLeadDto,
   CreateLeadDto,
   InviteAllowanceQueryDto,
@@ -13,6 +15,7 @@ import {
   FollowUpDto,
   ImportLeadsDto,
   LeadBoardQueryDto,
+  LeadBranchQueryDto,
   LeadCalendarQueryDto,
   LeadFunnelQueryDto,
   ListLeadsDto,
@@ -25,8 +28,8 @@ import {
 import { MembersService } from './members.service';
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberPhotoResponse, MemberStatementLine } from './members.response';
 import type {
-  ImportLeadsResponse, InviteAllowanceResponse, InviteCardResponse, InviteOverrideRequestResponse, LeadBoardResponse, LeadCalendarResponse, LeadConversionResponse, LeadFunnelResponse,
-  LeadPageResponse, LeadResponse, LeadSourcesResponse, LeadWithFollowUpsResponse,
+  AssignLeadsResponse, ImportLeadsResponse, InviteAllowanceResponse, InviteCardResponse, InviteOverrideRequestResponse, LeadBoardResponse, LeadCalendarResponse, LeadConversionResponse, LeadFunnelResponse,
+  LeadPageResponse, LeadResponse, LeadSourcesResponse, LeadStaffResponse, LeadWithFollowUpsResponse,
 } from './leads.response';
 
 @Controller('members')
@@ -92,7 +95,7 @@ export class MembersController {
 @Controller('leads')
 @RequirePermission('lead.manage', { scope: 'branch' })
 export class LeadsController {
-  constructor(private readonly leads: LeadsService, private readonly views: LeadViewsService) {}
+  constructor(private readonly leads: LeadsService, private readonly views: LeadViewsService, private readonly assigning: LeadAssignService) {}
 
   @Get()
   list(@CurrentStaff() staff: StaffContext, @Query() query: ListLeadsDto): Promise<LeadPageResponse> {
@@ -121,8 +124,21 @@ export class LeadsController {
   }
 
   @Get('sources')
-  sources(@CurrentStaff() staff: StaffContext, @Query() query: LeadBoardQueryDto): Promise<LeadSourcesResponse> {
+  sources(@CurrentStaff() staff: StaffContext, @Query() query: LeadBranchQueryDto): Promise<LeadSourcesResponse> {
     return this.views.sources(staff, query);
+  }
+
+  // LEADS-02: who the leads of the branch can be given to, and giving them. Without lead.assign the service lets a
+  // person take a lead that nobody has, or give back their own.
+  @Get('staff')
+  staff(@CurrentStaff() staff: StaffContext, @Query() query: LeadBranchQueryDto): Promise<LeadStaffResponse> {
+    return this.assigning.staff(staff, query);
+  }
+
+  @Post('assign')
+  @HttpCode(HttpStatus.OK)
+  assign(@CurrentStaff() staff: StaffContext, @Body() dto: AssignLeadsDto): Promise<AssignLeadsResponse> {
+    return this.assigning.assign(staff, dto);
   }
 
   // LEADS-01: leads from a CSV file; needs the import permission as well, like the members import.

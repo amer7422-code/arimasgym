@@ -74,7 +74,7 @@ export default function ScreenLayoutPanel({ isArabic, screen, icon }: { isArabic
                 label={label(text)}
                 onChange={(on) => setField(key, on ? 'OPTIONAL' : 'HIDDEN')}
                 onRequirementChange={(value) => setField(key, value === 'required' ? 'REQUIRED' : 'OPTIONAL')}
-                requirement={mode === 'REQUIRED' ? 'required' : 'optional'}
+                requirement={entry.neverRequired?.includes(key) ? undefined : mode === 'REQUIRED' ? 'required' : 'optional'}
               />
             );
           })}

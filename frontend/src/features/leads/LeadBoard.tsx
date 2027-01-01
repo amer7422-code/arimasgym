@@ -18,12 +18,15 @@ type Props = {
   refresh: boolean;
   /** The source follows the list's own column in Settings. */
   showSource: boolean;
+  /** LEADS-02: a staff member, "none", or empty for everyone; and whether the cards name who has the lead. */
+  assignee: string;
+  showAssignee: boolean;
   actions: (lead: Lead) => ReactNode;
   onMoved: () => void;
 };
 
 /** LEADS-01: the leads as columns, one for each stage. A card moves with its own stage list, by touch or keyboard. */
-export default function LeadBoard({ branchId, isArabic, version, refresh, showSource, actions, onMoved }: Props) {
+export default function LeadBoard({ branchId, isArabic, version, refresh, showSource, assignee, showAssignee, actions, onMoved }: Props) {
   const p = (ar: string, en: string) => (isArabic ? ar : en);
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const labels = leadStatusLabels(isArabic);
@@ -35,7 +38,7 @@ export default function LeadBoard({ branchId, isArabic, version, refresh, showSo
   const load = useCallback(async (quiet = false) => {
     const mine = quiet ? asked.current : ++asked.current;
     try {
-      const answer = await apiRequest<{ stages: Stage[] }>(`/leads/board?branchId=${encodeURIComponent(branchId)}`);
+      const answer = await apiRequest<{ stages: Stage[] }>(`/leads/board?branchId=${encodeURIComponent(branchId)}${assignee ? `&assignedTo=${encodeURIComponent(assignee)}` : ''}`);
       if (mine !== asked.current) return;
       setStages(answer.stages);
       setError(null);
@@ -43,7 +46,7 @@ export default function LeadBoard({ branchId, isArabic, version, refresh, showSo
       if (quiet) throw reason;
       if (mine === asked.current) setError(messageFor(reason, isArabic ? 'تعذر تحميل المراحل.' : 'Could not load the stages.'));
     }
-  }, [branchId, isArabic]);
+  }, [branchId, assignee, isArabic]);
 
   useEffect(() => { void load(); }, [load, version]);
   useAutoRefresh(() => load(true), { enabled: refresh && stages !== null && !moving });
@@ -78,6 +81,7 @@ export default function LeadBoard({ branchId, isArabic, version, refresh, showSo
                   <li className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-sm" key={lead.id}>
                     <p className="person-name font-bold text-slate-900"><Monogram name={lead.fullName} />{lead.fullName}</p>
                     <p className="text-xs text-slate-500"><bdi dir="ltr">{lead.phone}</bdi>{showSource && lead.source ? ` · ${lead.source}` : ''}</p>
+                    {showAssignee && <p className="text-xs text-slate-600">{lead.assignedTo ? p(`يتابعه ${lead.assignedTo.name}`, `Looked after by ${lead.assignedTo.name}`) : p('بلا موظف متابعة', 'Nobody looks after it')}</p>}
                     {lead.nextFollowUpAt && (
                       <p className={`text-xs font-semibold ${new Date(lead.nextFollowUpAt) < new Date() ? 'text-rose-700' : 'text-slate-600'}`}>
                         {p('المتابعة:', 'Follow-up:')} {formatDate(lead.nextFollowUpAt, locale, { dateStyle: 'medium', timeStyle: 'short' })}

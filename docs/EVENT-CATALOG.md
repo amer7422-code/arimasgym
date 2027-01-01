@@ -42,6 +42,15 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Finance | `PAYMENT_ALLOCATED`, `PAYMENT_ALLOCATION_REVERSED`, `INVOICE_ISSUED`, `CREDIT_NOTE_ISSUED` | payment/invoice/credit_note | Allocation and financial documents |
 | Imports | `MEMBERS_IMPORTED` | branch | Successful CSV import |
 | Leads | `LEADS_IMPORTED` | branch | Successful CSV import of leads (LEADS-01) |
+| Leads | `LEAD_ASSIGNED` | lead, or branch for several | Open leads given to a staff member or taken back (LEADS-02) |
+| Fitness | `FITNESS_LIBRARY_IMPORTED` | meal or exercise | Successful CSV import into the library (FIT-PLANS-02) |
+| Care | `FEEDBACK_CREATED`, `FEEDBACK_UPDATED`, `FEEDBACK_ASSIGNED`, `FEEDBACK_NOTE_ADDED`, `FEEDBACK_STATUS_CHANGED`, `FEEDBACK_RATED` | member_feedback | A complaint or suggestion and its steps, without its words (CARE-01) |
+| Team | `TASK_CREATED`, `TASK_UPDATED`, `TASK_ASSIGNED`, `TASK_NOTE_ADDED`, `TASK_STATUS_CHANGED` | staff_task | A team task and its steps, without its words (TASKS-01) |
+| Staff shifts | `HR_SHIFT_SWAP_REQUESTED`, `HR_SHIFT_SWAP_ACCEPTED`, `HR_SHIFT_SWAP_DECLINED`, `HR_SHIFT_SWAP_APPROVED`, `HR_SHIFT_SWAP_REJECTED`, `HR_SHIFT_SWAP_CANCELLED` | shift_swap_request | A shift exchanged or covered between two colleagues, without its reason (SHIFT-SWAP-01) |
+| Staff shifts | `HR_TIME_PERMIT_REQUESTED`, `HR_TIME_PERMIT_APPROVED`, `HR_TIME_PERMIT_REJECTED`, `HR_TIME_PERMIT_CANCELLED` | time_permit | A permit to arrive late, leave early or go out, without its reason (SHIFT-SWAP-01) |
+| Sales targets | `SALES_TARGET_SET`, `SALES_TARGET_REMOVED`, `SALES_TARGETS_COPIED` | sales_target | A monthly sales target written, changed, taken off or copied from the month before, with its amount and the one before, without its note (TARGETS-01) |
+| Staff reviews | `HR_REVIEW_SAVED`, `HR_REVIEW_SHARED`, `HR_REVIEW_REOPENED`, `HR_REVIEW_REMOVED`, `HR_REVIEW_ACKNOWLEDGED` | staff_review | A monthly review of an employee saved as a draft, shared, taken back, deleted or read, without its words (REVIEWS-01) |
+| Staff reviews | `HR_REVIEW_CRITERIA_UPDATED` | staff_review_criteria | The items every review scores, changed for the whole club (REVIEWS-01) |
 
 ## 4. Current event-delivery architecture
 
@@ -72,7 +81,7 @@ The outbox schema and append service implement the versioned envelope below:
 
 ## 6. Versioned domain-event contracts — DEFINED; LISTED TRANSACTIONAL PRODUCERS ENABLED
 
-The following contracts describe approved event shapes. The following producer contracts are appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, `identity.staff.profile_updated`, `organization.branch.created`, `organization.branch.updated`, `organization.branch.hours_updated`, `organization.branch.closure_created`, `organization.branch.closure_deleted`, all three member lifecycle events, `crm.lead.created`, `crm.lead.updated`, `crm.lead.follow_up_recorded`, `crm.lead.converted`, plan create/update/branch-price events, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, automatic payment allocation release during credit-note processing, invoice issued, credit note issued, cash session closed, access decision recorded and batch member import committed. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
+The following contracts describe approved event shapes. The following producer contracts are appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, `identity.staff.profile_updated`, `organization.branch.created`, `organization.branch.updated`, `organization.branch.hours_updated`, `organization.branch.closure_created`, `organization.branch.closure_deleted`, all three member lifecycle events, `crm.lead.created`, `crm.lead.updated`, `crm.lead.follow_up_recorded`, `crm.lead.assigned`, `crm.lead.converted`, the four `care.feedback.*` events, the three `team.task.*` events, plan create/update/branch-price events, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, automatic payment allocation release during credit-note processing, invoice issued, credit note issued, cash session closed, access decision recorded and batch member import committed. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
 
 ### Common envelope (schema version 1)
 
@@ -112,7 +121,15 @@ The following contracts describe approved event shapes. The following producer c
 | crm.lead.created | LeadsService create + audit; one per row of a leads file (LeadViewsService import) | lead | leadId, branchId, status | CRM pipeline projection | eventId; per-lead sequence (enabled) |
 | crm.lead.updated | LeadsService update + audit | lead | leadId, branchId, previousStatus, status, changedFieldNames | CRM pipeline projection | eventId; per-lead sequence (enabled) |
 | crm.lead.follow_up_recorded | LeadsService follow-up + audit | lead | leadId, followUpId, branchId, status transition, nextFollowUpAt | CRM follow-up automation | eventId; per-lead sequence (enabled) |
+| crm.lead.assigned | LeadAssignService.assign + audit (LEADS-02) | lead | leadId, branchId, previousAssignedToId, assignedToId | CRM pipeline projection, staff app | eventId; per-lead sequence (enabled) |
 | crm.lead.converted | LeadsService.convert transaction; also MembersService.create when a new member's phone matches an open invited lead (REF-001) | lead | leadId, memberId, branchId | CRM reporting, follow-up automation | eventId; per-lead sequence (enabled) |
+| care.feedback.created | FeedbackService.create or MemberFeedbackService.create + audit (CARE-01) | member_feedback | feedbackId, branchId, memberId, kind, status, assignedToId; never the words | Staff app | eventId; per-case sequence |
+| care.feedback.assigned | FeedbackService.assign + audit (CARE-01) | member_feedback | the same | Staff app | eventId; per-case sequence |
+| care.feedback.status_changed | FeedbackService.setStatus + audit (CARE-01) | member_feedback | the same | Member app, a later message to the member | eventId; per-case sequence |
+| care.feedback.rated | FeedbackService.rate or MemberFeedbackService.rate + audit (CARE-01) | member_feedback | the same | Reporting | eventId; per-case sequence |
+| team.task.created | TasksService.create, or TasksService.setStatus when a repeating task writes its next one + audit (TASKS-01) | staff_task | taskId, branchId, status, priority, dueOn, assignedToId; never the words | Staff app | eventId; per-task sequence |
+| team.task.assigned | TasksService.assign + audit (TASKS-01) | staff_task | the same | Staff app | eventId; per-task sequence |
+| team.task.status_changed | TasksService.setStatus, or .tick when the first step starts a task + audit (TASKS-01) | staff_task | the same | Staff app, reporting | eventId; per-task sequence |
 | membership.referral_reward.granted | SubscriptionsService sale (REF-001: the invited friend's first paid subscription) + audit | subscription | subscriptionId, memberId (inviter), leadId, friendMemberId, days, previousEndDate, endDate | Member app, access projection | eventId; per-subscription sequence |
 | membership.subscription.sold | SubscriptionsService sale + invoice/ledger effects + audit | subscription | subscriptionId, memberId, branchId, invoiceId, amount, currency | Member app, receipt/reminder workflow | eventId; per-subscription sequence (enabled) |
 | NOT-002 consumer: `membership.subscription.sold` | `MemberSubscriptionSoldHandler` (draft PR #266) | Member | `Member.id` owner; source event ID scalar; category/content key allow-listed | Member in-app inbox only | `ConsumerInbox.processOnce` + unique `(memberId, sourceEventId, category)`; independent from WhatsApp consumer |

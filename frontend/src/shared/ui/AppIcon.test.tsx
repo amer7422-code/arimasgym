@@ -25,8 +25,8 @@ const NAVIGATION_SECTIONS = [
   'home', 'members', 'memberCreate', 'followUps', 'expiring', 'subscriptions', 'leads', 'import', 'plans', 'packageCreate',
   'subscriptionSettings', 'products', 'categories', 'pos', 'orders', 'inventory', 'whatsappTemplates', 'whatsappAccounts', 'whatsappMessages',
   'whatsappSettings', 'cash', 'invoices', 'expenses', 'reports', 'staffUsers', 'staffCreate', 'staffAttendance', 'shiftPlanner', 'shiftTemplates',
-  'shiftRotation', 'staffLeaves', 'payroll', 'staffReports', 'trainerWorkspace', 'myAttendance', 'audit', 'administration', 'roles',
-  'policies', 'services', 'serviceBookings',
+  'shiftRotation', 'staffLeaves', 'payroll', 'people', 'fitness', 'staffReports', 'trainerWorkspace', 'myAttendance', 'audit', 'administration', 'roles',
+  'policies', 'services', 'serviceBookings', 'suggestions', 'tasks', 'shiftRequests', 'targets', 'reviews',
 ];
 
 describe('UI-ICONS-01 icon registry', () => {

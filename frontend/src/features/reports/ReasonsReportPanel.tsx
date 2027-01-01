@@ -3,6 +3,7 @@ import { BarChart3 } from '../../shared/ui/solidGlyphs';
 import { LevelBar } from '../../shared/ui/Shapes';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
+import { formatCurrency } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 
 // SUB-REASONS-02: why money and subscriptions changed in the period, and the fees charged for it.
@@ -109,7 +110,7 @@ export default function ReasonsReportPanel({ isArabic, from, to, everyBranch = f
             {fees.map((fee) => (
               <li className="rounded-lg bg-slate-50 p-3" key={`${fee.kind}-${fee.currency}`}>
                 <span className="block text-xs text-slate-500">{label(FEE_LABEL[fee.kind])} ({fee.count})</span>
-                <strong className="mt-1 block tabular-nums" dir="ltr">{fee.amount} {fee.currency}</strong>
+                <strong className="mt-1 block tabular-nums" dir="ltr">{formatCurrency(fee.amount, fee.currency)}</strong>
               </li>
             ))}
           </ul>
@@ -129,7 +130,7 @@ export default function ReasonsReportPanel({ isArabic, from, to, everyBranch = f
                     <tr className="border-t border-slate-100" key={`${row.reason ?? ''}-${row.currency ?? ''}-${index}`}>
                       <td className="p-2" dir="auto">{row.reason ?? <span className="text-slate-400">{t.noReason}</span>}</td>
                       <td className="p-2"><span className="tabular-nums" dir="ltr">{row.count}</span>{group.rows.length > 1 && <LevelBar kind="compare" max={most} value={row.count} />}</td>
-                      {withMoney && <td className="p-2 tabular-nums" dir="ltr">{row.amount !== null ? `${row.amount} ${row.currency ?? ''}`.trim() : '—'}</td>}
+                      {withMoney && <td className="p-2 tabular-nums" dir="ltr">{row.amount !== null ? formatCurrency(row.amount, row.currency ?? '') : '—'}</td>}
                     </tr>
                   ))}
                 </tbody>

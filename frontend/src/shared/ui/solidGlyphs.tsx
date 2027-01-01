@@ -487,6 +487,17 @@ function GlyphShape({ part, color }: { part: GlyphPart; color: string }) {
 
 /** aliases: the lucide class names of the outline drawing this one replaces (circle-alert, users...), so the job
  * colours in appIcon.css and any test that finds an icon by its class keep working. */
+// TARGETS-01: a target seen from the front: two rings round a point.
+const TARGET_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0zM4.6 12a7.4 7.4 0 1 0 14.8 0a7.4 7.4 0 1 0 -14.8 0z' },
+  { kind: 'evenodd', d: 'M6.6 12a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0zM9.8 12a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0z' },
+];
+
+// REVIEWS-01: words about somebody's work, with a star cut out of them.
+const MESSAGE_STAR_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M5 2.8h14a3 3 0 0 1 3 3v9.2a3 3 0 0 1 -3 3h-6.2l-4.3 3.5a.6.6 0 0 1 -1 -.46V18H5a3 3 0 0 1 -3 -3V5.8a3 3 0 0 1 3 -3zM12 6L13.09 8.9L16.18 9.04L13.76 10.97L14.59 13.96L12 12.25L9.41 13.96L10.24 10.97L7.82 9.04L10.91 8.9z' },
+];
+
 function solidGlyph(name: string, parts: readonly GlyphPart[], aliases: readonly string[] = []): LucideIcon {
   const Glyph = forwardRef<SVGSVGElement, Omit<LucideProps, 'ref'>>(function SolidGlyph(props, ref) {
     // The stroke options of a lucide icon have no meaning for a solid drawing and must not reach the page.
@@ -613,6 +624,8 @@ export const SolidGlobe = solidGlyph('globe', GLOBE_PARTS, ['earth', 'globe-2'])
 export const SolidKeyboard = solidGlyph('keyboard', KEYBOARD_PARTS, ['keyboard']);
 export const SolidScanLine = solidGlyph('scan-line', SCAN_LINE_PARTS, ['scan-line']);
 export const SolidHandshake = solidGlyph('handshake', HANDSHAKE_PARTS, ['handshake']);
+export const SolidTarget = solidGlyph('target', TARGET_PARTS, ['target']);
+export const SolidMessageStar = solidGlyph('message-star', MESSAGE_STAR_PARTS, ['message-star']);
 export const SolidActivity = solidGlyph('activity', ACTIVITY_PARTS, ['activity']);
 export const SolidUnlink = solidGlyph('unlink', UNLINK_PARTS, ['unlink', 'link-broken']);
 export const SolidType = solidGlyph('type', TYPE_PARTS, ['type']);
@@ -741,6 +754,8 @@ export const SOLID_GLYPHS = {
   keyboard: SolidKeyboard,
   'scan-line': SolidScanLine,
   handshake: SolidHandshake,
+  target: SolidTarget,
+  'message-star': SolidMessageStar,
   activity: SolidActivity,
   unlink: SolidUnlink,
   type: SolidType,
@@ -878,6 +893,8 @@ export const Globe2 = SolidGlobe;
 export const Keyboard = SolidKeyboard;
 export const ScanLine = SolidScanLine;
 export const Handshake = SolidHandshake;
+export const Target = SolidTarget;
+export const MessageStar = SolidMessageStar;
 export const Activity = SolidActivity;
 export const Unlink = SolidUnlink;
 export const Type = SolidType;

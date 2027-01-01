@@ -42,8 +42,7 @@ free-text source, and a follow-up note could not set the next date.
 
 ## Not built
 
-- A staff member responsible for each lead, comparing the team and keeping to follow-ups: they need a new column on
-  `leads`, so a migration and the owner's approval.
+- A staff member responsible for each lead and comparing the team: built later as LEADS-02.
 - Ready-made call notes and follow-up sequences.
 
 Tests: `src/members/lead-views.spec.ts`, `test/lead-views.e2e-spec.ts`, `LeadsPage.test.tsx`. Verification pending: no

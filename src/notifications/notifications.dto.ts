@@ -23,12 +23,37 @@ export type NotificationKind =
   | 'stock.low'
   | 'stock.transfer_incoming'
   | 'leaves.request_pending'
+  | 'people.new_applicants'
+  | 'people.documents_expiring'
+  | 'people.training_overdue'
+  | 'people.training_reported'
   | 'payroll.review_pending'
   | 'payroll.approval_pending'
   | 'payroll.payment_pending'
   | 'contracts.approval_pending'
   | 'bookings.waiting_confirmation'
-  | 'bookings.not_marked';
+  | 'bookings.not_marked'
+  | 'feedback.new'
+  | 'feedback.overdue'
+  | 'feedback.assigned'
+  | 'tasks.assigned'
+  | 'tasks.due'
+  | 'tasks.overdue'
+  // SHIFT-SWAP-01: shift swaps and time permits.
+  | 'shifts.asked'
+  | 'shifts.answered'
+  | 'shifts.swap_waiting'
+  | 'shifts.permit_waiting'
+  // TARGETS-01: sales targets.
+  | 'targets.reached'
+  | 'targets.behind'
+  | 'targets.branch_reached'
+  | 'targets.branch_behind'
+  | 'targets.not_set'
+  // REVIEWS-01: monthly reviews of the team.
+  | 'reviews.shared'
+  | 'reviews.missing'
+  | 'reviews.replied';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.
@@ -47,7 +72,19 @@ export interface NotificationItem {
   // For grouped alerts (lead follow-ups): how many records.
   count?: number;
   // stock.low: how many of count are out of stock (the rest are at or under their low-stock level).
+  // people.documents_expiring: how many of count already ran out (the rest have 30 days or less).
   outCount?: number;
+  // leads.follow_up_due: how many of count are the reader's own leads (LEADS-02); absent when none is.
+  mineCount?: number;
+  // feedback.*, tasks.assigned and tasks.overdue: how many of count are urgent (CARE-01, TASKS-01); absent when none is.
+  urgentCount?: number;
+  // tasks.due: how many of count passed their day (TASKS-01); absent when none did.
+  lateCount?: number;
+  // targets.*: how much of the target is sold, in whole percent, and the days left with today (TARGETS-01).
+  percent?: number;
+  daysLeft?: number;
+  // reviews.shared and reviews.missing: the month reviewed, as YYYY-MM (REVIEWS-01).
+  month?: string;
   // Who or what the alert is about. Only what the screen it opens already shows to the same reader.
   memberId?: string;
   memberName?: string;

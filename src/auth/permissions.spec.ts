@@ -19,6 +19,17 @@ import { HealthController } from '../health/health.controller';
 import { ShiftPlanController, ShiftTemplatesController } from '../hr/shifts.controller';
 import { StaffAttendanceController } from '../hr/staff-attendance.controller';
 import { LeaveTypesController, LeavesController } from '../hr/leaves.controller';
+import {
+  AnnouncementsController,
+  DocumentTypesController,
+  JobApplicantsController,
+  JobOpeningsController,
+  MyRecordsController,
+  StaffDocumentsController,
+  TrainingController,
+  TrainingCoursesController,
+  WarningsController,
+} from '../hr/people/people.controller';
 import { PayrollController } from '../hr/payroll.controller';
 import { StaffScreensController } from '../hr/staff-screens.controller';
 import {
@@ -27,6 +38,15 @@ import {
 import { ServiceBookingsController, ServiceSpecialistsController } from '../services/bookings.controller';
 import { ServiceSalesController } from '../services/service-sales.controller';
 import { MemberBookingsController } from '../services/member-bookings.controller';
+import {
+  ExercisesController, FitnessLibraryImportController, FitnessPlansController, FitnessTemplatesController, MealsController, MemberAppFitnessController, MemberFitnessPlansController,
+  PackageTemplatesController,
+} from '../fitness/fitness.controller';
+import { FeedbackController, MemberAppFeedbackController, MemberFileFeedbackController } from '../feedback/feedback.controller';
+import { TasksController } from '../team-tasks/tasks.controller';
+import { ShiftRequestsController, ShiftSwapsController, TimePermitsController } from '../hr/requests/shift-requests.controller';
+import { TargetsController } from '../targets/targets.controller';
+import { ReviewsController } from '../hr/reviews/reviews.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -72,8 +92,17 @@ const CONTROLLERS = [
   MemberCareController, MemberFollowUpsController,
   ShiftTemplatesController, ShiftPlanController, StaffAttendanceController, LeaveTypesController, LeavesController, PayrollController,
   StaffScreensController,
+  JobOpeningsController, JobApplicantsController, DocumentTypesController, StaffDocumentsController, WarningsController, TrainingCoursesController, TrainingController, AnnouncementsController, MyRecordsController,
   ServiceSettingsController, ServiceCategoriesController, ServicesController, PlanServicesController, ServiceUsesController,
   ServiceBookingsController, ServiceSpecialistsController, ServiceSalesController, MemberBookingsController,
+  ExercisesController, MealsController, FitnessLibraryImportController, FitnessTemplatesController, FitnessPlansController, MemberFitnessPlansController, PackageTemplatesController, MemberAppFitnessController,
+  FeedbackController, MemberFileFeedbackController, MemberAppFeedbackController,
+  TasksController,
+  ShiftRequestsController,
+  ShiftSwapsController,
+  TimePermitsController,
+  TargetsController,
+  ReviewsController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -108,6 +137,45 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'LeavesController.reject': { kind: 'permission', permissions: ['hr.leaves.approve'] },
   'LeavesController.cancel': { kind: 'staff' },
   'LeavesController.setAllowance': { kind: 'permission', permissions: ['hr.leaves.manage'] },
+  // HR-PEOPLE-09.
+  'JobOpeningsController.list': { kind: 'permission', permissions: ['hr.hiring.read'] },
+  'JobOpeningsController.create': { kind: 'permission', permissions: ['hr.hiring.manage'] },
+  'JobOpeningsController.update': { kind: 'permission', permissions: ['hr.hiring.manage'] },
+  'JobApplicantsController.list': { kind: 'permission', permissions: ['hr.hiring.read'] },
+  'JobApplicantsController.add': { kind: 'permission', permissions: ['hr.hiring.manage'] },
+  'JobApplicantsController.get': { kind: 'permission', permissions: ['hr.hiring.read'] },
+  'JobApplicantsController.update': { kind: 'permission', permissions: ['hr.hiring.manage'] },
+  'JobApplicantsController.cv': { kind: 'permission', permissions: ['hr.hiring.read'] },
+  'JobApplicantsController.setCv': { kind: 'permission', permissions: ['hr.hiring.manage'] },
+  'JobApplicantsController.move': { kind: 'permission', permissions: ['hr.hiring.manage'] },
+  'JobApplicantsController.hire': { kind: 'permission', permissions: ['hr.hiring.manage'] },
+  'DocumentTypesController.list': { kind: 'permission', permissions: ['hr.documents.read'] },
+  'DocumentTypesController.create': { kind: 'permission', permissions: ['hr.documents.manage'] },
+  'DocumentTypesController.update': { kind: 'permission', permissions: ['hr.documents.manage'] },
+  'StaffDocumentsController.overview': { kind: 'permission', permissions: ['hr.documents.read'] },
+  'StaffDocumentsController.add': { kind: 'permission', permissions: ['hr.documents.manage'] },
+  'StaffDocumentsController.file': { kind: 'permission', permissions: ['hr.documents.read'] },
+  'StaffDocumentsController.remove': { kind: 'permission', permissions: ['hr.documents.manage'] },
+  'WarningsController.list': { kind: 'permission', permissions: ['hr.warnings.read'] },
+  'WarningsController.staff': { kind: 'permission', permissions: ['hr.warnings.manage'] },
+  'WarningsController.issue': { kind: 'permission', permissions: ['hr.warnings.manage'] },
+  'WarningsController.withdraw': { kind: 'permission', permissions: ['hr.warnings.manage'] },
+  'TrainingCoursesController.list': { kind: 'permission', permissions: ['hr.training.read'] },
+  'TrainingCoursesController.create': { kind: 'permission', permissions: ['hr.training.manage'] },
+  'TrainingCoursesController.update': { kind: 'permission', permissions: ['hr.training.manage'] },
+  'TrainingController.list': { kind: 'permission', permissions: ['hr.training.read'] },
+  'TrainingController.staff': { kind: 'permission', permissions: ['hr.training.manage'] },
+  'TrainingController.assign': { kind: 'permission', permissions: ['hr.training.manage'] },
+  'TrainingController.complete': { kind: 'permission', permissions: ['hr.training.manage'] },
+  'TrainingController.cancel': { kind: 'permission', permissions: ['hr.training.manage'] },
+  'AnnouncementsController.list': { kind: 'permission', permissions: ['hr.announcements.manage'] },
+  'AnnouncementsController.publish': { kind: 'permission', permissions: ['hr.announcements.manage'] },
+  'AnnouncementsController.readers': { kind: 'permission', permissions: ['hr.announcements.manage'] },
+  'AnnouncementsController.archive': { kind: 'permission', permissions: ['hr.announcements.manage'] },
+  'MyRecordsController.get': { kind: 'staff' },
+  'MyRecordsController.read': { kind: 'staff' },
+  'MyRecordsController.acknowledge': { kind: 'staff' },
+  'MyRecordsController.report': { kind: 'staff' },
   // HR-SCREENS-06.
   'StaffScreensController.settings': { kind: 'staff' },
   'StaffScreensController.updateSettings': { kind: 'permission', permissions: ['hr.screens.manage'] },
@@ -296,6 +364,9 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'LeadsController.funnel': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.sources': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.importLeads': { kind: 'permission', permissions: ['lead.manage', 'import.run'] },
+  // LEADS-02: the service lets a person without lead.assign take a free lead or give back their own.
+  'LeadsController.staff': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.assign': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.update': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.followUp': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.convert': { kind: 'permission', permissions: ['lead.manage', 'member.write'] },
@@ -458,6 +529,86 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'MemberBookingsController.list': { kind: 'member' },
   'MemberBookingsController.create': { kind: 'member' },
   'MemberBookingsController.cancel': { kind: 'member' },
+  // FIT-PLANS-01: any of the four fitness permissions reads the library, and a member's own trainer writes their plans; the
+  // services check both.
+  'ExercisesController.list': { kind: 'staff' },
+  'ExercisesController.create': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'ExercisesController.update': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'MealsController.list': { kind: 'staff' },
+  'MealsController.create': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'MealsController.update': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'FitnessLibraryImportController.importLibrary': { kind: 'permission', permissions: ['fitness.library.manage', 'import.run'] },
+  'FitnessTemplatesController.list': { kind: 'staff' },
+  'FitnessTemplatesController.get': { kind: 'staff' },
+  'FitnessTemplatesController.create': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'FitnessTemplatesController.update': { kind: 'permission', permissions: ['fitness.library.manage'] },
+  'FitnessPlansController.list': { kind: 'staff' },
+  'FitnessPlansController.without': { kind: 'staff' },
+  'FitnessPlansController.figures': { kind: 'staff' },
+  'FitnessPlansController.get': { kind: 'staff' },
+  'FitnessPlansController.create': { kind: 'staff' },
+  'FitnessPlansController.update': { kind: 'staff' },
+  'FitnessPlansController.end': { kind: 'staff' },
+  'MemberFitnessPlansController.list': { kind: 'staff' },
+  'PackageTemplatesController.get': { kind: 'staff' },
+  'PackageTemplatesController.set': { kind: 'permission', permissions: ['plan.manage'] },
+  'MemberAppFitnessController.list': { kind: 'member' },
+  // CARE-01: who sees a case depends on who recorded it, who has it and whom it is about, so the service decides.
+  'FeedbackController.list': { kind: 'staff' },
+  'FeedbackController.figures': { kind: 'staff' },
+  'FeedbackController.staff': { kind: 'staff' },
+  'FeedbackController.get': { kind: 'staff' },
+  'FeedbackController.create': { kind: 'permission', permissions: ['feedback.create'] },
+  'FeedbackController.update': { kind: 'permission', permissions: ['feedback.manage'] },
+  'FeedbackController.assign': { kind: 'permission', permissions: ['feedback.manage'] },
+  'FeedbackController.note': { kind: 'staff' },
+  'FeedbackController.setStatus': { kind: 'staff' },
+  'FeedbackController.rate': { kind: 'staff' },
+  'MemberFileFeedbackController.list': { kind: 'staff' },
+  'MemberAppFeedbackController.list': { kind: 'member' },
+  'MemberAppFeedbackController.create': { kind: 'member' },
+  'MemberAppFeedbackController.rate': { kind: 'member' },
+  // TASKS-01: what a person may do with a task depends on who wrote it and who has it, so the service decides.
+  'TasksController.list': { kind: 'staff' },
+  'TasksController.figures': { kind: 'staff' },
+  'TasksController.staff': { kind: 'staff' },
+  'TasksController.get': { kind: 'staff' },
+  'TasksController.create': { kind: 'permission', permissions: ['task.create'] },
+  'TasksController.update': { kind: 'staff' },
+  'TasksController.assign': { kind: 'permission', permissions: ['task.manage'] },
+  'TasksController.note': { kind: 'staff' },
+  'TasksController.setStatus': { kind: 'staff' },
+  'TasksController.tick': { kind: 'staff' },
+  // SHIFT-SWAP-01: where only a staff account is asked, the service decides by whose shift or request it is.
+  'ShiftRequestsController.list': { kind: 'staff' },
+  'ShiftRequestsController.mine': { kind: 'permission', permissions: ['hr.requests.create'] },
+  'ShiftRequestsController.colleagues': { kind: 'permission', permissions: ['hr.requests.create'] },
+  'ShiftSwapsController.create': { kind: 'permission', permissions: ['hr.requests.create'] },
+  'ShiftSwapsController.answer': { kind: 'permission', permissions: ['hr.requests.create'] },
+  'ShiftSwapsController.approve': { kind: 'permission', permissions: ['hr.swaps.approve'] },
+  'ShiftSwapsController.reject': { kind: 'permission', permissions: ['hr.swaps.approve'] },
+  'ShiftSwapsController.cancel': { kind: 'staff' },
+  'TimePermitsController.create': { kind: 'staff' },
+  'TimePermitsController.approve': { kind: 'permission', permissions: ['hr.permits.approve'] },
+  'TimePermitsController.reject': { kind: 'permission', permissions: ['hr.permits.approve'] },
+  'TimePermitsController.cancel': { kind: 'staff' },
+  // TARGETS-01: whoever reads gets their own target, or everybody's; the service decides.
+  'TargetsController.month': { kind: 'staff' },
+  'TargetsController.history': { kind: 'staff' },
+  'TargetsController.set': { kind: 'permission', permissions: ['target.manage'] },
+  'TargetsController.copy': { kind: 'permission', permissions: ['target.manage'] },
+  // REVIEWS-01: a reader, a writer and the employee each see something else of one review; the service decides.
+  'ReviewsController.month': { kind: 'staff' },
+  'ReviewsController.one': { kind: 'staff' },
+  'ReviewsController.history': { kind: 'staff' },
+  'ReviewsController.mine': { kind: 'permission', permissions: ['hr.reviews.own'] },
+  'ReviewsController.ownById': { kind: 'permission', permissions: ['hr.reviews.own'] },
+  'ReviewsController.listCriteria': { kind: 'staff' },
+  'ReviewsController.setCriteria': { kind: 'permission', permissions: ['hr.reviews.criteria'] },
+  'ReviewsController.save': { kind: 'permission', permissions: ['hr.reviews.write'] },
+  'ReviewsController.reopen': { kind: 'permission', permissions: ['hr.reviews.write'] },
+  'ReviewsController.acknowledge': { kind: 'permission', permissions: ['hr.reviews.own'] },
+  'ReviewsController.remove': { kind: 'permission', permissions: ['hr.reviews.write'] },
   'ServiceSalesController.sellFreezeDays': { kind: 'permission', permissions: ['service.sell'] },
   'ServiceBookingsController.availability': { kind: 'permission', permissions: ['service.booking.manage'] },
   'ServiceBookingsController.create': { kind: 'permission', permissions: ['service.booking.manage'] },
@@ -495,6 +646,13 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage', 'stock.read', 'stock.adjust',
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
+    'hr.hiring.read', 'hr.hiring.manage', 'hr.warnings.read', 'hr.warnings.manage', 'hr.training.read', 'hr.training.manage', 'hr.announcements.manage', 'notify.people',
+    'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'lead.assign',
+    'feedback.create', 'feedback.read', 'feedback.manage', 'notify.feedback',
+    'task.create', 'task.read', 'task.manage', 'notify.tasks',
+    'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',
+    'target.own', 'notify.targets',
+    'hr.reviews.own', 'hr.reviews.read', 'hr.reviews.write', 'notify.reviews',
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete', 'service.booking.refund',
@@ -507,13 +665,19 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.followups', 'notify.stock', 'notify.bookings',
     'service.read', 'service.redeem', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete',
+    'feedback.create', 'notify.feedback',
+    'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
+    'target.own', 'notify.targets',
+    'hr.reviews.own', 'notify.reviews',
   ],
   ACCOUNTANT: [
     'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
     'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record',
     'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage',
+    'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
+    'hr.reviews.own', 'notify.reviews',
   ],
-  TRAINER: ['member.read', 'service.booking.own'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
@@ -531,7 +695,7 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
-    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own']);
+    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
       expect(permissionsFor([role]).has('member.finance.read')).toBe(true);

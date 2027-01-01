@@ -53,6 +53,23 @@ const press = (key: string) =>
   });
 
 describe("charts (APPLE-06)", () => {
+  it("names each of a few bars, and only the first, middle and last of many", () => {
+    const names = () =>
+      [...host.querySelectorAll(".bar-chart-axis span")].map(
+        (one) => one.textContent,
+      );
+    show(chart(false));
+    expect(names()).toEqual(["Sun", "Mon", "Tue", "Wed"]);
+    const many = Array.from({ length: 9 }, (_, index) => ({
+      key: String(index),
+      label: `Day ${index + 1}`,
+      short: String(index + 1),
+      value: index + 1,
+    }));
+    show(chart(false, many));
+    expect(names()).toEqual(["1", "5", "9"]);
+  });
+
   it("ends the scale on a familiar number whose half is whole", () => {
     expect([1, 3, 10, 12, 35, 61, 100, 101, 7300].map(scaleTop)).toEqual([
       2, 4, 10, 20, 40, 80, 100, 200, 8000,

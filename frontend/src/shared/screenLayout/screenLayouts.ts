@@ -25,6 +25,8 @@ export type ScreenCatalogEntry = {
   columns: Record<string, Label>;
   // SET-LAYOUT-04: a screen whose shown/hidden parts are not table columns names that group itself.
   columnsTitle?: Label;
+  // TASKS-01: fields the server only hides or shows, so their page does not offer "required".
+  neverRequired?: readonly string[];
 };
 
 // Labels for each registered screen. Keys match the server's registry (src/screen-layouts/screen-layouts.ts).
@@ -35,12 +37,14 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
     fields: {
       source: { ar: 'حقل المصدر', en: 'Source field' },
       nextFollowUpAt: { ar: 'حقل موعد المتابعة', en: 'Follow-up date field' },
+      assignedTo: { ar: 'حقل موظف المتابعة', en: 'Staff member field' },
     },
     buttons: {
       followUp: { ar: 'زر تسجيل متابعة', en: 'Record follow-up button' },
       convert: { ar: 'زر التحويل إلى عضو', en: 'Convert to member button' },
       markLost: { ar: 'زر «غير مهتم»', en: 'Mark lost button' },
       importLeads: { ar: 'زر الاستيراد من ملف (يحتاج صلاحية الاستيراد)', en: 'Import a file button (needs the import permission)' },
+      assign: { ar: 'أزرار إسناد العميل إلى موظف (الإسناد إلى غيره يحتاج صلاحية التوزيع)', en: 'Give a lead to staff (giving it to others needs the assign permission)' },
     },
     columns: {
       board: { ar: 'عرض المراحل', en: 'Stages view' },
@@ -49,6 +53,8 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       source: { ar: 'عمود المصدر', en: 'Source column' },
       followDate: { ar: 'عمود موعد المتابعة', en: 'Follow-up date column' },
       invite: { ar: 'عمود الدعوة (من دعا وحالة التذكرة)', en: 'Invitation column (who invited, pass state)' },
+      assignedTo: { ar: 'عمود موظف المتابعة والتصفية به', en: 'Staff member column and filter' },
+      staffReport: { ar: 'مقارنة الموظفين في التقرير', en: 'Staff comparison in the report' },
     },
   },
   members: {
@@ -199,6 +205,195 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       suppliers: { ar: 'الموردون', en: 'Suppliers' },
       transfers: { ar: 'النقل بين الفروع', en: 'Transfers between branches' },
       profit: { ar: 'ربح المنتجات', en: 'Product profit' },
+    },
+  },
+  people: {
+    title: { ar: 'تخصيص شؤون الموظفين', en: 'Customise staff affairs' },
+    description: { ar: 'يسري على كل من يفتح الصفحة، ولكل جزء صلاحيته أيضاً. الحقول هي حقول المتقدم والمستند والإنذار.', en: 'Applies to everyone who opens the page, and each part keeps its own permission. The fields belong to an applicant, a document and a warning.' },
+    fields: {
+      applicantEmail: { ar: 'بريد المتقدم', en: "Applicant's e-mail" },
+      applicantSource: { ar: 'كيف عرف المتقدم بالوظيفة', en: 'How the applicant heard of it' },
+      applicantCv: { ar: 'السيرة الذاتية', en: 'CV' },
+      documentFile: { ar: 'ملف المستند', en: "The document's file" },
+      warningAction: { ar: 'المطلوب من الموظف في الإنذار', en: 'What a warning asks the employee to do' },
+      warningEndsOn: { ar: 'آخر يوم يسري فيه الإنذار', en: 'The last day a warning counts' },
+    },
+    buttons: {
+      addOpening: { ar: 'وظيفة شاغرة جديدة', en: 'New vacancy' },
+      addApplicant: { ar: 'متقدم جديد', en: 'New applicant' },
+      hire: { ar: 'التعيين', en: 'Hire' },
+      addDocument: { ar: 'مستند جديد', en: 'New document' },
+      issueWarning: { ar: 'إنذار جديد', en: 'New warning' },
+      assignTraining: { ar: 'تكليف بدورة', en: 'Give a course' },
+      publish: { ar: 'إعلان جديد', en: 'New announcement' },
+      export: { ar: 'زر التنزيل', en: 'Download button' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      hiring: { ar: 'التوظيف', en: 'Hiring' },
+      documents: { ar: 'المستندات', en: 'Documents' },
+      warnings: { ar: 'الإنذارات', en: 'Warnings' },
+      training: { ar: 'التدريب', en: 'Training' },
+      announcements: { ar: 'الإعلانات', en: 'Announcements' },
+    },
+  },
+  fitness: {
+    title: { ar: 'تخصيص التمارين والتغذية', en: 'Customise workouts and nutrition' },
+    description: { ar: 'يسري على كل من يفتح الصفحة وعلى بطاقة الخطط في ملف العضو، ولكل جزء صلاحيته أيضاً. الحقول هي حقول خطة العضو.', en: "Applies to everyone who opens the page and to the plans card in the member's file, and each part keeps its own permission. The fields belong to a member's plan." },
+    fields: {
+      goal: { ar: 'هدف الخطة', en: "The plan's goal" },
+      note: { ar: 'ملاحظة للعضو', en: 'Note for the member' },
+      endsOn: { ar: 'آخر يوم في الخطة', en: "The plan's last day" },
+    },
+    buttons: {
+      assign: { ar: 'خطة جديدة', en: 'New plan' },
+      addTemplate: { ar: 'قالب جديد', en: 'New template' },
+      addToLibrary: { ar: 'تمرين جديد ووجبة جديدة', en: 'New exercise and new meal' },
+      importLibrary: { ar: 'استيراد المكتبة من ملف', en: 'Import the library from a file' },
+      print: { ar: 'طباعة الخطة', en: 'Print the plan' },
+      copy: { ar: 'نسخ الخطة كنص', en: 'Copy the plan as text' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      workouts: { ar: 'التمارين', en: 'Workouts' },
+      meals: { ar: 'التغذية', en: 'Nutrition' },
+      plans: { ar: 'خطط الأعضاء', en: "Members' plans" },
+      without: { ar: 'أعضاء بلا خطة', en: 'Members with no plan' },
+      templates: { ar: 'القوالب', en: 'Templates' },
+      library: { ar: 'المكتبة', en: 'Library' },
+      figures: { ar: 'الأرقام فوق خطط الأعضاء', en: "Figures above the members' plans" },
+      analytics: { ar: 'التحليلات', en: 'Analytics' },
+      moreFilters: { ar: 'التصفية بالتاريخ والسعرات والفيديو', en: 'Filters by date, calories and video' },
+      weight: { ar: 'الوزن في سطر التمرين', en: 'Weight on an exercise line' },
+      rest: { ar: 'الراحة في سطر التمرين', en: 'Rest on an exercise line' },
+      lineNote: { ar: 'ملاحظة على كل سطر', en: 'A note on each line' },
+    },
+  },
+  feedback: {
+    title: { ar: 'تخصيص الشكاوى والمقترحات', en: 'Customise complaints and suggestions' },
+    description: { ar: 'يسري على كل من يفتح الصفحة وعلى بطاقتها في ملف العضو، ولكل خطوة صلاحيتها أيضاً. الحقول هي حقول نموذج التسجيل.', en: "Applies to everyone who opens the page and to its card in the member's file, and each step keeps its own permission. The fields belong to the recording form." },
+    fields: {
+      contactPhone: { ar: 'هاتف الزائر', en: "Visitor's phone" },
+      aboutStaff: { ar: 'الموظف المعني', en: 'Staff member concerned' },
+      assignee: { ar: 'المسؤول عن المتابعة', en: 'Who handles it' },
+      dueOn: { ar: 'موعد الرد', en: 'Answer by' },
+    },
+    buttons: {
+      record: { ar: 'تسجيل شكوى أو مقترح', en: 'Record a complaint or suggestion' },
+      recordFromMember: { ar: 'التسجيل من ملف العضو', en: "Recording from the member's file" },
+      rate: { ar: 'تسجيل رأي صاحبها في الرد', en: 'Recording what they think of the answer' },
+      reopen: { ar: 'إعادة الفتح بعد الإغلاق', en: 'Reopening a closed one' },
+      export: { ar: 'زر التنزيل', en: 'Download button' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      figures: { ar: 'الأرقام أعلى الصفحة', en: 'Figures at the top' },
+      analytics: { ar: 'التحليلات', en: 'Analytics' },
+      moreFilters: { ar: 'التصفية بالتصنيف والأولوية والمسؤول والتاريخ', en: 'Filters by category, priority, handler and date' },
+      memberFile: { ar: 'البطاقة في ملف العضو', en: "The card in the member's file" },
+      memberApp: { ar: 'إرسالها من تطبيق الأعضاء', en: "Sending them from the members' app" },
+    },
+  },
+  tasks: {
+    title: { ar: 'تخصيص مهام الفريق', en: 'Customise team tasks' },
+    description: { ar: 'يسري على كل من يفتح الصفحة وعلى المهام في ملف العضو والشكاوى، ولكل خطوة صلاحيتها أيضاً. الحقول هي حقول نموذج المهمة.', en: "Applies to everyone who opens the page and to the tasks in the member's file and on complaints, and each step keeps its own permission. The fields belong to the task form." },
+    fields: {
+      details: { ar: 'التفاصيل', en: 'Details' },
+      assignee: { ar: 'من ينفذها', en: 'Who does it' },
+      dueOn: { ar: 'الموعد', en: 'Due on' },
+      repeat: { ar: 'التكرار', en: 'Repeating' },
+      steps: { ar: 'الخطوات', en: 'Steps' },
+      member: { ar: 'العضو', en: 'Member' },
+    },
+    neverRequired: ['repeat', 'steps', 'member'],
+    buttons: {
+      add: { ar: 'مهمة جديدة', en: 'New task' },
+      addFromMember: { ar: 'كتابة مهمة من ملف العضو', en: "Writing a task from the member's file" },
+      addFromFeedback: { ar: 'كتابة مهمة من الشكوى أو المقترح', en: 'Writing a task from a complaint or suggestion' },
+      reopen: { ar: 'إعادة الفتح بعد الإغلاق', en: 'Reopening a closed one' },
+      export: { ar: 'زر التنزيل', en: 'Download button' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      figures: { ar: 'الأرقام أعلى الصفحة', en: 'Figures at the top' },
+      team: { ar: 'مقارنة الفريق', en: 'Comparison of the team' },
+      moreFilters: { ar: 'التصفية بالموعد والأولوية والتكرار', en: 'Filters by day, priority and repeating' },
+      memberFile: { ar: 'المهام في ملف العضو', en: "Tasks in the member's file" },
+      feedbackCase: { ar: 'المهام في صفحة الشكوى أو المقترح', en: 'Tasks on a complaint or suggestion' },
+      stepsFirst: { ar: 'منع إنهاء المهمة قبل خطواتها', en: 'No finishing before the steps are done' },
+    },
+  },
+  // SHIFT-SWAP-01: a kind of request switched off here is refused by the server too.
+  // REVIEWS-01: what is required here is asked for when a review is shared, not when a draft is saved.
+  reviews: {
+    title: { ar: 'تخصيص تقييمات الفريق', en: 'Customise team reviews' },
+    description: { ar: 'يسري على كل الموظفين. من يكتب التقييمات ومن يراها يُحدد من الأدوار. الإلزامي يُطلب عند المشاركة لا عند حفظ المسودة.', en: 'Applies to all staff. Who writes reviews and who sees them is set in Roles. What is required is asked for when a review is shared, not when a draft is saved.' },
+    fields: {
+      strengths: { ar: 'نقاط القوة', en: 'What they do well' },
+      improvements: { ar: 'ما يحتاج تحسيناً', en: 'What to work on' },
+      scoreNote: { ar: 'مثال أو سبب لكل درجة', en: 'An example or a reason for each score' },
+      privateNote: { ar: 'ملاحظة للإدارة لا يراها الموظف', en: 'Note for the management, hidden from the employee' },
+      reply: { ar: 'رد الموظف عند القراءة', en: 'The reply when the employee reads it' },
+    },
+    neverRequired: ['scoreNote', 'privateNote', 'reply'],
+    buttons: {
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أرقام الشهر وأماكن الظهور', en: "The month's figures and where reviews show" },
+    columns: {
+      attendance: { ar: 'الحضور والتأخير', en: 'Attendance and lateness' },
+      tasks: { ar: 'المهام المنجزة', en: 'Tasks finished' },
+      target: { ar: 'نسبة هدف المبيعات', en: 'Share of the sales target' },
+      sessions: { ar: 'جلسات التدريب', en: 'Trainer sessions' },
+      warnings: { ar: 'الإنذارات', en: 'Warnings' },
+      history: { ar: 'آخر ستة أشهر', en: 'The last six months' },
+      employeeFile: { ar: 'البطاقة في ملف الموظف', en: 'The card in the employee file' },
+      myRecords: { ar: 'البطاقة في صفحة «حضوري»', en: 'The card in "My attendance"' },
+    },
+  },
+  // TARGETS-01.
+  targets: {
+    title: { ar: 'تخصيص أهداف المبيعات', en: 'Customise sales targets' },
+    description: { ar: 'يسري على كل الموظفين. من يكتب الأهداف ومن يراها كلها يُحدد من الأدوار.', en: 'Applies to all staff. Who writes the targets and who sees them all is set in Roles.' },
+    fields: {
+      counts: { ar: 'ما يُحسب في الهدف', en: 'What counts toward the target' },
+      note: { ar: 'ملاحظة الهدف', en: 'Note on the target' },
+    },
+    neverRequired: ['counts', 'note'],
+    buttons: {
+      copy: { ar: 'نسخ أهداف الشهر السابق', en: 'Copy the month before' },
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      parts: { ar: 'الاشتراكات والمتجر والخدمات كل على حدة', en: 'Subscriptions, shop and services apart' },
+      pace: { ar: 'المقارنة بأيام الشهر والمطلوب كل يوم', en: 'The comparison with the days of the month' },
+      history: { ar: 'آخر ستة أشهر', en: 'The last six months' },
+      withoutTarget: { ar: 'من يبيع وليس له هدف', en: 'Sellers without a target' },
+      dashboardCard: { ar: 'البطاقة في لوحة التحكم', en: 'The card on the dashboard' },
+      employeeFile: { ar: 'البطاقة في ملف الموظف', en: 'The card in the employee file' },
+      branchForSellers: { ar: 'هدف الفرع لكل بائع', en: 'The branch target for every seller' },
+    },
+  },
+  shiftRequests: {
+    title: { ar: 'تخصيص طلبات الورديات', en: 'Customise shift requests' },
+    description: { ar: 'يسري على كل الموظفين، ولكل خطوة صلاحيتها أيضاً. إيقاف نوع يمنع طلبه، وتبقى الطلبات السابقة. حدود الأذونات ومهلة التبديل في «الحضور والورديات».', en: 'Applies to all staff, and each step keeps its own permission. Switching a kind off stops new requests; earlier ones stay. The limits of permits and the notice for swaps are in Attendance and shifts.' },
+    fields: {
+      reason: { ar: 'سبب الطلب', en: 'Reason of the request' },
+    },
+    buttons: {
+      swap: { ar: 'تبديل وردية بوردية', en: 'A shift for a shift' },
+      cover: { ar: 'زميل يغطي الوردية', en: 'A colleague covers the shift' },
+      permitLate: { ar: 'إذن تأخير', en: 'Late arrival permit' },
+      permitEarly: { ar: 'إذن خروج مبكر', en: 'Early leave permit' },
+      permitOut: { ar: 'إذن خروج مؤقت', en: 'Going out permit' },
+      permitForOthers: { ar: 'إذن يكتبه المدير لموظف', en: 'A permit written by a manager' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      history: { ar: 'السجل', en: 'History' },
+      myAttendance: { ar: 'البطاقة في صفحة «حضوري»', en: 'The card in "My attendance"' },
+      planner: { ar: 'الزر في مخطط الأسبوع', en: 'The button in the weekly planner' },
     },
   },
 };

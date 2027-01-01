@@ -15,11 +15,15 @@ import {
   CLASSIFICATION_LABELS, CONTRACT_VERSION_LABELS, words,
   type EmployeeFile, type FileContract,
 } from './staffScreensShared';
+import { FileDocuments, FileTraining, FileWarnings } from '../people/EmployeeFileRecords';
+import PermitMarks from '../shiftRequests/PermitMarks';
+import EmployeeTarget from '../targets/EmployeeTarget';
+import EmployeeReviews from '../reviews/EmployeeReviews';
 
 // HR-SCREENS-06: one page per employee. The overview, then each tab the club shows (Settings > staff screens) and the
 // reader may read in the employee's branches; the server decides both, so a tab missing here is missing there too.
 // Moves between branches, ending employment and contract steps call the existing HR routes, which check again.
-type TabId = 'overview' | 'employment' | 'contracts' | 'attendance' | 'shifts' | 'leaves' | 'payslips' | 'changeLog';
+type TabId = 'overview' | 'employment' | 'contracts' | 'attendance' | 'shifts' | 'leaves' | 'payslips' | 'documents' | 'warnings' | 'training' | 'changeLog';
 type Props = { employeeId: string; isArabic: boolean };
 
 const TAB_LABELS: Record<TabId, { ar: string; en: string }> = {
@@ -30,6 +34,9 @@ const TAB_LABELS: Record<TabId, { ar: string; en: string }> = {
   shifts: { ar: 'الورديات', en: 'Shifts' },
   leaves: { ar: 'الإجازات', en: 'Leave' },
   payslips: { ar: 'قسائم الراتب', en: 'Payslips' },
+  documents: { ar: 'المستندات', en: 'Documents' },
+  warnings: { ar: 'الإنذارات', en: 'Warnings' },
+  training: { ar: 'التدريب', en: 'Training' },
   changeLog: { ar: 'سجل التعديلات', en: 'Change log' },
 };
 
@@ -65,8 +72,8 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
 
   const tabs = useMemo<TabId[]>(() => {
     if (!file) return ['overview'];
-    const sections: TabId[] = ['employment', 'contracts', 'attendance', 'shifts', 'leaves', 'payslips', 'changeLog'];
-    return ['overview', ...sections.filter((id) => file[id as Exclude<TabId, 'overview'>].data !== null)];
+    const sections: TabId[] = ['employment', 'contracts', 'attendance', 'shifts', 'leaves', 'payslips', 'documents', 'warnings', 'training', 'changeLog'];
+    return ['overview', ...sections.filter((id) => (file[id as Exclude<TabId, 'overview'>]?.data ?? null) !== null)];
   }, [file]);
 
   async function act(run: () => Promise<unknown>, done: string) {
@@ -115,10 +122,14 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
           <div><dt className="text-slate-500">{pick('مكان العمل الحالي', 'Current workplace')}</dt><dd className="font-semibold">{e.current.length === 0 ? '—' : e.current.map((c) => `${c.branchName}${c.title ? ` (${c.title})` : ''}${c.isPrimary ? pick(' · رئيسي', ' · main') : ''}`).join('، ')}</dd></div>
           <div><dt className="text-slate-500">{pick('بداية العمل', 'Started')}</dt><dd className="font-semibold" dir="ltr">{e.startedOn ?? '—'}</dd></div>
           <div><dt className="text-slate-500">{pick('الفرق', 'Teams')}</dt><dd className="font-semibold">{e.teams.length === 0 ? '—' : e.teams.map((t) => `${t.name}${t.isLead ? pick(' (قائد)', ' (lead)') : ''}`).join('، ')}</dd></div>
-          <div><dt className="text-slate-500">{pick('حساب الدخول', 'Login account')}</dt><dd className="font-semibold">{e.account ? `${e.account.phone} · ${e.account.status === 'ACTIVE' ? pick('مفعّل', 'active') : pick('معطّل', 'disabled')}` : pick('بلا حساب دخول', 'No login account')}</dd></div>
+          <div><dt className="text-slate-500">{pick('حساب الدخول', 'Login account')}</dt><dd className="font-semibold">{e.account ? <><bdi dir="ltr">{e.account.phone}</bdi> · {e.account.status === 'ACTIVE' ? pick('مفعّل', 'active') : pick('معطّل', 'disabled')}</> : pick('بلا حساب دخول', 'No login account')}</dd></div>
           {e.account && <div className="sm:col-span-2"><dt className="text-slate-500">{pick('التصنيف', 'Classifications')}</dt><dd className="font-semibold">{e.account.classifications.length === 0 ? '—' : e.account.classifications.map((c) => words(CLASSIFICATION_LABELS[c], isArabic, c)).join('، ')}</dd></div>}
           {file.can.editAccount && <p className="text-xs text-slate-500 sm:col-span-2">{pick('تعديل الاسم والهاتف والصورة والأدوار وكلمة المرور من قائمة الموظفين.', 'Name, phone, photo, roles and password are edited from the staff list.')}</p>}
         </dl>}
+        {/* TARGETS-01: what they sold, beside their targets. */}
+        {tab === 'overview' && <EmployeeTarget isArabic={isArabic} userId={e.userId} />}
+        {/* REVIEWS-01: their monthly reviews. */}
+        {tab === 'overview' && <EmployeeReviews employeeProfileId={e.id} isArabic={isArabic} />}
 
         {tab === 'employment' && file.employment.data && <EmploymentTab
           busy={busy} canManage={file.can.manageEmployment} employeeId={e.id} isArabic={isArabic} onAct={act}
@@ -143,6 +154,7 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
               <StatusBadge status={r.status} tone={STATUS_LABELS[r.status].tone}>{isArabic ? STATUS_LABELS[r.status].ar : STATUS_LABELS[r.status].en}</StatusBadge>
               <span dir="ltr">{clock(r.firstIn)} – {clock(r.lastOut)}</span>
               {r.lateMinutes > 0 && <span className="text-amber-700">{pick(`تأخير ${r.lateMinutes} د`, `${r.lateMinutes} min late`)}</span>}
+              <PermitMarks isArabic={isArabic} permits={r.permits} />
             </li>)}
           </ul>
         </div>}
@@ -182,6 +194,10 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
             <span className="font-black" dir="ltr">{moneyText(s.net, s.currency)}</span>
           </li>)}
         </ul>}
+
+        {tab === 'documents' && file.documents.data && <FileDocuments documents={file.documents.data.documents} employeeProfileId={e.id} isArabic={isArabic} onChanged={() => void load()} />}
+        {tab === 'warnings' && file.warnings.data && <FileWarnings isArabic={isArabic} onChanged={() => void load()} warnings={file.warnings.data.warnings} />}
+        {tab === 'training' && file.training.data && <FileTraining isArabic={isArabic} training={file.training.data.training} />}
 
         {tab === 'changeLog' && file.changeLog.data && <ul className="divide-y divide-slate-100 text-sm">
           {file.changeLog.data.entries.length === 0 && <li className="py-3 text-slate-500">{pick('لا تعديلات مسجلة.', 'No changes recorded.')}</li>}

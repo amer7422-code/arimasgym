@@ -746,11 +746,11 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
 
       <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
         <div className="flex flex-wrap gap-2">
-          <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={onCancel} type="button"><X className="h-4 w-4" />{t.cancel}</button>
-          {buttonShown(layout, 'saveDraft') && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => void saveDraft()} type="button"><Save className="h-4 w-4" />{t.saveDraft}</button>}
+          <button className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={onCancel} type="button"><X className="h-4 w-4" />{t.cancel}</button>
+          {buttonShown(layout, 'saveDraft') && <button className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => void saveDraft()} type="button"><Save className="h-4 w-4" />{t.saveDraft}</button>}
         </div>
         <div className="flex flex-wrap gap-2">
-          {form.step === 2 && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => update((f) => ({ ...f, step: 1 }))} type="button"><BackChevron />{t.previous}</button>}
+          {form.step === 2 && <button className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => update((f) => ({ ...f, step: 1 }))} type="button"><BackChevron />{t.previous}</button>}
           {form.step === 1 ? (
             <button className="primary-button" onClick={next} type="button">{t.next}<ForwardChevron /></button>
           ) : (

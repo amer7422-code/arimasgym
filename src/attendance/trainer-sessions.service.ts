@@ -94,6 +94,30 @@ export interface TrainerSessionResult {
   remaining: number;
 }
 
+// REVIEWS-01: the sessions a trainer completed at a branch between two moments, without the ones taken back.
+export async function trainerSessionsDone(
+  prisma: Pick<PrismaService, 'trainerSessionConsumption'>,
+  trainerId: string,
+  branchId: string,
+  from: Date,
+  before: Date,
+): Promise<number> {
+  const rows = await prisma.trainerSessionConsumption.findMany({
+    where: {
+      branchId,
+      sourceType: COMPLETED,
+      sourceReference: trainerId,
+      createdAt: { gte: from, lt: before },
+    },
+    select: { id: true },
+  });
+  if (rows.length === 0) return 0;
+  const reversed = await prisma.trainerSessionConsumption.count({
+    where: { idempotencyKey: { in: rows.map((row) => reversalKey(row.id)) } },
+  });
+  return rows.length - reversed;
+}
+
 @Injectable()
 export class TrainerSessionsService {
   constructor(

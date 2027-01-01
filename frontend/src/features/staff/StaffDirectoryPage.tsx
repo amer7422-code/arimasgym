@@ -281,7 +281,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
       {error && <p className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="alert"><AlertCircle className="me-2 inline h-4 w-4" />{error}</p>}
       {notice && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{notice}</p>}
 
-      <section aria-label={pick('أرقام الموظفين', 'Staff counts')} className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <section aria-label={pick('أرقام الموظفين', 'Staff counts')} className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {statCards.map(({ label, value, icon: Icon }) => (
           <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" key={label}>
             <div><p className="text-2xl font-black">{value}</p><p className="text-xs text-slate-500">{label}</p></div>
@@ -356,7 +356,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
 
                   {(self ? canSelfUpdate : canUpdate) && <div className="max-w-sm space-y-2 border-t border-slate-200 pt-3">
                     <h4 className="font-bold">{pick('صورة الملف الشخصي', 'Profile photo')}</h4>
-                    <MemberPhotoPicker busy={busy} isArabic={isArabic} note={pick('تظهر في قائمة الموظفين.', 'It shows in the staff list.')} onChange={(image) => void savePhoto(member, image)} value="" />
+                    <MemberPhotoPicker busy={busy} isArabic={isArabic} title={pick('صورة الموظف', 'Staff photo')} note={pick('تظهر في قائمة الموظفين.', 'It shows in the staff list.')} onChange={(image) => void savePhoto(member, image)} value="" />
                   </div>}
 
                   {/* NOTIF-RBAC-01: which alerts reach this employee's bell, beside the rest of their file. */}

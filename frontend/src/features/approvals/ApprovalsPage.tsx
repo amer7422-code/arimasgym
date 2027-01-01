@@ -8,7 +8,7 @@ import { FilterBar, SearchField } from '../../shared/ui/SearchField';
 import { TabPanel, Tabs } from '../../shared/ui/Tabs';
 import Modal from '../../shared/ui/Modal';
 import { notify } from '../../shared/ui/Toast';
-import { formatCurrency, formatDate } from '../../shared/formatters';
+import { formatAmount, formatCurrency, formatDate } from '../../shared/formatters';
 import { registerRefresher } from '../../shared/liveSync/syncStore';
 import { newIdempotencyKey } from '../hr/hrShared';
 import {
@@ -25,6 +25,12 @@ import {
 type Props = { isArabic: boolean };
 type Filters = { type: ApprovalType | ''; q: string; from: string; to: string };
 const EMPTY: Filters = { type: '', q: '', from: '', to: '' };
+
+// Dates, times and amounts inside an Arabic line keep their own left-to-right order, and an amount reads 10,000.00.
+const keepOrder = (text: string) => text.replace(
+  /\d{4}-\d{2}-\d{2}(?: → \d{4}-\d{2}-\d{2})?|\d{2}:\d{2} → \d{2}:\d{2}|(-?[\d,.]+)( [A-Z]{3})\b/g,
+  (all: string, amount?: string, currency?: string) => `\u2066${amount && currency ? formatAmount(amount) + currency : all}\u2069`,
+);
 
 export default function ApprovalsPage({ isArabic }: Props) {
   const w = words(isArabic);
@@ -102,7 +108,7 @@ export default function ApprovalsPage({ isArabic }: Props) {
             <span className="font-bold text-slate-900">{row.subject}</span>
             <span className="text-xs tabular-nums text-slate-400">#{row.id.slice(0, 8)}</span>
           </p>
-          {row.detail && <p className="text-xs text-slate-600">{row.detail}</p>}
+          {row.detail && <p className="text-xs text-slate-600">{keepOrder(row.detail)}</p>}
           {row.amounts && <p className="text-xs tabular-nums text-slate-600">{w.estimate(money(row.amounts.credit, row.amounts.currency), money(row.amounts.fee, row.amounts.currency))}</p>}
           {row.reason && <p className="text-xs text-slate-500">{row.reason}</p>}
           {row.decisionNote && <p className="text-xs text-rose-700">{row.decisionNote}</p>}
@@ -236,6 +242,8 @@ function words(ar: boolean) {
     PAYROLL: ['مسير رواتب', 'Payroll'],
     INVITE_OVERRIDE: ['تجاوز حد الدعوات', 'Invitation limit override'],
     EXPENSE: ['مصروف', 'Expense'],
+    SHIFT_SWAP: ['تبديل وردية', 'Shift swap'],
+    TIME_PERMIT: ['إذن', 'Time permit'],
   };
   const statuses: Record<ApprovalStatus, [string, string]> = {
     PENDING: ['معلق', 'Pending'],
@@ -246,7 +254,7 @@ function words(ar: boolean) {
   return {
     crumb: p('لوحة التحكم › مركز الموافقات', 'Dashboard › Approvals center'),
     title: p('مركز الموافقات', 'Approvals center'),
-    description: p('كل الطلبات التي تنتظر موافقة في مكان واحد: تحويل وإلغاء الاشتراكات، الإجازات، تصحيح الحضور، العقود والرواتب.', 'Every request waiting for an approval, in one place: subscription transfers and cancels, leave, attendance corrections, contracts and payroll.'),
+    description: p('كل الطلبات التي تنتظر موافقة في مكان واحد: تحويل وإلغاء الاشتراكات، الإجازات، تبديل الورديات والأذونات، تصحيح الحضور، العقود والرواتب.', 'Every request waiting for an approval, in one place: subscription transfers and cancels, leave, shift swaps and permits, attendance corrections, contracts and payroll.'),
     tabs: p('حالة الطلبات', 'Request status'),
     filters: p('البحث والتصفية', 'Search and filters'),
     search: p('ابحث بالاسم أو رقم الطلب', 'Search by name or request number'),

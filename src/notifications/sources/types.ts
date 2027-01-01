@@ -18,6 +18,12 @@ export const RECEIVE_KINDS = [
   { kind: 'contracts', receive: 'notify.contracts' },
   { kind: 'bookings', receive: 'notify.bookings' },
   { kind: 'expenses', receive: 'notify.expenses' },
+  { kind: 'people', receive: 'notify.people' },
+  { kind: 'feedback', receive: 'notify.feedback' },
+  { kind: 'tasks', receive: 'notify.tasks' },
+  { kind: 'shifts', receive: 'notify.shifts' },
+  { kind: 'targets', receive: 'notify.targets' },
+  { kind: 'reviews', receive: 'notify.reviews' },
 ] as const satisfies readonly { kind: string; receive: Permission }[];
 
 export type ReceiveKind = (typeof RECEIVE_KINDS)[number]['kind'];
@@ -28,6 +34,8 @@ export type NotificationCard = Omit<NotificationItem, 'read'>;
 export interface SourceContext {
   prisma: PrismaService;
   now: Date;
+  // LEADS-02: the reader, for a card that says how much of it is theirs.
+  readerId: string;
   // Active branches where the reader receives this source's alerts. For an organization-wide source, every
   // active branch; such a source does not have to look at it.
   branches: BranchRow[];

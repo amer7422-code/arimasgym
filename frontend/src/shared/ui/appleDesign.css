@@ -226,6 +226,8 @@
   box-shadow: none;
 }
 [data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is(button, a):is(.bg-slate-900, .bg-slate-950):is(:hover, :active):not(:disabled) { background-color: var(--ap-accent-press); }
+/* The small one beside quiet capsules is a capsule too. */
+[data-accent-mode="liquid"] :is(main, [role="dialog"], [role="alertdialog"]) :is(button, a).bg-slate-900:is(.rounded-lg, .rounded-xl):is(.py-1, .py-1\.5, .py-2):not(.w-full, .text-start, [aria-pressed], [role]) { border-radius: 999px; }
 
 /* The chosen one of several: a tint, so it is not taken for the main action. */
 [data-accent-mode="liquid"] :is(main, header, [role="dialog"], [role="alertdialog"]) :is(

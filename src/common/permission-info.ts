@@ -4,7 +4,7 @@ import type { Permission } from './permissions';
 // short label and a plain explanation in Arabic. The Record type makes a new permission without an entry
 // fail to compile, so a future function cannot be added without becoming customizable and explained.
 
-export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS' | 'HR' | 'SERVICES' | 'NOTIFICATIONS';
+export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS' | 'HR' | 'SERVICES' | 'FITNESS' | 'FEEDBACK' | 'TASKS' | 'NOTIFICATIONS';
 
 export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; description: string }[] = [
   { key: 'ORGANIZATION', name: 'المؤسسة والفروع', description: 'إعدادات الفروع وما يخص المؤسسة كلها.' },
@@ -18,6 +18,9 @@ export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; d
   { key: 'REPORTS', name: 'التقارير والسجلات', description: 'التقارير وسجل التدقيق واستيراد البيانات.' },
   { key: 'HR', name: 'الموارد البشرية', description: 'ملفات الموظفين وفترات التوظيف والعقود وبيانات التعويضات التعاقدية.' },
   { key: 'SERVICES', name: 'الخدمات والحجوزات', description: 'خدمات النادي وفئاتها وأسعارها، والجلسات المجانية المشمولة في الباقات واستخدامها.' },
+  { key: 'FITNESS', name: 'التمارين والتغذية', description: 'مكتبة التمارين والوجبات والقوالب الجاهزة، وخطط الأعضاء.' },
+  { key: 'FEEDBACK', name: 'الشكاوى والمقترحات', description: 'تسجيل شكاوى الأعضاء والزوار ومقترحاتهم ومتابعتها والرد عليها. لا يرى أي موظف شكوى عنه، مهما كانت صلاحياته.' },
+  { key: 'TASKS', name: 'مهام الفريق', description: 'كتابة مهام الموظفين وإسنادها ومتابعتها. المهمة التي لا تُسند إلى أحد تظهر لكل من يملك هذا القسم، ومن يبدأها يأخذها.' },
   { key: 'NOTIFICATIONS', name: 'الإشعارات والتنبيهات', description: 'صلاحيات الاستقبال تتحكم في أنواع الإشعارات في لوحة التحكم وتطبيق الموظفين ولا تمنح صلاحية استخدام الميزة أو الموافقة على الطلبات. يمكنك إدارة استثناءات كل مستخدم من صفحة تعديل حساب الموظف.' },
 ];
 
@@ -46,6 +49,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'member.finance.read': { group: 'MEMBERS', label: 'عرض البيانات المالية للأعضاء', description: 'رؤية أرصدة الأعضاء وكشوف حساباتهم واشتراكاتهم.' },
   'member.write': { group: 'MEMBERS', label: 'إضافة الأعضاء وتعديلهم', description: 'تسجيل أعضاء جدد وتعديل بياناتهم ونقلهم بين الفروع.' },
   'lead.manage': { group: 'MEMBERS', label: 'العملاء المحتملون', description: 'تسجيل العملاء المحتملين ومتابعتهم وتحويلهم إلى أعضاء.' },
+  'lead.assign': { group: 'MEMBERS', label: 'توزيع العملاء المحتملين على الموظفين', description: 'اختيار موظف المتابعة لأي عميل محتمل في الفرع أو نقله إلى موظف آخر. من دونها يأخذ الموظف لنفسه عميلاً بلا موظف، أو يترك عميله.' },
   'lead.invite.override': { group: 'MEMBERS', label: 'تجاوز حدود الدعوات', description: 'تسجيل دعوة رغم حد دعوات الضيف أو حد دعوات الموظف أو حظر إعادة الدعوة، مع كتابة السبب.' },
   'plan.manage': { group: 'SUBSCRIPTIONS', label: 'إدارة الباقات', description: 'إنشاء باقات الفرع وتعديلها وأرشفتها. الباقات العامة لكل الفروع للمالك فقط.' },
   'membership.policy.manage': { group: 'SUBSCRIPTIONS', label: 'سياسات العضوية', description: 'ضبط قواعد التجميد والإلغاء وغيرها للفرع أو للمؤسسة.' },
@@ -121,6 +125,9 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'report.sales.own': { group: 'REPORTS', label: 'عرض مبيعاتي الشخصية', description: 'عرض مبيعات الاشتراكات المسجلة باسم الموظف الحالي فقط، ومعها مبيعاته في المتجر والخدمات في قائمة البائعين، ضمن نطاق الفروع المصرح بها. لا تمنح صلاحية عرض مبيعات الموظفين الآخرين.' },
   'report.reasons.view': { group: 'REPORTS', label: 'تقرير الأسباب والرسوم', description: 'فتح تقرير أسباب الخصومات والمرتجعات والإلغاءات والتجميد والتحويل وتغيير الباقة وتغيير البائع وإعادة جدولة الأقساط، ورسوم التحويل والتغيير والإلغاء، للفروع التي يعمل بها الموظف.' },
   'report.sales.all': { group: 'REPORTS', label: 'عرض جميع مبيعات الاشتراكات', description: 'عرض مبيعات الاشتراكات المسجلة باسم جميع البائعين، ومعها مبيعات المتجر والخدمات في قائمة البائعين، داخل الفروع المصرح بها. لا تمنح صلاحية الوصول إلى فروع خارج نطاق الموظف.' },
+  'target.own': { group: 'REPORTS', label: 'هدف مبيعاتي', description: 'رؤية هدف الموظف الشهري وما باعه منه. من يملك أيضا صلاحية التقارير يرى معه هدف الفرع.' },
+  'target.read': { group: 'REPORTS', label: 'عرض كل أهداف المبيعات', description: 'رؤية هدف الفرع وهدف كل بائع وما حققه كل منهم. تعرض أرقام مبيعات الموظفين الآخرين.' },
+  'target.manage': { group: 'REPORTS', label: 'تحديد أهداف المبيعات', description: 'كتابة هدف الشهر للفرع ولكل بائع وتعديله وحذفه ونسخ أهداف الشهر السابق. الشهر الذي انتهى لا يتغير هدفه. تشمل رؤية كل الأهداف.' },
   'audit.read': { group: 'REPORTS', label: 'سجل التدقيق', description: 'رؤية من غيّر ماذا ومتى.' },
   'import.run': { group: 'REPORTS', label: 'استيراد البيانات', description: 'استيراد الأعضاء من ملف، والعملاء المحتملين لمن يدير العملاء المحتملين.' },
   'whatsapp.template.manage': { group: 'MARKETING', label: 'قوالب واتساب', description: 'إنشاء قوالب رسائل واتساب وتعديلها وأرشفتها لكل الفروع. لا ترسل أي رسالة بنفسها.' },
@@ -145,8 +152,25 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'hr.payroll.approve': { group: 'HR', label: 'اعتماد الرواتب', description: 'اعتماد رواتب الشهر بعد مراجعتها؛ يجمد المبالغ ويسجلها في دفتر القيود. على مستوى المؤسسة. لا أحد يعتمد شهرا حسبه أو فيه راتبه.' },
   'hr.payroll.disburse': { group: 'HR', label: 'صرف الرواتب', description: 'صرف قسائم الشهر المعتمد نقدا أو بتحويل بنكي أو محفظة، مرة واحدة لكل قسيمة. لا أحد يصرف راتبه.' },
   'hr.payroll.manage': { group: 'HR', label: 'إعدادات الرواتب', description: 'تغيير إعدادات الرواتب: قيمة يوم الخصم، ومصدر الرواتب النقدية، والخصومات التلقائية، وظهور القسيمة للموظف. على مستوى المؤسسة.' },
+  // HR-PEOPLE-09.
+  'hr.hiring.read': { group: 'HR', label: 'عرض التوظيف', description: 'رؤية الوظائف الشاغرة في الفرع والمتقدمين لها وسيرهم الذاتية.' },
+  'hr.hiring.manage': { group: 'HR', label: 'إدارة التوظيف', description: 'فتح وظيفة وإغلاقها، وإضافة المتقدمين ونقلهم بين المراحل وتعيينهم. إنشاء ملف الموظف يحتاج صلاحية إدارة ملفات الموظفين.' },
+  'hr.documents.read': { group: 'HR', label: 'عرض مستندات الموظفين', description: 'رؤية مستندات موظفي الفرع وتواريخ انتهائها وفتح ملفاتها. كل فتح لملف يُسجل في سجل التغييرات.' },
+  'hr.documents.manage': { group: 'HR', label: 'إدارة مستندات الموظفين', description: 'إضافة مستند لموظف أو إزالته مع السبب، وتحديد أنواع المستندات المطلوبة في النادي.' },
+  'hr.warnings.read': { group: 'HR', label: 'عرض الإنذارات', description: 'رؤية إنذارات موظفي الفرع وردودهم عليها.' },
+  'hr.warnings.manage': { group: 'HR', label: 'إصدار الإنذارات', description: 'إصدار إنذار لموظف في الفرع أو سحبه مع السبب. لا أحد يصدر إنذاراً لنفسه، والإنذار لا يخصم من الراتب.' },
+  'hr.training.read': { group: 'HR', label: 'عرض تدريب الموظفين', description: 'رؤية الدورات ومن كُلف بها ومن أنهاها في الفرع.' },
+  'hr.training.manage': { group: 'HR', label: 'إدارة تدريب الموظفين', description: 'إضافة الدورات وتكليف الموظفين بها وتأكيد إنهائها. لا أحد يؤكد تدريبه هو.' },
+  'hr.announcements.manage': { group: 'HR', label: 'إعلانات الموظفين', description: 'نشر إعلان لموظفي الفرع ومعرفة من قرأه وأرشفته. الإعلان لكل الفروع يحتاج الصلاحية في كل الفروع.' },
   'hr.screens.manage': { group: 'HR', label: 'إعدادات شاشات الموظفين', description: 'إظهار أو إخفاء تبويبات ملف الموظف وتقارير الموظفين ومساحة المدرب للجميع. على مستوى المؤسسة.' },
   'hr.leaves.manage': { group: 'HR', label: 'إدارة أنواع الإجازات والأرصدة', description: 'إضافة أنواع الإجازات وتعديلها (مدفوعة أو بدون أجر وعدد أيامها في السنة) وتعديل رصيد موظف بعينه. على مستوى المؤسسة.' },
+  'hr.requests.create': { group: 'HR', label: 'طلب تبديل وردية أو إذن', description: 'طلب الموظف تبديل ورديته مع زميل أو أن يغطيها عنه، وطلب إذن تأخير أو خروج مبكر أو خروج مؤقت، والرد على طلب زميل.' },
+  'hr.swaps.approve': { group: 'HR', label: 'اعتماد تبديل الورديات', description: 'قبول التبديل الذي وافق عليه الزميل أو رفضه مع السبب. القبول ينقل الوردية في الجدول. لا أحد يعتمد تبديلاً هو طرف فيه.' },
+  'hr.permits.approve': { group: 'HR', label: 'اعتماد الأذونات', description: 'قبول أذونات التأخير والخروج أو رفضها مع السبب، وكتابة إذن لموظف وإلغاء إذن معتمد. لا أحد يعتمد إذنه هو.' },
+  'hr.reviews.own': { group: 'HR', label: 'تقييماتي الشهرية', description: 'قراءة الموظف تقييمه الشهري بعد مشاركته معه، وتأكيد قراءته والرد عليه. المسودة لا تظهر له.' },
+  'hr.reviews.read': { group: 'HR', label: 'عرض تقييمات الفريق', description: 'رؤية تقييمات موظفي الفرع التي تمت مشاركتها، مع الملاحظة الخاصة بالإدارة وردود الموظفين. المسودة لا تظهر إلا لمن يكتب التقييمات.' },
+  'hr.reviews.write': { group: 'HR', label: 'كتابة تقييمات الفريق', description: 'كتابة التقييم الشهري لموظفي الفرع ومشاركته معهم وإعادته إلى مسودة قبل أن يؤكد الموظف قراءته. لا أحد يقيّم نفسه، والتقييم لا يغيّر الراتب.' },
+  'hr.reviews.criteria': { group: 'HR', label: 'بنود التقييم', description: 'إضافة بنود التقييم وتسميتها وترتيبها وإيقافها لكل الفروع. التقييمات السابقة لا تتغير. على مستوى المؤسسة.' },
   'hr.attendance.scan': { group: 'HR', label: 'مسح رمز حضور الموظف', description: 'تسجيل دخول الموظف أو خروجه بمسح الرمز الذي يعرضه من حسابه. يملكها الاستقبال وجهاز الكشك، ولا تمنح رؤية السجلات.' },
   'hr.teams.manage': { group: 'HR', label: 'إدارة فرق الموظفين', description: 'إنشاء فرق الموظفين في الفرع وتسميتها وأرشفتها، وتحديد أعضائها وقادتها من المصنّفين قادة فرق.' },
   'hr.contracts.read': { group: 'HR', label: 'عرض عقود الموظفين', description: 'عرض بيانات العقود وإصداراتها وسجلها التاريخي دون بيانات التعويضات إلا بصلاحية منفصلة.' },
@@ -159,6 +183,12 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'notify.subscriptions': { group: 'NOTIFICATIONS', label: 'الاشتراكات والتجديد', description: 'استقبال تنبيهات الاشتراكات القريبة من الانتهاء والمنتهية دون تجديد. يظهر التنبيه فقط لمن يملك أيضا إدارة الاشتراكات المنتهية في الفرع.' },
   'notify.leads': { group: 'NOTIFICATIONS', label: 'العملاء المحتملون ومتابعة المبيعات', description: 'استقبال تنبيه متابعات العملاء المحتملين المستحقة اليوم أو المتأخرة. يظهر فقط لمن يملك أيضا صلاحية العملاء المحتملين في الفرع.' },
   'notify.cash': { group: 'NOTIFICATIONS', label: 'الخزينة', description: 'استقبال تنبيه وردية خزينة فُتحت في يوم سابق ولم تُغلق. يظهر فقط لمن يملك أيضا صلاحية الخزينة في الفرع.' },
+  'notify.feedback': { group: 'NOTIFICATIONS', label: 'الشكاوى والمقترحات', description: 'استقبال تنبيه الشكاوى والمقترحات الجديدة والمتأخرة لمن يرى كل ملاحظات الفرع، وتنبيه ما أُسند إلى الموظف نفسه.' },
+  'notify.tasks': { group: 'NOTIFICATIONS', label: 'مهام الفريق', description: 'استقبال تنبيه المهام التي أُسندت إلى الموظف وما حل موعده منها، وتنبيه مهام الفرع المتأخرة لمن يرى كل المهام.' },
+  'notify.targets': { group: 'NOTIFICATIONS', label: 'أهداف المبيعات', description: 'استقبال تنبيه تحقيق الهدف، والتأخر عنه في آخر أسبوع من الشهر. تنبيه هدف الفرع لمن يرى كل الأهداف، وتنبيه الشهر الذي بلا أهداف لمن يحددها.' },
+  'notify.reviews': { group: 'NOTIFICATIONS', label: 'تقييمات الفريق', description: 'استقبال تنبيه التقييم الذي تمت مشاركته مع الموظف. من يكتب التقييمات يصله تنبيه تقييمات الشهر السابق الناقصة وردود الموظفين.' },
+  'notify.shifts': { group: 'NOTIFICATIONS', label: 'تبديل الورديات والأذونات', description: 'استقبال تنبيه طلب التبديل من زميل، والرد على طلبات الموظف، وتنبيه الطلبات التي تنتظر موافقة لمن يوافق عليها.' },
+  'notify.people': { group: 'NOTIFICATIONS', label: 'شؤون الموظفين', description: 'استقبال تنبيه المتقدمين الجدد والمستندات التي تنتهي والتدريب المتأخر أو الذي ينتظر التأكيد. يظهر كل تنبيه فقط لمن يملك أيضا صلاحية عرض قسمه في الفرع.' },
   'notify.payroll': { group: 'NOTIFICATIONS', label: 'الرواتب', description: 'استقبال تنبيه الرواتب الشهرية التي تنتظر المراجعة أو الاعتماد أو الصرف. يظهر فقط لمن يملك أيضا صلاحية عرض الرواتب في الفرع.' },
   'notify.expenses': { group: 'NOTIFICATIONS', label: 'المصروفات بانتظار الموافقة', description: 'استقبال تنبيه المصروفات التي تنتظر الموافقة. يظهر فقط لمن يملك أيضا صلاحية الموافقة على المصروفات في الفرع.' },
   'notify.contracts': { group: 'NOTIFICATIONS', label: 'العقود بانتظار الاعتماد', description: 'استقبال تنبيه إصدارات العقود التي تنتظر الاعتماد. يظهر فقط لمن يملك أيضا صلاحية اعتماد العقود على مستوى المؤسسة.' },
@@ -174,6 +204,16 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'service.reverse': { group: 'SERVICES', label: 'التراجع عن استخدام خدمة', description: 'إرجاع جلسة خدمة أو جلسة مدرب سُجلت خطأً إلى رصيد العضو، مرة واحدة ومع ذكر السبب.' },
   'service.settings.manage': { group: 'SERVICES', label: 'إعدادات الخدمات', description: 'تشغيل الخدمات وإيقافها لكل الفروع، وتحديد حقول وأزرار شاشة الخدمة الظاهرة والإلزامية. على مستوى المؤسسة.' },
   // SRV-02: bookings.
+  'feedback.create': { group: 'FEEDBACK', label: 'تسجيل شكوى أو مقترح', description: 'تسجيل ملاحظة عضو أو زائر في الفرع، ومتابعة ما سجّله الموظف نفسه وما أُسند إليه، وحل المسند إليه.' },
+  'feedback.read': { group: 'FEEDBACK', label: 'عرض كل الشكاوى والمقترحات', description: 'رؤية كل شكاوى الفرع ومقترحاته وأرقامها، ما عدا ما كان عن الموظف نفسه.' },
+  'feedback.manage': { group: 'FEEDBACK', label: 'إدارة الشكاوى والمقترحات', description: 'تصنيف الشكاوى وتحديد المسؤول والموعد، والرد عليها وإغلاقها أو إعادة فتحها.' },
+  'task.create': { group: 'TASKS', label: 'كتابة المهام وإنجازها', description: 'كتابة مهمة للموظف نفسه أو لمن يأخذها من الفريق، والعمل على المسند إليه، وأخذ المهام التي لا موظف لها.' },
+  'task.read': { group: 'TASKS', label: 'عرض كل مهام الفرع', description: 'رؤية مهام كل موظفي الفرع وأرقامها ومقارنة إنجازهم.' },
+  'task.manage': { group: 'TASKS', label: 'إدارة مهام الفريق', description: 'إسناد المهام إلى أي موظف في الفرع، وتعديلها وإلغاؤها وإعادة فتحها.' },
+  'fitness.library.manage': { group: 'FITNESS', label: 'إدارة مكتبة التمارين والوجبات', description: 'إضافة التمارين والوجبات والقوالب الجاهزة وتعديلها وإيقافها. المكتبة واحدة لكل الفروع.' },
+  'fitness.plan.read': { group: 'FITNESS', label: 'عرض خطط الأعضاء', description: 'رؤية خطط التمارين والتغذية لأعضاء الفرع دون تعديلها.' },
+  'fitness.plan.manage': { group: 'FITNESS', label: 'إدارة خطط الأعضاء', description: 'كتابة خطة تمارين أو تغذية لأي عضو في الفرع وتعديلها وإنهاؤها.' },
+  'fitness.plan.own': { group: 'FITNESS', label: 'خطط أعضائي كمدرب', description: 'رؤية خطط الأعضاء المسند تدريبهم إلى الموظف نفسه وكتابتها وتعديلها، ما دام اشتراكهم سارياً.' },
   'service.booking.read': { group: 'SERVICES', label: 'عرض الحجوزات', description: 'رؤية مواعيد الخدمات وحجوزات الفرع كلها.' },
   'service.booking.own': { group: 'SERVICES', label: 'حجوزاتي كمختص', description: 'رؤية الحجوزات المسندة إلى الموظف نفسه فقط، وإتمامها أو تسجيل عدم الحضور، وتسجيل اكتمال جلسات أعضائه كمدرب.' },
   'service.booking.manage': { group: 'SERVICES', label: 'إدارة الحجوزات', description: 'إنشاء حجز لعضو أو لزائر، وتأكيد حجوزات التطبيق، وإلغاء حجز غير مدفوع، وتحصيل ثمن الحجز.' },

@@ -65,7 +65,7 @@ describe('ReasonsReportPanel', () => {
     const discount = container!.querySelector('[data-reasons-kind="DISCOUNT"]')!;
     expect(discount.textContent).toContain('الخصومات عند البيع');
     expect(discount.textContent).toContain('عرض الأعياد');
-    expect(discount.textContent).toContain('4500.00 SDG');
+    expect(discount.textContent).toContain('4,500.00 SDG');
     expect(discount.textContent).toContain('بدون سبب');
     const freeze = container!.querySelector('[data-reasons-kind="FREEZE"]')!;
     expect(freeze.textContent).toContain('سفر');

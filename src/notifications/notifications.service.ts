@@ -119,7 +119,7 @@ export class NotificationsService {
       if (!scope || isEmptyScope(scope)) continue;
       const inScope = scope.kind === 'all' ? branches : branches.filter((b) => scope.branchIds.includes(b.id));
       if (!source.organizationWide && inScope.length === 0) continue;
-      items.push(...(await source.collect({ prisma: this.prisma, now, branches: inScope, truncation, limits })));
+      items.push(...(await source.collect({ prisma: this.prisma, now, readerId: staff.userId, branches: inScope, truncation, limits })));
     }
     return { items, truncated: truncation.value, receiving };
   }

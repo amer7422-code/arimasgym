@@ -5,6 +5,7 @@ import { PageIcon } from '../../shared/ui/PageIcon';
 import { LoaderCircle } from 'lucide-react';
 import { AlertCircle, CheckCircle2, ShieldCheck, FileUp } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
+import { formatCurrency } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import { DataTable } from '../../shared/ui/DataTable';
 
@@ -113,7 +114,7 @@ export default function ImportPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <header><p className="text-xs font-bold uppercase tracking-wider text-slate-400">DATA IMPORT</p><h1 className="mt-2 text-2xl font-black"><PageIcon name="import" />{t.title}</h1><p className="mt-1 text-sm text-slate-500">{branch?.name} · {t.description}</p></header>
+      <header><p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'إدارة النادي' : 'CLUB MANAGEMENT'}</p><h1 className="mt-2 text-2xl font-black"><PageIcon name="import" />{t.title}</h1><p className="mt-1 text-sm text-slate-500">{branch?.name} · {t.description}</p></header>
       <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /><span>{isArabic ? 'لا يُحفظ أي صف إذا احتوى الملف على خطأ واحد. يجب نجاح الفحص التجريبي أولاً، ثم يعيد الخادم التحقق الكامل عند الاستيراد.' : 'No rows are written if any row is invalid. A successful dry run is required first, and the server validates the complete file again during commit.'}</span></div>
       <Steps current={currentStep} label={isArabic ? 'خطوات الاستيراد' : 'Import steps'} steps={isArabic ? ['ملف الأعضاء', 'الفحص التجريبي', 'الحفظ'] : ['Member file', 'Dry run', 'Save']} />
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -127,7 +128,7 @@ export default function ImportPage({ isArabic }: Props) {
       </section>
       {result && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-2"><h2 className="font-extrabold">{t.summary}</h2>{result.ok ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <AlertCircle className="h-5 w-5 text-rose-600" />}</div>
-        <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{t.rows}</p><p className="mt-1 text-xl font-black">{result.summary.rows}</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{t.subscriptions}</p><p className="mt-1 text-xl font-black">{result.summary.withSubscription}</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{t.openingBalance}</p><p className="mt-1 text-xl font-black" dir="ltr">{result.summary.openingBalanceTotal} {branch?.currency}</p></div></div>
+        <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{t.rows}</p><p className="mt-1 text-xl font-black">{result.summary.rows}</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{t.subscriptions}</p><p className="mt-1 text-xl font-black">{result.summary.withSubscription}</p></div><div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">{t.openingBalance}</p><p className="mt-1 text-xl font-black" dir="ltr">{formatCurrency(result.summary.openingBalanceTotal, branch?.currency ?? '')}</p></div></div>
         {result.ok && !result.dryRun && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{t.imported} {result.imported}</p>}
         {!result.ok && <div className="space-y-2"><h3 className="font-bold text-rose-700">{t.errors} ({result.errors.length})</h3><DataTable
           columns={[

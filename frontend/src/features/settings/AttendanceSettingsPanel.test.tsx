@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     "hr.shifts.manage",
     "hr.shifts.read",
     "hr.leaves.read",
+    "hr.permits.approve",
   ]),
 }));
 
@@ -44,6 +45,9 @@ const rows: Record<
     lateGraceMinutes: number;
     earlyLeaveGraceMinutes: number;
     weekStartsOn: number;
+    permitMaxMinutes: number | null;
+    permitsPerMonth: number | null;
+    swapNoticeHours: number;
   }
 > = {
   b1: {
@@ -51,12 +55,18 @@ const rows: Record<
     lateGraceMinutes: 10,
     earlyLeaveGraceMinutes: 10,
     weekStartsOn: 6,
+    permitMaxMinutes: null,
+    permitsPerMonth: 4,
+    swapNoticeHours: 12,
   },
   b2: {
     branchId: "b2",
     lateGraceMinutes: 5,
     earlyLeaveGraceMinutes: 15,
     weekStartsOn: 0,
+    permitMaxMinutes: 120,
+    permitsPerMonth: null,
+    swapNoticeHours: 0,
   },
 };
 
@@ -159,6 +169,9 @@ describe("Settings → Staff and access → Attendance and shifts", () => {
       lateGraceMinutes: 15,
       earlyLeaveGraceMinutes: 10,
       weekStartsOn: 0,
+      permitMaxMinutes: null,
+      permitsPerMonth: 4,
+      swapNoticeHours: 12,
     });
     expect(view.textContent).toContain("حُفظت إعدادات الفرع الرئيسي.");
   });
@@ -201,7 +214,36 @@ describe("Settings → Staff and access → Attendance and shifts", () => {
     );
   });
 
-  it("links to shift templates and leave", async () => {
+  it("saves the limits of permits and the notice for swaps, where empty means no limit", async () => {
+    const view = await mount();
+    const field = (name: string) =>
+      view.querySelector(`input[name="${name}"]`) as HTMLInputElement;
+    expect(field("permitMaxMinutes").value).toBe("");
+    expect(field("permitMaxMinutes").placeholder).toBe("بلا حد");
+    await act(async () => setValue(field("permitMaxMinutes"), "3"));
+    await act(async () => saveButton(view).click());
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain(
+      "من 5 إلى 720",
+    );
+    expect(
+      mocks.apiRequest.mock.calls.some(([, init]) => init?.method === "PUT"),
+    ).toBe(false);
+
+    await act(async () => setValue(field("permitMaxMinutes"), "90"));
+    await act(async () => setValue(field("permitsPerMonth"), ""));
+    await act(async () => setValue(field("swapNoticeHours"), "24"));
+    await act(async () => saveButton(view).click());
+    const put = mocks.apiRequest.mock.calls.find(
+      ([, init]) => init?.method === "PUT",
+    );
+    expect(put?.[1].body).toMatchObject({
+      permitMaxMinutes: 90,
+      permitsPerMonth: null,
+      swapNoticeHours: 24,
+    });
+  });
+
+  it("links to shift templates, leave and shift requests", async () => {
     const onOpen = vi.fn();
     const view = await mount(onOpen);
     await act(async () => {
@@ -218,6 +260,17 @@ describe("Settings → Staff and access → Attendance and shifts", () => {
         ) as HTMLButtonElement
       ).click();
     });
-    expect(onOpen.mock.calls).toEqual([["shiftTemplates"], ["staffLeaves"]]);
+    await act(async () => {
+      (
+        Array.from(view.querySelectorAll("button")).find((b) =>
+          b.textContent?.includes("طلبات الورديات"),
+        ) as HTMLButtonElement
+      ).click();
+    });
+    expect(onOpen.mock.calls).toEqual([
+      ["shiftTemplates"],
+      ["staffLeaves"],
+      ["shiftRequests"],
+    ]);
   });
 });

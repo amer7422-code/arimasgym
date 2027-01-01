@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target, MessageStar } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
+import { formatDate } from './formatters';
 import { runOptimistic } from './liveSync/optimistic';
 import { registerRefresher } from './liveSync/syncStore';
 import { publishNotifications } from './notificationStore';
@@ -31,13 +32,35 @@ export type KnownNotificationKind =
   | 'members.follow_up_due'
   | 'stock.low'
   | 'stock.transfer_incoming'
+  | 'people.new_applicants'
+  | 'people.documents_expiring'
+  | 'people.training_overdue'
+  | 'people.training_reported'
   | 'leaves.request_pending'
   | 'payroll.review_pending'
   | 'payroll.approval_pending'
   | 'payroll.payment_pending'
   | 'contracts.approval_pending'
   | 'bookings.waiting_confirmation'
-  | 'bookings.not_marked';
+  | 'bookings.not_marked'
+  | 'feedback.new'
+  | 'feedback.overdue'
+  | 'feedback.assigned'
+  | 'tasks.assigned'
+  | 'tasks.due'
+  | 'tasks.overdue'
+  | 'shifts.asked'
+  | 'shifts.answered'
+  | 'shifts.swap_waiting'
+  | 'shifts.permit_waiting'
+  | 'targets.reached'
+  | 'targets.behind'
+  | 'targets.branch_reached'
+  | 'targets.branch_behind'
+  | 'targets.not_set'
+  | 'reviews.shared'
+  | 'reviews.missing'
+  | 'reviews.replied';
 
 export type NotificationKind = KnownNotificationKind | (string & {});
 
@@ -52,6 +75,16 @@ export type NotificationItem = {
   at: string;
   count?: number;
   outCount?: number;
+  mineCount?: number;
+  // feedback.*, tasks.assigned and tasks.overdue: how many of count are urgent (CARE-01, TASKS-01).
+  urgentCount?: number;
+  // tasks.due: how many of count passed their day (TASKS-01).
+  lateCount?: number;
+  // targets.*: how much of the target is sold, in whole percent, and the days left with today (TARGETS-01).
+  percent?: number;
+  daysLeft?: number;
+  // reviews.shared and reviews.missing: the month that was reviewed, as 2026-12 (REVIEWS-01).
+  month?: string;
   memberId?: string;
   memberName?: string;
   planName?: string;
@@ -101,9 +134,9 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
   if (filter === 'all') return true;
   switch (filter) {
     case 'subscriptions': return item.kind.startsWith('subscriptions.');
-    case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.');
-    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('payroll.');
-    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.');
+    case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.') || item.kind.startsWith('feedback.');
+    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('payroll.') || item.kind.startsWith('targets.');
+    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.') || item.kind.startsWith('reviews.');
     case 'messages': return item.kind.startsWith('whatsapp.');
     case 'services': return item.kind.startsWith('bookings.');
     case 'store': return item.kind.startsWith('stock.');
@@ -135,8 +168,30 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'members.follow_up_due': PhoneCall,
   'stock.low': Package,
   'stock.transfer_incoming': Boxes,
+  'people.new_applicants': Briefcase,
+  'people.documents_expiring': IdCard,
+  'people.training_overdue': Award,
+  'people.training_reported': Award,
   'bookings.waiting_confirmation': CalendarCheck,
   'bookings.not_marked': CalendarClock,
+  'feedback.new': Lightbulb,
+  'feedback.overdue': Hourglass,
+  'feedback.assigned': Lightbulb,
+  'tasks.assigned': CheckCircle2,
+  'tasks.due': CheckCircle2,
+  'tasks.overdue': Hourglass,
+  'shifts.asked': Handshake,
+  'shifts.answered': Handshake,
+  'shifts.swap_waiting': Handshake,
+  'shifts.permit_waiting': Clock3,
+  'targets.reached': Target,
+  'targets.behind': Target,
+  'targets.branch_reached': Target,
+  'targets.branch_behind': Target,
+  'targets.not_set': Target,
+  'reviews.shared': MessageStar,
+  'reviews.missing': MessageStar,
+  'reviews.replied': MessageStar,
 };
 
 export function notificationIcon(item: NotificationItem): LucideIcon {
@@ -203,6 +258,40 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
       return [{ id: 'bookings', label: isArabic ? 'فتح الحجوزات' : 'Open bookings', route: '#/services/bookings', icon: CalendarCheck }];
     case 'stock.low':
       return [{ id: 'products', label: isArabic ? 'فتح المنتجات' : 'Open products', route: '#/store/products', icon: Package }];
+    // CARE-01.
+    case 'feedback.new':
+    case 'feedback.overdue':
+    case 'feedback.assigned':
+      return [{ id: 'feedback', label: isArabic ? 'فتح الشكاوى والمقترحات' : 'Open complaints and suggestions', route: '#/feedback', icon: Lightbulb }];
+    // TASKS-01.
+    case 'tasks.assigned':
+    case 'tasks.due':
+    case 'tasks.overdue':
+      return [{ id: 'tasks', label: isArabic ? 'فتح مهام الفريق' : 'Open team tasks', route: '#/hr/tasks', icon: CheckCircle2 }];
+    // SHIFT-SWAP-01.
+    case 'shifts.asked':
+    case 'shifts.answered':
+    case 'shifts.swap_waiting':
+    case 'shifts.permit_waiting':
+      return [{ id: 'shiftRequests', label: isArabic ? 'فتح طلبات الورديات' : 'Open shift requests', route: '#/hr/requests', icon: Timer }];
+    // TARGETS-01.
+    case 'targets.reached':
+    case 'targets.behind':
+    case 'targets.branch_reached':
+    case 'targets.branch_behind':
+    case 'targets.not_set':
+      return [{ id: 'targets', label: isArabic ? 'فتح أهداف المبيعات' : 'Open sales targets', route: '#/targets', icon: Target }];
+    // REVIEWS-01.
+    case 'reviews.shared':
+    case 'reviews.missing':
+    case 'reviews.replied':
+      return [{ id: 'reviews', label: isArabic ? 'فتح تقييمات الفريق' : 'Open team reviews', route: '#/hr/reviews', icon: MessageStar }];
+    // HR-PEOPLE-09.
+    case 'people.new_applicants':
+    case 'people.documents_expiring':
+    case 'people.training_overdue':
+    case 'people.training_reported':
+      return [{ id: 'people', label: isArabic ? 'فتح شؤون الموظفين' : 'Open staff affairs', route: '#/hr/people', icon: Briefcase }];
     // INV-01: the receiving branch takes the goods into its stock on the inventory page.
     case 'stock.transfer_incoming':
       return [{ id: 'inventory', label: isArabic ? 'فتح المخزون' : 'Open inventory', route: '#/store/inventory', icon: Boxes }];
@@ -245,8 +334,14 @@ export function relativeTime(at: string, now: Date, isArabic: boolean): string {
 export type NotificationCopy = { title: string; body: string; time: string };
 
 /** The words of a card. The server sends facts only, so the sentences live here in both languages. */
+/** "December 2026" for 2026-12. */
+function monthName(month: string | undefined, isArabic: boolean): string {
+  return month ? formatDate(`${month}-01T00:00:00Z`, isArabic ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+}
+
 export function notificationCopy(item: NotificationItem, isArabic: boolean, now: Date = new Date()): NotificationCopy {
-  const branch = item.branchName ?? '';
+  // The Arabic sentences say "فرع" themselves, and many branches have the word in their name.
+  const branch = isArabic ? (item.branchName ?? '').replace(/^فرع\s+/, '') : (item.branchName ?? '');
   switch (item.kind) {
     case 'subscriptions.expiring':
     case 'subscriptions.ended': {
@@ -307,10 +402,12 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
     }
     case 'leads.follow_up_due': {
       const n = item.count ?? 0;
+      // LEADS-02: how many of them are the reader's own.
+      const mine = item.mineCount ?? 0;
       const oldest = relativeTime(item.at, now, isArabic);
       return isArabic
-        ? { title: 'متابعات متأخرة', body: `يوجد ${n} ${n === 1 ? 'متابعة لعميل محتمل' : 'متابعات لعملاء محتملين'} موعدها اليوم أو فات في فرع ${branch}.`, time: `أقدمها ${oldest}` }
-        : { title: 'Overdue follow-ups', body: `${n} lead ${n === 1 ? 'follow-up is' : 'follow-ups are'} due today or overdue at ${branch}.`, time: `Oldest ${oldest}` };
+        ? { title: 'متابعات متأخرة', body: `يوجد ${n} ${n === 1 ? 'متابعة لعميل محتمل' : 'متابعات لعملاء محتملين'} موعدها اليوم أو فات في فرع ${branch}${mine > 0 ? `، منها ${mine} لك` : ''}.`, time: `أقدمها ${oldest}` }
+        : { title: 'Overdue follow-ups', body: `${n} lead ${n === 1 ? 'follow-up is' : 'follow-ups are'} due today or overdue at ${branch}${mine > 0 ? `, ${mine} of them yours` : ''}.`, time: `Oldest ${oldest}` };
     }
     case 'cash.session_left_open': {
       const opened = relativeTime(item.at, now, isArabic);
@@ -405,6 +502,148 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'حجوزات اليوم لم يُسجَّل حضورها', body: `انتهى وقت ${n === 1 ? 'حجز واحد' : `${n} حجوزات`} اليوم في فرع ${branch} دون تسجيل «حضر» أو «لم يحضر».`, time: relativeTime(item.at, now, isArabic) }
         : { title: "Today's bookings not marked", body: `${n === 1 ? 'One booking' : `${n} bookings`} at ${branch} ended today without being marked done or no-show.`, time: relativeTime(item.at, now, isArabic) };
+    }
+    // CARE-01: complaints and suggestions. The case itself opens on its page, so no words of the member's stand here.
+    case 'feedback.new':
+    case 'feedback.overdue':
+    case 'feedback.assigned': {
+      const n = item.count ?? 0;
+      const urgent = item.urgentCount ?? 0;
+      const more = urgent > 0 ? (isArabic ? `، منها ${urgent} عاجلة` : `, ${urgent} of them urgent`) : '';
+      const when = relativeTime(item.at, now, isArabic);
+      if (item.kind === 'feedback.new') {
+        return isArabic
+          ? { title: 'شكاوى ومقترحات جديدة', body: `يوجد ${n} لم تبدأ متابعتها في فرع ${branch}${more}.`, time: `أحدثها ${when}` }
+          : { title: 'New complaints and suggestions', body: `${n} waiting to be started at ${branch}${more}.`, time: `Newest ${when}` };
+      }
+      if (item.kind === 'feedback.overdue') {
+        return isArabic
+          ? { title: 'شكاوى ومقترحات تأخر الرد عليها', body: `يوجد ${n} مضى موعد الرد عليها في فرع ${branch}${more}.`, time: when }
+          : { title: 'Complaints and suggestions overdue', body: `${n} at ${branch} passed the day to answer by${more}.`, time: when };
+      }
+      return isArabic
+        ? { title: 'شكاوى ومقترحات مسندة إليك', body: `يوجد ${n} في فرع ${branch} تنتظر ردك${more}.`, time: `آخرها ${when}` }
+        : { title: 'Complaints and suggestions given to you', body: `${n} at ${branch} waiting for your answer${more}.`, time: `Latest ${when}` };
+    }
+    // SHIFT-SWAP-01: how many, never who is away or why.
+    case 'shifts.asked':
+    case 'shifts.answered':
+    case 'shifts.swap_waiting':
+    case 'shifts.permit_waiting': {
+      const n = item.count ?? 0;
+      const when = relativeTime(item.at, now, isArabic);
+      if (item.kind === 'shifts.asked') {
+        return isArabic
+          ? { title: 'زملاء ينتظرون ردك', body: `عدد طلبات تبديل الورديات الموجهة إليك في فرع ${branch}: ${n}.`, time: `آخرها ${when}` }
+          : { title: 'Colleagues waiting for your answer', body: `Shift swap requests for you at ${branch}: ${n}.`, time: `Latest ${when}` };
+      }
+      if (item.kind === 'shifts.answered') {
+        return isArabic
+          ? { title: 'وصل رد على طلبات ورديتك', body: `عدد الردود في آخر 3 أيام في فرع ${branch}: ${n}.`, time: `آخرها ${when}` }
+          : { title: 'Your shift requests were answered', body: `Answers in the last 3 days at ${branch}: ${n}.`, time: `Latest ${when}` };
+      }
+      if (item.kind === 'shifts.swap_waiting') {
+        return isArabic
+          ? { title: 'تبديل ورديات بانتظار موافقتك', body: `اتفق عليها الموظفون في فرع ${branch}، وعددها ${n}.`, time: `آخرها ${when}` }
+          : { title: 'Shift swaps waiting for you', body: `Agreed between staff at ${branch}: ${n}.`, time: `Latest ${when}` };
+      }
+      return isArabic
+        ? { title: 'أذونات بانتظار موافقتك', body: `عدد طلبات الإذن في فرع ${branch}: ${n}.`, time: `آخرها ${when}` }
+        : { title: 'Permits waiting for you', body: `Permit requests at ${branch}: ${n}.`, time: `Latest ${when}` };
+    }
+    // TARGETS-01: a percentage and the days left. The amounts stay on the page, for whoever may see them.
+    case 'targets.reached':
+    case 'targets.branch_reached': {
+      const percent = `${item.percent ?? 100}%`;
+      const own = item.kind === 'targets.reached';
+      return isArabic
+        ? { title: own ? 'تحقق هدفك لهذا الشهر' : 'تحقق هدف الفرع لهذا الشهر', body: `${own ? 'بلغت مبيعاتك' : 'بلغت المبيعات'} ${percent} من الهدف في فرع ${branch}.`, time: 'هذا الشهر' }
+        : { title: own ? 'You reached your target' : 'The branch reached its target', body: `${own ? 'Your sales are' : 'Sales are'} ${percent} of this month's target at ${branch}.`, time: 'This month' };
+    }
+    case 'targets.behind':
+    case 'targets.branch_behind': {
+      const percent = `${item.percent ?? 0}%`;
+      const own = item.kind === 'targets.behind';
+      const days = item.daysLeft ?? 0;
+      const left = days <= 1
+        ? (isArabic ? 'اليوم آخر يوم' : 'Today is the last day')
+        : (isArabic ? `بقي ${days === 2 ? 'يومان' : days <= 10 ? `${days} أيام` : `${days} يوماً`}` : `${days} days left`);
+      return isArabic
+        ? { title: own ? 'مبيعاتك أقل من المتوقع لهدف الشهر' : 'مبيعات الفرع أقل من المتوقع لهدف الشهر', body: `تحقق ${percent} من ${own ? 'هدفك' : 'الهدف'} في فرع ${branch}.`, time: left }
+        : { title: own ? 'Your sales are behind the target' : 'The branch is behind its target', body: `${percent} of ${own ? 'your target' : 'the target'} is sold at ${branch}.`, time: left };
+    }
+    case 'targets.not_set':
+      return isArabic
+        ? { title: 'أهداف هذا الشهر لم تُكتب', body: `كان لفرع ${branch} أهداف في الشهر السابق، وليس له أهداف هذا الشهر بعد.`, time: 'هذا الشهر' }
+        : { title: "This month's targets are not written", body: `${branch} had targets last month and has none for this month yet.`, time: 'This month' };
+    // REVIEWS-01: that there is a review, never its score or its words.
+    case 'reviews.shared': {
+      const month = monthName(item.month, isArabic);
+      const when = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'تقييمك الشهري جاهز للقراءة', body: `شاركت الإدارة معك تقييم ${month} في فرع ${branch}.`, time: `وصل ${when}` }
+        : { title: 'Your monthly review is ready to read', body: `The management shared your review for ${month} at ${branch}.`, time: `Shared ${when}` };
+    }
+    case 'reviews.missing': {
+      const month = monthName(item.month, isArabic);
+      return isArabic
+        ? { title: 'تقييمات لم تكتمل', body: `عدد من لم تتم مشاركة تقييم ${month} معهم في فرع ${branch}: ${item.count ?? 0}.`, time: 'عن الشهر السابق' }
+        : { title: 'Reviews not finished', body: `Employees at ${branch} without a shared review for ${month}: ${item.count ?? 0}.`, time: 'For last month' };
+    }
+    case 'reviews.replied': {
+      const when = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'ردود على التقييمات', body: `عدد من كتبوا رداً على تقييمهم في فرع ${branch}: ${item.count ?? 0}.`, time: `آخرها ${when}` }
+        : { title: 'Replies to reviews', body: `Employees at ${branch} who replied to their review: ${item.count ?? 0}.`, time: `Latest ${when}` };
+    }
+    // TASKS-01: team tasks. The words of a task stay on its page.
+    case 'tasks.assigned':
+    case 'tasks.due':
+    case 'tasks.overdue': {
+      const n = item.count ?? 0;
+      const urgent = item.urgentCount ?? 0;
+      const late = item.lateCount ?? 0;
+      const more = urgent > 0 ? (isArabic ? `، منها ${urgent} عاجلة` : `, ${urgent} of them urgent`) : '';
+      const passed = late > 0 ? (isArabic ? `، منها ${late} تأخرت` : `, ${late} of them overdue`) : '';
+      const when = relativeTime(item.at, now, isArabic);
+      if (item.kind === 'tasks.due') {
+        return isArabic
+          ? { title: 'مهامك لليوم', body: `لديك ${n} من المهام موعدها اليوم أو قبله في فرع ${branch}${passed}.`, time: 'اليوم' }
+          : { title: 'Your tasks for today', body: `${n} at ${branch} due today or before${passed}.`, time: 'Today' };
+      }
+      if (item.kind === 'tasks.overdue') {
+        return isArabic
+          ? { title: 'مهام الفريق المتأخرة', body: `يوجد ${n} مضى موعدها في فرع ${branch}${more}.`, time: when }
+          : { title: 'Team tasks overdue', body: `${n} at ${branch} passed their day${more}.`, time: when };
+      }
+      return isArabic
+        ? { title: 'مهام مسندة إليك', body: `يوجد ${n} في فرع ${branch} لم تُنجز بعد${more}.`, time: `آخرها ${when}` }
+        : { title: 'Tasks given to you', body: `${n} at ${branch} not done yet${more}.`, time: `Latest ${when}` };
+    }
+    case 'people.new_applicants': {
+      const n = item.count ?? 0;
+      return isArabic
+        ? { title: 'متقدمون جدد', body: `${n === 1 ? 'متقدم واحد لوظيفة' : `${n} متقدمين لوظائف`} في فرع ${branch} لم يُنظر في ${n === 1 ? 'طلبه' : 'طلباتهم'} بعد.`, time: `أحدثهم ${relativeTime(item.at, now, isArabic)}` }
+        : { title: 'New applicants', body: `${n === 1 ? 'One applicant' : `${n} applicants`} for a job at ${branch} ${n === 1 ? 'has' : 'have'} not been looked at yet.`, time: `Newest ${relativeTime(item.at, now, isArabic)}` };
+    }
+    case 'people.documents_expiring': {
+      const n = item.count ?? 0;
+      const out = item.outCount ?? 0;
+      return isArabic
+        ? { title: 'مستندات موظفين تنتهي', body: `${n === 1 ? 'مستند واحد' : `${n} مستندات`} لموظفي فرع ${branch} انتهى أو ينتهي خلال 30 يوماً${out > 0 ? `، منها ${out} انتهى` : ''}.`, time: relativeTime(item.at, now, isArabic) }
+        : { title: 'Staff documents ending', body: `${n === 1 ? 'One staff document' : `${n} staff documents`} at ${branch} ended or ${n === 1 ? 'ends' : 'end'} within 30 days${out > 0 ? `, ${out} already ended` : ''}.`, time: relativeTime(item.at, now, isArabic) };
+    }
+    case 'people.training_overdue': {
+      const n = item.count ?? 0;
+      return isArabic
+        ? { title: 'تدريب متأخر', body: `${n === 1 ? 'تدريب واحد مضى موعد إنهائه' : `${n} تدريبات مضى موعد إنهائها`} في فرع ${branch}.`, time: relativeTime(item.at, now, isArabic) }
+        : { title: 'Late training', body: `${n === 1 ? 'One course' : `${n} courses`} at ${branch} ${n === 1 ? 'is' : 'are'} past the date to finish.`, time: relativeTime(item.at, now, isArabic) };
+    }
+    case 'people.training_reported': {
+      const n = item.count ?? 0;
+      return isArabic
+        ? { title: 'تدريب ينتظر التأكيد', body: `${n === 1 ? 'موظف واحد أبلغ أنه أنهى تدريبه' : `${n} موظفين أبلغوا أنهم أنهوا تدريبهم`} في فرع ${branch}.`, time: relativeTime(item.at, now, isArabic) }
+        : { title: 'Training to confirm', body: `${n === 1 ? 'One employee' : `${n} employees`} at ${branch} said they finished their training.`, time: relativeTime(item.at, now, isArabic) };
     }
     case 'stock.transfer_incoming': {
       const n = item.count ?? 0;

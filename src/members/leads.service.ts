@@ -12,6 +12,7 @@ import { inviteCodePng } from '../whatsapp/member-code';
 import { inviteAllowance, loadReferralSettings, newInviteCode } from './referrals';
 import { checkInviteRules, loadInvitePolicy, normalizeNationalId, passExpiry, type InviteRuleResult } from './invite-policy';
 import type { ConvertLeadDto, CreateLeadDto, FollowUpDto, InviteAllowanceQueryDto, InviteOverrideDecisionDto, InviteOverrideRequestDto, ListLeadsDto, UpdateLeadDto } from './members.dto';
+import { ASSIGNEE, assertLeadStaff, assigneeWhere, checkNewAssignee, withAssignee } from './lead-assign.service';
 import { MembersService } from './members.service';
 import type { InviteAllowanceResponse, InviteCardResponse, InviteOverrideRequestResponse, LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
 
@@ -122,7 +123,13 @@ export class LeadsService {
         const missing: string[] = [];
         if (layout.fields.source === 'REQUIRED' && !dto.source?.trim()) missing.push('source is required on the leads screen');
         if (layout.fields.nextFollowUpAt === 'REQUIRED' && !dto.nextFollowUpAt) missing.push('nextFollowUpAt is required on the leads screen');
+        if (layout.fields.assignedTo === 'REQUIRED' && !dto.assignedToId) missing.push('assignedToId is required on the leads screen');
         if (missing.length > 0) throw new BadRequestException(missing);
+      }
+      // LEADS-02. An invitation a manager approved keeps the staff member its requester was allowed to choose.
+      if (dto.assignedToId) {
+        if (opts.approved) await assertLeadStaff(tx, dto.branchId, dto.assignedToId);
+        else await checkNewAssignee(tx, staff, dto.branchId, dto.assignedToId);
       }
       // REF-001: an invited friend uses one invitation of the inviter's current subscription and gets a one-visit pass.
       let invite: { code: string | null; expiresAt: Date | null; subscriptionId: string } | null = null;
@@ -183,13 +190,15 @@ export class LeadsService {
           source: dto.source,
           nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : null,
           notes: dto.notes,
+          assignedToId: dto.assignedToId ?? null,
           createdById: opts.createdById ?? staff.userId,
         },
       });
       await this.audit.record({
         action: 'LEAD_CREATED', entity: 'lead', entityId: lead.id, branchId: lead.branchId,
-        ...(lead.referredByMemberId ? { data: {
-          referredByMemberId: lead.referredByMemberId, inviteSubscriptionId: lead.inviteSubscriptionId, inviteExpiresAt: lead.inviteExpiresAt?.toISOString() ?? null,
+        ...(lead.referredByMemberId || lead.assignedToId ? { data: {
+          ...(lead.assignedToId ? { assignedToId: lead.assignedToId } : {}),
+          ...(lead.referredByMemberId ? { referredByMemberId: lead.referredByMemberId, inviteSubscriptionId: lead.inviteSubscriptionId, inviteExpiresAt: lead.inviteExpiresAt?.toISOString() ?? null } : {}),
           ...(override.overridden.length ? { overridden: override.overridden, overrideReason: override.overrideReason } : {}),
           ...(opts.approved ? { overrideRequestId: opts.approved.requestId, approvedById: opts.approved.approvedById } : {}),
         } } : {}),
@@ -290,6 +299,7 @@ export class LeadsService {
       ...(dto.due === 'true' ? { nextFollowUpAt: { lte: new Date() }, status: { in: ['NEW', 'CONTACTED', 'TRIAL'] } } : {}),
       // LEADS-01.
       ...(dto.search?.trim() ? { OR: [{ fullName: { contains: dto.search.trim(), mode: 'insensitive' } }, { phone: { contains: dto.search.trim() } }] } : {}),
+      ...assigneeWhere(dto.assignedTo),
     };
     const [total, items] = await Promise.all([
       this.prisma.lead.count({ where }),
@@ -298,10 +308,10 @@ export class LeadsService {
         orderBy: [{ nextFollowUpAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
         skip,
         take,
-        include: { followUps: { orderBy: { createdAt: 'desc' }, take: 5 }, referredBy: { select: { fullName: true, memberNo: true } } },
+        include: { followUps: { orderBy: { createdAt: 'desc' }, take: 5 }, referredBy: { select: { fullName: true, memberNo: true } }, ...ASSIGNEE },
       }),
     ]);
-    return pageResult(items, total, page, pageSize);
+    return pageResult(items.map(withAssignee), total, page, pageSize);
   }
 
   private async load(staff: StaffContext, id: string) {

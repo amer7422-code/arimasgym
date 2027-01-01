@@ -3,14 +3,20 @@ import { bookingsSource } from './bookings';
 import { cashLeftOpenSource } from './cash';
 import { contractsSource } from './contracts';
 import { expensesPendingSource } from './expenses';
+import { assignedFeedbackSource, branchFeedbackSource } from './feedback';
 import { leaveRequestsSource } from './leaves';
 import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
 import { payrollSource } from './payroll';
+import { newApplicantsSource, staffDocumentsSource, staffTrainingSource } from './people';
+import { ownShiftRequestsSource, permitsWaitingSource, swapsWaitingSource } from './shift-requests';
 import { lowStockSource } from './stock';
 import { incomingTransfersSource } from './stock-transfers';
 import { subscriptionsSource } from './subscriptions';
 import { transferFirstPendingSource, transferPendingSource } from './transfers';
 import { cancelFirstPendingSource, cancelPendingSource } from './cancels';
+import { branchReviewsSource, ownReviewSource } from './reviews';
+import { branchTargetSource, ownTargetSource, targetsNotSetSource } from './targets';
+import { branchTasksSource, ownTasksSource } from './tasks';
 import type { NotificationSource } from './types';
 import { whatsappDisconnectedSource, whatsappFailedSource } from './whatsapp';
 
@@ -28,6 +34,15 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   whatsappFailedSource,
   leadFollowUpsSource,
   memberFollowUpsSource,
+  assignedFeedbackSource,
+  branchFeedbackSource,
+  ownTasksSource,
+  branchTasksSource,
+  ownTargetSource,
+  branchTargetSource,
+  targetsNotSetSource,
+  ownReviewSource,
+  branchReviewsSource,
   subscriptionsSource,
   transferFirstPendingSource,
   transferPendingSource,
@@ -36,6 +51,12 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   bookingsSource,
   staffAttendanceSource,
   leaveRequestsSource,
+  ownShiftRequestsSource,
+  swapsWaitingSource,
+  permitsWaitingSource,
+  newApplicantsSource,
+  staffDocumentsSource,
+  staffTrainingSource,
   payrollSource,
   contractsSource,
   lowStockSource,

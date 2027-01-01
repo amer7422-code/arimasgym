@@ -37,6 +37,7 @@ export function ProgressRing({
       aria-label={label}
       className="progress-ring"
       data-centre={centre}
+      data-long={centre.length > 3 || undefined}
       data-tone={tone}
       role="img"
       title={label}

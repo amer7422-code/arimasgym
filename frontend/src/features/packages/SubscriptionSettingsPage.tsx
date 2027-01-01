@@ -2,7 +2,8 @@ import { Stepper } from '../../shared/ui/Stepper';
 import { ForwardChevron } from '../../shared/ui/DirectionIcons';
 import AppIcon, { type AppIconName } from '../../shared/ui/AppIcon';
 import { PageIcon } from '../../shared/ui/PageIcon';
-import { useEffect, useState, type FormEvent } from 'react';
+import { PhoneBackButton, showFromTop } from '../../shared/ui/PhoneBackButton';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LoaderCircle, Plus, X } from 'lucide-react';
 import { AlertCircle, CheckCircle2, Save } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
@@ -85,6 +86,9 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
   const [saved, setSaved] = useState(false);
   // SUB-FREEZE-01: which section the page shows.
   const [section, setSection] = useState<SectionId>('general');
+  // SET-PHONE-01: a narrow screen shows the list of sections or the open section, one at a time.
+  const [listShown, setListShown] = useState(true);
+  const top = useRef<HTMLDivElement>(null);
 
   const t = {
     eyebrow: isArabic ? 'الباقات' : 'PACKAGES',
@@ -197,15 +201,20 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
         <p className="mt-2 text-sm leading-7 text-slate-500">{t.description}</p>
       </header>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
-        <nav aria-label={t.title} className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div className="scroll-mt-24 grid items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]" ref={top}>
+        {!listShown && (
+          <div className="lg:hidden">
+            <PhoneBackButton label={isArabic ? 'كل الأقسام' : 'All sections'} onClick={() => { setListShown(true); showFromTop(top.current, 'lg'); }} wideFrom="lg" />
+          </div>
+        )}
+        <nav aria-label={t.title} className={`rounded-3xl border border-slate-200 bg-white p-3 shadow-sm ${listShown ? '' : 'max-lg:hidden'}`}>
           <ol className="space-y-1 text-sm">
             {([['general', t.general], ['freeze', t.freeze], ['transfer', t.transfer], ['change', t.change], ['cancel', t.cancel], ['renew', t.renew], ['instalments', t.instalments], ['start', t.start], ['plans', t.plans], ['reasons', t.reasons], ['invites', t.invites], ['points', t.points]] as const).map(([id, name], index) => (
               <li key={id}>
                 <button
                   aria-current={section === id ? 'page' : undefined}
                   className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-start font-bold ${section === id ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'}`}
-                  onClick={() => setSection(id)}
+                  onClick={() => { setSection(id); setListShown(false); showFromTop(top.current, 'lg'); }}
                   type="button"
                 >
                   <span className="settings-row-name"><AppIcon className="settings-row-icon" iconClassName="h-4 w-4" name={SECTION_ICONS[id]} variant="badge" /><span>{index + 1}. {name}</span></span>
@@ -216,7 +225,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
             {later.map((name, index) => (
               <li key={name}>
                 <span className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-slate-400">
-                  <span>{index + 12}. {name}</span>
+                  <span>{index + 13}. {name}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold">{t.later}</span>
                 </span>
               </li>
@@ -224,6 +233,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
           </ol>
         </nav>
 
+        <div className={`min-w-0 ${listShown ? 'max-lg:hidden' : ''}`}>
         {section === 'freeze' ? <FreezeSettingsPanel isArabic={isArabic} /> : section === 'transfer' ? <TransferSettingsPanel isArabic={isArabic} /> : section === 'change' ? <ChangeSettingsPanel isArabic={isArabic} /> : section === 'cancel' ? <CancelSettingsPanel isArabic={isArabic} /> : section === 'renew' ? <RenewSettingsPanel isArabic={isArabic} /> : section === 'instalments' ? <InstalmentSettingsPanel isArabic={isArabic} /> : section === 'start' ? <StartSettingsPanel isArabic={isArabic} /> : section === 'plans' ? <PlanPolicySettingsPanel isArabic={isArabic} /> : section === 'reasons' ? <ReasonsSettingsPanel isArabic={isArabic} /> : section === 'invites' ? <InvitePolicySettingsPanel isArabic={isArabic} /> : section === 'points' ? <PointsSettingsPanel isArabic={isArabic} /> : (
         <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           {loading ? (
@@ -317,6 +327,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
           )}
         </section>
         )}
+        </div>
       </div>
     </div>
   );

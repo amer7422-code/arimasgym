@@ -63,4 +63,19 @@ describe('dashboard quick add', () => {
     await act(async () => { items[1]?.click(); });
     expect(onAddExpense).toHaveBeenCalledTimes(1);
   });
+
+  it('writes a task for whoever writes tasks, and says nothing of it to the rest', async () => {
+    const onAddTask = vi.fn();
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(<QuickAddMenu canAddMember={false} canAddTask isArabic onAddMember={vi.fn()} onAddTask={onAddTask} />));
+    const view = container;
+    await act(async () => { (view.querySelector('button[aria-label="إضافة سريعة"]') as HTMLButtonElement).click(); });
+    const items = Array.from(view.querySelectorAll('[role="menuitem"]')) as HTMLButtonElement[];
+    expect(items).toHaveLength(4);
+    expect(items[3]?.textContent).toContain('مهمة جديدة');
+    await act(async () => { items[3]?.click(); });
+    expect(onAddTask).toHaveBeenCalledTimes(1);
+  });
 });

@@ -40,6 +40,8 @@ import {
 // corrects every difference together; goods sold while somebody counts are not taken for missing ones.
 
 type Shown = "all" | "low" | "untracked" | "nocost";
+// The average keeps four decimals; the list shows two unless one unit costs less than 1.
+const shownCost = (cost: string) => (Number(cost) >= 1 ? Number(cost).toFixed(2) : cost);
 type Props = {
   isArabic: boolean;
   branchId: string;
@@ -300,7 +302,7 @@ export default function StockTab({
                 </span>
               ) : (
                 <span className="tabular-nums">
-                  {money(row.costPrice, row.currency)}
+                  {money(shownCost(row.costPrice), row.currency)}
                 </span>
               ),
             sortValue: (row: StockRow) =>

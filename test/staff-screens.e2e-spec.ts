@@ -58,7 +58,7 @@ describe('staff screens (e2e)', () => {
     expect(codes).toEqual([{ code: 'hr.screens.manage', level: 'ORG' }, { code: 'notify.contracts', level: 'ORG' }]);
     const settings = (await as(tok.coach).get('/hr/screen-settings').expect(200)).body;
     expect(Object.values(settings).every((v) => v === true)).toBe(true);
-    expect(Object.keys(settings)).toHaveLength(12);
+    expect(Object.keys(settings)).toHaveLength(15);
     await as(tok.manager).put('/hr/screen-settings', { tabPayslips: false }).expect(403);
   });
 

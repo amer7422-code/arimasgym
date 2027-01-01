@@ -47,6 +47,24 @@ export interface EventLike {
   occurredAt: Date;
 }
 
+// SHIFT-SWAP-01: time a manager allowed the person to be away, from fromAt to toAt.
+export interface PermitLike {
+  fromAt: Date;
+  toAt: Date;
+}
+
+// When the person is due in and when they may leave: a permit over the start of the shift moves the start to its end, and
+// one over the end moves the end to its start. A permit in the middle changes neither.
+export function dueTimes(shift: { startsAt: Date; endsAt: Date }, permits: readonly PermitLike[]): { startsAt: Date; endsAt: Date } {
+  const due = { startsAt: shift.startsAt, endsAt: shift.endsAt };
+  for (const p of permits) {
+    if (p.toAt <= shift.startsAt || p.fromAt >= shift.endsAt) continue;
+    if (p.fromAt <= shift.startsAt && p.toAt < shift.endsAt && p.toAt > due.startsAt) due.startsAt = p.toAt;
+    if (p.toAt >= shift.endsAt && p.fromAt > shift.startsAt && p.fromAt < due.endsAt) due.endsAt = p.fromAt;
+  }
+  return due;
+}
+
 export interface Grace {
   lateMinutes: number;
   earlyLeaveMinutes: number;
@@ -107,7 +125,7 @@ function workedMinutes(events: readonly EventLike[], breakMinutes: number): numb
   return total > breakMinutes ? total - breakMinutes : total;
 }
 
-function summarize(workDate: string, shift: ShiftLike | null, events: EventLike[], grace: Grace, now: Date): DayRow {
+function summarize(workDate: string, shift: ShiftLike | null, events: EventLike[], grace: Grace, now: Date, permits: readonly PermitLike[]): DayRow {
   const sorted = [...events].sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
   const firstIn = sorted.find((e) => e.type === 'IN')?.occurredAt ?? null;
   const outs = sorted.filter((e) => e.type === 'OUT' && (!firstIn || e.occurredAt >= firstIn));
@@ -134,10 +152,11 @@ function summarize(workDate: string, shift: ShiftLike | null, events: EventLike[
 
   if (shift) {
     if (shift.kind === 'STRICT') {
-      const late = minutesBetween(shift.startsAt, firstIn);
+      const due = dueTimes(shift, permits);
+      const late = minutesBetween(due.startsAt, firstIn);
       if (late > grace.lateMinutes) row.lateMinutes = late;
       if (lastOut) {
-        const early = minutesBetween(lastOut, shift.endsAt);
+        const early = minutesBetween(lastOut, due.endsAt);
         if (early > grace.earlyLeaveMinutes) row.earlyLeaveMinutes = early;
       }
     }
@@ -147,12 +166,14 @@ function summarize(workDate: string, shift: ShiftLike | null, events: EventLike[
 }
 
 // The day rows of one employee: one per shift, plus one per local day with clock-ins or clock-outs outside every shift.
+// permits: their approved ones at this branch.
 export function buildDayRows(
   shifts: readonly ShiftLike[],
   events: readonly EventLike[],
   grace: Grace,
   now: Date,
   localDateOf: (instant: Date) => string,
+  permits: readonly PermitLike[] = [],
 ): DayRow[] {
   const byShift = new Map<string, EventLike[]>(shifts.map((s) => [s.id, []]));
   const loose = new Map<string, EventLike[]>();
@@ -165,8 +186,8 @@ export function buildDayRows(
     }
   }
   const rows = [
-    ...shifts.map((s) => summarize(s.workDate, s, byShift.get(s.id) ?? [], grace, now)),
-    ...[...loose.entries()].map(([date, list]) => summarize(date, null, list, grace, now)),
+    ...shifts.map((s) => summarize(s.workDate, s, byShift.get(s.id) ?? [], grace, now, permits)),
+    ...[...loose.entries()].map(([date, list]) => summarize(date, null, list, grace, now, permits)),
   ];
   return rows.sort((a, b) => a.workDate.localeCompare(b.workDate)
     || (a.shift?.startsAt.getTime() ?? a.firstIn?.getTime() ?? 0) - (b.shift?.startsAt.getTime() ?? b.firstIn?.getTime() ?? 0));

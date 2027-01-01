@@ -233,7 +233,7 @@ describe('held orders', () => {
     await act(async () => { buttonNamed(dialog, 'استئناف')?.click(); });
     await settle();
     expect(mocks.apiRequest.mock.calls.some(([path]) => path === '/catalog/products/p1')).toBe(true);
-    expect(view.textContent).toContain('6000.00 SDG');
+    expect(view.textContent).toContain('6,000.00 SDG');
     expect(heldOrders).toHaveLength(1);
     expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).startsWith('/pos/sales'))).toBe(false);
   });
@@ -323,7 +323,7 @@ describe('held orders', () => {
     container = undefined;
     const recoveredView = await render(<PosPage isArabic />);
     await settle();
-    expect(recoveredView.textContent).toContain('2500.00 SDG');
+    expect(recoveredView.textContent).toContain('2,500.00 SDG');
     expect(heldOrders).toHaveLength(1);
     expect(localStorage.getItem('arimas.pos.held-order-recovery:b1:u1')).not.toBeNull();
     await act(async () => { buttonNamed(recoveredView, 'تفريغ السلة')?.click(); });

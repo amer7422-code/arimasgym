@@ -140,6 +140,8 @@ The checked-in OpenAPI inventory currently contains **78 operations and zero JSO
 | `GET` | `/leads` | staff | lead.manage | — | 200 |
 | `POST` | `/leads` | staff | lead.manage | CreateLeadDto | 201 |
 | `PATCH` | `/leads/{id}` | staff | lead.manage | UpdateLeadDto | 200 |
+| `GET` | `/leads/staff` | staff | lead.manage | — | 200 |
+| `POST` | `/leads/assign` | staff | lead.manage | AssignLeadsDto | 200 |
 | `POST` | `/leads/{id}/follow-ups` | staff | lead.manage | FollowUpDto | 201 |
 | `POST` | `/leads/{id}/convert` | staff | lead.manage, member.write | ConvertLeadDto | 201 |
 | `GET` | `/cash-sessions` | staff | cash.session | — | 200 |

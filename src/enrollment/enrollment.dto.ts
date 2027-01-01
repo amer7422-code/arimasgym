@@ -271,6 +271,9 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsBoolean() overlapByType?: boolean;
   // PKG-DAYS-01: packages may limit attendance days.
   @IsOptional() @IsBoolean() visitDaysEnabled?: boolean;
+  // FIT-PLANS-01: a sale gives the package's templates, and the member app shows the member's plans.
+  @IsOptional() @IsBoolean() assignPlanTemplates?: boolean;
+  @IsOptional() @IsBoolean() memberAppFitnessPlans?: boolean;
   // SUB-REASONS-01: the reasons for financial changes.
   @IsOptional() @IsIn(['HIDDEN', 'OPTIONAL', 'REQUIRED']) discountReasonMode?: 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
   @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 60, { each: true }) discountReasons?: string[];

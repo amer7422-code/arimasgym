@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
-import { compareSellers, instalmentTotals, type SellerSale } from './report-lists.service';
+import { compareSellers, instalmentTotals } from './report-lists.service';
+import type { SellerSale } from './seller-sales';
 
 const money = (value: string) => new Prisma.Decimal(value);
 

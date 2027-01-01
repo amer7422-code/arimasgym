@@ -59,7 +59,7 @@ npm run start:dev
 
 | الأمر | الوصف |
 |---|---|
-| `npm run build` / `npm run start:prod` | بناء الواجهة والخلفية / تشغيل migrations عبر `scripts/migrate-deploy.cjs` ثم تشغيل الخادم |
+| `npm run build` / `npm run start:prod` | بناء الواجهة والخلفية / فحص الإعدادات عبر `scripts/check-settings.cjs` ثم تشغيل migrations عبر `scripts/migrate-deploy.cjs` ثم تشغيل الخادم |
 | `npm run start:outbox-worker` | تشغيل عامل الـ Transactional Outbox |
 | `npm run lint` / `npm run typecheck` | ESLint وفحص أنواع الخلفية |
 | `npm run api:verify` | مطابقة كل مسارات الـ controllers وصلاحياتها مع `docs/openapi.json` |

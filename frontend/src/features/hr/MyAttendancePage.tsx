@@ -11,6 +11,10 @@ import { formatTime } from '../../shared/formatters';
 import { AttendanceCorrectionForm } from './AttendanceCorrections';
 import { LeaveRequestForm } from './LeaveRequestForm';
 import { MyPayslips } from './MyPayslips';
+import MyRecordsSection from '../people/MyRecordsSection';
+import MyReviews from '../reviews/MyReviews';
+import MyRequestsCard from '../shiftRequests/MyRequestsCard';
+import PermitMarks from '../shiftRequests/PermitMarks';
 import { addDaysIso, durationText, errorText, isoDay, LEAVE_STATUS_LABELS, query, STATUS_LABELS, weekdayName, weekdayOfIso, type LeaveRequest, type MyAttendance, type MyLeaves, type StaffCode } from './hrShared';
 
 // HR-SHIFTS-03: the signed-in staff member's own attendance. The code changes every minute and is scanned at the
@@ -52,7 +56,8 @@ export default function MyAttendancePage({ isArabic }: Props) {
     try {
       setMine(await apiRequest<MyAttendance>(`/hr/attendance/me${query({ from: addDaysIso(today, -13), to: today })}`));
     } catch (e) {
-      setError(errorText(e, pick('تعذر تحميل سجلك.', 'Could not load your record.')));
+      if (e instanceof ApiError && e.status === 404) setError(pick('يظهر سجل حضورك هنا بعد إكمال ملفك.', 'Your attendance shows here once your file is complete.'));
+      else setError(errorText(e, pick('تعذر تحميل سجلك.', 'Could not load your record.')));
     } finally {
       setLoading(false);
     }
@@ -163,6 +168,12 @@ export default function MyAttendancePage({ isArabic }: Props) {
         </ul>}
       </section>}
 
+      <MyRequestsCard isArabic={isArabic} />
+
+      <MyRecordsSection isArabic={isArabic} />
+
+      <MyReviews compact isArabic={isArabic} />
+
       <MyPayslips isArabic={isArabic} />
 
       {mine && <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -182,7 +193,7 @@ export default function MyAttendancePage({ isArabic }: Props) {
                     <td className="p-3">{r.shift ? <>{r.shift.name}<span className="block text-xs text-slate-500" dir="ltr">{t(r.shift.startsAt)}–{t(r.shift.endsAt)}</span></> : '—'}</td>
                     <td className="p-3" dir="ltr">{t(r.firstIn)}</td>
                     <td className="p-3" dir="ltr">{t(r.lastOut)}</td>
-                    <td className="p-3"><StatusBadge status={r.status} tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>{r.lateMinutes > 0 && <span className="block text-xs text-amber-700">{pick(`تأخير ${durationText(r.lateMinutes, true)}`, `Late ${durationText(r.lateMinutes, false)}`)}</span>}</td>
+                    <td className="p-3"><StatusBadge status={r.status} tone={label.tone}>{isArabic ? label.ar : label.en}</StatusBadge>{r.lateMinutes > 0 && <span className="block text-xs text-amber-700">{pick(`تأخير ${durationText(r.lateMinutes, true)}`, `Late ${durationText(r.lateMinutes, false)}`)}</span>}<PermitMarks isArabic={isArabic} permits={r.permits} /></td>
                     <td className="p-3 text-xs font-bold">{r.workedMinutes ? durationText(r.workedMinutes, isArabic) : '—'}</td>
                     <td className="p-3"><button aria-label={pick(`طلب تصحيح ${r.workDate}`, `Ask to correct ${r.workDate}`)} className="secondary-button" onClick={() => setCorrecting(correcting === key ? null : key)} type="button"><Pencil className="h-4 w-4" /></button></td>
                   </tr>

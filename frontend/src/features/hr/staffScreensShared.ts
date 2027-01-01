@@ -1,5 +1,6 @@
-import type { AttendanceEvent, AttendanceLeave, DayStatus, LeaveBalance, LeaveRequest, LeaveType, PlanEmployee, PlannedShift } from './hrShared';
+import type { AttendanceEvent, AttendanceLeave, DayStatus, LeaveBalance, LeaveRequest, LeaveType, PermitMark, PlanEmployee, PlannedShift } from './hrShared';
 import type { MyPayslip } from './payrollShared';
+import type { Assignment, StaffDocument, Warning } from '../people/peopleShared';
 
 // HR-SCREENS-06: types and helpers for the employee file, the staff reports, the trainer workspace and their
 // switches. Shapes follow docs/openapi.json and src/hr/staff-screens.service.ts.
@@ -12,6 +13,9 @@ export type StaffScreenSettings = {
   tabLeaves: boolean;
   tabPayslips: boolean;
   tabChangeLog: boolean;
+  tabDocuments: boolean;
+  tabWarnings: boolean;
+  tabTraining: boolean;
   reportHeadcount: boolean;
   reportAttendance: boolean;
   reportLeaves: boolean;
@@ -21,7 +25,7 @@ export type StaffScreenSettings = {
 
 export type FileSection<T> = { hidden: boolean; data: T | null };
 export type AttendanceSummary = { days: number; present: number; absent: number; onLeave: number; lateDays: number; lateMinutes: number; earlyLeaveDays: number; workedMinutes: number };
-export type FileAttendanceRow = { branchId: string; workDate: string; shift: PlannedShift | null; status: DayStatus; leave: AttendanceLeave | null; firstIn: string | null; lastOut: string | null; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number; workedMinutes: number; events: AttendanceEvent[] };
+export type FileAttendanceRow = { branchId: string; workDate: string; shift: PlannedShift | null; status: DayStatus; leave: AttendanceLeave | null; permits: PermitMark[]; firstIn: string | null; lastOut: string | null; lateMinutes: number; earlyLeaveMinutes: number; overtimeMinutes: number; workedMinutes: number; events: AttendanceEvent[] };
 export type FilePlacement = { id: string; branchId: string; branchName: string; title: string | null; isPrimary: boolean; startsOn: string; endsOn: string | null };
 export type FileContractVersion = { id: string; version: number; status: string; startsOn: string; endsOn: string | null; employmentType: string; compensationAmount?: string | null; compensationCurrency?: string | null; compensationFrequency?: string | null; submittedById: string | null; submittedAt: string | null; approvedAt: string | null };
 export type FileContract = { id: string; contractNumber: string; contractType: string; status: string; currentVersion: number; versions: FileContractVersion[] };
@@ -44,6 +48,10 @@ export type EmployeeFile = {
   shifts: FileSection<{ from: string; to: string; shifts: PlannedShift[] }>;
   leaves: FileSection<{ year: number; types: LeaveType[]; balances: LeaveBalance[]; requests: LeaveRequest[] }>;
   payslips: FileSection<{ slips: MyPayslip[] }>;
+  // HR-PEOPLE-09.
+  documents: FileSection<{ documents: StaffDocument[] }>;
+  warnings: FileSection<{ warnings: Warning[] }>;
+  training: FileSection<{ training: Assignment[] }>;
   changeLog: FileSection<{ entries: { id: string; action: string; entity: string; actorName: string | null; branchId: string | null; at: string }[] }>;
 };
 
@@ -76,6 +84,9 @@ export const FILE_TAB_SETTINGS: { key: keyof StaffScreenSettings; label: Words }
   { key: 'tabShifts', label: { ar: 'الورديات', en: 'Shifts' } },
   { key: 'tabLeaves', label: { ar: 'الإجازات', en: 'Leave' } },
   { key: 'tabPayslips', label: { ar: 'قسائم الراتب', en: 'Payslips' } },
+  { key: 'tabDocuments', label: { ar: 'المستندات', en: 'Documents' } },
+  { key: 'tabWarnings', label: { ar: 'الإنذارات', en: 'Warnings' } },
+  { key: 'tabTraining', label: { ar: 'التدريب', en: 'Training' } },
   { key: 'tabChangeLog', label: { ar: 'سجل التعديلات', en: 'Change log' } },
 ];
 

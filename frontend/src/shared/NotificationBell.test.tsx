@@ -355,6 +355,40 @@ describe('notification centre linked to the app', () => {
 
   it('words the new cards and opens the screens behind them', () => {
     expect(notificationCopy(followUps, true, NOW)).toMatchObject({ title: 'متابعات أعضاء مستحقة', body: 'يوجد 2 متابعات لأعضاء موعدها اليوم أو فات في فرع الخرطوم.' });
+    // LEADS-02: how many of the late leads are the reader's own.
+    expect(notificationCopy({ ...leads, mineCount: 2 }, true, NOW).body).toBe('يوجد 3 متابعات لعملاء محتملين موعدها اليوم أو فات في فرع الخرطوم، منها 2 لك.');
+    expect(notificationCopy(leads, true, NOW).body).toBe('يوجد 3 متابعات لعملاء محتملين موعدها اليوم أو فات في فرع الخرطوم.');
+    // CARE-01: how many and how many are urgent; the bell never carries the member's words.
+    const cases: NotificationItem = { ...leads, key: 'feedback.new:b1:1', kind: 'feedback.new', count: 4, urgentCount: 1 };
+    expect(notificationCopy(cases, true, NOW)).toMatchObject({ title: 'شكاوى ومقترحات جديدة', body: 'يوجد 4 لم تبدأ متابعتها في فرع الخرطوم، منها 1 عاجلة.' });
+    expect(notificationCopy({ ...cases, kind: 'feedback.assigned', urgentCount: undefined }, false, NOW).body).toBe('4 at الخرطوم waiting for your answer.');
+    expect(notificationActions(cases, true).map((a) => a.route)).toEqual(['#/feedback']);
+    // TASKS-01: how many, how many are late and how many are urgent; the words of a task stay on its page.
+    const tasks: NotificationItem = { ...leads, key: 'tasks.due:b1:2026-12-17', kind: 'tasks.due', count: 5, lateCount: 2 };
+    expect(notificationCopy(tasks, true, NOW)).toMatchObject({ title: 'مهامك لليوم', body: 'لديك 5 من المهام موعدها اليوم أو قبله في فرع الخرطوم، منها 2 تأخرت.', time: 'اليوم' });
+    // A branch whose own name starts with "فرع" does not get the word twice.
+    expect(notificationCopy({ ...tasks, branchName: 'فرع الرياض' }, true, NOW).body).toBe('لديك 5 من المهام موعدها اليوم أو قبله في فرع الرياض، منها 2 تأخرت.');
+    expect(notificationCopy({ ...tasks, kind: 'tasks.overdue', lateCount: undefined, urgentCount: 1 }, true, NOW).body).toBe('يوجد 5 مضى موعدها في فرع الخرطوم، منها 1 عاجلة.');
+    expect(notificationCopy({ ...tasks, kind: 'tasks.assigned', lateCount: undefined }, false, NOW).body).toBe('5 at الخرطوم not done yet.');
+    expect(notificationActions(tasks, true).map((a) => a.route)).toEqual(['#/hr/tasks']);
+    // SHIFT-SWAP-01: how many wait, never who is away or why.
+    const swaps: NotificationItem = { ...leads, key: 'shifts.asked:b1:1', kind: 'shifts.asked', count: 2 };
+    expect(notificationCopy(swaps, true, NOW)).toMatchObject({ title: 'زملاء ينتظرون ردك', body: 'عدد طلبات تبديل الورديات الموجهة إليك في فرع الخرطوم: 2.' });
+    expect(notificationCopy({ ...swaps, kind: 'shifts.permit_waiting' }, false, NOW).body).toBe('Permit requests at الخرطوم: 2.');
+    expect(notificationActions({ ...swaps, kind: 'shifts.swap_waiting' }, true).map((a) => a.route)).toEqual(['#/hr/requests']);
+    // TARGETS-01: a percentage and the days left, never an amount.
+    const target: NotificationItem = { ...leads, key: 'targets.behind:t1', kind: 'targets.behind', count: undefined, percent: 62, daysLeft: 5 };
+    expect(notificationCopy(target, true, NOW)).toEqual({ title: 'مبيعاتك أقل من المتوقع لهدف الشهر', body: 'تحقق 62% من هدفك في فرع الخرطوم.', time: 'بقي 5 أيام' });
+    expect(notificationCopy({ ...target, daysLeft: 1 }, true, NOW).time).toBe('اليوم آخر يوم');
+    expect(notificationCopy({ ...target, kind: 'targets.branch_reached', percent: 104 }, false, NOW).body).toBe("Sales are 104% of this month's target at الخرطوم.");
+    expect(notificationCopy({ ...target, kind: 'targets.not_set', branchName: 'فرع الرياض' }, true, NOW).body).toBe('كان لفرع الرياض أهداف في الشهر السابق، وليس له أهداف هذا الشهر بعد.');
+    expect(notificationActions(target, true).map((a) => a.route)).toEqual(['#/targets']);
+    // REVIEWS-01: that there is a review, never its score.
+    const review: NotificationItem = { ...leads, key: 'reviews.shared:r1:1', kind: 'reviews.shared', count: undefined, month: '2026-11' };
+    expect(notificationCopy(review, true, NOW)).toMatchObject({ title: 'تقييمك الشهري جاهز للقراءة', body: 'شاركت الإدارة معك تقييم نوفمبر 2026 في فرع الخرطوم.' });
+    expect(notificationCopy({ ...review, kind: 'reviews.missing', count: 3 }, false, NOW).body).toBe('Employees at الخرطوم without a shared review for November 2026: 3.');
+    expect(notificationCopy({ ...review, kind: 'reviews.replied', count: 2 }, true, NOW).body).toBe('عدد من كتبوا رداً على تقييمهم في فرع الخرطوم: 2.');
+    expect(notificationActions(review, true).map((a) => a.route)).toEqual(['#/hr/reviews']);
     expect(notificationCopy(stock, true, NOW)).toMatchObject({ title: 'مخزون منخفض', body: '3 منتجات في فرع الخرطوم نفد أو وصل إلى حد إعادة الطلب، منها 1 نفد تماماً.' });
     expect(notificationCopy(failed, false, NOW)).toMatchObject({ title: 'WhatsApp messages not sent' });
     expect(notificationActions(followUps, true).map((a) => a.route)).toEqual(['#/club/follow-ups']);

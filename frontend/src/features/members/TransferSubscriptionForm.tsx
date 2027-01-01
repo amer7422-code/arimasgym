@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { Handshake } from '../../shared/ui/solidGlyphs';
 import { ApiError, apiRequest } from '../../api/client';
+import { formatCurrency } from '../../shared/formatters';
 import { newIdempotencyKey } from '../hr/hrShared';
 
 // SUB-TRANSFER-01: move what is left of one subscription to another member, from the member profile. The rules come
@@ -124,7 +125,7 @@ export default function TransferSubscriptionForm({ subscriptionId, memberId, bra
       }
       const result = await apiRequest<TransferResult>(`/subscriptions/${subscriptionId}/transfer`, { method: 'POST', body, headers: { 'Idempotency-Key': key } });
       setOpen(false);
-      await onDone(w.done(result.toMember.fullName, result.startDate, result.endDate, result.remainingDays, Number(result.fee) > 0 ? `${result.fee} ${result.currency}` : null));
+      await onDone(w.done(result.toMember.fullName, result.startDate, result.endDate, result.remainingDays, Number(result.fee) > 0 ? formatCurrency(result.fee, result.currency) : null));
     } catch (reasonError) {
       // A refusal is final for this key; a new attempt gets a new one.
       if (reasonError instanceof ApiError && reasonError.status >= 400 && reasonError.status < 500) setKey(newIdempotencyKey());

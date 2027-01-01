@@ -195,7 +195,7 @@ describe('staff shifts and attendance (e2e)', () => {
 
   it('keeps the grace minutes per branch and writes everything to the audit log', async () => {
     const settings = await as(tok.manager).put('/hr/shifts/settings', { branchId: ids.b1, lateGraceMinutes: 15 }).expect(200);
-    expect(settings.body).toEqual({ branchId: ids.b1, lateGraceMinutes: 15, earlyLeaveGraceMinutes: 10, weekStartsOn: 6 });
+    expect(settings.body).toEqual({ branchId: ids.b1, lateGraceMinutes: 15, earlyLeaveGraceMinutes: 10, weekStartsOn: 6, permitMaxMinutes: null, permitsPerMonth: null, swapNoticeHours: 0 });
     await as(tok.manager).put('/hr/shifts/settings', { branchId: ids.b2, lateGraceMinutes: 15 }).expect(403);
     const actions = (await prisma.auditLog.findMany({ where: { action: { startsWith: 'HR_' } }, select: { action: true } })).map((a) => a.action);
     expect(actions).toEqual(expect.arrayContaining([

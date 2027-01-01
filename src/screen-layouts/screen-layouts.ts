@@ -38,6 +38,8 @@ export const SCREENS = {
     fields: {
       source: { modes: FIELD_MODES, default: 'OPTIONAL' },
       nextFollowUpAt: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      // LEADS-02: who looks after the lead.
+      assignedTo: { modes: FIELD_MODES, default: 'OPTIONAL' },
     },
     buttons: {
       followUp: { default: 'SHOWN' },
@@ -45,6 +47,8 @@ export const SCREENS = {
       markLost: { default: 'SHOWN' },
       // LEADS-01: leads from a file; the button also needs import.run.
       importLeads: { default: 'SHOWN' },
+      // LEADS-02: take a lead, or give several to a staff member (that needs lead.assign).
+      assign: { default: 'SHOWN' },
     },
     columns: {
       // LEADS-01: the other ways to look at the list.
@@ -55,6 +59,9 @@ export const SCREENS = {
       followDate: { default: 'SHOWN' },
       // SUB-INVITES-01: who invited the friend, and the pass's state.
       invite: { default: 'SHOWN' },
+      // LEADS-02: the staff member's column with its filter, and the comparison of staff in the report.
+      assignedTo: { default: 'SHOWN' },
+      staffReport: { default: 'SHOWN' },
     },
   },
   // SET-LAYOUT-02: members (#/members). Name and member number always show; the profile's other cards keep their
@@ -210,6 +217,190 @@ export const SCREENS = {
       suppliers: { default: 'SHOWN' },
       transfers: { default: 'SHOWN' },
       profit: { default: 'SHOWN' },
+    },
+  },
+  // HR-PEOPLE-09: the staff affairs page (#/hr/people). The fields are enforced by the hiring, documents and warnings
+  // services. The rest is display only: each part keeps its own permission.
+  people: {
+    manage: 'hr.screens.manage',
+    fields: {
+      applicantEmail: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      applicantSource: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      applicantCv: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      documentFile: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      warningAction: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      warningEndsOn: { modes: FIELD_MODES, default: 'OPTIONAL' },
+    },
+    buttons: {
+      addOpening: { default: 'SHOWN' },
+      addApplicant: { default: 'SHOWN' },
+      hire: { default: 'SHOWN' },
+      addDocument: { default: 'SHOWN' },
+      issueWarning: { default: 'SHOWN' },
+      assignTraining: { default: 'SHOWN' },
+      publish: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      hiring: { default: 'SHOWN' },
+      documents: { default: 'SHOWN' },
+      warnings: { default: 'SHOWN' },
+      training: { default: 'SHOWN' },
+      announcements: { default: 'SHOWN' },
+    },
+  },
+  // FIT-PLANS-01: workouts and nutrition (#/fitness). The fields belong to a member's plan and are enforced by
+  // FitnessPlansService. The rest is display only: each part keeps its own permission.
+  fitness: {
+    manage: 'role.manage',
+    fields: {
+      goal: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      note: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      endsOn: { modes: FIELD_MODES, default: 'OPTIONAL' },
+    },
+    buttons: {
+      assign: { default: 'SHOWN' },
+      addTemplate: { default: 'SHOWN' },
+      addToLibrary: { default: 'SHOWN' },
+      importLibrary: { default: 'SHOWN' },
+      print: { default: 'SHOWN' },
+      copy: { default: 'SHOWN' },
+    },
+    columns: {
+      workouts: { default: 'SHOWN' },
+      meals: { default: 'SHOWN' },
+      plans: { default: 'SHOWN' },
+      without: { default: 'SHOWN' },
+      templates: { default: 'SHOWN' },
+      library: { default: 'SHOWN' },
+      // FIT-PLANS-02.
+      figures: { default: 'SHOWN' },
+      analytics: { default: 'SHOWN' },
+      moreFilters: { default: 'SHOWN' },
+      weight: { default: 'SHOWN' },
+      rest: { default: 'SHOWN' },
+      lineNote: { default: 'SHOWN' },
+    },
+  },
+  // CARE-01: complaints and suggestions (#/feedback). FeedbackService enforces the fields on a staff member's form, and
+  // memberApp (off until the owner turns it on) opens the member app's own routes. The rest is display only.
+  feedback: {
+    manage: 'role.manage',
+    fields: {
+      contactPhone: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      aboutStaff: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      assignee: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      dueOn: { modes: FIELD_MODES, default: 'OPTIONAL' },
+    },
+    buttons: {
+      record: { default: 'SHOWN' },
+      recordFromMember: { default: 'SHOWN' },
+      rate: { default: 'SHOWN' },
+      reopen: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      figures: { default: 'SHOWN' },
+      analytics: { default: 'SHOWN' },
+      moreFilters: { default: 'SHOWN' },
+      memberFile: { default: 'SHOWN' },
+      memberApp: { default: 'HIDDEN' },
+    },
+  },
+  // TASKS-01: team tasks (#/hr/tasks). TasksService enforces the fields when a task is written, and stepsFirst (off until
+  // the owner turns it on): a task is then finished only after its steps. The rest is display only.
+  tasks: {
+    manage: 'role.manage',
+    fields: {
+      details: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      assignee: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      dueOn: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      repeat: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      steps: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      member: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      add: { default: 'SHOWN' },
+      addFromMember: { default: 'SHOWN' },
+      addFromFeedback: { default: 'SHOWN' },
+      reopen: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      figures: { default: 'SHOWN' },
+      team: { default: 'SHOWN' },
+      moreFilters: { default: 'SHOWN' },
+      memberFile: { default: 'SHOWN' },
+      feedbackCase: { default: 'SHOWN' },
+      stepsFirst: { default: 'HIDDEN' },
+    },
+  },
+  // SHIFT-SWAP-01: shift swaps and time permits (#/hr/requests). The services enforce the reason and refuse a kind of
+  // request whose button is hidden, so hiding one switches it off for a staff app too. The columns are display only.
+  shiftRequests: {
+    manage: 'role.manage',
+    fields: {
+      reason: { modes: FIELD_MODES, default: 'REQUIRED' },
+    },
+    buttons: {
+      swap: { default: 'SHOWN' },
+      cover: { default: 'SHOWN' },
+      permitLate: { default: 'SHOWN' },
+      permitEarly: { default: 'SHOWN' },
+      permitOut: { default: 'SHOWN' },
+      permitForOthers: { default: 'SHOWN' },
+    },
+    columns: {
+      history: { default: 'SHOWN' },
+      myAttendance: { default: 'SHOWN' },
+      planner: { default: 'SHOWN' },
+    },
+  },
+  // TARGETS-01: monthly sales targets (#/targets). TargetsService enforces the two fields, and branchForSellers (off until the
+  // owner turns it on): every seller then sees the branch's target beside their own. The rest is display only.
+  targets: {
+    manage: 'role.manage',
+    fields: {
+      counts: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      note: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      copy: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      parts: { default: 'SHOWN' },
+      pace: { default: 'SHOWN' },
+      history: { default: 'SHOWN' },
+      withoutTarget: { default: 'SHOWN' },
+      dashboardCard: { default: 'SHOWN' },
+      employeeFile: { default: 'SHOWN' },
+      branchForSellers: { default: 'HIDDEN' },
+    },
+  },
+  // REVIEWS-01: monthly reviews of the team (#/hr/reviews). ReviewsService enforces the fields (REQUIRED: a review cannot be
+  // shared without it) and leaves out the figures of a hidden column. The buttons and the other parts are display only.
+  reviews: {
+    manage: 'role.manage',
+    fields: {
+      strengths: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      improvements: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      scoreNote: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      privateNote: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      reply: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      attendance: { default: 'SHOWN' },
+      tasks: { default: 'SHOWN' },
+      target: { default: 'SHOWN' },
+      sessions: { default: 'SHOWN' },
+      warnings: { default: 'SHOWN' },
+      history: { default: 'SHOWN' },
+      employeeFile: { default: 'SHOWN' },
+      myRecords: { default: 'SHOWN' },
     },
   },
 } as const satisfies Record<string, ScreenSpec>;

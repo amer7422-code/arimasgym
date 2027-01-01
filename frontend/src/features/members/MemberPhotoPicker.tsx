@@ -16,11 +16,13 @@ type Props = {
   hint?: string;
   // Replaces the default note under the picture (HR-STAFF-02 uses the picker for staff photos).
   note?: string;
+  // Whose photo it is, when it is not a member's.
+  title?: string;
   // MEM-ADD-005: the owner can hide the camera button on the add-member screen.
   camera?: boolean;
 };
 
-export default function MemberPhotoPicker({ isArabic, value, onChange, required = false, busy = false, hint, note, camera = true }: Props) {
+export default function MemberPhotoPicker({ isArabic, value, onChange, required = false, busy = false, hint, note, title, camera = true }: Props) {
   const t = photoText(isArabic);
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraFallback = useRef<HTMLInputElement>(null);
@@ -83,10 +85,10 @@ export default function MemberPhotoPicker({ isArabic, value, onChange, required 
     <div className="space-y-3">
       <div className="flex items-center gap-4">
         <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-50">
-          {value ? <img alt={t.preview} className="h-full w-full object-cover" src={value} /> : <UserRound className="h-9 w-9 text-slate-300" />}
+          {value ? <img alt={title ?? t.preview} className="h-full w-full object-cover" src={value} /> : <UserRound className="h-9 w-9 text-slate-300" />}
         </div>
         <div className="min-w-0 space-y-1">
-          <p className="font-bold text-slate-800">{t.title}{required ? ' *' : ''}</p>
+          <p className="font-bold text-slate-800">{title ?? t.title}{required ? ' *' : ''}</p>
           <p className="text-xs text-slate-500">{note ?? (required ? t.requiredNote : t.optionalNote)}</p>
         </div>
       </div>

@@ -326,7 +326,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
 
   return (
     <div className="space-y-6">
-      {(view === 'all' || view === 'users' || view === 'create') && <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">ORGANIZATION</p><h1 className="mt-2 text-2xl font-black"><PageIcon name="administration" />{t.title}</h1><p className="mt-1 text-sm text-slate-500">{t.description}</p></div></header>}
+      {(view === 'all' || view === 'users' || view === 'create') && <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'المؤسسة' : 'ORGANIZATION'}</p><h1 className="mt-2 text-2xl font-black"><PageIcon name="administration" />{t.title}</h1><p className="mt-1 text-sm text-slate-500">{t.description}</p></div></header>}
       {error && <p className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="alert"><AlertCircle className="me-2 inline h-4 w-4" />{error}</p>}
       {notice && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{notice}</p>}
       {loading && <div className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ التحميل…' : 'Loading…'}</div>}

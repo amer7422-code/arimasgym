@@ -44,12 +44,16 @@ export type PlannedShift = {
 export type LeaveDay = { requestId: string; employeeProfileId: string; branchId: string; date: string; typeName: string; color: string; paid: boolean };
 export type ShiftPlan = { branchId: string; timeZone: string; weekStartsOn: number; from: string; to: string; employees: PlanEmployee[]; shifts: PlannedShift[]; templates: ShiftTemplate[]; leaves: LeaveDay[] };
 export type ShiftWriteResult = { created: number; removed: number };
-export type AttendanceSettings = { branchId: string; lateGraceMinutes: number; earlyLeaveGraceMinutes: number; weekStartsOn: number };
+// permitMaxMinutes and permitsPerMonth: null means no limit. swapNoticeHours: how long before the shift a swap is asked for.
+export type AttendanceSettings = { branchId: string; lateGraceMinutes: number; earlyLeaveGraceMinutes: number; weekStartsOn: number; permitMaxMinutes: number | null; permitsPerMonth: number | null; swapNoticeHours: number };
 
 export type AttendanceEventType = 'IN' | 'OUT';
 export type AttendanceSource = 'MANUAL' | 'QR' | 'CORRECTION' | 'IMPORT';
 export type AttendanceEvent = { id: string; type: AttendanceEventType; occurredAt: string; source: AttendanceSource };
 export type DayStatus = 'SCHEDULED' | 'NOT_IN_YET' | 'ABSENT' | 'OPEN' | 'NO_CHECKOUT' | 'NO_CHECKIN' | 'PRESENT' | 'ON_LEAVE';
+// SHIFT-SWAP-01: an approved permit in the day. Its time is not counted as late or as leaving early.
+export type PermitKind = 'LATE' | 'EARLY' | 'OUT';
+export type PermitMark = { id: string; kind: PermitKind; fromAt: string; toAt: string };
 export type AttendanceLeave = { requestId: string; typeName: string; color: string; paid: boolean };
 
 export type AttendanceDay = {
@@ -58,6 +62,7 @@ export type AttendanceDay = {
   shift: PlannedShift | null;
   status: DayStatus;
   leave: AttendanceLeave | null;
+  permits: PermitMark[];
   firstIn: string | null;
   lastOut: string | null;
   lateMinutes: number;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { Snowflake } from '../../shared/ui/solidGlyphs';
 import { apiRequest } from '../../api/client';
+import { formatCurrency } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import { newIdempotencyKey } from '../hr/hrShared';
 import { PaymentRows, type PaymentRow } from './NewBookingModal';
@@ -127,7 +128,7 @@ export default function FreezeDaysSalePanel({ isArabic, branchId, subscriptions,
           <label className="grid gap-1 text-sm font-bold text-slate-700">{pick('خدمة أيام التجميد', 'Freeze-days service')}
             <select className="form-control" onChange={(e) => setServiceId(e.target.value)} value={serviceId}>
               <option value="">{pick('اختر الخدمة', 'Choose the service')}</option>
-              {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {pick(`${s.freezeDays} يوماً`, `${s.freezeDays} days`)} · {s.priceAtBranch?.price ?? s.price} {s.priceAtBranch?.currency ?? s.currency}</option>)}
+              {services.map((s) => <option key={s.id} value={s.id}>{s.name} · {pick(`${s.freezeDays} يوماً`, `${s.freezeDays} days`)} · {formatCurrency(s.priceAtBranch?.price ?? s.price, s.priceAtBranch?.currency ?? s.currency)}</option>)}
             </select>
           </label>
           {canDiscount && (
@@ -135,7 +136,7 @@ export default function FreezeDaysSalePanel({ isArabic, branchId, subscriptions,
               <input className="form-control" dir="ltr" inputMode="decimal" onChange={(e) => setDiscount(e.target.value.replace(/[^\d.]/g, ''))} value={discount} />
             </label>
           )}
-          {service && <p className="text-sm font-bold">{pick('المبلغ المستحق', 'Amount due')}: <span className="tabular-nums">{total} {service.priceAtBranch?.currency ?? service.currency}</span></p>}
+          {service && <p className="text-sm font-bold">{pick('المبلغ المستحق', 'Amount due')}: <span className="tabular-nums">{formatCurrency(total, service.priceAtBranch?.currency ?? service.currency)}</span></p>}
           {service && totalCents > 0 && <PaymentRows due={total} isArabic={isArabic} onChange={setRows} rows={rows} split={layout.buttons.bookingSplitPayment === 'SHOWN'} />}
           <div className="flex gap-2">
             <button className="primary-button" disabled={busy || !ready} onClick={() => void sell()} type="button">

@@ -11,7 +11,7 @@ vi.mock('../../api/client', () => ({
   },
   apiRequest: mocks.apiRequest,
 }));
-vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ branchId: 'b1', branches: [{ id: 'b1', code: 'B1', name: 'الفرع' }], hasPermission: mocks.can }) }));
+vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ user: { id: 'me' }, branchId: 'b1', branches: [{ id: 'b1', code: 'B1', name: 'الفرع' }], hasPermission: mocks.can }) }));
 vi.mock('../../shared/liveSync/useAutoRefresh', () => ({ useAutoRefresh: () => undefined }));
 vi.mock('../../shared/analytics/uiAnalytics', () => ({ trackUiEvent: () => undefined }));
 vi.mock('../../shared/screenLayout/screenLayouts', () => ({
@@ -22,9 +22,15 @@ vi.mock('../../shared/screenLayout/screenLayouts', () => ({
 }));
 
 import LeadsPage from './LeadsPage';
-import { monthDays, percent, shiftMonth } from './leadsShared';
+import { assigneeChoices, monthDays, percent, shiftMonth, type LeadStaff } from './leadsShared';
 
 const lead = { id: 'l1', fullName: 'منى علي', phone: '+249913000101', source: 'إنستغرام', status: 'NEW', nextFollowUpAt: null };
+// LEADS-02. Without it the screen has no staff to offer, as before.
+const team: LeadStaff = { canAssign: true, unassigned: 1, staff: [
+  { id: 'me', name: 'سارة', eligible: true, open: 2, overdue: 0 },
+  { id: 'u2', name: 'عمر', eligible: true, open: 3, overdue: 1 },
+  { id: 'u3', name: 'هند', eligible: false, open: 1, overdue: 0 },
+] };
 const month = new Date().toLocaleDateString('en-CA').slice(0, 7);
 const answer = (path: string): unknown => {
   if (path.startsWith('/leads/sources')) return { sources: ['إنستغرام', 'صديق'] };
@@ -129,6 +135,75 @@ describe('LEADS-01: the leads screen', () => {
     await click('حفظ الاستفسارات');
     expect(mocks.apiRequest).toHaveBeenCalledWith('/leads/import', { method: 'POST', body: { branchId: 'b1', dryRun: false, csv } });
     expect(view.textContent).toContain('تم استيراد 1 استفسار.');
+  });
+
+  const withTeam = (staff: LeadStaff, one: object = lead) => mocks.apiRequest.mockImplementation(async (path: string) => {
+    if (path.startsWith('/leads/staff')) return staff;
+    if (path === '/leads/assign') return { assigned: 1, skipped: 0 };
+    if (path.startsWith('/leads?')) return { items: [one], total: 1, page: 1, pageSize: 50 };
+    return answer(path);
+  });
+  const field = (label: string) => {
+    const found = Array.from(document.querySelectorAll('label')).find((item) => item.textContent?.trim() === label);
+    return document.getElementById(found?.htmlFor ?? '') as HTMLSelectElement;
+  };
+
+  it('gives the ticked leads to a staff member, and shows one person’s leads', async () => {
+    withTeam(team);
+    const view = await mount();
+    expect(view.textContent).toContain('بلا موظف');
+    await act(async () => (view.querySelector('input[type="checkbox"]') as HTMLInputElement).click());
+    const bar = view.querySelector('[aria-label="إسناد العملاء المختارين"]') as HTMLElement;
+    expect(Array.from(bar.querySelectorAll('option')).map((option) => option.value)).toEqual(['', 'me', 'u2']);
+    await act(async () => type(bar.querySelector('select') as HTMLSelectElement, 'u2', 'change'));
+    await click('إسناد');
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/leads/assign', { method: 'POST', body: { branchId: 'b1', leadIds: ['l1'], assignedToId: 'u2' } });
+    expect(view.textContent).toContain('أُسند 1 إلى عمر.');
+
+    await act(async () => type(field('عملاء الموظف'), 'none', 'change'));
+    expect(asked()).toContain('/leads?branchId=b1&page=1&pageSize=50&assignedTo=none');
+    await click('المراحل');
+    expect(asked()).toContain('/leads/board?branchId=b1&assignedTo=none');
+  });
+
+  it('offers only oneself without the permission: taking a free lead, and giving back one’s own', async () => {
+    withTeam({ ...team, canAssign: false });
+    const view = await mount();
+    expect(view.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(Array.from(field('موظف المتابعة').options).map((option) => option.value)).toEqual(['', 'me']);
+    expect(field('موظف المتابعة').value).toBe('me');
+    await click('أتابعه أنا');
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/leads/assign', { method: 'POST', body: { branchId: 'b1', leadIds: ['l1'], assignedToId: 'me' } });
+    expect(assigneeChoices(team, 'me').map((one) => one.id)).toEqual(['me', 'u2']);
+  });
+
+  it('gives back one’s own lead', async () => {
+    withTeam({ ...team, canAssign: false }, { ...lead, assignedToId: 'me', assignedTo: { id: 'me', name: 'سارة' } });
+    await mount();
+    expect(button('أتابعه أنا')).toBeUndefined();
+    await click('لن أتابعه');
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/leads/assign', { method: 'POST', body: { branchId: 'b1', leadIds: ['l1'], assignedToId: null } });
+  });
+
+  it('compares staff in the report, and a name opens that person’s leads', async () => {
+    withTeam(team);
+    const withStaff = mocks.apiRequest.getMockImplementation() as (path: string) => Promise<object>;
+    const row = { id: 'u2', name: 'عمر', total: 4, contacted: 3, converted: 1, lost: 0, followUps: 6, open: 3, overdue: 1 };
+    mocks.apiRequest.mockImplementation(async (path: string) => (path.startsWith('/leads/funnel') ? { ...(await withStaff(path)), staff: [row] } : withStaff(path)));
+    const view = await mount();
+    await click('التقرير');
+    expect(view.textContent).toContain('مقارنة موظفي المتابعة');
+    await click('عمر');
+    expect(asked()).toContain('/leads?branchId=b1&page=1&pageSize=50&assignedTo=u2');
+  });
+
+  it('leaves the staff member out where Settings hide it', async () => {
+    mocks.hidden.list = 'assignedTo assign staffReport';
+    withTeam(team);
+    const view = await mount();
+    expect(field('عملاء الموظف')).toBeNull();
+    expect(view.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(button('أتابعه أنا')).toBeUndefined();
   });
 
   it('works out months and shares', () => {

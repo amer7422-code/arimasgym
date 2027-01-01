@@ -27,6 +27,7 @@ import type {
   SellerComparisonRow,
   SoldSubscriptionsResponse,
 } from "./reports.response";
+import { branchSales, type SalesKind, type SellerSale } from "./seller-sales";
 
 // REP-LISTS-01: the lists behind the reports: instalments, members who stopped coming, refunds, sellers compared and
 // subscriptions sold. Everything here only reads. Amounts of two currencies are never added up.
@@ -38,15 +39,6 @@ const INSTALMENT_SALES_LIMIT = 5000;
 const MAX_DAYS = 366;
 
 type Branch = { id: string; code: string; name: string; timezone: string };
-export type SalesKind = "subscriptions" | "shop" | "services";
-export type SellerSale = {
-  kind: SalesKind;
-  sellerId: string | null;
-  sellerName: string | null;
-  currency: string;
-  amount: Prisma.Decimal;
-  count: number;
-};
 
 function assertPeriod(from: string, to: string): void {
   if (!isDateString(from) || !isDateString(to) || from > to)
@@ -441,7 +433,6 @@ export class ReportListsService {
   ): Promise<SellerComparisonResponse> {
     assertPeriod(from, to);
     const branches = await this.branches(staff, branchId);
-    const range = Prisma.sql`i."issue_date" >= ${toDbDate(from)} AND i."issue_date" <= ${toDbDate(to)}`;
     const views: Array<"own" | "all"> = [];
     const sales: SellerSale[] = [];
     let mayChoose = branches.length > 0;
@@ -453,48 +444,14 @@ export class ReportListsService {
         own && all ? (requested ?? "all") : all ? "all" : own ? "own" : null;
       if (!view) continue;
       views.push(view);
-      const mine = (column: Prisma.Sql) =>
-        view === "own"
-          ? Prisma.sql`AND ${column} = ${staff.userId}::uuid`
-          : Prisma.empty;
-      const [subscriptions, shop, services] = await Promise.all([
-        this.prisma.$queryRaw<Omit<SellerSale, "kind">[]>`
-          SELECT s."seller_id"::text AS "sellerId", u."full_name" AS "sellerName", i."currency" AS "currency",
-                 COALESCE(SUM(il."line_total"), 0)::numeric AS "amount", COUNT(DISTINCT i."id")::int AS "count"
-          FROM "invoices" i
-          INNER JOIN "invoice_lines" il ON il."invoice_id" = i."id"
-          INNER JOIN "subscriptions" s ON s."id" = il."subscription_id"
-          LEFT JOIN "users" u ON u."id" = s."seller_id"
-          WHERE i."branch_id" = ${b.id}::uuid AND i."source" = 'SUBSCRIPTION_SALE' AND ${range} ${mine(Prisma.sql`s."seller_id"`)}
-          GROUP BY s."seller_id", u."full_name", i."currency"
-        `,
-        this.prisma.$queryRaw<Omit<SellerSale, "kind">[]>`
-          SELECT ps."cashier_id"::text AS "sellerId", u."full_name" AS "sellerName", i."currency" AS "currency",
-                 COALESCE(SUM(i."total"), 0)::numeric AS "amount", COUNT(*)::int AS "count"
-          FROM "invoices" i
-          INNER JOIN "pos_sales" ps ON ps."id" = i."pos_sale_id" AND ps."status" = 'COMPLETED'
-          LEFT JOIN "users" u ON u."id" = ps."cashier_id"
-          WHERE i."branch_id" = ${b.id}::uuid AND i."source" = 'POS_SALE' AND ${range} ${mine(Prisma.sql`ps."cashier_id"`)}
-          GROUP BY ps."cashier_id", u."full_name", i."currency"
-        `,
-        this.prisma.$queryRaw<Omit<SellerSale, "kind">[]>`
-          SELECT i."created_by_id"::text AS "sellerId", u."full_name" AS "sellerName", i."currency" AS "currency",
-                 COALESCE(SUM(i."total"), 0)::numeric AS "amount", COUNT(*)::int AS "count"
-          FROM "invoices" i
-          LEFT JOIN "service_bookings" sb ON sb."id" = i."service_booking_id"
-          LEFT JOIN "users" u ON u."id" = i."created_by_id"
-          WHERE i."branch_id" = ${b.id}::uuid AND i."source" IN ('SERVICE_BOOKING', 'SERVICE_SALE')
-            AND (sb."id" IS NULL OR sb."status" <> 'CANCELLED') AND ${range} ${mine(Prisma.sql`i."created_by_id"`)}
-          GROUP BY i."created_by_id", u."full_name", i."currency"
-        `,
-      ]);
       sales.push(
-        ...subscriptions.map((row) => ({
-          ...row,
-          kind: "subscriptions" as const,
-        })),
-        ...shop.map((row) => ({ ...row, kind: "shop" as const })),
-        ...services.map((row) => ({ ...row, kind: "services" as const })),
+        ...(await branchSales(
+          this.prisma,
+          b.id,
+          from,
+          to,
+          view === "own" ? staff.userId : undefined,
+        )),
       );
     }
     return {

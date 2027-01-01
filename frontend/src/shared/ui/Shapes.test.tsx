@@ -45,6 +45,9 @@ describe("symbols of states (APPLE-04)", () => {
       statusSymbol(null, "danger"),
     );
     expect(statusSymbol("SOMETHING_NEW")).toBeNull();
+    expect(statusSymbol("URGENT", "danger")).not.toBe(
+      statusSymbol(null, "danger"),
+    );
   });
 
   it("shows the drawing beside the words and never in their place", () => {

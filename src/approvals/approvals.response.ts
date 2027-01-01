@@ -11,6 +11,9 @@ export const APPROVAL_TYPES = [
   'INVITE_OVERRIDE',
   // EXP-01: an expense above its branch's limit, waiting for a holder of expense.approve.
   'EXPENSE',
+  // SHIFT-SWAP-01: a swap both people agreed on, and a permit to arrive late, leave early or go out.
+  'SHIFT_SWAP',
+  'TIME_PERMIT',
 ] as const;
 export type ApprovalType = (typeof APPROVAL_TYPES)[number];
 
@@ -30,7 +33,8 @@ export type ApprovalLink =
   | { kind: 'attendance' }
   | { kind: 'payroll' }
   | { kind: 'leads' }
-  | { kind: 'expenses' };
+  | { kind: 'expenses' }
+  | { kind: 'shiftRequests' };
 
 export interface ApprovalItem {
   /** The request's own id; the actions go to that type's own routes. */

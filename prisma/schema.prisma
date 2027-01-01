@@ -329,6 +329,17 @@ model Branch {
   purchases                          Purchase[]
   stockTransfersOut                  StockTransfer[]                     @relation("StockTransferFrom")
   stockTransfersIn                   StockTransfer[]                     @relation("StockTransferTo")
+  jobOpenings                        JobOpening[]
+  employeeWarnings                   EmployeeWarning[]
+  trainingAssignments                TrainingAssignment[]
+  staffAnnouncements                 StaffAnnouncement[]
+  memberFitnessPlans                 MemberFitnessPlan[]
+  memberFeedback                     MemberFeedback[]
+  staffTasks                         StaffTask[]
+  salesTargets                       SalesTarget[]
+  staffReviews                       StaffReview[]
+  shiftSwapRequests                  ShiftSwapRequest[]
+  timePermits                        TimePermit[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -423,6 +434,7 @@ model User {
   trainedSubscriptions                        Subscription[]                             @relation("SubscriptionTrainer")
   enrollmentDrafts                            MemberEnrollmentDraft[]
   followUpsAssigned                           MemberFollowUp[]                           @relation("FollowUpAssignee")
+  leadsAssigned                               Lead[]                                     @relation("LeadAssignee")
   followUpsDone                               MemberFollowUp[]                           @relation("FollowUpDoneBy")
   followUpsCreated                            MemberFollowUp[]                           @relation("FollowUpCreatedBy")
   healthProfilesUpdated                       MemberHealthProfile[]
@@ -434,6 +446,11 @@ model User {
   notificationReads                           StaffNotificationRead[]
   notificationPreferences                     StaffNotificationPreference[]              @relation("StaffNotificationPreferenceUser")
   notificationPreferencesSet                  StaffNotificationPreference[]              @relation("StaffNotificationPreferenceUpdatedBy")
+  announcementReads                           StaffAnnouncementRead[]
+  feedbackAbout                               MemberFeedback[]                           @relation("FeedbackAbout")
+  feedbackAssigned                            MemberFeedback[]                           @relation("FeedbackAssignee")
+  tasksAssigned                               StaffTask[]                                @relation("TaskAssignee")
+  salesTargets                                SalesTarget[]                              @relation("TargetSeller")
 
   @@map("users")
 }
@@ -456,6 +473,14 @@ model EmployeeProfile {
   leaveRequests         LeaveRequest[]
   leaveAllowances       LeaveAllowance[]
   payrollSlips          PayrollSlip[]
+  documents             EmployeeDocument[]
+  warnings              EmployeeWarning[]
+  trainingAssignments   TrainingAssignment[]
+  jobApplications       JobApplicant[]
+  swapsAsked            ShiftSwapRequest[]             @relation("SwapRequester")
+  swapsReceived         ShiftSwapRequest[]             @relation("SwapColleague")
+  timePermits           TimePermit[]
+  reviews               StaffReview[]
 
   @@map("employee_profiles")
 }
@@ -622,6 +647,9 @@ model EmployeeShift {
   branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
   template        ShiftTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
 
+  swapRequests       ShiftSwapRequest[] @relation("SwapShift")
+  colleagueSwapsWith ShiftSwapRequest[] @relation("SwapColleagueShift")
+
   @@index([employeeProfileId, startsAt])
   @@index([branchId, workDate])
   @@index([templateId])
@@ -682,12 +710,96 @@ model AttendanceSettings {
   earlyLeaveGraceMinutes Int      @default(10) @map("early_leave_grace_minutes") @db.SmallInt
   // 6 = Saturday, the first day of the planner's week.
   weekStartsOn           Int      @default(6) @map("week_starts_on") @db.SmallInt
+  // SHIFT-SWAP-01: limits on what staff ask for themselves; null means no limit.
+  permitMaxMinutes       Int?     @map("permit_max_minutes") @db.SmallInt
+  permitsPerMonth        Int?     @map("permits_per_month") @db.SmallInt
+  // How long before the shift a swap may still be asked for; 0 = until it starts.
+  swapNoticeHours        Int      @default(0) @map("swap_notice_hours") @db.SmallInt
   updatedById            String?  @map("updated_by_id") @db.Uuid
   updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
   @@map("attendance_settings")
+}
+
+// SHIFT-SWAP-01: a staff member asks a colleague to exchange shifts (kind SWAP) or to take one over (COVER). The colleague
+// answers, then a manager who is neither of them decides; approving moves the shifts to their new owners. The shifts'
+// names and times are copied. A shift the planner removes leaves its id empty, and the request can no longer be approved.
+// status: WAITING_COLLEAGUE, WAITING_MANAGER, APPROVED, DECLINED (by the colleague), REJECTED or CANCELLED.
+model ShiftSwapRequest {
+  id                     String    @id @default(uuid()) @db.Uuid
+  branchId               String    @map("branch_id") @db.Uuid
+  kind                   String    @db.VarChar(5)
+  requesterId            String    @map("requester_id") @db.Uuid
+  colleagueId            String    @map("colleague_id") @db.Uuid
+  shiftId                String?   @map("shift_id") @db.Uuid
+  shiftName              String    @map("shift_name") @db.VarChar(80)
+  shiftOn                DateTime  @map("shift_on") @db.Date
+  shiftStartsAt          DateTime  @map("shift_starts_at") @db.Timestamptz(6)
+  shiftEndsAt            DateTime  @map("shift_ends_at") @db.Timestamptz(6)
+  colleagueShiftId       String?   @map("colleague_shift_id") @db.Uuid
+  colleagueShiftName     String?   @map("colleague_shift_name") @db.VarChar(80)
+  colleagueShiftOn       DateTime? @map("colleague_shift_on") @db.Date
+  colleagueShiftStartsAt DateTime? @map("colleague_shift_starts_at") @db.Timestamptz(6)
+  colleagueShiftEndsAt   DateTime? @map("colleague_shift_ends_at") @db.Timestamptz(6)
+  // The start of the earlier shift: nothing is decided after it.
+  expiresAt              DateTime  @map("expires_at") @db.Timestamptz(6)
+  reason                 String?   @db.VarChar(300)
+  status                 String    @default("WAITING_COLLEAGUE") @db.VarChar(17)
+  requestedById          String    @map("requested_by_id") @db.Uuid
+  answeredAt             DateTime? @map("answered_at") @db.Timestamptz(6)
+  answerNote             String?   @map("answer_note") @db.VarChar(300)
+  decidedById            String?   @map("decided_by_id") @db.Uuid
+  decidedAt              DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote           String?   @map("decision_note") @db.VarChar(300)
+  cancelledAt            DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  requester      EmployeeProfile @relation("SwapRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  colleague      EmployeeProfile @relation("SwapColleague", fields: [colleagueId], references: [id], onDelete: Restrict)
+  shift          EmployeeShift?  @relation("SwapShift", fields: [shiftId], references: [id], onDelete: SetNull)
+  colleagueShift EmployeeShift?  @relation("SwapColleagueShift", fields: [colleagueShiftId], references: [id], onDelete: SetNull)
+
+  @@index([branchId, status, expiresAt])
+  @@index([requesterId, createdAt])
+  @@index([colleagueId, status, expiresAt])
+  @@index([shiftId])
+  @@index([colleagueShiftId])
+  @@map("shift_swap_requests")
+}
+
+// SHIFT-SWAP-01: a permit to arrive late (LATE, from the start of the shift), leave early (EARLY, to its end) or go out and
+// come back (OUT), decided by someone other than the employee. Approved permits move the times that lateness and early
+// leave are counted from. Rows are never deleted. status: PENDING, APPROVED, REJECTED or CANCELLED.
+model TimePermit {
+  id                String    @id @default(uuid()) @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  kind              String    @db.VarChar(5)
+  workDate          DateTime  @map("work_date") @db.Date
+  shiftName         String    @map("shift_name") @db.VarChar(80)
+  shiftStartsAt     DateTime  @map("shift_starts_at") @db.Timestamptz(6)
+  shiftEndsAt       DateTime  @map("shift_ends_at") @db.Timestamptz(6)
+  fromAt            DateTime  @map("from_at") @db.Timestamptz(6)
+  toAt              DateTime  @map("to_at") @db.Timestamptz(6)
+  reason            String?   @db.VarChar(300)
+  status            String    @default("PENDING") @db.VarChar(9)
+  requestedById     String    @map("requested_by_id") @db.Uuid
+  decidedById       String?   @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime? @map("decided_at") @db.Timestamptz(6)
+  decisionNote      String?   @map("decision_note") @db.VarChar(300)
+  cancelledById     String?   @map("cancelled_by_id") @db.Uuid
+  cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, status, workDate])
+  @@index([employeeProfileId, workDate])
+  @@map("time_permits")
 }
 
 // SET-DEBT-06: what the door does with a member who owes money, per branch. BLOCK is the old F-37 rule and the
@@ -841,6 +953,9 @@ model StaffScreenSettings {
   tabLeaves         Boolean  @default(true) @map("tab_leaves")
   tabPayslips       Boolean  @default(true) @map("tab_payslips")
   tabChangeLog      Boolean  @default(true) @map("tab_change_log")
+  tabDocuments      Boolean  @default(true) @map("tab_documents")
+  tabWarnings       Boolean  @default(true) @map("tab_warnings")
+  tabTraining       Boolean  @default(true) @map("tab_training")
   reportHeadcount   Boolean  @default(true) @map("report_headcount")
   reportAttendance  Boolean  @default(true) @map("report_attendance")
   reportLeaves      Boolean  @default(true) @map("report_leaves")
@@ -1264,6 +1379,9 @@ model Member {
   // SUB-POINTS-01: the member's points now, never below 0, and every change to them.
   pointsBalance       Int                 @default(0) @map("points_balance")
   pointEntries        MemberPointEntry[]
+  fitnessPlans        MemberFitnessPlan[]
+  feedback            MemberFeedback[]
+  staffTasks          StaffTask[]
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -1318,11 +1436,14 @@ model Lead {
   ratingScore          Int?       @map("rating_score") @db.SmallInt
   ratingComment        String?    @map("rating_comment") @db.VarChar(500)
   ratedAt              DateTime?  @map("rated_at") @db.Timestamptz(6)
+  // LEADS-02: the staff member who looks after the lead; null when nobody does.
+  assignedToId         String?    @map("assigned_to_id") @db.Uuid
   createdById          String?    @map("created_by_id") @db.Uuid
   createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch             Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  assignedTo         User?            @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   convertedMember    Member?          @relation("LeadConvertedMember", fields: [convertedMemberId], references: [id], onDelete: Restrict)
   referredBy         Member?          @relation("LeadReferredBy", fields: [referredByMemberId], references: [id], onDelete: SetNull)
   inviteSubscription Subscription?    @relation("LeadInviteSubscription", fields: [inviteSubscriptionId], references: [id], onDelete: SetNull)
@@ -1333,6 +1454,7 @@ model Lead {
 
   @@index([branchId, status])
   @@index([nextFollowUpAt])
+  @@index([assignedToId, status])
   @@index([referredByMemberId])
   @@index([inviteSubscriptionId])
   @@index([nationalId])
@@ -1422,6 +1544,7 @@ model Plan {
   branchPrices      PlanBranchPrice[]
   subscriptions     Subscription[]
   serviceInclusions PlanServiceInclusion[]
+  fitnessTemplates  PackageFitnessTemplate[]
 
   @@unique([branchId, name])
   @@index([typeId])
@@ -1532,6 +1655,7 @@ model Subscription {
   serviceUses     ServiceUse[]
   serviceBookings ServiceBooking[]
   trainerSessionConsumptions TrainerSessionConsumption[]
+  fitnessPlans               MemberFitnessPlan[]
   serviceSales    ServiceSale[]
   // SUB-TRANSFER-01: the transfer that closed this subscription, and the one that created it.
   transferredOut  SubscriptionTransfer?         @relation("SubscriptionTransferFrom")
@@ -3135,6 +3259,10 @@ model SubscriptionSettings {
   overlapByType                Boolean  @default(false) @map("overlap_by_type")
   // PKG-DAYS-01: packages may limit attendance days. Off, the package form hides the limit and the door counts none.
   visitDaysEnabled             Boolean  @default(true) @map("visit_days_enabled")
+  // FIT-PLANS-01: a sale gives the member the package's workout and meal templates as plans (off until the owner turns
+  // it on); and the member app shows a member their own plans (on, the owner's choice).
+  assignPlanTemplates          Boolean  @default(false) @map("assign_plan_templates")
+  memberAppFitnessPlans        Boolean  @default(true) @map("member_app_fitness_plans")
   // SUB-REASONS-01: 10. Reasons for financial changes. Ready-made reasons per money step (they only suggest), and
   // HIDDEN, OPTIONAL or REQUIRED for the discount and instalment-reschedule reasons.
   discountReasonMode           String   @default("HIDDEN") @map("discount_reason_mode") @db.VarChar(10)
@@ -3791,4 +3919,648 @@ model StockTransferLine {
   @@index([productId])
   @@index([toProductId])
   @@map("stock_transfer_lines")
+}
+
+// ---------- HR-PEOPLE-09: hiring, staff documents, warnings, training and announcements ----------
+// The bytes of a CV or a staff document (PDF, JPEG, PNG or WebP, at most 3 MB; database CHECK), kept apart so no list
+// loads them. Deleted when its applicant or document no longer needs it.
+model HrFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  fileName     String   @map("file_name") @db.VarChar(160)
+  contentType  String   @map("content_type") @db.VarChar(60)
+  byteSize     Int      @map("byte_size")
+  data         Bytes
+  uploadedById String   @map("uploaded_by_id") @db.Uuid
+  uploadedAt   DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+
+  applicant JobApplicant?
+  document  EmployeeDocument?
+
+  @@map("hr_files")
+}
+
+// A vacancy at a branch. OPEN or CLOSED (database CHECK).
+model JobOpening {
+  id             String               @id @default(uuid()) @db.Uuid
+  branchId       String               @map("branch_id") @db.Uuid
+  title          String               @db.VarChar(120)
+  classification StaffClassification?
+  positions      Int                  @default(1) @db.SmallInt
+  description    String?              @db.VarChar(2000)
+  closesOn       DateTime?            @map("closes_on") @db.Date
+  status         String               @default("OPEN") @db.VarChar(10)
+  createdById    String               @map("created_by_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedAt       DateTime?            @map("closed_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch     Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  applicants JobApplicant[]
+
+  @@index([branchId, status])
+  @@map("job_openings")
+}
+
+// Somebody who applied. NEW, INTERVIEW, OFFER, HIRED, REJECTED or WITHDRAWN (database CHECK). A hired applicant points
+// to their employee file.
+model JobApplicant {
+  id                String    @id @default(uuid()) @db.Uuid
+  openingId         String    @map("opening_id") @db.Uuid
+  fullName          String    @map("full_name") @db.VarChar(120)
+  phone             String    @db.VarChar(40)
+  email             String?   @db.VarChar(160)
+  source            String?   @db.VarChar(80)
+  note              String?   @db.VarChar(1000)
+  stage             String    @default("NEW") @db.VarChar(10)
+  interviewAt       DateTime? @map("interview_at") @db.Timestamptz(6)
+  rating            Int?      @db.SmallInt
+  cvFileId          String?   @unique @map("cv_file_id") @db.Uuid
+  employeeProfileId String?   @map("employee_profile_id") @db.Uuid
+  createdById       String    @map("created_by_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  stageChangedAt    DateTime  @default(now()) @map("stage_changed_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  opening         JobOpening          @relation(fields: [openingId], references: [id], onDelete: Restrict)
+  cvFile          HrFile?             @relation(fields: [cvFileId], references: [id], onDelete: SetNull)
+  employeeProfile EmployeeProfile?    @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  events          JobApplicantEvent[]
+
+  @@index([openingId, stage])
+  @@index([employeeProfileId])
+  @@map("job_applicants")
+}
+
+model JobApplicantEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  applicantId String   @map("applicant_id") @db.Uuid
+  fromStage   String?  @map("from_stage") @db.VarChar(10)
+  toStage     String   @map("to_stage") @db.VarChar(10)
+  note        String?  @db.VarChar(500)
+  byId        String   @map("by_id") @db.Uuid
+  at          DateTime @default(now()) @db.Timestamptz(6)
+
+  applicant JobApplicant @relation(fields: [applicantId], references: [id], onDelete: Restrict)
+
+  @@index([applicantId, at])
+  @@map("job_applicant_events")
+}
+
+// The kinds of document the club keeps, one list for the club. A required one shows as missing until it is there.
+model EmployeeDocumentType {
+  id         String   @id @default(uuid()) @db.Uuid
+  nameAr     String   @map("name_ar") @db.VarChar(80)
+  nameEn     String   @map("name_en") @db.VarChar(80)
+  isRequired Boolean  @default(false) @map("is_required")
+  hasExpiry  Boolean  @default(false) @map("has_expiry")
+  isActive   Boolean  @default(true) @map("is_active")
+  sortOrder  Int      @default(100) @map("sort_order") @db.SmallInt
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  documents EmployeeDocument[]
+
+  @@map("employee_document_types")
+}
+
+// One document of an employee. The file is optional, for a paper kept in the office. Removing it deletes the file.
+model EmployeeDocument {
+  id                String    @id @default(uuid()) @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  typeId            String    @map("type_id") @db.Uuid
+  issuedOn          DateTime? @map("issued_on") @db.Date
+  expiresOn         DateTime? @map("expires_on") @db.Date
+  note              String?   @db.VarChar(500)
+  fileId            String?   @unique @map("file_id") @db.Uuid
+  createdById       String    @map("created_by_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  removedById       String?   @map("removed_by_id") @db.Uuid
+  removedAt         DateTime? @map("removed_at") @db.Timestamptz(6)
+  removedReason     String?   @map("removed_reason") @db.VarChar(300)
+
+  employeeProfile EmployeeProfile      @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  type            EmployeeDocumentType @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  file            HrFile?              @relation(fields: [fileId], references: [id], onDelete: SetNull)
+
+  @@index([employeeProfileId, typeId])
+  @@index([typeId])
+  @@index([expiresOn])
+  @@map("employee_documents")
+}
+
+// A warning: VERBAL, WRITTEN or FINAL; ISSUED or WITHDRAWN (database CHECKs). Never deleted, and changes no pay.
+model EmployeeWarning {
+  id                String    @id @default(uuid()) @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  level             String    @db.VarChar(10)
+  happenedOn        DateTime  @map("happened_on") @db.Date
+  reason            String    @db.VarChar(1000)
+  requiredAction    String?   @map("required_action") @db.VarChar(1000)
+  endsOn            DateTime? @map("ends_on") @db.Date
+  status            String    @default("ISSUED") @db.VarChar(10)
+  issuedById        String    @map("issued_by_id") @db.Uuid
+  issuedAt          DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  acknowledgedAt    DateTime? @map("acknowledged_at") @db.Timestamptz(6)
+  employeeReply     String?   @map("employee_reply") @db.VarChar(1000)
+  withdrawnById     String?   @map("withdrawn_by_id") @db.Uuid
+  withdrawnAt       DateTime? @map("withdrawn_at") @db.Timestamptz(6)
+  withdrawnReason   String?   @map("withdrawn_reason") @db.VarChar(500)
+
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([employeeProfileId, happenedOn])
+  @@index([branchId, happenedOn])
+  @@map("employee_warnings")
+}
+
+// A course for the staff, one list for the club. validMonths says how long its certificate lasts.
+model TrainingCourse {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(120)
+  description String?  @db.VarChar(1000)
+  link        String?  @db.VarChar(500)
+  validMonths Int?     @map("valid_months") @db.SmallInt
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assignments TrainingAssignment[]
+
+  @@map("training_courses")
+}
+
+// One employee taking one course. ASSIGNED, COMPLETED or CANCELLED (database CHECK). reportedAt is the employee saying
+// they finished; a manager confirms it.
+model TrainingAssignment {
+  id                String    @id @default(uuid()) @db.Uuid
+  courseId          String    @map("course_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  dueOn             DateTime? @map("due_on") @db.Date
+  status            String    @default("ASSIGNED") @db.VarChar(10)
+  assignedById      String    @map("assigned_by_id") @db.Uuid
+  assignedAt        DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  reportedAt        DateTime? @map("reported_at") @db.Timestamptz(6)
+  completedOn       DateTime? @map("completed_on") @db.Date
+  score             Int?      @db.SmallInt
+  note              String?   @db.VarChar(500)
+  validUntil        DateTime? @map("valid_until") @db.Date
+  decidedById       String?   @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime? @map("decided_at") @db.Timestamptz(6)
+
+  course          TrainingCourse  @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([employeeProfileId, status])
+  @@index([branchId, status])
+  @@index([courseId])
+  @@map("training_assignments")
+}
+
+// News for the staff: one branch, or every branch when branchId is null. An empty audience means everybody.
+model StaffAnnouncement {
+  id           String                @id @default(uuid()) @db.Uuid
+  branchId     String?               @map("branch_id") @db.Uuid
+  title        String                @db.VarChar(160)
+  body         String                @db.VarChar(4000)
+  audience     StaffClassification[] @default([])
+  mustRead     Boolean               @default(false) @map("must_read")
+  endsOn       DateTime?             @map("ends_on") @db.Date
+  status       String                @default("PUBLISHED") @db.VarChar(10)
+  createdById  String                @map("created_by_id") @db.Uuid
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  archivedById String?               @map("archived_by_id") @db.Uuid
+  archivedAt   DateTime?             @map("archived_at") @db.Timestamptz(6)
+
+  branch Branch?                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  reads  StaffAnnouncementRead[]
+
+  @@index([status, createdAt])
+  @@index([branchId])
+  @@map("staff_announcements")
+}
+
+model StaffAnnouncementRead {
+  announcementId String   @map("announcement_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  readAt         DateTime @default(now()) @map("read_at") @db.Timestamptz(6)
+
+  announcement StaffAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Restrict)
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([announcementId, userId])
+  @@index([userId])
+  @@map("staff_announcement_reads")
+}
+
+// ---------- FIT-PLANS-01: workout and nutrition library, templates and member plans ----------
+// One library for the club. An exercise belongs to a muscle group (database CHECK). A plan keeps its own copy of the
+// name, so renaming or switching off an exercise never rewrites a plan already given.
+model Exercise {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(120)
+  muscleGroup  String   @map("muscle_group") @db.VarChar(12)
+  equipment    String?  @db.VarChar(80)
+  instructions String?  @db.VarChar(2000)
+  videoUrl     String?  @map("video_url") @db.VarChar(500)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdById  String?  @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  templateItems FitnessTemplateItem[]
+  planItems     MemberFitnessPlanItem[]
+
+  @@index([muscleGroup])
+  @@map("exercises")
+}
+
+// A meal the club suggests. The figures are for one portion and optional.
+model Meal {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(120)
+  slot        String   @default("ANY") @db.VarChar(10)
+  ingredients String?  @db.VarChar(2000)
+  preparation String?  @db.VarChar(2000)
+  allergens   String?  @db.VarChar(200)
+  calories    Int?     @db.SmallInt
+  proteinG    Int?     @map("protein_g") @db.SmallInt
+  carbsG      Int?     @map("carbs_g") @db.SmallInt
+  fatG        Int?     @map("fat_g") @db.SmallInt
+  isActive    Boolean  @default(true) @map("is_active")
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  templateItems FitnessTemplateItem[]
+  planItems     MemberFitnessPlanItem[]
+
+  @@index([slot])
+  @@map("meals")
+}
+
+// A ready plan, WORKOUT or MEAL (database CHECK), of 1 to 7 days that repeat. weeks is how long a plan made from it
+// lasts; null = until somebody ends it.
+model FitnessTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  kind        String   @db.VarChar(10)
+  name        String   @db.VarChar(120)
+  goal        String?  @db.VarChar(160)
+  note        String?  @db.VarChar(2000)
+  days        Int      @db.SmallInt
+  weeks       Int?     @db.SmallInt
+  isActive    Boolean  @default(true) @map("is_active")
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  items    FitnessTemplateItem[]
+  plans    MemberFitnessPlan[]
+  packages PackageFitnessTemplate[]
+
+  @@index([kind, isActive])
+  @@map("fitness_templates")
+}
+
+// One line of a template: an exercise or a meal, never both (database CHECK).
+model FitnessTemplateItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  templateId  String  @map("template_id") @db.Uuid
+  dayNo       Int     @map("day_no") @db.SmallInt
+  position    Int     @db.SmallInt
+  exerciseId  String? @map("exercise_id") @db.Uuid
+  mealId      String? @map("meal_id") @db.Uuid
+  slot        String? @db.VarChar(10)
+  sets        Int?    @db.SmallInt
+  reps        String? @db.VarChar(20)
+  weight      String? @db.VarChar(30)
+  minutes     Int?    @db.SmallInt
+  restSeconds Int?    @map("rest_seconds") @db.SmallInt
+  amount      String? @db.VarChar(60)
+  note        String? @db.VarChar(300)
+
+  template FitnessTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  exercise Exercise?       @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  meal     Meal?           @relation(fields: [mealId], references: [id], onDelete: Restrict)
+
+  @@unique([templateId, position])
+  @@index([exerciseId])
+  @@index([mealId])
+  @@map("fitness_template_items")
+}
+
+// A member's own plan. ACTIVE or ENDED (database CHECK), and at most one ACTIVE of each kind (partial unique index in
+// the migration). subscriptionId is set when a sale gave it. branchId is the member's branch when it was given.
+model MemberFitnessPlan {
+  id             String    @id @default(uuid()) @db.Uuid
+  memberId       String    @map("member_id") @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  kind           String    @db.VarChar(10)
+  name           String    @db.VarChar(120)
+  goal           String?   @db.VarChar(160)
+  note           String?   @db.VarChar(2000)
+  days           Int       @db.SmallInt
+  startsOn       DateTime  @map("starts_on") @db.Date
+  endsOn         DateTime? @map("ends_on") @db.Date
+  status         String    @default("ACTIVE") @db.VarChar(10)
+  templateId     String?   @map("template_id") @db.Uuid
+  subscriptionId String?   @map("subscription_id") @db.Uuid
+  createdById    String    @map("created_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedById    String?   @map("updated_by_id") @db.Uuid
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  endedById      String?   @map("ended_by_id") @db.Uuid
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz(6)
+
+  member       Member           @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  branch       Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  template     FitnessTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  subscription Subscription?    @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  items MemberFitnessPlanItem[]
+
+  @@index([memberId, kind, status])
+  @@index([branchId])
+  @@index([templateId])
+  @@index([subscriptionId])
+  @@map("member_fitness_plans")
+}
+
+model MemberFitnessPlanItem {
+  id          String  @id @default(uuid()) @db.Uuid
+  planId      String  @map("plan_id") @db.Uuid
+  dayNo       Int     @map("day_no") @db.SmallInt
+  position    Int     @db.SmallInt
+  exerciseId  String? @map("exercise_id") @db.Uuid
+  mealId      String? @map("meal_id") @db.Uuid
+  name        String  @db.VarChar(120)
+  slot        String? @db.VarChar(10)
+  sets        Int?    @db.SmallInt
+  reps        String? @db.VarChar(20)
+  weight      String? @db.VarChar(30)
+  minutes     Int?    @db.SmallInt
+  restSeconds Int?    @map("rest_seconds") @db.SmallInt
+  amount      String? @db.VarChar(60)
+  note        String? @db.VarChar(300)
+
+  plan     MemberFitnessPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  exercise Exercise?         @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+  meal     Meal?             @relation(fields: [mealId], references: [id], onDelete: Restrict)
+
+  @@unique([planId, position])
+  @@index([exerciseId])
+  @@index([mealId])
+  @@map("member_fitness_plan_items")
+}
+
+// The template of each kind that comes with a package.
+model PackageFitnessTemplate {
+  planId     String @map("plan_id") @db.Uuid
+  kind       String @db.VarChar(10)
+  templateId String @map("template_id") @db.Uuid
+
+  plan     Plan            @relation(fields: [planId], references: [id], onDelete: Cascade)
+  template FitnessTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@id([planId, kind])
+  @@index([templateId])
+  @@map("package_fitness_templates")
+}
+
+// ---------- CARE-01: complaints and suggestions ----------
+// One complaint or suggestion at one branch: from a member, a visitor (name and phone) or nobody named. kind, category,
+// priority, source and status are held by CHECK constraints, and a closed one always has its answer. aboutUser is the
+// staff member it is about: they never see it and never handle it.
+model MemberFeedback {
+  id           String    @id @default(uuid()) @db.Uuid
+  feedbackNo   Int       @unique @default(autoincrement()) @map("feedback_no")
+  branchId     String    @map("branch_id") @db.Uuid
+  kind         String    @db.VarChar(10)
+  source       String    @db.VarChar(10)
+  category     String    @db.VarChar(12)
+  priority     String    @default("NORMAL") @db.VarChar(6)
+  details      String    @db.VarChar(2000)
+  memberId     String?   @map("member_id") @db.Uuid
+  contactName  String?   @map("contact_name") @db.VarChar(120)
+  contactPhone String?   @map("contact_phone") @db.VarChar(20)
+  aboutUserId  String?   @map("about_user_id") @db.Uuid
+  status       String    @default("NEW") @db.VarChar(11)
+  assignedToId String?   @map("assigned_to_id") @db.Uuid
+  assignedAt   DateTime? @map("assigned_at") @db.Timestamptz(6)
+  dueOn        DateTime? @map("due_on") @db.Date
+  resolution   String?   @db.VarChar(2000)
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedById   String?   @map("closed_by_id") @db.Uuid
+  rating       Int?      @db.SmallInt
+  ratingNote   String?   @map("rating_note") @db.VarChar(500)
+  ratedAt      DateTime? @map("rated_at") @db.Timestamptz(6)
+  createdById  String?   @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch     Branch  @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  member     Member? @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  aboutUser  User?   @relation("FeedbackAbout", fields: [aboutUserId], references: [id], onDelete: Restrict)
+  assignedTo User?   @relation("FeedbackAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+
+  events MemberFeedbackEvent[]
+  tasks  StaffTask[]
+
+  @@index([branchId, status, createdAt])
+  @@index([branchId, createdAt])
+  @@index([memberId, createdAt])
+  @@index([assignedToId, status])
+  @@index([aboutUserId])
+  @@map("member_feedback")
+}
+
+// What happened to it, in order; never changed or deleted. No author means the member, in their app.
+model MemberFeedbackEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  feedbackId String   @map("feedback_id") @db.Uuid
+  type       String   @db.VarChar(10)
+  body       String?  @db.VarChar(2000)
+  status     String?  @db.VarChar(11)
+  personId   String?  @map("person_id") @db.Uuid
+  rating     Int?     @db.SmallInt
+  authorId   String?  @map("author_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  feedback MemberFeedback @relation(fields: [feedbackId], references: [id], onDelete: Restrict)
+
+  @@index([feedbackId, createdAt])
+  @@map("member_feedback_events")
+}
+
+// ---------- TASKS-01: team tasks ----------
+// One task at one branch, for one staff member or, with nobody named, for whoever takes it. priority, status and repeat
+// are held by CHECK constraints. A repeating task has its day (a monthly one also its day of the month), and finishing
+// it writes the next one, which points back through previous. It may be about a member or a complaint, never both.
+model StaffTask {
+  id           String    @id @default(uuid()) @db.Uuid
+  taskNo       Int       @unique @default(autoincrement()) @map("task_no")
+  branchId     String    @map("branch_id") @db.Uuid
+  title        String    @db.VarChar(160)
+  details      String?   @db.VarChar(2000)
+  priority     String    @default("NORMAL") @db.VarChar(6)
+  status       String    @default("TODO") @db.VarChar(11)
+  assignedToId String?   @map("assigned_to_id") @db.Uuid
+  assignedAt   DateTime? @map("assigned_at") @db.Timestamptz(6)
+  dueOn        DateTime? @map("due_on") @db.Date
+  repeat       String    @default("NONE") @db.VarChar(7)
+  repeatDay    Int?      @map("repeat_day") @db.SmallInt
+  previousId   String?   @unique @map("previous_id") @db.Uuid
+  memberId     String?   @map("member_id") @db.Uuid
+  feedbackId   String?   @map("feedback_id") @db.Uuid
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  closedById   String?   @map("closed_by_id") @db.Uuid
+  createdById  String    @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch     Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  assignedTo User?           @relation("TaskAssignee", fields: [assignedToId], references: [id], onDelete: Restrict)
+  previous   StaffTask?      @relation("TaskRepeat", fields: [previousId], references: [id], onDelete: Restrict)
+  next       StaffTask?      @relation("TaskRepeat")
+  member     Member?         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  feedback   MemberFeedback? @relation(fields: [feedbackId], references: [id], onDelete: Restrict)
+
+  steps  StaffTaskStep[]
+  events StaffTaskEvent[]
+
+  @@index([branchId, status, dueOn])
+  @@index([branchId, closedAt])
+  @@index([assignedToId, status, dueOn])
+  @@index([memberId])
+  @@index([feedbackId])
+  @@map("staff_tasks")
+}
+
+model StaffTaskStep {
+  id       String    @id @default(uuid()) @db.Uuid
+  taskId   String    @map("task_id") @db.Uuid
+  position Int       @db.SmallInt
+  title    String    @db.VarChar(160)
+  doneAt   DateTime? @map("done_at") @db.Timestamptz(6)
+  doneById String?   @map("done_by_id") @db.Uuid
+
+  task StaffTask @relation(fields: [taskId], references: [id], onDelete: Restrict)
+
+  @@index([taskId, position])
+  @@map("staff_task_steps")
+}
+
+// What happened to it, in order; never changed or deleted. No author means that a repeating task wrote it by itself.
+model StaffTaskEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  taskId    String   @map("task_id") @db.Uuid
+  type      String   @db.VarChar(8)
+  body      String?  @db.VarChar(2000)
+  status    String?  @db.VarChar(11)
+  personId  String?  @map("person_id") @db.Uuid
+  authorId  String?  @map("author_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  task StaffTask @relation(fields: [taskId], references: [id], onDelete: Restrict)
+
+  @@index([taskId, createdAt])
+  @@map("staff_task_events")
+}
+
+// ---------- TARGETS-01: sales targets ----------
+// What one branch (sellerId null) or one of its sellers should sell in one calendar month. month is its first day. counts
+// is held by a CHECK constraint, and two partial unique indexes keep one target for each branch and each seller in a month.
+// What was sold is never stored: it is counted from the invoices.
+model SalesTarget {
+  id          String   @id @default(uuid()) @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  sellerId    String?  @map("seller_id") @db.Uuid
+  month       DateTime @db.Date
+  amount      Decimal  @db.Decimal(12, 2)
+  currency    String   @db.Char(3)
+  counts      String   @default("ALL") @db.VarChar(13)
+  note        String?  @db.VarChar(300)
+  createdById String   @map("created_by_id") @db.Uuid
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  seller User?  @relation("TargetSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, month])
+  @@index([sellerId, month])
+  @@map("sales_targets")
+}
+
+// ---------- REVIEWS-01: monthly reviews of the team ----------
+// The items every review scores, one list for the club. One that is no longer asked for is switched off and never deleted.
+// A partial unique index keeps the names of the active ones apart.
+model StaffReviewCriterion {
+  id          String   @id @default(uuid()) @db.Uuid
+  nameAr      String   @map("name_ar") @db.VarChar(80)
+  nameEn      String?  @map("name_en") @db.VarChar(80)
+  help        String?  @db.VarChar(200)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  scores StaffReviewScore[]
+
+  @@map("staff_review_criteria")
+}
+
+// One review of one employee at one branch for one calendar month; month is its first day. status is DRAFT or SHARED, held by
+// a CHECK constraint together with who shared it, when, and the month's figures as they were that day (facts).
+model StaffReview {
+  id                String    @id @default(uuid()) @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  month             DateTime  @db.Date
+  status            String    @default("DRAFT") @db.VarChar(6)
+  strengths         String?   @db.VarChar(1000)
+  improvements      String?   @db.VarChar(1000)
+  privateNote       String?   @map("private_note") @db.VarChar(1000)
+  facts             Json?
+  createdById       String    @map("created_by_id") @db.Uuid
+  updatedById       String    @map("updated_by_id") @db.Uuid
+  sharedById        String?   @map("shared_by_id") @db.Uuid
+  sharedAt          DateTime? @map("shared_at") @db.Timestamptz(6)
+  acknowledgedAt    DateTime? @map("acknowledged_at") @db.Timestamptz(6)
+  employeeReply     String?   @map("employee_reply") @db.VarChar(1000)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch          Branch             @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile    @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  scores          StaffReviewScore[]
+
+  @@unique([branchId, employeeProfileId, month])
+  @@index([branchId, month])
+  @@index([employeeProfileId, month])
+  @@map("staff_reviews")
+}
+
+// 1 to 5 for one item, with the item's name as it was when the score was given.
+model StaffReviewScore {
+  id          String  @id @default(uuid()) @db.Uuid
+  reviewId    String  @map("review_id") @db.Uuid
+  criterionId String  @map("criterion_id") @db.Uuid
+  nameAr      String  @map("name_ar") @db.VarChar(80)
+  nameEn      String? @map("name_en") @db.VarChar(80)
+  score       Int     @db.SmallInt
+  note        String? @db.VarChar(300)
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  review    StaffReview          @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  criterion StaffReviewCriterion @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+
+  @@unique([reviewId, criterionId])
+  @@index([criterionId])
+  @@map("staff_review_scores")
 }

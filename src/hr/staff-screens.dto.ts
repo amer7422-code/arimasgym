@@ -10,6 +10,9 @@ export class UpdateStaffScreenSettingsDto {
   @IsOptional() @IsBoolean() tabLeaves?: boolean;
   @IsOptional() @IsBoolean() tabPayslips?: boolean;
   @IsOptional() @IsBoolean() tabChangeLog?: boolean;
+  @IsOptional() @IsBoolean() tabDocuments?: boolean;
+  @IsOptional() @IsBoolean() tabWarnings?: boolean;
+  @IsOptional() @IsBoolean() tabTraining?: boolean;
   @IsOptional() @IsBoolean() reportHeadcount?: boolean;
   @IsOptional() @IsBoolean() reportAttendance?: boolean;
   @IsOptional() @IsBoolean() reportLeaves?: boolean;

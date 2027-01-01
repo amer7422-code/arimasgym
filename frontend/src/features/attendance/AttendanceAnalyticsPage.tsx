@@ -300,7 +300,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
       {error && <div role="alert" className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700"><AlertCircle className="h-4 w-4" />{error}</div>}
       {loading ? <LoadingState label={labels.loading} rows={5} /> : report ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-6">
             {[
               [labels.visits, report.totals.successfulVisits],
               [labels.unique, report.totals.uniqueMembers],

@@ -1,6 +1,6 @@
 // APPROVALS-01: what the approvals center lists, as the server sends it (GET /approvals).
 
-export type ApprovalType = 'SUBSCRIPTION_TRANSFER' | 'SUBSCRIPTION_CANCEL' | 'LEAVE' | 'ATTENDANCE_CORRECTION' | 'CONTRACT' | 'PAYROLL' | 'INVITE_OVERRIDE' | 'EXPENSE';
+export type ApprovalType = 'SUBSCRIPTION_TRANSFER' | 'SUBSCRIPTION_CANCEL' | 'LEAVE' | 'ATTENDANCE_CORRECTION' | 'CONTRACT' | 'PAYROLL' | 'INVITE_OVERRIDE' | 'EXPENSE' | 'SHIFT_SWAP' | 'TIME_PERMIT';
 export type ApprovalStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export type ApprovalLink =
@@ -10,7 +10,8 @@ export type ApprovalLink =
   | { kind: 'attendance' }
   | { kind: 'payroll' }
   | { kind: 'leads' }
-  | { kind: 'expenses' };
+  | { kind: 'expenses' }
+  | { kind: 'shiftRequests' };
 
 export type ApprovalItem = {
   id: string;
@@ -40,7 +41,7 @@ export type ApprovalsResponse = {
   truncated: boolean;
 };
 
-export const APPROVAL_TYPE_ORDER: ApprovalType[] = ['SUBSCRIPTION_TRANSFER', 'SUBSCRIPTION_CANCEL', 'INVITE_OVERRIDE', 'EXPENSE', 'LEAVE', 'ATTENDANCE_CORRECTION', 'CONTRACT', 'PAYROLL'];
+export const APPROVAL_TYPE_ORDER: ApprovalType[] = ['SUBSCRIPTION_TRANSFER', 'SUBSCRIPTION_CANCEL', 'INVITE_OVERRIDE', 'EXPENSE', 'LEAVE', 'SHIFT_SWAP', 'TIME_PERMIT', 'ATTENDANCE_CORRECTION', 'CONTRACT', 'PAYROLL'];
 
 // Anyone holding one of these may open the center; the server shows each request only to those who may decide it.
 export const APPROVAL_PERMISSIONS = [
@@ -51,6 +52,8 @@ export const APPROVAL_PERMISSIONS = [
   'lead.invite.override',
   // EXP-01: expenses above their branch's limit.
   'expense.approve', 'expense.record',
+  // SHIFT-SWAP-01: shift swaps and time permits.
+  'hr.swaps.approve', 'hr.permits.approve',
 ] as const;
 
 // The route each type's buttons call. Contracts and payroll are decided on their own screens.
@@ -63,6 +66,8 @@ export function actionPath(item: Pick<ApprovalItem, 'type' | 'id'>, action: 'app
     case 'ATTENDANCE_CORRECTION': return action === 'withdraw' ? null : `/hr/attendance/corrections/${id}/${action}`;
     case 'INVITE_OVERRIDE': return `/leads/invite-override-requests/${id}/${action}`;
     case 'EXPENSE': return `/expenses/${id}/${action}`;
+    case 'SHIFT_SWAP': return action === 'withdraw' ? null : `/hr/shift-swaps/${id}/${action}`;
+    case 'TIME_PERMIT': return action === 'withdraw' ? null : `/hr/time-permits/${id}/${action}`;
     default: return null;
   }
 }
@@ -77,6 +82,7 @@ export function linkRoute(link: ApprovalLink): string {
     case 'payroll': return '#/hr/payroll';
     case 'leads': return '#/leads';
     case 'expenses': return '#/finance/expenses';
+    case 'shiftRequests': return '#/hr/requests';
   }
 }
 

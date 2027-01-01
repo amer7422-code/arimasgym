@@ -4,6 +4,7 @@ import { holdsAtOrganizationLevel, hasPermission, scopeForPermissions, type Staf
 import type { Permission } from '../common/permissions';
 import { addDays, fromDbDate, localMidnightUtc } from '../common/dates';
 import { fmt } from '../common/money';
+import { liveSwaps, PERMIT, SWAP, toPermit, toSwap } from '../hr/requests/shift-requests.common';
 import { PrismaService } from '../prisma/prisma.service';
 import { requestDecision } from '../subscriptions/transfer.service';
 import type { ApprovalsQueryDto } from './approvals.dto';
@@ -106,6 +107,8 @@ export class ApprovalsService {
       case 'PAYROLL': return any(['hr.payroll.review']) || holdsAtOrganizationLevel(staff, 'hr.payroll.approve');
       case 'INVITE_OVERRIDE': return any(['lead.invite.override', 'lead.manage']);
       case 'EXPENSE': return any(['expense.approve', 'expense.record']);
+      case 'SHIFT_SWAP': return any(['hr.swaps.approve']);
+      case 'TIME_PERMIT': return any(['hr.permits.approve']);
     }
   }
 
@@ -118,6 +121,8 @@ export class ApprovalsService {
     PAYROLL: (staff, status, window) => this.payroll(staff, status, window),
     INVITE_OVERRIDE: (staff, status, window) => this.inviteOverrides(staff, status, window),
     EXPENSE: (staff, status, window) => this.expenses(staff, status, window),
+    SHIFT_SWAP: (staff, status, window) => this.shiftSwaps(staff, status, window),
+    TIME_PERMIT: (staff, status, window) => this.timePermits(staff, status, window),
   };
 
   // SUB-INVITES-02: invitations a limit stopped. Approvers see their branches' requests; staff see their own.
@@ -166,6 +171,57 @@ export class ApprovalsService {
         decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
         branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'expenses' },
         actions: { approve: decides, reject: decides, withdraw: pending && own && hasPermission(staff, 'expense.record', row.branchId) }, rejectNeedsNote: true,
+      };
+    });
+  }
+
+  // SHIFT-SWAP-01: swaps come here once the colleague agreed; one whose shift started or left the plan has nothing to
+  // decide, so it is left to the swaps' own screen. A swap the colleague declined was never this list's to show.
+  private async shiftSwaps(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const where = inBranches(branchesWith(staff, ['hr.swaps.approve']));
+    if (!where) return [];
+    const now = new Date();
+    const rows = await this.prisma.shiftSwapRequest.findMany({
+      where: {
+        ...where, ...(status === 'PENDING' ? { ...liveSwaps(now), status: 'WAITING_MANAGER' } : { status }), ...(window ? { createdAt: window } : {}),
+      },
+      include: SWAP,
+      orderBy: { createdAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => {
+      const swap = toSwap(staff, row, (id) => ({ id, name: null }), now);
+      const shift = (s: { name: string; workDate: string }) => `${s.name} ${s.workDate}`;
+      return {
+        id: row.id, type: 'SHIFT_SWAP', status, step: null, subject: row.requester.fullName,
+        detail: `${shift(swap.shift)} ⇄ ${[row.colleague.fullName, swap.colleagueShift ? shift(swap.colleagueShift) : null].filter(Boolean).join(' · ')}`,
+        reason: row.reason, requestedBy: { id: row.requestedById, name: null }, requestedAt: row.createdAt.toISOString(),
+        decidedAt: (row.decidedAt ?? row.cancelledAt)?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'shiftRequests' },
+        actions: { approve: swap.can.approve, reject: swap.can.reject, withdraw: false }, rejectNeedsNote: true,
+      };
+    });
+  }
+
+  private async timePermits(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const where = inBranches(branchesWith(staff, ['hr.permits.approve']));
+    if (!where) return [];
+    const rows = await this.prisma.timePermit.findMany({
+      where: { ...where, status, ...(window ? { createdAt: window } : {}) },
+      include: PERMIT,
+      orderBy: { createdAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => {
+      const permit = toPermit(staff, row, (id) => ({ id, name: null }));
+      const time = (at: Date) => at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: row.branch.timezone });
+      return {
+        id: row.id, type: 'TIME_PERMIT', status, step: null, subject: row.employeeProfile.fullName,
+        detail: `${row.shiftName} · ${permit.shift.workDate} · ${time(row.fromAt)} → ${time(row.toAt)}`,
+        reason: row.reason, requestedBy: { id: row.requestedById, name: null }, requestedAt: row.createdAt.toISOString(),
+        decidedAt: (row.decidedAt ?? row.cancelledAt)?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'shiftRequests' },
+        actions: { approve: permit.can.approve, reject: permit.can.reject, withdraw: false }, rejectNeedsNote: true,
       };
     });
   }

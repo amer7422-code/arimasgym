@@ -98,6 +98,12 @@ export class EmployeesService {
     return this.insertEmployee(tx, { ...input, startsOn: dateOnly(input.startsOn) });
   }
 
+  // HR-PEOPLE-09: hiring an applicant who needs no login makes the employee file in the hiring transaction. The hiring
+  // service calls this after it has checked hr.employee.manage in the branch.
+  async createWithoutLoginInTransaction(tx: Db, input: { fullName: string; branchId: string; title: string; startsOn: string }) {
+    return this.insertEmployee(tx, { ...input, userId: null, startsOn: dateOnly(input.startsOn) });
+  }
+
   // HR-EDIT-08: when a staff account's name is edited, its employee profile takes the same name in the same
   // transaction, so attendance, shifts, leave, payroll and reports show the new name. OrgService calls this after it
   // has checked the edit permission; the HR module writes its own table and records the change.

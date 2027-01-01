@@ -23,7 +23,7 @@ const item = (extra: Partial<ApprovalItem> = {}): ApprovalItem => ({
   actions: { approve: true, reject: true, withdraw: false }, rejectNeedsNote: true, ...extra,
 });
 
-const pending = { SUBSCRIPTION_TRANSFER: 0, SUBSCRIPTION_CANCEL: 1, LEAVE: 0, ATTENDANCE_CORRECTION: 0, CONTRACT: 0, PAYROLL: 0, INVITE_OVERRIDE: 0, EXPENSE: 0 };
+const pending = { SUBSCRIPTION_TRANSFER: 0, SUBSCRIPTION_CANCEL: 1, LEAVE: 0, ATTENDANCE_CORRECTION: 0, CONTRACT: 0, PAYROLL: 0, INVITE_OVERRIDE: 0, EXPENSE: 0, SHIFT_SWAP: 0, TIME_PERMIT: 0 };
 let answer: ApprovalsResponse;
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
@@ -70,6 +70,16 @@ describe('Approvals center', () => {
     const post = mocks.apiRequest.mock.calls.find(([, init]) => init?.method === 'POST');
     expect(post?.[0]).toBe('/subscriptions/cancel-requests/c0ffee00-0000-4000-8000-000000000001/approve');
     expect(post?.[1].headers['Idempotency-Key']).toBeTruthy();
+  });
+
+  it('keeps the times of a permit in their order and writes an amount as 10,000.00', async () => {
+    answer = { ...answer, items: [
+      item({ id: 'a1', type: 'TIME_PERMIT', detail: 'الصباح · 2026-12-27 · 10:00 → 11:00' }),
+      item({ id: 'a2', type: 'EXPENSE', detail: '6000.00 SDG · مطبعة النيل' }),
+    ] };
+    const view = await render();
+    expect(view.textContent).toContain('\u206610:00 → 11:00\u2069');
+    expect(view.textContent).toContain('\u20666,000.00 SDG\u2069');
   });
 
   it('asks for a reason before a rejection that needs one', async () => {

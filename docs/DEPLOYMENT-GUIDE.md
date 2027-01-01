@@ -23,7 +23,8 @@
   - يبني `frontend/` (React) إلى `admin-v2/` ثم يبني الخلفية إلى `dist/`.
   - أدوات البناء اللازمة موجودة بما ينجح تحت `NODE_ENV=production` (في CI يُضبط `npm_config_include=dev` لضمان عدم سقوط `vite`/`typescript`).
 - **Start Command:** `npm run start:prod`
-  - ينفّذ `node scripts/migrate-deploy.cjs && node dist/main`.
+  - ينفّذ `node scripts/check-settings.cjs && node scripts/migrate-deploy.cjs && node dist/main`.
+  - يفحص `scripts/check-settings.cjs` الإعدادات أولاً، فإن كان أحدها غير صحيح توقف النشر قبل أي تغيير في قاعدة البيانات وبقيت النسخة السابقة تعمل.
   - يختار `scripts/migrate-deploy.cjs` الاتصال المباشر (غير الـ pooler) بالترتيب التالي:
     1. `DIRECT_URL` إذا كان مضبوطاً.
     2. تحويل مضيف Neon pooler (`<endpoint>-pooler.<region>…neon.tech`) إلى المضيف المباشر تلقائياً.
@@ -44,7 +45,7 @@
 | `JWT_ACCESS_SECRET` | سر عشوائي قوي `32` حرفاً على الأقل (مولَّد في Render) |
 | `CORS_ORIGINS` | `https://www.arimasgym.com,https://arimasgym.com` |
 | `OTP_SENDER` | **`disabled`** إلزامياً (الكود يرفض الإقلاع في الإنتاج بغير ذلك) |
-| `WHATSAPP_WEB_ENABLED` / `WHATSAPP_SESSION_KEY` | اختياريان؛ تغيير أو فقدان `WHATSAPP_SESSION_KEY` يفك ربط جميع الأرقام |
+| `WHATSAPP_WEB_ENABLED` / `WHATSAPP_SESSION_KEY` | اختياريان؛ المفتاح 32 بايت عشوائياً بصيغة base64 (44 حرفاً)، وأي صيغة أخرى توقف النشر؛ تغيير أو فقدان `WHATSAPP_SESSION_KEY` يفك ربط جميع الأرقام |
 
 ---
 

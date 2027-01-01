@@ -11,7 +11,7 @@ import { clearLoadError } from '../../shared/liveSync/loadError';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
-import { formatDate } from '../../shared/formatters';
+import { formatAmount, formatCurrency, formatDate } from '../../shared/formatters';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
 import { SECONDARY_BUTTON } from './ProductEditor';
@@ -277,7 +277,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
                       <span className="block text-xs text-slate-500">{t.items(sale.itemCount)}{sale.cashier.name ? ` · ${sale.cashier.name}` : ''}</span>
                     </span>
                     <span className="text-sm text-slate-600"><PaymentMethodMark isArabic={isArabic} method={sale.method} /></span>
-                    <span className="text-sm font-bold text-slate-900" dir="ltr">{sale.total} {sale.currency}</span>
+                    <span className="text-sm font-bold text-slate-900" dir="ltr">{formatCurrency(sale.total, sale.currency)}</span>
                     <span className="flex w-[7rem] items-center gap-2">
                       <StatusBadge status={sale.status} tone={STATUS_BADGE[sale.status]}>{t.statusLabel(sale.status)}</StatusBadge>
                       <button aria-label={`${t.view}: ${sale.invoiceNo}`} className="icon-button" disabled={detailBusy !== null} onClick={() => void open(sale.id)} title={t.view} type="button">
@@ -320,18 +320,18 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
                     <tr className="border-t border-slate-100" key={`${line.productId ?? 'line'}-${index}`}>
                       <td className="p-2 font-bold text-slate-900">{line.name}</td>
                       <td className="p-2" dir="ltr">{line.quantity}</td>
-                      <td className="p-2" dir="ltr">{line.unitPrice}</td>
-                      <td className="p-2" dir="ltr">{line.discount}</td>
-                      <td className="p-2 font-bold" dir="ltr">{line.total}</td>
+                      <td className="p-2" dir="ltr">{formatAmount(line.unitPrice)}</td>
+                      <td className="p-2" dir="ltr">{formatAmount(line.discount)}</td>
+                      <td className="p-2 font-bold" dir="ltr">{formatAmount(line.total)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <dl className="grid gap-1 justify-self-end text-sm sm:min-w-64">
-              <div className="flex justify-between gap-6"><dt className="text-slate-500">{t.subtotal}</dt><dd dir="ltr">{detail.subtotal} {detail.currency}</dd></div>
-              {detail.discount && <div className="flex justify-between gap-6"><dt className="text-slate-500">{t.discount}{detail.discount.type === 'PERCENT' ? ` (${detail.discount.value}%)` : ''}</dt><dd dir="ltr">-{detail.discountTotal} {detail.currency}</dd></div>}
-              <div className="flex justify-between gap-6 text-lg font-black text-slate-950"><dt>{t.total}</dt><dd dir="ltr">{detail.total} {detail.currency}</dd></div>
+              <div className="flex justify-between gap-6"><dt className="text-slate-500">{t.subtotal}</dt><dd dir="ltr">{formatCurrency(detail.subtotal, detail.currency)}</dd></div>
+              {detail.discount && <div className="flex justify-between gap-6"><dt className="text-slate-500">{t.discount}{detail.discount.type === 'PERCENT' ? ` (${detail.discount.value}%)` : ''}</dt><dd dir="ltr">-{formatCurrency(detail.discountTotal, detail.currency)}</dd></div>}
+              <div className="flex justify-between gap-6 text-lg font-black text-slate-950"><dt>{t.total}</dt><dd dir="ltr">{formatCurrency(detail.total, detail.currency)}</dd></div>
             </dl>
 
             {detail.cancellation && (

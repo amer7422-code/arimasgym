@@ -1,3 +1,4 @@
+import { PERMIT_KINDS, say } from '../shiftRequests/shiftRequestsShared';
 import { STATUS_LABELS, type AttendanceDay } from './hrShared';
 
 // HR-SHIFTS-03: the attendance rows on screen as a CSV file, made in the browser. Times are written in the branch's
@@ -17,8 +18,8 @@ function clock(iso: string | null, timeZone: string): string {
 
 export function attendanceCsv(rows: AttendanceDay[], timeZone: string, isArabic: boolean): string {
   const header = isArabic
-    ? ['رقم الموظف', 'الموظف', 'التاريخ', 'الوردية', 'بداية الوردية', 'نهاية الوردية', 'الحضور', 'الانصراف', 'الحالة', 'تأخير (د)', 'خروج مبكر (د)', 'إضافي (د)', 'ساعات العمل (د)']
-    : ['Employee no.', 'Employee', 'Date', 'Shift', 'Shift start', 'Shift end', 'Clock-in', 'Clock-out', 'Status', 'Late (min)', 'Early leave (min)', 'Overtime (min)', 'Worked (min)'];
+    ? ['رقم الموظف', 'الموظف', 'التاريخ', 'الوردية', 'بداية الوردية', 'نهاية الوردية', 'الحضور', 'الانصراف', 'الحالة', 'تأخير (د)', 'خروج مبكر (د)', 'إضافي (د)', 'ساعات العمل (د)', 'الأذونات']
+    : ['Employee no.', 'Employee', 'Date', 'Shift', 'Shift start', 'Shift end', 'Clock-in', 'Clock-out', 'Status', 'Late (min)', 'Early leave (min)', 'Overtime (min)', 'Worked (min)', 'Permits'];
   const lines = rows.map((r) => [
     r.employee.employeeNo,
     r.employee.fullName,
@@ -33,6 +34,8 @@ export function attendanceCsv(rows: AttendanceDay[], timeZone: string, isArabic:
     r.earlyLeaveMinutes,
     r.overtimeMinutes,
     r.workedMinutes,
+    // SHIFT-SWAP-01: why a late arrival or an early leave of the day is not counted.
+    r.permits.map((permit) => `${say(PERMIT_KINDS[permit.kind], isArabic)} ${clock(permit.fromAt, timeZone)}-${clock(permit.toAt, timeZone)}`).join(isArabic ? '، ' : ', '),
   ].map(cell).join(','));
   // The byte order mark lets spreadsheet programs read Arabic names correctly.
   return `\uFEFF${[header.map(cell).join(','), ...lines].join('\n')}`;

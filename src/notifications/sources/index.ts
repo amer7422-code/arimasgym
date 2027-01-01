@@ -8,6 +8,7 @@ import { expensesPendingSource } from './expenses';
 import { assignedFeedbackSource, branchFeedbackSource } from './feedback';
 import { leaveRequestsSource } from './leaves';
 import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
+import { allowancesWaitingSource, overtimeDecidedSource, overtimeWaitingSource } from './pay-extras';
 import { payrollSource } from './payroll';
 import { newApplicantsSource, staffDocumentsSource, staffTrainingSource } from './people';
 import { ownShiftRequestsSource, permitsWaitingSource, swapsWaitingSource } from './shift-requests';
@@ -63,6 +64,9 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   ownAdvancesSource,
   advancesWaitingSource,
   advancesToPaySource,
+  overtimeDecidedSource,
+  overtimeWaitingSource,
+  allowancesWaitingSource,
   payrollSource,
   contractsSource,
   lowStockSource,

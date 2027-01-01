@@ -512,6 +512,24 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       payslip: { ar: 'الراتب الذي خُصمت منه', en: 'The salary it is taken from' },
     },
   },
+  // PAY-EXTRAS-01.
+  payExtras: {
+    title: { ar: 'تخصيص صفحة البدلات والإضافي', en: 'Customise the allowances and overtime page' },
+    description: { ar: 'يسري على كل الموظفين. من يكتب ومن يوافق يُحدد من الأدوار، والتشغيل والنسب من إعدادات البدلات والإضافي. الإخفاء لا يغيّر ما يُصرف.', en: 'Applies to all staff. Who writes and who approves is set in Roles, the switches and percentages in the allowance and overtime settings. Hiding changes nothing that is paid.' },
+    fields: {},
+    buttons: {
+      record: { ar: 'بدل جديد', en: 'New allowance' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      mine: { ar: 'إضافيّ وبدلاتي', en: 'My overtime and allowances' },
+      figures: { ar: 'أرقام الشهر', en: "The month's figures" },
+      clock: { ar: 'وقت نهاية الوردية والانصراف', en: 'The end of the shift and the clock-out' },
+      dayNight: { ar: 'دقائق النهار والليل ونسبتها', en: 'Minutes by day and by night, and what they add' },
+      decided: { ar: 'من كتب ومن قرر', en: 'Who wrote and who decided' },
+      payslip: { ar: 'الراتب الذي يدخله الإضافي', en: 'The salary the overtime joins' },
+    },
+  },
 };
 
 // Until the layouts load (or if they cannot), every screen shows as it always did.

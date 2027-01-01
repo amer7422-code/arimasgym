@@ -246,6 +246,8 @@ function words(ar: boolean) {
     SHIFT_SWAP: ['تبديل وردية', 'Shift swap'],
     TIME_PERMIT: ['إذن', 'Time permit'],
     SALARY_ADVANCE: ['سلفة موظف', 'Salary advance'],
+    OVERTIME: ['عمل إضافي', 'Overtime'],
+    ALLOWANCE: ['بدل ثابت', 'Fixed allowance'],
   };
   const statuses: Record<ApprovalStatus, [string, string]> = {
     PENDING: ['معلق', 'Pending'],
@@ -256,7 +258,7 @@ function words(ar: boolean) {
   return {
     crumb: p('لوحة التحكم › مركز الموافقات', 'Dashboard › Approvals center'),
     title: p('مركز الموافقات', 'Approvals center'),
-    description: p('كل الطلبات التي تنتظر موافقة في مكان واحد: تحويل وإلغاء الاشتراكات، المصروفات والقيود اليدوية، الإجازات، تبديل الورديات والأذونات، تصحيح الحضور، العقود والسلف والرواتب.', 'Every request waiting for an approval, in one place: subscription transfers and cancels, expenses and manual journals, leave, shift swaps and permits, attendance corrections, contracts, salary advances and payroll.'),
+    description: p('كل الطلبات التي تنتظر موافقة في مكان واحد: تحويل وإلغاء الاشتراكات، المصروفات والقيود اليدوية، الإجازات، تبديل الورديات والأذونات، تصحيح الحضور، العمل الإضافي، العقود والبدلات والسلف والرواتب.', 'Every request waiting for an approval, in one place: subscription transfers and cancels, expenses and manual journals, leave, shift swaps and permits, attendance corrections, overtime, contracts, allowances, salary advances and payroll.'),
     tabs: p('حالة الطلبات', 'Request status'),
     filters: p('البحث والتصفية', 'Search and filters'),
     search: p('ابحث بالاسم أو رقم الطلب', 'Search by name or request number'),

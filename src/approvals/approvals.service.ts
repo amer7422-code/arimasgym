@@ -6,8 +6,10 @@ import { addDays, fromDbDate, localMidnightUtc, todayIn } from '../common/dates'
 import { fmt, moneyText } from '../common/money';
 import { liveSwaps, PERMIT, SWAP, toPermit, toSwap } from '../hr/requests/shift-requests.common';
 import { isExpired } from '../advances/advances.rules';
+import { waitingOvertime } from '../pay-extras/overtime-days';
 import { PrismaService } from '../prisma/prisma.service';
 import { requestDecision } from '../subscriptions/transfer.service';
+import { monthSpan, shiftMonth } from '../targets/targets.rules';
 import type { ApprovalsQueryDto } from './approvals.dto';
 import {
   APPROVAL_TYPES, type ApprovalItem, type ApprovalStatus, type ApprovalType, type ApprovalsResponse,
@@ -112,6 +114,8 @@ export class ApprovalsService {
       case 'TIME_PERMIT': return any(['hr.permits.approve']);
       case 'JOURNAL': return any(['accounting.journal.approve', 'accounting.journal.create']);
       case 'SALARY_ADVANCE': return any(['advance.approve', 'advance.record']);
+      case 'OVERTIME': return any(['overtime.approve']);
+      case 'ALLOWANCE': return any(['allowance.approve', 'allowance.record']);
     }
   }
 
@@ -128,6 +132,8 @@ export class ApprovalsService {
     TIME_PERMIT: (staff, status, window) => this.timePermits(staff, status, window),
     JOURNAL: (staff, status, window) => this.journals(staff, status, window),
     SALARY_ADVANCE: (staff, status, window) => this.advances(staff, status, window),
+    OVERTIME: (staff, status, window) => this.overtime(staff, status, window),
+    ALLOWANCE: (staff, status, window) => this.allowances(staff, status, window),
   };
 
   // SUB-INVITES-02: invitations a limit stopped. Approvers see their branches' requests; staff see their own.
@@ -228,6 +234,71 @@ export class ApprovalsService {
         decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
         branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'advances' },
         actions: { approve: decides, reject: decides, withdraw: pending && (own || row.requestedById === staff.userId) }, rejectNeedsNote: true,
+      };
+    });
+  }
+
+  // PAY-EXTRAS-01: what waits is counted from the attendance of this month and the month before, which the payroll is about
+  // to pay; older days stay on their own screen. What was decided is read from the decisions.
+  private async overtime(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const where = inBranches(branchesWith(staff, ['overtime.approve']));
+    if (!where || status === 'CANCELLED') return [];
+    const detail = (workDate: string, minutes: number) => `${workDate} · ${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+    const common = { type: 'OVERTIME', status, step: null, requestedBy: null, branchName: null, amounts: null, link: { kind: 'overtime' }, rejectNeedsNote: true } as const;
+    if (status === 'PENDING') {
+      const now = new Date();
+      const branches = await this.prisma.branch.findMany({ where: { isActive: true, ...(where.branchId ? { id: where.branchId } : {}) }, select: { id: true, timezone: true } });
+      const waiting = await Promise.all(branches.map((branch) => {
+        const today = todayIn(branch.timezone, now);
+        return waitingOvertime(this.prisma, branch, { from: monthSpan(shiftMonth(today.slice(0, 7), -1)).from, to: today }, now);
+      }));
+      return waiting.flat()
+        .filter((day) => (!window?.gte || day.to >= window.gte) && (!window?.lt || day.to < window.lt))
+        .sort((a, b) => b.to.getTime() - a.to.getTime())
+        .slice(0, LIMIT + 1)
+        .map((day): ApprovalItem => {
+          const decides = day.employeeUserId !== staff.userId && hasPermission(staff, 'overtime.approve', day.branchId);
+          return {
+            ...common, id: day.shiftId, subject: day.employeeName, detail: detail(day.workDate, day.minutes), reason: day.shiftName,
+            requestedAt: day.to.toISOString(), decidedAt: null, decisionNote: null, branchId: day.branchId,
+            actions: { approve: decides, reject: decides, withdraw: false },
+          };
+        });
+    }
+    const rows = await this.prisma.overtimeApproval.findMany({
+      where: { ...where, status, ...(window ? { toAt: window } : {}) },
+      include: { employeeProfile: { select: { fullName: true } } },
+      orderBy: { toAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => ({
+      ...common, id: row.id, subject: row.employeeProfile.fullName,
+      detail: detail(fromDbDate(row.workDate), status === 'APPROVED' ? row.dayMinutes + row.nightMinutes : row.countedMinutes), reason: row.shiftName,
+      requestedAt: row.toAt.toISOString(), decidedAt: row.decidedAt.toISOString(), decisionNote: row.note, branchId: row.branchId,
+      actions: { approve: false, reject: false, withdraw: false },
+    }));
+  }
+
+  // PAY-EXTRAS-01: fixed allowances. Whoever wrote one sees it here and may take it back; somebody else approves it.
+  private async allowances(staff: StaffContext, status: ApprovalStatus, window: Window): Promise<ApprovalItem[]> {
+    const scope = this.twoStepScope(staff, ['allowance.approve']) as Prisma.EmployeeAllowanceWhereInput;
+    const rows = await this.prisma.employeeAllowance.findMany({
+      where: { ...scope, status, ...(window ? { requestedAt: window } : {}) },
+      include: { employeeProfile: { select: { fullName: true, userId: true } } },
+      orderBy: { requestedAt: 'desc' },
+      take: LIMIT + 1,
+    });
+    return rows.map((row): ApprovalItem => {
+      const others = row.status === 'PENDING' && row.employeeProfile.userId !== staff.userId;
+      const wrote = row.requestedById === staff.userId;
+      const decides = others && hasPermission(staff, 'allowance.approve', row.branchId);
+      return {
+        id: row.id, type: 'ALLOWANCE', status, step: null, subject: row.employeeProfile.fullName,
+        detail: `${row.name} · ${moneyText(row.amount)} ${row.currency} · ${fromDbDate(row.startsMonth).slice(0, 7)}`, reason: null,
+        requestedBy: { id: row.requestedById, name: null }, requestedAt: row.requestedAt.toISOString(),
+        decidedAt: row.decidedAt?.toISOString() ?? null, decisionNote: row.decisionNote,
+        branchId: row.branchId, branchName: null, amounts: null, link: { kind: 'allowances' },
+        actions: { approve: decides && !wrote, reject: decides, withdraw: others && wrote && hasPermission(staff, 'allowance.record', row.branchId) }, rejectNeedsNote: true,
       };
     });
   }

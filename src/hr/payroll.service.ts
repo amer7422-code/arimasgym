@@ -7,6 +7,7 @@ import { claimCommissions, freeCommissions } from '../commissions/commission-pay
 import { addDays, daysBetween, fromDbDate, todayIn, toDbDate } from '../common/dates';
 import { ZERO, fmt } from '../common/money';
 import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from '../finance/ledger.service';
+import { allowancesChanged, claimOvertime, freeOvertime, monthAllowances, overtimeChanged, setAllowanceLines } from '../pay-extras/pay-extras-payroll';
 import { PrismaService } from '../prisma/prisma.service';
 import { approvedLeaveDays } from './leave-days';
 import type { AddPayrollLineDto, CalculatePayrollDto, PayPayrollDto, UpdatePayrollSettingsDto } from './payroll.dto';
@@ -22,8 +23,8 @@ const dec = (value: Prisma.Decimal.Value): Decimal => new Prisma.Decimal(value);
 const money = (value: Decimal): Decimal => value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
 // The automatic lines and the words they carry on the payslip.
-const AUTO_LABELS: Record<'ABSENCE' | 'UNPAID_LEAVE' | 'COMMISSION' | 'ADVANCE', string> = {
-  ABSENCE: 'غياب دون إجازة', UNPAID_LEAVE: 'إجازة بدون أجر', COMMISSION: 'عمولة', ADVANCE: 'سلفة من الراتب',
+const AUTO_LABELS: Record<'ABSENCE' | 'UNPAID_LEAVE' | 'COMMISSION' | 'ADVANCE' | 'OVERTIME', string> = {
+  ABSENCE: 'غياب دون إجازة', UNPAID_LEAVE: 'إجازة بدون أجر', COMMISSION: 'عمولة', ADVANCE: 'سلفة من الراتب', OVERTIME: 'عمل إضافي',
 };
 
 export interface PayrollSettingsResponse {
@@ -196,6 +197,11 @@ export function basePay(segments: readonly PaySegment[], monthDays: number, divi
   return money(Prisma.Decimal.min(partial, latest));
 }
 
+// PAY-EXTRAS-01: a fixed allowance follows the salary: whole for a whole month, by contract days for part of one.
+export function allowancePay(amount: Decimal, contractDays: number, monthDays: number, divisor: number): Decimal {
+  return basePay([{ versionId: '', amount, from: '', to: '', days: contractDays }], monthDays, divisor);
+}
+
 export interface LineTotals {
   additions: Decimal;
   deductions: Decimal;
@@ -206,7 +212,7 @@ export function lineTotals(lines: readonly { kind: PayrollLineKind; amount: Deci
   let deductions = ZERO;
   for (const line of lines) {
     if (line.waived) continue;
-    if (line.kind === 'ALLOWANCE' || line.kind === 'BONUS') additions = additions.plus(line.amount);
+    if (line.kind === 'ALLOWANCE' || line.kind === 'BONUS' || line.kind === 'OVERTIME') additions = additions.plus(line.amount);
     else if (line.kind === 'ADJUSTMENT' || line.kind === 'COMMISSION') {
       if (line.amount.isNegative()) deductions = deductions.plus(line.amount.abs());
       else additions = additions.plus(line.amount);
@@ -368,10 +374,14 @@ export class PayrollService {
       await freeCommissions(tx, period.id);
       // ADV-01: the same for the salary advances.
       await freeAdvances(tx, period.id);
+      // PAY-EXTRAS-01: and for the approved overtime.
+      await freeOvertime(tx, period.id);
       // Payslips of people who no longer belong to this month go, with their lines.
       await tx.payrollSlip.deleteMany({ where: { periodId: period.id, employeeProfileId: { notIn: ids } } });
 
-      const slips: { id: string; userId: string | null; employeeProfileId: string }[] = [];
+      const month = range.from.slice(0, 7);
+      const allowances = await monthAllowances(tx, { branchId: dto.branchId, month, currency: branch.currency, employeeProfileIds: ids });
+      const slips: { id: string; userId: string | null; employeeProfileId: string; monthlySalary: Decimal; allowances: Decimal }[] = [];
       for (const c of candidates) {
         const latest = c.segments[c.segments.length - 1];
         const dayRate = latest.amount.dividedBy(divisor).toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP);
@@ -391,13 +401,20 @@ export class PayrollService {
         const unpaidDays = new Set(unpaid.map((l) => l.date)).size;
         await this.setAutoLine(tx, slip.id, 'ABSENCE', absent, dayRate, actor.userId);
         await this.setAutoLine(tx, slip.id, 'UNPAID_LEAVE', unpaidDays, dayRate, actor.userId);
-        slips.push({ id: slip.id, userId: c.userId, employeeProfileId: c.employeeProfileId });
+        const own = allowances.filter((a) => a.employeeProfileId === c.employeeProfileId);
+        await setAllowanceLines(tx, slip.id, own.map((a) => ({ id: a.id, name: a.name, amount: allowancePay(a.amount, contractDays, range.days, divisor) })), actor.userId);
+        slips.push({
+          id: slip.id, userId: c.userId, employeeProfileId: c.employeeProfileId, monthlySalary: latest.amount,
+          allowances: own.reduce((sum, a) => sum.plus(a.amount), ZERO),
+        });
       }
-      const commissions = await claimCommissions(tx, { branchId: dto.branchId, month: range.from.slice(0, 7), currency: branch.currency, slips });
-      const advances = await claimAdvances(tx, { branchId: dto.branchId, month: range.from.slice(0, 7), slips });
+      const commissions = await claimCommissions(tx, { branchId: dto.branchId, month, currency: branch.currency, slips });
+      const advances = await claimAdvances(tx, { branchId: dto.branchId, month, slips });
+      const overtime = await claimOvertime(tx, { branchId: dto.branchId, month, currency: branch.currency, dayDivisor: divisor, slips });
       for (const slip of slips) {
         await this.setSumLine(tx, slip.id, 'COMMISSION', commissions.get(slip.id) ?? ZERO, actor.userId);
         await this.setSumLine(tx, slip.id, 'ADVANCE', advances.get(slip.id) ?? ZERO, actor.userId);
+        await this.setSumLine(tx, slip.id, 'OVERTIME', overtime.get(slip.id) ?? ZERO, actor.userId);
         await this.refreshSlip(tx, slip.id);
       }
       await this.refreshTotal(tx, period.id);
@@ -473,6 +490,9 @@ export class PayrollService {
       await this.assertNotInMonth(tx, actor, periodId, 'Nobody reviews a month that holds their own payslip');
       const missing = await missingAdvances(tx, { id: periodId, branchId: period.branchId, month: monthText(period.year, period.month) });
       if (missing > 0) throw new ConflictException(`${missing} salary advance(s) are not on the payslips of this month; calculate it again`);
+      const of = { id: periodId, branchId: period.branchId, month: monthText(period.year, period.month), currency: period.currency };
+      if (await overtimeChanged(tx, of)) throw new ConflictException('The approved overtime of this month changed after it was calculated; calculate it again');
+      if (await allowancesChanged(tx, of)) throw new ConflictException('The fixed allowances of this month changed after it was calculated; calculate it again');
       await tx.payrollPeriod.update({ where: { id: periodId }, data: { status: 'REVIEWED', reviewedById: actor.userId, reviewedAt: now, returnNote: null } });
       await this.audit.record({ action: 'HR_PAYROLL_REVIEWED', entity: 'payroll_period', entityId: periodId, branchId: period.branchId, data: { total: fmt(period.total) } }, tx);
     });
@@ -511,6 +531,11 @@ export class PayrollService {
       const advances = await heldAdvances(tx, periodId);
       const onSlips = await tx.payrollSlipLine.aggregate({ where: { slip: { periodId }, kind: 'ADVANCE', waived: false }, _sum: { amount: true } });
       if (!advances.equals(onSlips._sum.amount ?? ZERO)) throw new ConflictException('The salary advances on the payslips changed; return the month and calculate it again');
+      // PAY-EXTRAS-01: an allowance approved or stopped since the review belongs to this month too. Overtime approved since
+      // then is paid with the next one.
+      if (await allowancesChanged(tx, { id: periodId, branchId: period.branchId, month: monthText(period.year, period.month), currency: period.currency })) {
+        throw new ConflictException('The fixed allowances of this month changed after it was reviewed; return the month and calculate it again');
+      }
       const cost = total.plus(advances);
       const entryId = cost.isZero() ? null : await this.ledger.post(tx, {
         branchId: period.branchId, currency: period.currency, sourceType: 'PAYROLL_ACCRUAL', sourceId: periodId,
@@ -732,9 +757,9 @@ export class PayrollService {
   }
 
   // COMM-01: one line for all the commissions of the payslip; what it is made of stays in commission_entries. Negative
-  // when more was given back than earned. ADV-01: and one for all its salary advances, kept in salary_advances. Waived
-  // once, a line stays waived.
-  private async setSumLine(tx: Tx, slipId: string, kind: 'COMMISSION' | 'ADVANCE', amount: Decimal, userId: string): Promise<void> {
+  // when more was given back than earned. ADV-01: and one for all its salary advances, kept in salary_advances.
+  // PAY-EXTRAS-01: and one for its approved overtime, kept in overtime_approvals. Waived once, a line stays waived.
+  private async setSumLine(tx: Tx, slipId: string, kind: 'COMMISSION' | 'ADVANCE' | 'OVERTIME', amount: Decimal, userId: string): Promise<void> {
     const current = await tx.payrollSlipLine.findFirst({ where: { slipId, kind, auto: true }, select: { id: true } });
     if (amount.isZero()) {
       if (current) await tx.payrollSlipLine.delete({ where: { id: current.id } });

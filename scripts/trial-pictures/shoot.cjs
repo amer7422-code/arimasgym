@@ -184,8 +184,15 @@ async function shoot(size) {
             .replace("EMPLOYEE", ids.saraProfile),
         );
         await settle(page);
-        for (const [kind, a, b] of shot.steps) {
-          if (kind === "choose") await page.locator(`main select[name="${a}"]`).selectOption(b);
+        for (const [kind, a, b, c] of shot.steps) {
+          // A field without a name of its own, by the words over it; in the open window when there is one.
+          const labelled = () => {
+            const open = page.locator('[role="dialog"]');
+            return open.count().then((n) => (n ? open.last() : page.locator("main")).getByLabel(a, { exact: false }).and(page.locator("select,input,textarea")).nth(c ?? 0));
+          };
+          if (kind === "label") await (await labelled()).selectOption(b);
+          else if (kind === "type") await (await labelled()).fill(b);
+          else if (kind === "choose") await page.locator(`main select[name="${a}"]`).selectOption(b);
           // A field of the window that is open, by its name; a choice by its place in the list.
           else if (kind === "pick") await page.locator(`[name="${a}"]`).last().selectOption({ index: b });
           else if (kind === "fill") await page.locator(`[name="${a}"]`).last().fill(b);

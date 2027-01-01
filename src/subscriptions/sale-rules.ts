@@ -91,3 +91,19 @@ export async function trainerAtBranch(tx: Prisma.TransactionClient, userId: stri
   });
   return found !== null;
 }
+
+// The same people as a list, by id with the name to show: the trainer role here, or classified as a trainer.
+export async function trainersAtBranch(db: Pick<Prisma.TransactionClient, 'staffAssignment'>, branchId: string): Promise<Map<string, string>> {
+  const rows = await db.staffAssignment.findMany({
+    where: {
+      role: { not: 'KIOSK' },
+      user: { status: 'ACTIVE' },
+      AND: [
+        { OR: [{ branchId: null }, { branchId }] },
+        { OR: [{ role: 'TRAINER' }, { user: { staffClassifications: { has: 'TRAINER' } } }] },
+      ],
+    },
+    select: { user: { select: { id: true, fullName: true, phone: true } } },
+  });
+  return new Map(rows.map(({ user }) => [user.id, user.fullName ?? user.phone]));
+}

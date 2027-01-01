@@ -154,6 +154,9 @@
 | `fitness.plan.read` (the workout and meal plans of a branch's members; FIT-PLANS-01) | ✓ | ✓ | — | — | — | — |
 | `fitness.plan.manage` (write and end the plans of a branch's members; FIT-PLANS-01) | ✓ | ✓ | — | — | — | — |
 | `fitness.plan.own` (read, write and end the plans of the caller's own members: a running subscription names the caller as trainer; FIT-PLANS-01) | ✓ | — | — | — | ✓ | — |
+| `trainer.profile.manage` (write trainers' files and certificates; TRN-FILE-01) | ✓ | — | — | — | — | — |
+| `trainer.schedule.manage` (plan, change, decide and reopen the sessions of any trainer of the branch; TRN-FILE-01) | ✓ | ✓ | — | — | — | — |
+| `trainer.schedule.own` (plan, change and decide the sessions of the caller's own members; TRN-FILE-01) | ✓ | — | — | — | ✓ | — |
 | `feedback.create` (record a complaint or suggestion, follow one's own and work on what one was given; CARE-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `feedback.read` (the branch's complaints and suggestions and their figures, never one about oneself; CARE-01) | ✓ | ✓ | — | — | — | — |
 | `feedback.manage` (classify, give, answer and reopen them; CARE-01) | ✓ | ✓ | — | — | — | — |
@@ -319,6 +322,11 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /hr/placements/transfer` (HR-SCREENS-06) | `hr.employment.manage` in both the old and the new branch; closes the current main workplace and opens the new one in one transaction |
 | `GET /hr/reports/headcount`, `/attendance`, `/leaves`, `/payroll-cost` (HR-SCREENS-06) | `report.view` and, respectively, `hr.employee.read`, `hr.attendance.read`, `hr.leaves.read`, `hr.payroll.read`, branch in scope; refused while the report's switch is off |
 | `GET /hr/trainer/me` (HR-SCREENS-06) | Staff authentication with the TRAINER role or the trainer classification; own members only (no phone numbers or payments); refused while the switch is off |
+| `GET /trainers/schedule`, `GET /trainers/hours`, `GET /trainers/missed`, `GET /trainers/today`, `GET /trainers/:id/file`, `GET /trainers/:id/report` (TRN-FILE-01) | Staff authentication, branch in scope; in the service `subscription.edit` with `member.read` for every trainer of the branch, or a trainer of the branch for themselves |
+| `GET /trainers/appointments/member/:memberId` (TRN-FILE-01) | `member.read`, branch in scope, member's home branch in scope |
+| `POST /trainers/appointments`, `POST /trainers/appointments/:id/move`, `/cancel`, `/missed`, `/done` (TRN-FILE-01) | Staff authentication, branch in scope; in the service `trainer.schedule.manage`, or `trainer.schedule.own` when the caller is the session's trainer; planning needs an Idempotency-Key |
+| `POST /trainers/appointments/:id/reopen` (TRN-FILE-01) | `trainer.schedule.manage` at the session's branch |
+| `PUT /trainers/:id/profile`, `POST /trainers/:id/certificates`, `PUT/DELETE /trainers/:id/certificates/:certificateId` (TRN-FILE-01) | `trainer.profile.manage`, branch in scope, the trainer one of that branch |
 | `GET /hr/openings`, `GET /hr/applicants`, `/:id`, `/:id/cv` (HR-PEOPLE-09) | `hr.hiring.read`, branch in scope |
 | `POST /hr/openings`, `PATCH /hr/openings/:id`, `POST /hr/applicants`, `PATCH /hr/applicants/:id`, `PUT /:id/cv`, `POST /:id/stage` (HR-PEOPLE-09) | `hr.hiring.manage`, branch in scope; adding needs an Idempotency-Key |
 | `POST /hr/applicants/:id/hire` (HR-PEOPLE-09) | `hr.hiring.manage`, branch in scope; making an employee file without a login also needs `hr.employee.manage` there; Idempotency-Key |

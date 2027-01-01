@@ -9,6 +9,8 @@ import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { goToFitness } from '../fitness/fitnessShared';
+import ScheduleView from '../trainers/ScheduleView';
+import { trainerFileHash } from '../trainers/trainerFile';
 import { completeTrainerSession, trainerSessionError } from '../members/trainerSessions';
 import { errorText, STATUS_LABELS } from './hrShared';
 import type { TrainerWorkspace } from './staffScreensShared';
@@ -31,6 +33,10 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
   // FIT-PLANS-01: a new workout plan for one of the trainer's members, as far as the club shows it.
   const fitness = useScreenLayout('fitness');
   const canWritePlan = (auth.hasPermission('fitness.plan.own') || auth.hasPermission('fitness.plan.manage')) && isShown(fitness, 'buttons', 'assign') && isShown(fitness, 'columns', 'workouts');
+  // TRN-FILE-01: the trainer's own schedule, and their file with the month's report.
+  const trainers = useScreenLayout('trainers');
+  const showSchedule = Boolean(auth.branchId && auth.user) && isShown(trainers, 'columns', 'workspace');
+  const showFile = Boolean(auth.user) && (['profile', 'schedule', 'report'] as const).some((key) => isShown(trainers, 'columns', key));
   const canRecord = Boolean(auth.branchId) && (auth.hasPermission('service.booking.own') || auth.hasPermission('service.booking.complete'));
 
   async function recordSession(member: TrainerWorkspace['members'][number]) {
@@ -77,12 +83,20 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
               : pick('لا وردية لك اليوم.', 'No shift for you today.')}
           {todayRow && !data.onLeaveToday && ` · ${isArabic ? STATUS_LABELS[todayRow.status].ar : STATUS_LABELS[todayRow.status].en}`}
         </p>
+        {showFile && auth.user && <a className="secondary-button mt-3" href={trainerFileHash(auth.user.id)}>{pick('ملفي وتقريري', 'My file and report')}</a>}
       </header>
 
       <dl className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><dt className="text-sm text-slate-500">{pick('أعضائي', 'My members')}</dt><dd className="text-2xl font-black">{data.members.length}</dd></div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><dt className="text-sm text-slate-500">{pick('ينتهي اشتراكهم خلال 7 أيام', 'Ending within 7 days')}</dt><dd className="text-2xl font-black text-amber-700">{soon}</dd></div>
       </dl>
+
+      {showSchedule && auth.branchId && auth.user && (
+        <section aria-label={pick('جدولي', 'My schedule')} className="space-y-3">
+          <h2 className="text-lg font-black">{pick('جدولي', 'My schedule')}</h2>
+          <ScheduleView branchId={auth.branchId} isArabic={isArabic} layout={trainers} trainerId={auth.user.id} />
+        </section>
+      )}
 
       <div aria-label={pick('عرض الأعضاء', 'Member view')} className="view-switch inline-flex gap-1 rounded-xl border border-slate-200 p-1" role="group">
         <button aria-pressed={filter === 'all'} className={`rounded-lg px-4 py-2 text-sm font-bold ${filter === 'all' ? 'bg-slate-900 text-white' : 'text-slate-600'}`} onClick={() => setFilter('all')} type="button">{pick('الكل', 'All')}</button>

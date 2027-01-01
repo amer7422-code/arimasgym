@@ -122,7 +122,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'tasksLayout', view: 'tasksLayout', icon: 'tasks', allowed: access.salesLayout, ar: ['تخصيص مهام الفريق', 'إظهار وإخفاء الأرقام ومقارنة الفريق والتكرار والخطوات، وما يُطلب في كل مهمة'], en: ['Customise team tasks', 'Show or hide figures, the team comparison, repeating and steps, and what a task asks for'] },
         { id: 'staffLayout', view: 'staffLayout', icon: 'staffUsers', allowed: access.staffScreens, ar: ['تخصيص شاشة الموظفين', 'إظهار وإخفاء الأزرار ومنها «إضافة إلى الموارد البشرية»، وأجزاء الصف'], en: ['Customise the staff screen', 'Show or hide buttons, including Add to HR, and parts of each row'] },
         // TRN-TEAM-01: role.manage, as for the report lists.
-        { id: 'trainersLayout', view: 'trainersLayout', icon: 'trainerWorkspace', allowed: access.salesLayout, ar: ['تخصيص صفحة المدربين', 'إظهار وإخفاء العبء وسجل الجلسات والمقارنة والنقل والتنزيل'], en: ['Customise the trainers page', 'Show or hide the load, sessions, comparison, move and download'] },
+        { id: 'trainersLayout', view: 'trainersLayout', icon: 'trainerWorkspace', allowed: access.salesLayout, ar: ['تخصيص صفحة المدربين', 'إظهار وإخفاء العبء والجدول واليوم والجلسات والغياب وأوقات الازدحام وأجزاء ملف المدرب وأزراره'], en: ['Customise the trainers page', 'Show or hide the load, schedule, today, sessions, missed ones, busy hours and the parts and buttons of a trainer’s file'] },
       ],
     },
     {

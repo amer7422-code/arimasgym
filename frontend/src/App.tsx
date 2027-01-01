@@ -65,6 +65,7 @@ const ReportListsPage = lazyScreen(() => import('./features/reports/ReportListsP
 const EmployeeFilePage = lazyScreen(() => import('./features/hr/EmployeeFilePage'));
 const StaffReportsPage = lazyScreen(() => import('./features/hr/StaffReportsPage'));
 const TrainersPage = lazyScreen(() => import('./features/trainers/TrainersPage'));
+const TrainerFilePage = lazyScreen(() => import('./features/trainers/TrainerFilePage'));
 const TrainerWorkspacePage = lazyScreen(() => import('./features/hr/TrainerWorkspacePage'));
 const ServicesPage = lazyScreen(() => import('./features/services/ServicesPage'));
 const BookingsPage = lazyScreen(() => import('./features/services/BookingsPage'));
@@ -103,7 +104,7 @@ import { paintBrowserBar } from './shared/appearance';
 import { APP_NAME, windowTitle } from './shared/windowTitle';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
-type DashboardSection = 'home' | 'offers' | 'duplicates' | 'guides' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'accounting' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'targets' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'shiftRequests' | 'reviews' | 'payroll' | 'people' | 'fitness' | 'feedback' | 'tasks' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
+type DashboardSection = 'home' | 'offers' | 'duplicates' | 'guides' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'accounting' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'targets' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'shiftRequests' | 'reviews' | 'payroll' | 'people' | 'fitness' | 'feedback' | 'tasks' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerFile' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 // UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
@@ -181,6 +182,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   staffReports: '#/hr/reports',
   // TRN-TEAM-01.
   trainers: '#/hr/trainers',
+  // TRN-FILE-01. A trainer's file opens only with their account id after this prefix (trainerIdFromHash).
+  trainerFile: '#/hr/trainers/',
   trainerWorkspace: '#/hr/trainer',
   // SRV-01: the services catalogue. SRV-02: the day's bookings. Both open from their dashboard cards only (owner,
   // Dec 18: not in the sidebar).
@@ -205,7 +208,15 @@ function memberIdFromHash(hash: string): string | null {
 
 // HR-SCREENS-06: #/hr/employees/<employee profile id> opens that employee's file.
 function employeeIdFromHash(hash: string): string | null {
-  const prefix = '#/hr/employees/';
+  return idAfter('#/hr/employees/', hash);
+}
+
+// TRN-FILE-01: #/hr/trainers/<user id> opens that trainer's file.
+function trainerIdFromHash(hash: string): string | null {
+  return idAfter('#/hr/trainers/', hash);
+}
+
+function idAfter(prefix: string, hash: string): string | null {
   if (!hash.startsWith(prefix)) return null;
   const encodedId = hash.slice(prefix.length);
   if (!encodedId || encodedId.includes('/')) return null;
@@ -225,6 +236,7 @@ function memberActionFromHash(hash: string): 'edit' | 'sell' | null {
 function dashboardSectionFromHash(hash: string): DashboardSection {
   if (memberIdFromHash(hash)) return 'members';
   if (employeeIdFromHash(hash)) return 'employeeFile';
+  if (trainerIdFromHash(hash)) return 'trainerFile';
   const match = (Object.entries(DASHBOARD_SECTION_HASHES) as [DashboardSection, string][])
     .find(([, route]) => route === (hash || '#/'));
   return match?.[0] === 'reception' ? 'home' : match?.[0] ?? 'home';
@@ -563,6 +575,8 @@ function DashboardShell() {
   // TRN-TEAM-01: whoever may change a subscription's trainer and see its members.
   const canOpenTrainers = auth.hasPermission('subscription.edit') && auth.hasPermission('member.read');
   const canOpenTrainerWorkspace = (auth.user?.roles ?? []).includes('TRAINER');
+  // TRN-FILE-01: a manager opens any trainer's file, a trainer their own; the server checks whose it is.
+  const canOpenTrainerFile = canOpenTrainers || canOpenTrainerWorkspace;
   // SRV-01: the services switch and form layout, read once per sign-in. Until they arrive the section is not refused,
   // so a reload of #/services stays put; once read, a switched-off section is hidden and refused.
   const [serviceSettings, setServiceSettings] = useState<ServiceSettings | null>(null);
@@ -664,6 +678,7 @@ function DashboardShell() {
   const showingEmployeeFile = activeSection === 'employeeFile' && canOpenEmployeeFile;
   const showingStaffReports = activeSection === 'staffReports' && canOpenStaffReports;
   const showingTrainers = activeSection === 'trainers' && canOpenTrainers;
+  const showingTrainerFile = activeSection === 'trainerFile' && canOpenTrainerFile;
   const showingTrainerWorkspace = activeSection === 'trainerWorkspace' && canOpenTrainerWorkspace;
   const showingServices = activeSection === 'services' && canOpenServices;
   const showingServiceBookings = activeSection === 'serviceBookings' && canOpenServiceBookings;
@@ -922,12 +937,14 @@ function DashboardShell() {
         employeeFile: canOpenEmployeeFile,
         staffReports: canOpenStaffReports,
         trainers: canOpenTrainers,
+        trainerFile: canOpenTrainerFile,
         trainerWorkspace: canOpenTrainerWorkspace,
         services: canOpenServices,
         serviceBookings: canOpenServiceBookings,
       };
-      const isKnownHash = (Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash) && requestedHash !== DASHBOARD_SECTION_HASHES.employeeFile)
+      const isKnownHash = (Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash) && requestedHash !== DASHBOARD_SECTION_HASHES.employeeFile && requestedHash !== DASHBOARD_SECTION_HASHES.trainerFile)
         || (requestedSection === 'employeeFile' && employeeIdFromHash(requestedHash) !== null)
+        || (requestedSection === 'trainerFile' && trainerIdFromHash(requestedHash) !== null)
         || (requestedSection === 'members' && memberIdFromHash(requestedHash) !== null);
       const allowed = isKnownHash && canAccessDashboardSection(requestedSection, sectionAccess);
       // A screen this role may not open (an old link, a bookmark): go home and show the permission note.
@@ -947,7 +964,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenOffers, canOpenDuplicates, canOpenGuides, canOpenTargets, canOpenReviews, canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenAccounting, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenPeople, canOpenFitness, canOpenFeedback, canOpenTasks, canOpenShiftRequests, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
+  }, [canOpenOffers, canOpenDuplicates, canOpenGuides, canOpenTargets, canOpenReviews, canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenAccounting, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenPeople, canOpenFitness, canOpenFeedback, canOpenTasks, canOpenShiftRequests, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerFile, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
 
   // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
   // when their role may open it. A link to any other screen is left alone.
@@ -1165,6 +1182,7 @@ function DashboardShell() {
       employeeFile: 'hr',
       staffReports: 'hr',
       trainers: 'hr',
+      trainerFile: 'hr',
       trainerWorkspace: 'hr',
     };
     const groupId = groupForSection[section];
@@ -1469,6 +1487,8 @@ function DashboardShell() {
                 onOpenSettings={auth.hasPermission('role.manage') && canOpenAdministration ? openTrainersSettings : undefined}
               />
             </Suspense>
+          ) : showingTrainerFile && trainerIdFromHash(currentHash) ? (
+            <Suspense fallback={<PageSkeleton />}><TrainerFilePage key={`${auth.branchId ?? 'no-branch'}-${trainerIdFromHash(currentHash)}`} isArabic={isArabic} trainerId={trainerIdFromHash(currentHash) ?? ''} /></Suspense>
           ) : showingTrainerWorkspace ? (
             <Suspense fallback={<PageSkeleton />}><TrainerWorkspacePage isArabic={isArabic} /></Suspense>
           ) : showingServiceBookings ? (

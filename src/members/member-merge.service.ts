@@ -561,6 +561,7 @@ export class MemberMergeService {
     const move = { where: { memberId: fromId }, data: { memberId: keepId } };
     await tx.memberFitnessPlan.updateMany(move);
     await tx.serviceBooking.updateMany(move);
+    await tx.trainerAppointment.updateMany(move);
     await tx.memberFollowUp.updateMany(move);
     await tx.memberFeedback.updateMany(move);
     await tx.staffTask.updateMany(move);

@@ -56,6 +56,9 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Accounting | `OTHER_INCOME_RECORDED`, `OTHER_INCOME_REVERSED` | other_income | Money in that is no subscription, sale or booking, recorded or taken back (ACC-02) |
 | Accounting | `LEDGER_ACCOUNT_CREATED`, `LEDGER_ACCOUNT_UPDATED`, `ACCOUNTING_SETTINGS_UPDATED` | ledger_account, accounting_settings | The chart of accounts or a branch's accounting rules changed, before and after (ACC-02) |
 | Offers | `COUPON_CREATED`, `COUPON_UPDATED`, `COUPON_DELETED` | coupon | A coupon and its terms, before and after (SMALL-01) |
+| Trainers | `TRAINER_PROFILE_SAVED` | trainer_profile | What was written about a trainer: the specialities, the starting year and whether there is a text (TRN-FILE-01) |
+| Trainers | `TRAINER_CERTIFICATE_ADDED`, `TRAINER_CERTIFICATE_CHANGED`, `TRAINER_CERTIFICATE_REMOVED` | trainer_certificate | The certificate's title and its trainer (TRN-FILE-01) |
+| Trainers | `TRAINER_APPOINTMENT_PLANNED`, `TRAINER_APPOINTMENT_MOVED`, `TRAINER_APPOINTMENT_CANCELLED`, `TRAINER_APPOINTMENT_MISSED`, `TRAINER_APPOINTMENT_DONE`, `TRAINER_APPOINTMENT_REOPENED` | trainer_appointment | A planned session and what became of it. The trainer session itself stays `SUBSCRIPTION_TRAINER_SESSION_COMPLETED` (TRN-FILE-01) |
 | Finance | `PAYMENT_METHODS_UPDATED` | branch | The ways of paying of a branch, before and after (SMALL-01) |
 | Guides | `GUIDE_CREATED`, `GUIDE_UPDATED`, `GUIDE_DELETED` | guide | A guide of the how-to library, by its title (SMALL-01) |
 

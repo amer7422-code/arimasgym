@@ -63,7 +63,7 @@
 | [`SUB-REASONS-01-financial-reasons.md`](SUB-REASONS-01-financial-reasons.md) | أسباب التغييرات المالية |
 | [`SUB-REASONS-02-reasons-report.md`](SUB-REASONS-02-reasons-report.md) | تقرير الأسباب والرسوم |
 
-## 4. الخدمات والمدربون (6 ملفات)
+## 4. الخدمات والمدربون (7 ملفات)
 
 | الملف | الوصف |
 |---|---|
@@ -73,6 +73,7 @@
 | [`SRV-04-member-app.md`](SRV-04-member-app.md) | حجز الخدمات من تطبيق العضو |
 | [`TRN-SESS-01-complete-trainer-session.md`](TRN-SESS-01-complete-trainer-session.md) | تسجيل جلسات المدرب المكتملة |
 | [`TRN-TEAM-01-trainers-page.md`](TRN-TEAM-01-trainers-page.md) | صفحة المدربين |
+| [`TRN-FILE-01-trainer-file.md`](TRN-FILE-01-trainer-file.md) | ملف المدرب: التخصصات والشهادات والجدول والتقرير الشهري |
 
 ## 5. المتجر، نقطة البيع (POS)، المخزون والمشتريات (5 ملفات)
 

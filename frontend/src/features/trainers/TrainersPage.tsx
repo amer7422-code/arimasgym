@@ -21,7 +21,12 @@ import { LevelBar, Monogram } from "../../shared/ui/Shapes";
 import { Download } from "../../shared/ui/solidGlyphs";
 import { downloadText } from "../hr/attendanceCsv";
 import { query } from "../hr/hrShared";
+import MissedSessionsView from "./MissedSessionsView";
+import ScheduleView from "./ScheduleView";
 import TrainerMembersPanel from "./TrainerMembersPanel";
+import TrainersHoursView from "./TrainersHoursView";
+import TrainersTodayView from "./TrainersTodayView";
+import { trainerFileHash } from "./trainerFile";
 import {
   compareCsv,
   findSessions,
@@ -39,7 +44,10 @@ import {
 // sessions recorded, and the trainers compared. Members move from one trainer to another here, many at once.
 // Settings → Staff and access → Customise the trainers page hides a view, the move or the download.
 
-type View = "load" | "sessions" | "compare";
+// TRN-FILE-01: each trainer's day, the schedule, the missed sessions and the busy hours load themselves; the three views
+// of TRN-TEAM-01 are read here. A trainer's name opens their file.
+type DeskView = "load" | "sessions" | "compare";
+type View = DeskView | "today" | "schedule" | "missed" | "hours";
 type Answer =
   | { view: "load"; data: LoadAnswer }
   | { view: "sessions"; data: SessionsAnswer }
@@ -48,10 +56,25 @@ type Props = { isArabic: boolean; onOpenSettings?: () => void };
 
 const VIEWS: Record<View, { ar: string; en: string }> = {
   load: { ar: "الأعضاء والعبء", en: "Members and load" },
+  today: { ar: "اليوم", en: "Today" },
+  schedule: { ar: "الجدول", en: "Schedule" },
   sessions: { ar: "سجل الجلسات", en: "Sessions" },
+  missed: { ar: "الفائتة", en: "Missed" },
+  hours: { ar: "أوقات الازدحام", en: "Busy hours" },
   compare: { ar: "مقارنة المدربين", en: "Trainers compared" },
 };
-const VIEW_KEYS: View[] = ["load", "sessions", "compare"];
+const VIEW_KEYS: View[] = [
+  "load",
+  "today",
+  "schedule",
+  "sessions",
+  "missed",
+  "hours",
+  "compare",
+];
+const isDesk = (view: View): view is DeskView =>
+  view === "load" || view === "sessions" || view === "compare";
+const HAS_PERIOD: View[] = ["sessions", "missed", "hours", "compare"];
 const isoToday = () => new Date().toLocaleDateString("en-CA");
 
 export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
@@ -75,7 +98,7 @@ export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
 
   const load = useCallback(
     async (quiet = false) => {
-      if (!branchId || !view) {
+      if (!branchId || !view || !isDesk(view)) {
         setLoading(false);
         return;
       }
@@ -120,12 +143,27 @@ export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
   const compared = shown?.view === "compare" ? shown.data.rows : [];
   const most = Math.max(1, ...compared.map((row) => row.sessions));
   const openTrainer = loadData?.trainers.find((row) => row.id === open);
+  // The trainers stay known when another view is open.
+  const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
+  if (loadData && loadData.trainers !== people) setPeople(loadData.trainers);
+  const opensFile = ["profile", "schedule", "report"].some((key) =>
+    isShown(layout, "columns", key),
+  );
 
   const trainerName = (id: string | null, name: string | null) =>
     name ? (
       <span className="person-name">
         <Monogram id={id ?? undefined} name={name} />
-        <span className="font-bold">{name}</span>
+        {id && opensFile ? (
+          <a
+            className="font-bold text-indigo-700 underline"
+            href={trainerFileHash(id)}
+          >
+            {name}
+          </a>
+        ) : (
+          <span className="font-bold">{name}</span>
+        )}
       </span>
     ) : (
       <span className="text-slate-400">{p("بلا مدرب", "No trainer")}</span>
@@ -346,8 +384,8 @@ export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
           )
         }
         description={p(
-          "أعضاء كل مدرب في هذا الفرع، وجلساته، ونقل الأعضاء من مدرب إلى آخر.",
-          "Each trainer's members in this branch, their sessions, and moving members from one trainer to another.",
+          "أعضاء كل مدرب في هذا الفرع، وجدوله وجلساته، ونقل الأعضاء من مدرب إلى آخر.",
+          "Each trainer's members in this branch, their schedule and sessions, and moving members from one trainer to another.",
         )}
         eyebrow={p("الموارد البشرية", "Human resources")}
         icon="trainerWorkspace"
@@ -383,7 +421,7 @@ export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
             ))}
           </div>
 
-          {view !== "load" && (
+          {HAS_PERIOD.includes(view) && (
             <FilterBar label={p("خيارات العرض", "View options")}>
               {view === "sessions" && (
                 <SearchField
@@ -410,7 +448,7 @@ export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
                 type="date"
                 value={to}
               />
-              {isShown(layout, "buttons", "export") && (
+              {isDesk(view) && isShown(layout, "buttons", "export") && (
                 <Button
                   disabled={sessions.length + compared.length === 0}
                   onClick={download}
@@ -478,7 +516,41 @@ export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
             />
           )}
 
-          {!error && (
+          {branchId && view === "today" && (
+            <TrainersTodayView
+              branchId={branchId}
+              isArabic={isArabic}
+              layout={layout}
+            />
+          )}
+          {branchId && view === "schedule" && (
+            <ScheduleView
+              branchId={branchId}
+              isArabic={isArabic}
+              layout={layout}
+            />
+          )}
+          {branchId && view === "missed" && (
+            <MissedSessionsView
+              branchId={branchId}
+              from={from}
+              isArabic={isArabic}
+              layout={layout}
+              to={to}
+              trainers={people}
+            />
+          )}
+          {branchId && view === "hours" && (
+            <TrainersHoursView
+              branchId={branchId}
+              from={from}
+              isArabic={isArabic}
+              to={to}
+              trainers={people}
+            />
+          )}
+
+          {!error && isDesk(view) && (
             <div className="rounded-ui-card border border-border-default bg-surface p-2 sm:p-4">
               {view === "load" && (
                 <DataTable

@@ -24,6 +24,8 @@ vi.mock('../../shared/ui/ConfirmDialog', () => ({
   askConfirm: mocks.askConfirm,
   askText: mocks.askText,
 }));
+// TRN-FILE-01: the planned sessions have their own tests.
+vi.mock('../trainers/MemberPlannedSessions', () => ({ default: () => null }));
 
 import { ApiError } from '../../api/client';
 import TrainerSessionsPanel from './TrainerSessionsPanel';

@@ -22,7 +22,11 @@ vi.mock("../../api/client", () => ({
   apiRequest: mocks.apiRequest,
 }));
 vi.mock("../../auth/AuthProvider", () => ({
-  useAuth: () => ({ branchId: "b1" }),
+  useAuth: () => ({
+    branchId: "b1",
+    user: { id: "u1" },
+    hasPermission: () => true,
+  }),
 }));
 vi.mock("../../shared/liveSync/useAutoRefresh", () => ({
   useAutoRefresh: () => undefined,
@@ -202,10 +206,47 @@ describe("TRN-TEAM-01: the trainers page", () => {
   });
 
   it("shows only what the club left on", async () => {
-    mocks.hidden.list = "load move export";
+    mocks.hidden.list = "load today schedule move export";
     await mount();
     expect(button("الأعضاء والعبء")).toBeUndefined();
     expect(button("تنزيل")).toBeUndefined();
     expect(mocks.apiRequest.mock.calls[0]?.[0]).toContain("/trainers/sessions");
+  });
+
+  it("opens a trainer's file from their name", async () => {
+    const view = await mount();
+    const link = Array.from(view.querySelectorAll("a")).find(
+      (a) => a.textContent === "هدى",
+    );
+    expect(link?.getAttribute("href")).toBe("#/hr/trainers/t2");
+  });
+
+  it("draws the busy hours as numbers and says which one is the busiest", async () => {
+    const answer = mocks.apiRequest.getMockImplementation()!;
+    mocks.apiRequest.mockImplementation(async (path: string) =>
+      path.startsWith("/trainers/hours")
+        ? {
+            total: 5,
+            cells: [
+              { weekday: 6, hour: 18, count: 4 },
+              { weekday: 1, hour: 9, count: 1 },
+            ],
+          }
+        : answer(path),
+    );
+    const view = await mount();
+    await act(async () => button("أوقات الازدحام").click());
+    expect(view.textContent).toContain("الأكثر ازدحاماً: السبت");
+    const cells = Array.from(view.querySelectorAll("td[data-heat]"));
+    // Seven days, from nine in the morning to six in the evening.
+    expect(cells).toHaveLength(70);
+    expect(
+      cells
+        .filter((cell) => cell.textContent !== "0")
+        .map((cell) => [cell.textContent, cell.getAttribute("data-heat")]),
+    ).toEqual([
+      ["4", "4"],
+      ["1", "1"],
+    ]);
   });
 });

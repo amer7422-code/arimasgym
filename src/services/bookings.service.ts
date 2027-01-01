@@ -334,6 +334,13 @@ export class BookingsService {
       },
       select: { serviceId: true, branchId: true, specialistId: true, startsAt: true, blockedUntil: true },
     });
+    // TRN-FILE-01: a planned training session keeps the trainer busy, in any branch.
+    const training = input.specialistId
+      ? await db.trainerAppointment.findMany({
+          where: { trainerId: input.specialistId, status: { in: ['PLANNED', 'DONE'] }, startsAt: { lt: dayEnd }, endsAt: { gt: dayStart } },
+          select: { startsAt: true, endsAt: true },
+        })
+      : [];
     // SRV-03: a specialist on approved leave that day takes no bookings.
     const away = input.specialistId ? await db.leaveRequest.count({
       where: {
@@ -350,7 +357,7 @@ export class BookingsService {
         const blockedUntil = new Date(endsAt.getTime() + service.bufferMinutes * 60_000);
         const same = taken.filter((t) => t.serviceId === service.id && t.branchId === branch.id && overlaps(startsAt, blockedUntil, t.startsAt, t.blockedUntil)).length;
         const placesLeft = Math.max(service.capacity - same, 0);
-        const busy = input.specialistId ? taken.some((t) => t.specialistId === input.specialistId && overlaps(startsAt, blockedUntil, t.startsAt, t.blockedUntil)) : false;
+        const busy = input.specialistId ? taken.some((t) => t.specialistId === input.specialistId && overlaps(startsAt, blockedUntil, t.startsAt, t.blockedUntil)) || training.some((t) => overlaps(startsAt, blockedUntil, t.startsAt, t.endsAt)) : false;
         const reason = startsAt.getTime() < now ? 'PAST' : placesLeft === 0 ? 'FULL' : away ? 'SPECIALIST_AWAY' : busy ? 'SPECIALIST_BUSY' : null;
         slots.push({ start: clock(s.start), end: clock(s.end), startsAt: startsAt.toISOString(), available: reason === null, placesLeft, reason });
       }

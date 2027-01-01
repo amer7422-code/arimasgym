@@ -131,7 +131,7 @@ export class MembershipPoliciesModule {}
   imports: [FinanceModule, OrgModule],
   controllers: [AttendanceController, AttendanceCalendarController, AttendanceAnalyticsController, EntrySettingsController, TrainerSessionsController],
   providers: [AttendanceService, AttendanceAnalyticsService, EntrySettingsService, TrainerSessionsService],
-  exports: [AttendanceService],
+  exports: [AttendanceService, TrainerSessionsService],
 })
 export class AttendanceModule {}
 

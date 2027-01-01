@@ -346,6 +346,7 @@ model Branch {
   shiftSwapRequests                  ShiftSwapRequest[]
   timePermits                        TimePermit[]
   paymentMethodSettings              PaymentMethodSetting[]
+  trainerAppointments TrainerAppointment[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -458,6 +459,9 @@ model User {
   tasksAssigned                               StaffTask[]                                @relation("TaskAssignee")
   salesTargets                                SalesTarget[]                              @relation("TargetSeller")
   membersMerged              Member[]                    @relation("MemberMergedBy")
+  trainerProfile TrainerProfile?
+  trainerCertificates TrainerCertificate[]
+  trainerAppointments TrainerAppointment[] @relation("TrainerAppointments")
 
   @@map("users")
 }
@@ -1400,6 +1404,7 @@ model Member {
   mergedBy            User?               @relation("MemberMergedBy", fields: [mergedById], references: [id], onDelete: SetNull)
   dismissedAsFirst    MemberDuplicateDismissal[] @relation("DismissedFirst")
   dismissedAsSecond   MemberDuplicateDismissal[] @relation("DismissedSecond")
+  trainerAppointments TrainerAppointment[]
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -1717,6 +1722,7 @@ model Subscription {
   instalments     SubscriptionInstalment[]
   changedOut      SubscriptionChange?           @relation("SubscriptionChangeFrom")
   changedIn       SubscriptionChange?           @relation("SubscriptionChangeTo")
+  trainerAppointments TrainerAppointment[]
 
   @@index([trainerId])
   @@index([memberId, status, endDate])
@@ -2339,6 +2345,7 @@ model TrainerSessionConsumption {
   subscription   Subscription   @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   branch         Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
   accessDecision AccessDecision? @relation(fields: [accessDecisionId], references: [id], onDelete: Restrict)
+  appointment TrainerAppointment?
   @@index([subscriptionId, createdAt])
   @@index([branchId, createdAt])
   @@map("trainer_session_consumptions")
@@ -4791,4 +4798,76 @@ model Guide {
 
   @@index([isPublished, sortOrder])
   @@map("guides")
+}
+
+// ---------- TRN-FILE-01: the trainer's file and schedule ----------
+// What the club writes about one trainer: specialities, a short introduction and the year they started training people.
+model TrainerProfile {
+  userId          String   @id @map("user_id") @db.Uuid
+  specialities    String[] @default([]) @db.VarChar(40)
+  bio             String?  @db.VarChar(600)
+  experienceSince Int?     @map("experience_since") @db.SmallInt
+  updatedById     String   @map("updated_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("trainer_profiles")
+}
+
+// A training certificate. Its paper or picture stays with the staff documents; this is what the club shows and follows.
+model TrainerCertificate {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  title       String    @db.VarChar(120)
+  issuer      String?   @db.VarChar(120)
+  issuedOn    DateTime? @map("issued_on") @db.Date
+  expiresOn   DateTime? @map("expires_on") @db.Date
+  createdById String    @map("created_by_id") @db.Uuid
+  updatedById String    @map("updated_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("trainer_certificates")
+}
+
+// One planned training session of a member with a trainer. status is PLANNED, DONE, MISSED or CANCELLED (CHECK
+// constraint). It holds no balance: marking it done records the trainer session by the package's own rule, and sessionId is
+// that record when there is one. makeUpForId is the missed session this one stands in for.
+model TrainerAppointment {
+  id              String    @id @default(uuid()) @db.Uuid
+  branchId        String    @map("branch_id") @db.Uuid
+  trainerId       String    @map("trainer_id") @db.Uuid
+  memberId        String    @map("member_id") @db.Uuid
+  subscriptionId  String    @map("subscription_id") @db.Uuid
+  startsAt        DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt          DateTime  @map("ends_at") @db.Timestamptz(6)
+  status          String    @default("PLANNED") @db.VarChar(9)
+  note            String?   @db.VarChar(300)
+  sessionId       String?   @unique @map("session_id") @db.Uuid
+  makeUpForId     String?   @unique @map("make_up_for_id") @db.Uuid
+  createdById     String    @map("created_by_id") @db.Uuid
+  decidedById     String?   @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime? @map("decided_at") @db.Timestamptz(6)
+  reason          String?   @db.VarChar(300)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch       Branch                     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  trainer      User                       @relation("TrainerAppointments", fields: [trainerId], references: [id], onDelete: Restrict)
+  member       Member                     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  subscription Subscription               @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  session      TrainerSessionConsumption? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  makeUpFor    TrainerAppointment?        @relation("MakeUp", fields: [makeUpForId], references: [id], onDelete: Restrict)
+  madeUpBy     TrainerAppointment?        @relation("MakeUp")
+
+  @@index([trainerId, startsAt])
+  @@index([branchId, startsAt])
+  @@index([memberId, startsAt])
+  @@index([subscriptionId, status])
+  @@map("trainer_appointments")
 }

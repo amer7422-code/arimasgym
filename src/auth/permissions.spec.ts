@@ -69,6 +69,7 @@ import { AuditLogsController, DashboardCardsController, ReasonsReportController,
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
 import { PurchasesController, StockTransfersController, SuppliersController } from '../purchasing/purchasing.controller';
 import { TrainersDeskController } from '../subscriptions/trainers-desk.controller';
+import { TrainerFileController } from '../trainers/trainer-file.controller';
 import { EnrollmentsController, SubscriptionSettingsController } from '../enrollment/enrollment.controller';
 import { FinancialReasonsController } from '../subscriptions/financial-reasons.controller';
 import { MemberCareController, MemberFollowUpsController } from '../member-care/member-care.controller';
@@ -83,7 +84,7 @@ import {
 
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
-  PlansController, PlanTypesController, SubscriptionsController, TrainersDeskController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
+  PlansController, PlanTypesController, SubscriptionsController, TrainersDeskController, TrainerFileController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, ExpensesController, AccountingController,
   SuppliersController, PurchasesController, StockTransfersController,
   AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, ReportListsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
@@ -345,6 +346,23 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'TrainersDeskController.move': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
   'TrainersDeskController.sessions': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
   'TrainersDeskController.compare': { kind: 'permission', permissions: ['subscription.edit', 'member.read'] },
+  'TrainerFileController.scheduleOf': { kind: 'staff' },
+  'TrainerFileController.today': { kind: 'staff' },
+  'TrainerFileController.hours': { kind: 'staff' },
+  'TrainerFileController.missedList': { kind: 'staff' },
+  'TrainerFileController.forMember': { kind: 'permission', permissions: ['member.read'] },
+  'TrainerFileController.plan': { kind: 'staff' },
+  'TrainerFileController.move': { kind: 'staff' },
+  'TrainerFileController.cancel': { kind: 'staff' },
+  'TrainerFileController.missed': { kind: 'staff' },
+  'TrainerFileController.done': { kind: 'staff' },
+  'TrainerFileController.reopen': { kind: 'permission', permissions: ['trainer.schedule.manage'] },
+  'TrainerFileController.file': { kind: 'staff' },
+  'TrainerFileController.report': { kind: 'staff' },
+  'TrainerFileController.saveProfile': { kind: 'permission', permissions: ['trainer.profile.manage'] },
+  'TrainerFileController.addCertificate': { kind: 'permission', permissions: ['trainer.profile.manage'] },
+  'TrainerFileController.updateCertificate': { kind: 'permission', permissions: ['trainer.profile.manage'] },
+  'TrainerFileController.removeCertificate': { kind: 'permission', permissions: ['trainer.profile.manage'] },
   'SubscriptionsController.edit': { kind: 'permission', permissions: ['subscription.edit'] },
   'SubscriptionsController.updateSeller': { kind: 'permission', permissions: ['subscription.seller.update'] },
   'SubscriptionsController.suspend': { kind: 'permission', permissions: ['subscription.activation'] },
@@ -701,7 +719,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
     'hr.hiring.read', 'hr.hiring.manage', 'hr.warnings.read', 'hr.warnings.manage', 'hr.training.read', 'hr.training.manage', 'hr.announcements.manage', 'notify.people',
-    'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'lead.assign',
+    'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'trainer.schedule.manage', 'lead.assign',
     'feedback.create', 'feedback.read', 'feedback.manage', 'notify.feedback',
     'task.create', 'task.read', 'task.manage', 'notify.tasks',
     'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',
@@ -731,7 +749,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
     'hr.reviews.own', 'notify.reviews',
   ],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
@@ -749,7 +767,7 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
-    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews']);
+    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
       expect(permissionsFor([role]).has('member.finance.read')).toBe(true);

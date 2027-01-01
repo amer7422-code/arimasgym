@@ -91,6 +91,40 @@ export const ACTIVITY_WORDS: Record<string, Words> = {
     "إلغاء جلسة مدرب مسجّلة",
     "Trainer session taken back",
   ],
+  TRAINER_PROFILE_SAVED: ["تعديل ملف مدرب", "Trainer file changed"],
+  TRAINER_CERTIFICATE_ADDED: [
+    "إضافة شهادة لمدرب",
+    "Trainer certificate added",
+  ],
+  TRAINER_CERTIFICATE_CHANGED: [
+    "تعديل شهادة مدرب",
+    "Trainer certificate changed",
+  ],
+  TRAINER_CERTIFICATE_REMOVED: [
+    "حذف شهادة مدرب",
+    "Trainer certificate removed",
+  ],
+  TRAINER_APPOINTMENT_PLANNED: ["حجز جلسة مع مدرب", "Trainer session planned"],
+  TRAINER_APPOINTMENT_MOVED: [
+    "نقل موعد جلسة مدرب",
+    "Planned trainer session moved",
+  ],
+  TRAINER_APPOINTMENT_CANCELLED: [
+    "إلغاء موعد جلسة مدرب",
+    "Planned trainer session cancelled",
+  ],
+  TRAINER_APPOINTMENT_MISSED: [
+    "غياب العضو عن جلسة مدرب",
+    "Trainer session missed",
+  ],
+  TRAINER_APPOINTMENT_DONE: [
+    "إتمام جلسة محجوزة مع مدرب",
+    "Planned trainer session done",
+  ],
+  TRAINER_APPOINTMENT_REOPENED: [
+    "إعادة فتح جلسة مدرب",
+    "Planned trainer session reopened",
+  ],
   SUBSCRIPTION_CANCEL_REQUESTED: ["طلب إلغاء اشتراك", "Cancel requested"],
   SUBSCRIPTION_FIRST_VISIT_STARTED: [
     "بدء اشتراك بأول حضور",
@@ -594,6 +628,7 @@ const SECTIONS: [start: string, section: AppIconName][] = [
   ["MEMBER_MERGED", "duplicates"],
   ["MEMBER_DUPLICATE", "duplicates"],
   ["COUPON", "offers"],
+  ["TRAINER", "trainerWorkspace"],
   ["GUIDE", "guides"],
   ["PAYMENT_METHODS", "paymentMethods"],
   ["MEMBER_POINTS", "pointsSettings"],

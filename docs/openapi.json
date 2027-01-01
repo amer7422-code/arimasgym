@@ -61327,7 +61327,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -61433,7 +61433,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -61512,7 +61512,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -61618,7 +61618,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -61724,7 +61724,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -61817,11 +61817,12 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [],
+        "x-idempotency": "required",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -61906,6 +61907,16 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
@@ -61919,7 +61930,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -62018,7 +62029,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -62117,7 +62128,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -62216,7 +62227,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -62315,7 +62326,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -62406,7 +62417,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -62494,7 +62505,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -62591,7 +62602,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -62682,7 +62693,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -62783,7 +62794,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",
@@ -62881,7 +62892,7 @@
         ],
         "security": [
           {
-            "bearerAuth": []
+            "StaffBearer": []
           }
         ],
         "x-auth-mode": "staff",

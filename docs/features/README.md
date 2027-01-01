@@ -34,6 +34,7 @@
 | [`MEM-APP-PHOTO-member-changes-photo.md`](MEM-APP-PHOTO-member-changes-photo.md) | تغيير صورة العضو من تطبيق العضو |
 | [`BR-LINK-01-member-move-subscription.md`](BR-LINK-01-member-move-subscription.md) | انتقال الاشتراك مع العضو عند نقل الفرع |
 | [`LEADS-01-stages-calendar-report-import.md`](LEADS-01-stages-calendar-report-import.md) | العملاء المحتملون: المراحل والتقويم والتقرير والاستيراد |
+| [`SMALL-01-small-pages.md`](SMALL-01-small-pages.md) | دمج الأعضاء المكررين، مراجعة الاشتراكات المكررة، تصدير القائمة، الكوبونات، طرق الدفع، ومكتبة الشروحات |
 | [`REF-001-invite-friend.md`](REF-001-invite-friend.md) | ميزة «دعوة صديق» |
 
 ## 3. الاشتراكات، الباقات، وسياسات العضوية (21 ملفاً)

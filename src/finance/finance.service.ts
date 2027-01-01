@@ -9,6 +9,7 @@ import { fmt, toMoney, ZERO } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
 import { InvoicesService } from './invoices.service';
+import { assertMethod } from './payment-methods';
 import type { CloseCashSessionDto, CollectPaymentDto, ListCashSessionsDto, ListPaymentsDto, OpenCashSessionDto, RefundDto } from './finance.dto';
 import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from './ledger.service';
 import type { CashSessionPageResponse, CashSessionResponse, PaymentCollectionResponse, PaymentDetailResponse, PaymentPageResponse, PaymentRefundResponse, PaymentAllocationResult, PaymentBaseResponse } from './finance.response';
@@ -174,6 +175,7 @@ export class FinanceService {
       ]);
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
       if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
+      await assertMethod(tx, branch.id, dto.method, dto.reference);
       if (dto.subscriptionId) {
         const sub = await tx.subscription.findUnique({
           where: { id: dto.subscriptionId },
@@ -314,6 +316,7 @@ export class FinanceService {
       reference?: string;
     },
   ): Promise<Payment> {
+    await assertMethod(tx, input.branch.id, input.method, input.reference);
     const session = input.method === 'CASH' ? await this.lockOpenCashSession(tx, input.branch.id) : null;
     if (input.method === 'CASH' && !session) throw new ConflictException('Open a cash session at this branch before taking cash');
     const paymentId = randomUUID();
@@ -377,6 +380,7 @@ export class FinanceService {
       reference?: string;
     },
   ): Promise<Payment> {
+    await assertMethod(tx, input.branch.id, input.method, input.reference);
     const session = input.method === 'CASH' ? await this.lockOpenCashSession(tx, input.branch.id) : null;
     if (input.method === 'CASH' && !session) throw new ConflictException('Open a cash session at this branch before taking cash');
     const paymentId = randomUUID();

@@ -241,11 +241,11 @@
 |---|---|---|---|---|
 | Ledger | IMPLEMENTED | `ledger.service.ts` + triggers: لا تعديل، توازن مؤجّل، سطران على الأقل | — | — |
 | Accounting | PARTIAL | `/accounting` (ACC-02): دليل حسابات قابل للتعديل، قيود يدوية، قوائم مالية، إغلاق الأشهر | لا ضرائب (D-6)؛ لا إهلاك تلقائي ولا مطابقة بنكية | P2 |
-| Payments | IMPLEMENTED | `Payment` بإيصال متسلسل لكل فرع، استرداد بقفل، Idempotency-Key، 4 طرق دفع | الربط باشتراك واحد اختياري، لا تخصيص على عدة بنود | — |
+| Payments | IMPLEMENTED | `Payment` بإيصال متسلسل لكل فرع، استرداد بقفل، Idempotency-Key، 4 طرق دفع تُفعَّل لكل فرع مع رقم مرجع (SMALL-01) | الربط باشتراك واحد اختياري، لا تخصيص على عدة بنود | — |
 | Invoicing / Allocation | MISSING | البيع يُرحَّل Dr 1100 / Cr 4000 (ذمة بلا مستند فاتورة) | `Invoice`، `InvoiceLine`، `CreditNote`، `PaymentAllocation`. **التصميم مكتوب** في [`FINANCIAL-ARCHITECTURE.md`](FINANCIAL-ARCHITECTURE.md) (2026-12-05) | P1 (بناء) |
 | Payment Providers | BLOCKED | — | لا مزوّد مختار (D-5) | P3 |
 | Recurring / Installments | MISSING | — | — | P2 |
-| Pricing & Promotions | PARTIAL | خصم يدوي بصلاحية `discount.apply` | لا كوبونات ولا عروض ولا قوائم أسعار | P2 |
+| Pricing & Promotions | PARTIAL | خصم يدوي بصلاحية `discount.apply`؛ كوبونات الباقات `/coupons` (SMALL-01) | لا كوبونات للمتجر أو الخدمات، ولا قوائم أسعار | P2 |
 | Cash Management | IMPLEMENTED | جلسة صندوق واحدة مفتوحة لكل فرع، عجز/زيادة يُرحَّل إلى 5900 | لا ورديات متعددة في الفرع | — |
 | POS / Inventory / Procurement | PARTIAL (APP-007، INV-01) | نقطة البيع والمخزون؛ `/suppliers` و`/purchases` و`/stock-transfers` | أمر الشراء قبل الاستلام، وحساب أصل للمخزون (F-49) | P2 |
 | المصروفات | BUILT (EXP-01) | `/expenses` | F-33 | P2 |

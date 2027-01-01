@@ -29,6 +29,8 @@ export const MEMBER_LIST_SELECT = {
   homeBranch: { select: { code: true, name: true } },
 } as const;
 
+const MEMBER_REF = { id: true, memberNo: true, fullName: true } as const;
+
 function phoneOrThrow(raw: string, field = 'phone'): string {
   const phone = normalizePhone(raw);
   if (!phone) throw new BadRequestException(`${field} must be in international format, e.g. +249912345678`);
@@ -60,6 +62,9 @@ function identityPair(type?: string | null, number?: string | null): { identityT
   if (cleaned.length < 3) throw new BadRequestException('identityNumber is too short');
   return { identityType: type as IdentityDocumentType, identityNumber: cleaned };
 }
+
+// SMALL-01: a file closed by a merge is kept as it was.
+const MERGED_FILE = 'This file was merged into another member; change that member instead';
 
 // A member is managed by staff of the member's home branch. Cross-branch use is
 // governed by the subscription's branch access, checked at the door.
@@ -187,6 +192,7 @@ export class MembersService {
     const { page, pageSize, skip, take } = pageWindow(dto);
     const q = dto.q?.trim();
     const where: Prisma.MemberWhereInput = {
+      ...(q && dto.includeMerged === 'true' ? {} : { mergedIntoId: null }),
       ...(dto.branchId
         ? { homeBranchId: dto.branchId }
         : staff.branchScope.kind === 'all'
@@ -204,7 +210,7 @@ export class MembersService {
     };
     const [total, items] = await Promise.all([
       this.prisma.member.count({ where }),
-      this.prisma.member.findMany({ where, select: MEMBER_LIST_SELECT, orderBy: { memberNo: 'desc' }, skip, take }),
+      this.prisma.member.findMany({ where, select: { ...MEMBER_LIST_SELECT, mergedInto: { select: MEMBER_REF } }, orderBy: { memberNo: 'desc' }, skip, take }),
     ]);
     return { total, page, pageSize, items };
   }
@@ -248,6 +254,8 @@ export class MembersService {
           orderBy: { startDate: 'desc' },
         },
         photo: { select: { updatedAt: true } },
+        mergedInto: { select: MEMBER_REF },
+        mergedFrom: { select: MEMBER_REF, orderBy: { memberNo: 'asc' } },
       },
     });
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
@@ -336,6 +344,7 @@ export class MembersService {
         plannedStartDate: s.plannedStartDate ? fromDbDate(s.plannedStartDate) : null,
         firstVisitBy: s.firstVisitBy ? fromDbDate(s.firstVisitBy) : null,
         instalmentCount: s._count.instalments,
+        couponCode: s.couponCode,
         pendingTransfer: s.transferRequests[0]
           ? {
             id: s.transferRequests[0].id,
@@ -364,6 +373,10 @@ export class MembersService {
       changeCount: changeTotal,
       changeIndicator: threshold > 0 && changeTotal >= threshold,
       changeHistory,
+      mergedInto: member.mergedInto,
+      mergedAt: member.mergedAt?.toISOString() ?? null,
+      mergeReason: member.mergeReason,
+      mergedFrom: member.mergedFrom,
       createdAt: member.createdAt,
     };
   }
@@ -371,8 +384,9 @@ export class MembersService {
   async update(staff: StaffContext, id: string, dto: UpdateMemberDto): Promise<MemberDetailResponse> {
     try {
       await this.prisma.$transaction(async (tx) => {
-        const before = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true } });
+        const before = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true, mergedIntoId: true } });
         if (!before || !canAccessBranch(staff, before.homeBranchId)) throw new NotFoundException();
+        if (before.mergedIntoId) throw new ConflictException(MERGED_FILE);
         await tx.member.update({
           where: { id },
           data: {
@@ -418,8 +432,9 @@ export class MembersService {
   async transfer(staff: StaffContext, id: string, homeBranchId: string, moveSubscriptions = true): Promise<MemberDetailResponse> {
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "members" WHERE "id" = CAST(${id} AS uuid) FOR UPDATE`);
-      const member = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true } });
+      const member = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true, mergedIntoId: true } });
       if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
+      if (member.mergedIntoId) throw new ConflictException(MERGED_FILE);
       assertBranch(staff, homeBranchId);
       const target = await tx.branch.findUnique({ where: { id: homeBranchId }, select: { isActive: true, timezone: true } });
       if (!target?.isActive) throw new BadRequestException('Unknown or inactive branch');

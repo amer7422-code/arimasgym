@@ -345,6 +345,7 @@ model Branch {
   otherIncomes                       OtherIncome[]
   shiftSwapRequests                  ShiftSwapRequest[]
   timePermits                        TimePermit[]
+  paymentMethodSettings              PaymentMethodSetting[]
 
   @@map("branches")
   financialPeriods                   FinancialPeriod[]
@@ -456,6 +457,7 @@ model User {
   feedbackAssigned                            MemberFeedback[]                           @relation("FeedbackAssignee")
   tasksAssigned                               StaffTask[]                                @relation("TaskAssignee")
   salesTargets                                SalesTarget[]                              @relation("TargetSeller")
+  membersMerged              Member[]                    @relation("MemberMergedBy")
 
   @@map("users")
 }
@@ -1387,9 +1389,21 @@ model Member {
   fitnessPlans        MemberFitnessPlan[]
   feedback            MemberFeedback[]
   staffTasks          StaffTask[]
+  // SMALL-01: a duplicate whose records moved to another member. It stays as a closed file (INACTIVE, CHECK constraint)
+  // with its own payments and invoices.
+  mergedIntoId        String?             @map("merged_into_id") @db.Uuid
+  mergedAt            DateTime?           @map("merged_at") @db.Timestamptz(6)
+  mergedById          String?             @map("merged_by_id") @db.Uuid
+  mergeReason         String?             @map("merge_reason") @db.VarChar(500)
+  mergedInto          Member?             @relation("MemberMergedInto", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom          Member[]            @relation("MemberMergedInto")
+  mergedBy            User?               @relation("MemberMergedBy", fields: [mergedById], references: [id], onDelete: SetNull)
+  dismissedAsFirst    MemberDuplicateDismissal[] @relation("DismissedFirst")
+  dismissedAsSecond   MemberDuplicateDismissal[] @relation("DismissedSecond")
 
   @@index([homeBranchId])
   @@index([fullName])
+  @@index([mergedIntoId])
   @@map("members")
 }
 
@@ -1694,6 +1708,11 @@ model Subscription {
   // SUB-POINTS-01: points the sale took off the price, and what they were worth. A cancel gives them back.
   pointsUsed      Int                           @default(0) @map("points_used")
   pointsDiscount  Decimal                       @default(0) @map("points_discount") @db.Decimal(12, 2)
+  // SMALL-01: the coupon of the sale, its code then, and what it took off the price.
+  couponId        String?                       @map("coupon_id") @db.Uuid
+  couponCode      String?                       @map("coupon_code") @db.VarChar(24)
+  couponDiscount  Decimal                       @default(0) @map("coupon_discount") @db.Decimal(12, 2)
+  coupon          Coupon?                       @relation(fields: [couponId], references: [id], onDelete: Restrict)
   // SUB-INST-01: the instalment schedule of a sale on instalments; empty for any other sale.
   instalments     SubscriptionInstalment[]
   changedOut      SubscriptionChange?           @relation("SubscriptionChangeFrom")
@@ -1704,6 +1723,7 @@ model Subscription {
   @@index([soldAtBranchId])
   @@index([planId])
   @@index([awaitingFirstVisit, firstVisitBy])
+  @@index([couponId])
   @@map("subscriptions")
 }
 
@@ -4692,4 +4712,83 @@ model OtherIncome {
   @@index([cashSessionId])
   @@index([reversalCashSessionId])
   @@map("other_incomes")
+}
+
+// ---------- SMALL-01: the small pages ----------
+
+// Two members somebody looked at and said are two different people. One row a pair: a is the smaller id (CHECK constraint).
+model MemberDuplicateDismissal {
+  memberAId   String   @map("member_a_id") @db.Uuid
+  memberBId   String   @map("member_b_id") @db.Uuid
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  memberA Member @relation("DismissedFirst", fields: [memberAId], references: [id], onDelete: Cascade)
+  memberB Member @relation("DismissedSecond", fields: [memberBId], references: [id], onDelete: Cascade)
+
+  @@id([memberAId, memberBId])
+  @@index([memberBId])
+  @@map("member_duplicate_dismissals")
+}
+
+// A code that takes a PERCENT or an AMOUNT (of one currency) off a package. Empty planIds or branchIds means every one.
+// How often it was used is never stored: it is counted from the subscriptions sold with it. combinable: it may come on top
+// of a discount staff gave.
+model Coupon {
+  id           String    @id @default(uuid()) @db.Uuid
+  code         String    @unique @db.VarChar(24)
+  name         String    @db.VarChar(120)
+  kind         String    @db.VarChar(7)
+  value        Decimal   @db.Decimal(12, 2)
+  currency     String?   @db.Char(3)
+  startsOn     DateTime? @map("starts_on") @db.Date
+  endsOn       DateTime? @map("ends_on") @db.Date
+  maxUses      Int?      @map("max_uses")
+  maxPerMember Int?      @map("max_per_member")
+  planIds      String[]  @default([]) @map("plan_ids") @db.Uuid
+  branchIds    String[]  @default([]) @map("branch_ids") @db.Uuid
+  combinable   Boolean   @default(false)
+  isActive     Boolean   @default(true) @map("is_active")
+  note         String?   @db.VarChar(300)
+  createdById  String    @map("created_by_id") @db.Uuid
+  updatedById  String    @map("updated_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscriptions Subscription[]
+
+  @@map("coupons")
+}
+
+// How a branch takes money from members. A method without a row is on and asks for no reference, as before.
+model PaymentMethodSetting {
+  branchId          String        @map("branch_id") @db.Uuid
+  method            PaymentMethod
+  enabled           Boolean       @default(true)
+  referenceRequired Boolean       @default(false) @map("reference_required")
+  updatedById       String        @map("updated_by_id") @db.Uuid
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@id([branchId, method])
+  @@map("payment_method_settings")
+}
+
+// The library of how-to articles and video links the owner writes and the team reads. Plain text, and https links only.
+model Guide {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String   @db.VarChar(160)
+  section     String?  @db.VarChar(60)
+  body        String?  @db.VarChar(20000)
+  videoUrl    String?  @map("video_url") @db.VarChar(500)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isPublished Boolean  @default(true) @map("is_published")
+  createdById String   @map("created_by_id") @db.Uuid
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([isPublished, sortOrder])
+  @@map("guides")
 }

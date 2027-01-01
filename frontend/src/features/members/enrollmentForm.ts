@@ -1,6 +1,8 @@
 // MEM-ADD-001: the add-member form as the screen keeps it, and the small rules the screen applies before the
 // server checks them again. Money is kept as strings with two decimals and computed in whole cents.
 
+import { cleanCode } from '../offers/offersShared';
+
 export type IdentityType = 'NATIONAL_ID' | 'PASSPORT' | 'RESIDENCE_PERMIT' | 'OTHER';
 export type PaymentMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
 
@@ -52,6 +54,8 @@ export type SubscriptionStep = {
   trainerNote: string;
   // SUB-REASONS-01: the reason for a discount, when Subscription settings → 10 asks for one.
   discountReason?: string;
+  // SMALL-01: the coupon for this sale, as typed.
+  couponCode?: string;
 };
 
 export type TimeOfDay = 'MORNING' | 'AFTERNOON' | 'EVENING';
@@ -292,6 +296,7 @@ export function enrollmentBody(form: EnrollmentForm, branchId: string, draftId: 
       subscription.discountAmount = fromCents(toCents(s.discountAmount)!);
       if (s.discountReason?.trim()) subscription.discountReason = s.discountReason.trim();
     }
+    if (s.couponCode?.trim()) subscription.couponCode = cleanCode(s.couponCode);
     if (s.sellerId) subscription.sellerId = s.sellerId;
     if (s.trainerId) subscription.trainerId = s.trainerId;
     if (s.source.trim()) subscription.source = s.source.trim();

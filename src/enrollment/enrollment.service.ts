@@ -12,6 +12,7 @@ import { fmt, toMoney } from '../common/money';
 import { FinanceService } from '../finance/finance.service';
 import { LedgerService } from '../finance/ledger.service';
 import { MembersService } from '../members/members.service';
+import { takeCoupon } from '../offers/coupon.store';
 import { discountFloor, fmtPercent, quotePrice, staffAtBranch } from '../subscriptions/sale-rules';
 import { listPriceAt, SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { evenSchedule, readInstalmentSettings } from '../subscriptions/instalment-rules';
@@ -730,8 +731,18 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
 
       // The price comes from the server, never from the screen.
       let finalPrice: Prisma.Decimal | null = null;
+      // SMALL-01: what staff charge before the coupon; the sale takes the coupon off it again, under the same lock.
+      let quoted: Prisma.Decimal | null = null;
       if (sub && planInfo) {
-        finalPrice = quoteOrThrow(planInfo.list.price, { percent: sub.discountPercent, amount: sub.discountAmount }).finalPrice;
+        quoted = quoteOrThrow(planInfo.list.price, { percent: sub.discountPercent, amount: sub.discountAmount }).finalPrice;
+        finalPrice = quoted;
+        if (sub.couponCode) {
+          const coupon = await takeCoupon(tx, {
+            code: sub.couponCode, memberId: null, today, planId: sub.planId, branchId: dto.branchId, currency: planInfo.list.currency,
+            price: quoted, discounted: quoted.lessThan(planInfo.list.price),
+          });
+          finalPrice = quoted.minus(coupon.discount);
+        }
         const paid = sub.payments.reduce((sum, p) => sum.plus(toMoney(p.amount)), new Prisma.Decimal(0));
         if (sub.payments.some((p) => toMoney(p.amount).isZero())) throw new BadRequestException('Each payment must be more than zero');
         if (sub.paymentMode === 'FULL' && !paid.equals(finalPrice)) throw new BadRequestException(`Full payment must add up to the final price ${fmt(finalPrice)}`);
@@ -761,7 +772,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
 
       let subscription: EnrollmentResponse['subscription'] = null;
       const payments: EnrollmentResponse['payments'] = [];
-      if (sub && planInfo && finalPrice) {
+      if (sub && planInfo && finalPrice && quoted) {
         // SUB-INST-01: the payment now is the first instalment; the rest is split equally. sell() checks the settings,
         // the permission and the minimum first payment.
         let instalments: { dueDate: string; amount: string }[] | undefined;
@@ -778,7 +789,8 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           planId: sub.planId,
           branchId: dto.branchId,
           startDate,
-          price: fmt(finalPrice),
+          price: fmt(quoted),
+          couponCode: sub.couponCode,
           sellerId: sub.sellerId,
           trainerId: sub.trainerId,
           source: sub.source,

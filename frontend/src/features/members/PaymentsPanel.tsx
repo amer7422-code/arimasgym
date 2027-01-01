@@ -5,6 +5,7 @@ import { AlertCircle, Banknote, CheckCircle2, CreditCard, Receipt, Wallet } from
 import { PaymentMethodMark } from '../../shared/ui/Shapes';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate } from '../../shared/formatters';
+import { referenceLabel, usePaymentWays, type PaymentWay } from '../../shared/paymentWays';
 
 type SubscriptionOption = {
   id: string;
@@ -77,8 +78,7 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'] as const;
-type Method = typeof METHODS[number];
+type Method = PaymentWay;
 
 function methodName(method: string, isArabic: boolean): string {
   const labels: Record<string, [string, string]> = {
@@ -99,6 +99,9 @@ export default function PaymentsPanel(props: Props) {
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<Method>('CASH');
+  // SMALL-01: only the ways this branch takes, and its reference number where it asks for one.
+  const ways = usePaymentWays(branchId);
+  useEffect(() => { if (!ways.isOn(method)) setMethod(ways.first); }, [ways, method]);
   const [subscriptionId, setSubscriptionId] = useState('');
   const [invoiceId, setInvoiceId] = useState('');
   const [reference, setReference] = useState('');
@@ -133,7 +136,6 @@ export default function PaymentsPanel(props: Props) {
     noSubscription: isArabic ? 'بدون ربط باشتراك' : 'No subscription link',
     invoice: isArabic ? 'الفاتورة المستحقة (اختياري)' : 'Outstanding invoice (optional)',
     noInvoice: isArabic ? 'توزيع تلقائي على الفواتير المستحقة' : 'Automatically allocate to outstanding invoices',
-    reference: isArabic ? 'رقم المرجع (اختياري)' : 'Reference (optional)',
     note: isArabic ? 'ملاحظة (اختياري)' : 'Note (optional)',
     submit: isArabic ? 'تأكيد استلام الدفعة' : 'Confirm payment',
     history: isArabic ? 'آخر المدفوعات' : 'Recent payments',
@@ -397,7 +399,7 @@ export default function PaymentsPanel(props: Props) {
           <label className="block space-y-1.5">
             <span className="text-sm font-semibold">{words.method}</span>
             <select className="form-control" disabled={busy || paymentNeedsRefresh} onChange={(event) => setMethod(event.target.value as Method)} value={method}>
-              {METHODS.map((value) => <option disabled={value === 'CASH' && canManageCash && cashSessionOpen === false} key={value} value={value}>{methodName(value, isArabic)}{value === 'CASH' && canManageCash && cashSessionOpen === false ? (isArabic ? ' — الوردية مغلقة' : ' — session closed') : ''}</option>)}
+              {ways.on.map((value) => <option disabled={value === 'CASH' && canManageCash && cashSessionOpen === false} key={value} value={value}>{methodName(value, isArabic)}{value === 'CASH' && canManageCash && cashSessionOpen === false ? (isArabic ? ' — الوردية مغلقة' : ' — session closed') : ''}</option>)}
             </select>
           </label>
           <label className="block space-y-1.5">
@@ -420,7 +422,7 @@ export default function PaymentsPanel(props: Props) {
             </label>
           )}
           {subscriptionId && <p className="text-xs text-slate-500">{isArabic ? 'سيخصص النظام الدفعة لفاتورة هذا الاشتراك فقط، دون تحويلها لفاتورة اشتراك آخر.' : 'The server allocates this payment to this subscription invoice only.'}</p>}
-          <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.reference}</span><input className="form-control" disabled={busy || paymentNeedsRefresh} maxLength={100} onChange={(event) => setReference(event.target.value)} value={reference} /></label>
+          <label className="block space-y-1.5"><span className="text-sm font-semibold">{referenceLabel(ways.needsReference(method), isArabic)}</span><input className="form-control" disabled={busy || paymentNeedsRefresh} maxLength={100} onChange={(event) => setReference(event.target.value)} required={ways.needsReference(method)} value={reference} /></label>
           <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.note}</span><textarea className="form-control min-h-16" disabled={busy || paymentNeedsRefresh} maxLength={500} onChange={(event) => setNote(event.target.value)} value={note} /></label>
 
           {canManageCash && cashSessionOpen === false && (

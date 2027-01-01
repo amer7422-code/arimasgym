@@ -8,6 +8,7 @@ import { CalendarCheck, CalendarDays, Ban, UserX, CircleDollarSign, Flower2 } fr
 import { apiRequest } from '../../api/client';
 import { formatAmount, formatCurrency } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
+import { usePaymentWays } from '../../shared/paymentWays';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { newIdempotencyKey } from '../hr/hrShared';
@@ -218,6 +219,7 @@ function PayModal({ booking, isArabic, layout, onClose, onPaid, confirm = false 
   const pick = (ar: string, en: string) => (isArabic ? ar : en);
   const due = confirm ? booking.total : booking.due;
   const [rows, setRows] = useState<PaymentRow[]>([{ method: 'CASH', amount: due, reference: '' }]);
+  const ways = usePaymentWays(useAuth().branchId);
   const [key] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -244,11 +246,11 @@ function PayModal({ booking, isArabic, layout, onClose, onPaid, confirm = false 
     <Modal closeLabel={pick('إغلاق', 'Close')} onClose={onClose} title={confirm ? pick(`تأكيد ${booking.bookingNo} مع الدفع`, `Confirm ${booking.bookingNo} with payment`) : pick(`دفع ${booking.bookingNo}`, `Pay ${booking.bookingNo}`)}>
       <div className="grid gap-4">
         <p className="text-sm text-slate-600">{pick('المبلغ المتبقي', 'Amount due')} <strong className="tabular-nums" dir="ltr">{formatCurrency(due, booking.currency)}</strong></p>
-        <PaymentRows due={due} isArabic={isArabic} onChange={setRows} rows={rows} split={layout.buttons.bookingSplitPayment === 'SHOWN'} />
+        <PaymentRows due={due} isArabic={isArabic} onChange={setRows} rows={rows} split={layout.buttons.bookingSplitPayment === 'SHOWN'} ways={ways} />
         {error && <InlineAlert message={error} />}
         <div className="flex justify-end gap-2">
           <button className="secondary-button" onClick={onClose} type="button">{pick('رجوع', 'Back')}</button>
-          <button className="primary-button" disabled={busy || total !== booking.due} onClick={() => void submit()} type="button">{pick('تسجيل الدفع', 'Record payment')}</button>
+          <button className="primary-button" disabled={busy || total !== booking.due || ways.missesReference(rows)} onClick={() => void submit()} type="button">{pick('تسجيل الدفع', 'Record payment')}</button>
         </div>
       </div>
     </Modal>

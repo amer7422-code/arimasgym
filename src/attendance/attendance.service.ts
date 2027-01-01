@@ -58,6 +58,8 @@ const REASON_TEXT: Record<AccessReason, string> = {
   VISIT_DAYS_USED: 'استخدم العضو كل أيام الحضور المسموحة في باقته لهذه الفترة',
 };
 
+const DOOR_MEMBER = { id: true, memberNo: true, fullName: true, status: true, homeBranchId: true } as const;
+
 @Injectable()
 export class AttendanceService {
   private readonly qrKey: Buffer;
@@ -160,10 +162,12 @@ export class AttendanceService {
         memberId = check.payload.m;
       }
 
-      const member = await tx.member.findUnique({
+      const scanned = await tx.member.findUnique({
         where: req.memberNo !== undefined ? { memberNo: req.memberNo } : { id: memberId ?? req.memberId },
-        select: { id: true, memberNo: true, fullName: true, status: true, homeBranchId: true },
+        select: { ...DOOR_MEMBER, mergedInto: { select: DOOR_MEMBER } },
       });
+      // SMALL-01: the card of a file that was merged lets in the member it was merged into.
+      const member = scanned?.mergedInto ?? scanned;
       if (!member) {
         const d = await record(null, 'DENIED', 'MEMBER_NOT_FOUND');
         return this.view(d, null);

@@ -63,10 +63,13 @@
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
+| `member.merge` (find members entered twice, mark them as two people, and merge one into the other; SMALL-01) | ✓ | — | — | — | — | — |
+| `member.export` (the members list as a file; SMALL-01) | ✓ | — | — | — | — | — |
 | `lead.manage` | ✓ | ✓ | ✓ | — | — | — |
 | `lead.assign` (give a lead to another staff member; LEADS-02) | ✓ | ✓ | — | — | — | — |
 | `lead.invite.override` (SUB-INVITES-01: record an invitation past the guest or staff limits, with a reason) | ✓ | — | — | — | — | — |
 | `plan.manage` | ✓ | — | — | — | — | — |
+| `coupon.manage` (write the club's coupons and see their uses; organization level; SMALL-01) | ✓ | — | — | — | — | — |
 | `membership.policy.manage` | ✓ | — | — | — | — | — |
 | `product.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `product.create` | ✓ | ✓ | — | — | — | — |
@@ -114,6 +117,7 @@
 | `subscription.expiring.manage` (MEM-ADD-003: expiring and expired subscriptions list) | ✓ | ✓ | ✓ | — | — | — |
 | `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `payment.refund` | ✓ | ✓ | — | ✓ | — | — |
+| `payment.methods.manage` (switch the ways of paying of a branch and ask for a reference number; SMALL-01) | ✓ | — | — | — | — | — |
 | `invoice.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `invoice.issue` | ✓ | ✓ | — | ✓ | — | — |
 | `credit_note.issue` | ✓ | ✓ | — | ✓ | — | — |
@@ -163,6 +167,7 @@
 | `hr.reviews.read` (the branch's shared reviews, with the note for the management; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
 | `hr.reviews.write` (write, share and take back the reviews of a branch, never one's own; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
 | `hr.reviews.criteria` (the items every review scores, for the whole club; organization level; REVIEWS-01) | ✓ | — | — | — | — | — |
+| `guide.manage` (write the how-to library; organization level; SMALL-01) | ✓ | — | — | — | — | — |
 | `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
 | `target.manage` (write, change, copy and take off sales targets, and read them all; TARGETS-01) | ✓ | — | — | — | — | — |
@@ -286,6 +291,15 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `PUT /hr/reviews`, `POST /hr/reviews/:id/reopen`, `DELETE /hr/reviews/:id` (REVIEWS-01) | `hr.reviews.write`, branch in scope, never one's own; this month or the 12 before it; taken back only until it is read; only a draft is deleted |
 | `GET /hr/reviews/criteria` (REVIEWS-01) | Staff authentication |
 | `PUT /hr/reviews/criteria` (REVIEWS-01) | `hr.reviews.criteria` at organization level |
+| `GET /members/duplicates`, `POST /members/duplicates/dismiss`, `GET /members/merge-preview`, `POST /members/merge` (SMALL-01) | `member.merge`, both members in scope |
+| `GET /members/subscription-overlaps` (SMALL-01) | `member.read`, members in scope |
+| `GET /members/export` (SMALL-01) | `member.export`, members in scope; the e-mail only with `member.contact.read`, the balance only with `member.finance.read`; each export is in the activity log |
+| `GET /payment-methods` (SMALL-01) | Staff authentication, branch in scope |
+| `PUT /payment-methods` (SMALL-01) | `payment.methods.manage`, branch in scope |
+| `GET/POST /coupons`, `PUT/DELETE /coupons/:id` (SMALL-01) | `coupon.manage` at organization level |
+| `POST /coupons/check` (SMALL-01) | `subscription.sell`, branch in scope |
+| `GET /guides` (SMALL-01) | Staff authentication; what is not published only with `guide.manage` |
+| `POST /guides`, `PUT/DELETE /guides/:id` (SMALL-01) | `guide.manage` at organization level |
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |

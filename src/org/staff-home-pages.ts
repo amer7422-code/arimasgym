@@ -20,6 +20,7 @@ export const STAFF_HOME_PAGES = [
   'targets',
   'reviews',
   'accounting',
+  'offers',
 ] as const;
 
 export type StaffHomePage = (typeof STAFF_HOME_PAGES)[number];

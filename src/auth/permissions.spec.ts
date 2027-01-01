@@ -48,6 +48,7 @@ import { FeedbackController, MemberAppFeedbackController, MemberFileFeedbackCont
 import { TasksController } from '../team-tasks/tasks.controller';
 import { ShiftRequestsController, ShiftSwapsController, TimePermitsController } from '../hr/requests/shift-requests.controller';
 import { TargetsController } from '../targets/targets.controller';
+import { TrainerTargetsController } from '../trainer-targets/trainer-targets.controller';
 import { CommissionsController } from '../commissions/commissions.controller';
 import { ReviewsController } from '../hr/reviews/reviews.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
@@ -111,6 +112,7 @@ const CONTROLLERS = [
   ShiftSwapsController,
   TimePermitsController,
   TargetsController,
+  TrainerTargetsController,
   CommissionsController,
   AdvancesController,
   OvertimeController,
@@ -676,6 +678,11 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'TargetsController.history': { kind: 'staff' },
   'TargetsController.set': { kind: 'permission', permissions: ['target.manage'] },
   'TargetsController.copy': { kind: 'permission', permissions: ['target.manage'] },
+  // TRN-TARGETS-01: a trainer gets their own target, whoever reads everybody's; the service decides.
+  'TrainerTargetsController.month': { kind: 'staff' },
+  'TrainerTargetsController.history': { kind: 'staff' },
+  'TrainerTargetsController.set': { kind: 'permission', permissions: ['trainer.target.manage'] },
+  'TrainerTargetsController.copy': { kind: 'permission', permissions: ['trainer.target.manage'] },
   // COMM-01: whoever reads gets their own commissions, or everybody's; the service decides.
   'CommissionsController.month': { kind: 'staff' },
   'CommissionsController.detail': { kind: 'staff' },
@@ -760,7 +767,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
     'hr.hiring.read', 'hr.hiring.manage', 'hr.warnings.read', 'hr.warnings.manage', 'hr.training.read', 'hr.training.manage', 'hr.announcements.manage', 'notify.people',
-    'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'trainer.schedule.manage', 'lead.assign',
+    'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'trainer.schedule.manage', 'trainer.target.read', 'lead.assign',
     'feedback.create', 'feedback.read', 'feedback.manage', 'notify.feedback',
     'task.create', 'task.read', 'task.manage', 'notify.tasks',
     'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',
@@ -796,7 +803,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'advance.own', 'notify.advances',
     'overtime.own', 'notify.overtime',
   ],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
@@ -814,7 +821,7 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
-    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime']);
+    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
       expect(permissionsFor([role]).has('member.finance.read')).toBe(true);

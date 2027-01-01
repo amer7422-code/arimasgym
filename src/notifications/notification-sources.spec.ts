@@ -58,6 +58,7 @@ describe('notification sources and the Roles alert switches', () => {
       `feedback.new:${uuid}:1765980000000`, `feedback.overdue:${uuid}:2026-12-17`, `feedback.assigned:${uuid}:1765980000000`,
       `shifts.asked:${uuid}:1765980000000`, `shifts.answered:${uuid}:1765980000000`, `shifts.swap_waiting:${uuid}:1765980000000`, `shifts.permit_waiting:${uuid}:1765980000000`,
       `targets.reached:${uuid}`, `targets.behind:${uuid}`, `targets.branch_reached:${uuid}`, `targets.branch_behind:${uuid}`, `targets.not_set:${uuid}:2026-12`,
+      `targets.trainer_reached:${uuid}`, `targets.trainer_behind:${uuid}`, `targets.trainers_behind:${uuid}:2026-12:3`, `targets.trainers_not_set:${uuid}:2026-12`,
       `reviews.shared:${uuid}:1765980000000`, `reviews.missing:${uuid}:2026-12`, `reviews.replied:${uuid}:1765980000000`,
       `accounting.journal_waiting:${uuid}:1765980000000`,
       `advances.approved:${uuid}:1765980000000`, `advances.rejected:${uuid}:1765980000000`, `advances.paid:${uuid}:1765980000000`,

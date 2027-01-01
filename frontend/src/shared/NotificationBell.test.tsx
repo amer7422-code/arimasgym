@@ -381,6 +381,8 @@ describe('notification centre linked to the app', () => {
     expect(notificationCopy(target, true, NOW)).toEqual({ title: 'مبيعاتك أقل من المتوقع لهدف الشهر', body: 'تحقق 62% من هدفك في فرع الخرطوم.', time: 'بقي 5 أيام' });
     expect(notificationCopy({ ...target, daysLeft: 1 }, true, NOW).time).toBe('اليوم آخر يوم');
     expect(notificationCopy({ ...target, kind: 'targets.branch_reached', percent: 104 }, false, NOW).body).toBe("Sales are 104% of this month's target at الخرطوم.");
+    expect(notificationCopy({ ...target, kind: 'targets.trainer_behind' }, true, NOW)).toMatchObject({ body: 'بلغت 62% من هدفك كمدرب في فرع الخرطوم.', time: 'بقي 5 أيام' });
+    expect(notificationCopy({ ...target, kind: 'targets.trainers_behind', percent: undefined, count: 3 }, false, NOW).body).toBe('At الخرطوم: 3.');
     expect(notificationCopy({ ...target, kind: 'targets.not_set', branchName: 'فرع الرياض' }, true, NOW).body).toBe('كان لفرع الرياض أهداف في الشهر السابق، وليس له أهداف هذا الشهر بعد.');
     expect(notificationActions(target, true).map((a) => a.route)).toEqual(['#/targets']);
     // REVIEWS-01: that there is a review, never its score.

@@ -21,6 +21,10 @@ import { LevelBar, Monogram } from "../../shared/ui/Shapes";
 import { Download } from "../../shared/ui/solidGlyphs";
 import { downloadText } from "../hr/attendanceCsv";
 import { query } from "../hr/hrShared";
+import {
+  TRAINER_TARGET_READERS,
+  goToTrainerTargets,
+} from "../trainerTargets/trainerTargetsShared";
 import MissedSessionsView from "./MissedSessionsView";
 import ScheduleView from "./ScheduleView";
 import TrainerMembersPanel from "./TrainerMembersPanel";
@@ -377,11 +381,20 @@ export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
     <div className="space-y-5">
       <PageHeader
         actions={
-          onOpenSettings && (
-            <Button onClick={onOpenSettings} variant="secondary">
-              {p("تخصيص الصفحة", "Customise the page")}
-            </Button>
-          )
+          <>
+            {TRAINER_TARGET_READERS.some((code) =>
+              auth.hasPermission(code),
+            ) && (
+              <Button onClick={goToTrainerTargets} variant="secondary">
+                {p("أهداف المدربين", "Trainers' targets")}
+              </Button>
+            )}
+            {onOpenSettings && (
+              <Button onClick={onOpenSettings} variant="secondary">
+                {p("تخصيص الصفحة", "Customise the page")}
+              </Button>
+            )}
+          </>
         }
         description={p(
           "أعضاء كل مدرب في هذا الفرع، وجدوله وجلساته، ونقل الأعضاء من مدرب إلى آخر.",

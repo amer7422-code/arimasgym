@@ -27,7 +27,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'shiftRequests' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'commissionsLayout' | 'advances' | 'advancesLayout' | 'payExtras' | 'payExtrasLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'trainerTargetsLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'commissionsLayout' | 'advances' | 'advancesLayout' | 'payExtras' | 'payExtrasLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -128,6 +128,8 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'advancesLayout', view: 'advancesLayout', icon: 'advances', allowed: access.salesLayout, ar: ['تخصيص صفحة السلف', 'أجزاء الصفحة وأزرارها'], en: ['Customise the advances page', 'The parts and buttons of the page'] },
         // PAY-EXTRAS-01: the same two, for the allowances and the overtime.
         { id: 'payExtras', view: 'payExtras', icon: 'payExtras', allowed: access.payExtras ?? false, ar: ['البدلات والإضافي', 'تشغيل كل منهما، ونسبة ساعة النهار والليل، وأقل مدة تُحسب'], en: ['Allowances and overtime', 'Each on or off, what a day and a night hour add, and the shortest time counted'] },
+        // TRN-TARGETS-01: the targets themselves are written on the page, for whoever holds trainer.target.manage.
+        { id: 'trainerTargetsLayout', view: 'trainerTargetsLayout', icon: 'trainerTargets', allowed: access.salesLayout, ar: ['تخصيص أهداف المدربين', 'ما يُكتب مع الهدف، وأجزاء الصفحة، وظهور الترتيب للمدربين'], en: ["Customise the trainers' targets", 'What is written with a target, the parts of the page, and whether trainers see where they stand'] },
         { id: 'payExtrasLayout', view: 'payExtrasLayout', icon: 'payExtras', allowed: access.salesLayout, ar: ['تخصيص صفحة البدلات والإضافي', 'أجزاء الصفحة وأزرارها'], en: ['Customise the allowances and overtime page', 'The parts and buttons of the page'] },
         { id: 'reviewsLayout', view: 'reviewsLayout', icon: 'reviews', allowed: access.salesLayout, ar: ['تخصيص تقييمات الفريق', 'ما يُكتب في التقييم وما يُلزم قبل مشاركته، وأرقام الشهر التي تظهر بجانبه'], en: ['Customise team reviews', "What a review asks for, what sharing requires, and which of the month's figures stand beside it"] },
         // SMALL-01.
@@ -326,6 +328,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'advances' && access.advances && <AdvanceSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'advancesLayout' && access.salesLayout && <ScreenLayoutPanel icon="advances" isArabic={isArabic} screen="advances" />}
           {view === 'payExtras' && access.payExtras && <PayExtraSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
+          {view === 'trainerTargetsLayout' && access.salesLayout && <ScreenLayoutPanel icon="trainerTargets" isArabic={isArabic} screen="trainerTargets" />}
           {view === 'payExtrasLayout' && access.salesLayout && <ScreenLayoutPanel icon="payExtras" isArabic={isArabic} screen="payExtras" />}
           {view === 'commissionsLayout' && access.salesLayout && <ScreenLayoutPanel icon="commissions" isArabic={isArabic} screen="commissions" />}
           {view === 'reviewsLayout' && access.salesLayout && <ScreenLayoutPanel icon="reviews" isArabic={isArabic} screen="reviews" />}

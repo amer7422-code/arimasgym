@@ -62978,6 +62978,316 @@
         }
       }
     },
+    "/trainer-targets": {
+      "get": {
+        "operationId": "get_trainer_targets",
+        "summary": "TRN-TARGETS-01: a month's target for each trainer and what was done of it: one's own with trainer.target.own, everybody's with trainer.target.read",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "description": "The branch's current month when left out"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainerTargetsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_trainer_targets",
+        "summary": "TRN-TARGETS-01: writes, changes or takes off trainers' targets of this month or a month to come; nobody writes their own",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "trainer.target.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTrainerTargetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainerTargetsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trainer-targets/history": {
+      "get": {
+        "operationId": "get_trainer_targets_history",
+        "summary": "TRN-TARGETS-01: one trainer's target and sessions month by month; another trainer's only with trainer.target.read",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "trainerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The caller when left out"
+          },
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 12,
+              "default": 6
+            },
+            "description": "This month included"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainerTargetHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/trainer-targets/copy": {
+      "post": {
+        "operationId": "post_trainer_targets_copy",
+        "summary": "TRN-TARGETS-01: copies the targets of the month before, bonuses included, for whoever has none yet",
+        "tags": [
+          "Reports"
+        ],
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "trainer.target.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyTrainerTargetsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CopyTrainerTargetsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/commissions": {
       "get": {
         "operationId": "get_commissions",
@@ -66141,6 +66451,7 @@
               "reviews",
               "accounting",
               "offers",
+              "trainerTargets",
               "commissions",
               "advances",
               "payExtras"
@@ -66251,6 +66562,7 @@
               "targets",
               "reviews",
               "accounting",
+              "trainerTargets",
               "commissions",
               "advances",
               "payExtras",
@@ -81945,6 +82257,10 @@
               "targets.branch_reached",
               "targets.branch_behind",
               "targets.not_set",
+              "targets.trainer_reached",
+              "targets.trainer_behind",
+              "targets.trainers_behind",
+              "targets.trainers_not_set",
               "reviews.shared",
               "reviews.missing",
               "reviews.replied",
@@ -107303,6 +107619,559 @@
             }
           }
         }
+      },
+      "TrainerTargetRow": {
+        "type": "object",
+        "required": [
+          "trainer",
+          "trains",
+          "target",
+          "done",
+          "progress",
+          "bonus",
+          "previous"
+        ],
+        "properties": {
+          "trainer": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "trains": {
+            "type": "boolean",
+            "description": "False for somebody who has a target here and is no trainer of the branch any more"
+          },
+          "target": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "id",
+              "sessions",
+              "renewalPercent",
+              "bonus",
+              "currency",
+              "note",
+              "updatedAt"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sessions": {
+                "type": "integer"
+              },
+              "renewalPercent": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "bonus": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Null without one, and for a reader who may not see bonuses"
+              },
+              "currency": {
+                "type": "string"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          },
+          "done": {
+            "type": "object",
+            "required": [
+              "sessions",
+              "ended",
+              "renewed",
+              "renewalShare"
+            ],
+            "properties": {
+              "sessions": {
+                "type": "integer"
+              },
+              "ended": {
+                "type": "integer",
+                "description": "Subscriptions of their members that ended in the month"
+              },
+              "renewed": {
+                "type": "integer"
+              },
+              "renewalShare": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "progress": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "status",
+              "percent",
+              "sessionsPercent",
+              "renewalShare",
+              "renewalReached",
+              "remaining",
+              "expected",
+              "perDay"
+            ],
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "NOT_STARTED",
+                  "ON_TRACK",
+                  "BEHIND",
+                  "REACHED",
+                  "MISSED"
+                ]
+              },
+              "percent": {
+                "type": "integer",
+                "description": "Of the part that is furthest from its target, never rounded up"
+              },
+              "sessionsPercent": {
+                "type": "integer"
+              },
+              "renewalShare": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "renewalReached": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "remaining": {
+                "type": "integer"
+              },
+              "expected": {
+                "type": "integer"
+              },
+              "perDay": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "bonus": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "state",
+              "noEmployeeFile"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "RUNNING",
+                  "MISSED",
+                  "WAITING",
+                  "DRAFT",
+                  "APPROVED",
+                  "LEFT_OUT"
+                ]
+              },
+              "noEmployeeFile": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false,
+            "description": "Null without a bonus, and for a reader who may not see bonuses"
+          },
+          "previous": {
+            "type": "object",
+            "required": [
+              "sessions",
+              "renewalShare",
+              "target"
+            ],
+            "properties": {
+              "sessions": {
+                "type": "integer"
+              },
+              "renewalShare": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "target": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "TrainerTargetsResponse": {
+        "type": "object",
+        "required": [
+          "branchId",
+          "branchName",
+          "currency",
+          "month",
+          "today",
+          "daysInMonth",
+          "daysLeft",
+          "mine",
+          "trainers",
+          "ranking",
+          "can"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "daysInMonth": {
+            "type": "integer"
+          },
+          "daysLeft": {
+            "type": "integer"
+          },
+          "mine": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TrainerTargetRow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trainers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainerTargetRow"
+            },
+            "description": "Empty for a reader who sees their own only"
+          },
+          "ranking": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "rank",
+                "trainer",
+                "percent",
+                "sessions",
+                "reached"
+              ],
+              "properties": {
+                "rank": {
+                  "type": "integer"
+                },
+                "trainer": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "percent": {
+                  "type": "integer"
+                },
+                "sessions": {
+                  "type": "integer"
+                },
+                "reached": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "Empty for a trainer until the settings show it to trainers; never a bonus"
+          },
+          "can": {
+            "type": "object",
+            "required": [
+              "manage",
+              "copy",
+              "seeAll",
+              "seeBonuses"
+            ],
+            "properties": {
+              "manage": {
+                "type": "boolean"
+              },
+              "copy": {
+                "type": "boolean"
+              },
+              "seeAll": {
+                "type": "boolean"
+              },
+              "seeBonuses": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "TrainerTargetHistoryResponse": {
+        "type": "object",
+        "required": [
+          "branchId",
+          "trainerId",
+          "months"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "trainerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "month",
+                "target",
+                "renewalPercent",
+                "sessions",
+                "renewalShare",
+                "percent",
+                "status"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                "target": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "renewalPercent": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "sessions": {
+                  "type": "integer"
+                },
+                "renewalShare": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "percent": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "NOT_STARTED",
+                    "ON_TRACK",
+                    "BEHIND",
+                    "REACHED",
+                    "MISSED",
+                    null
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CopyTrainerTargetsResponse": {
+        "type": "object",
+        "required": [
+          "copied",
+          "skipped"
+        ],
+        "properties": {
+          "copied": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SetTrainerTargetsDto": {
+        "type": "object",
+        "required": [
+          "branchId",
+          "month",
+          "targets"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "targets": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "Only the ones that change",
+            "items": {
+              "type": "object",
+              "required": [
+                "trainerId",
+                "sessions"
+              ],
+              "properties": {
+                "trainerId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sessions": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 2000,
+                  "description": "Null takes the target off"
+                },
+                "renewalPercent": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 100,
+                  "description": "As it was when left out; null for sessions only"
+                },
+                "bonus": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                  "description": "In the branch's currency, more than zero; as it was when left out"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CopyTrainerTargetsDto": {
+        "type": "object",
+        "required": [
+          "branchId",
+          "month"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          }
+        },
+        "additionalProperties": false
       },
       "CommissionTotals": {
         "type": "object",

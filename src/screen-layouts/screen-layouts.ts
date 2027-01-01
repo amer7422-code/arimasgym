@@ -480,6 +480,29 @@ export const SCREENS = {
       updatedAt: { default: 'SHOWN' },
     },
   },
+  // TRN-TARGETS-01: the trainers' targets. Hiding a field keeps what was written in it.
+  trainerTargets: {
+    manage: 'role.manage',
+    fields: {
+      renewal: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      bonus: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      note: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      copy: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      pace: { default: 'SHOWN' },
+      ranking: { default: 'SHOWN' },
+      history: { default: 'SHOWN' },
+      withoutTarget: { default: 'SHOWN' },
+      workspace: { default: 'SHOWN' },
+      trainerFile: { default: 'SHOWN' },
+      // Off until the owner wants trainers to see where each of them stands.
+      rankingForTrainers: { default: 'HIDDEN' },
+    },
+  },
   // COMM-01: commissions on collected money (#/commissions). Display only: what is earned follows the rates.
   commissions: {
     manage: 'role.manage',

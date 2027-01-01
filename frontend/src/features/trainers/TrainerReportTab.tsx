@@ -16,11 +16,13 @@ import {
 import { CalendarCheck, Download, Printer } from "../../shared/ui/solidGlyphs";
 import { downloadText } from "../hr/attendanceCsv";
 import { isoDay, query } from "../hr/hrShared";
+import TrainerTargetsInFile from "../trainerTargets/TrainerTargetsInFile";
 import { reportCsv, type TrainerReport } from "./trainerFile";
 import { useTrainerPart } from "./useTrainerPart";
 
 // TRN-FILE-01: one trainer's month: sessions, how many planned ones took place, members, new subscriptions and
 // renewals, beside the five months before it. It prints and downloads. It holds no money.
+// Six months of the trainer's targets stand under it.
 type Props = {
   branchId: string;
   trainerId: string;
@@ -250,6 +252,12 @@ export default function TrainerReportTab({
           </div>
         </div>
       )}
+      {/* TRN-TARGETS-01. */}
+      <TrainerTargetsInFile
+        branchId={branchId}
+        isArabic={isArabic}
+        trainerId={trainerId}
+      />
     </div>
   );
 }

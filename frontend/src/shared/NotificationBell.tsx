@@ -59,6 +59,10 @@ export type KnownNotificationKind =
   | 'targets.branch_reached'
   | 'targets.branch_behind'
   | 'targets.not_set'
+  | 'targets.trainer_reached'
+  | 'targets.trainer_behind'
+  | 'targets.trainers_behind'
+  | 'targets.trainers_not_set'
   | 'reviews.shared'
   | 'reviews.missing'
   | 'reviews.replied'
@@ -145,8 +149,8 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
   switch (filter) {
     case 'subscriptions': return item.kind.startsWith('subscriptions.');
     case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.') || item.kind.startsWith('feedback.');
-    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('accounting.') || item.kind.startsWith('payroll.') || item.kind.startsWith('targets.');
-    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.') || item.kind.startsWith('reviews.') || item.kind.startsWith('advances.') || item.kind.startsWith('overtime.') || item.kind.startsWith('allowances.');
+    case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('accounting.') || item.kind.startsWith('payroll.') || (item.kind.startsWith('targets.') && !item.kind.startsWith('targets.trainer'));
+    case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.') || item.kind.startsWith('reviews.') || item.kind.startsWith('advances.') || item.kind.startsWith('overtime.') || item.kind.startsWith('allowances.') || item.kind.startsWith('targets.trainer');
     case 'messages': return item.kind.startsWith('whatsapp.');
     case 'services': return item.kind.startsWith('bookings.');
     case 'store': return item.kind.startsWith('stock.');
@@ -200,6 +204,10 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'targets.branch_reached': Target,
   'targets.branch_behind': Target,
   'targets.not_set': Target,
+  'targets.trainer_reached': Target,
+  'targets.trainer_behind': Target,
+  'targets.trainers_behind': Target,
+  'targets.trainers_not_set': Target,
   'reviews.shared': MessageStar,
   'reviews.missing': MessageStar,
   'reviews.replied': MessageStar,
@@ -306,6 +314,12 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
     case 'targets.branch_behind':
     case 'targets.not_set':
       return [{ id: 'targets', label: isArabic ? 'فتح أهداف المبيعات' : 'Open sales targets', route: '#/targets', icon: Target }];
+    // TRN-TARGETS-01.
+    case 'targets.trainer_reached':
+    case 'targets.trainer_behind':
+    case 'targets.trainers_behind':
+    case 'targets.trainers_not_set':
+      return [{ id: 'trainerTargets', label: isArabic ? 'فتح أهداف المدربين' : "Open trainers' targets", route: '#/hr/trainer-targets', icon: Target }];
     // REVIEWS-01.
     case 'reviews.shared':
     case 'reviews.missing':
@@ -630,6 +644,33 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'أهداف هذا الشهر لم تُكتب', body: `كان لفرع ${branch} أهداف في الشهر السابق، وليس له أهداف هذا الشهر بعد.`, time: 'هذا الشهر' }
         : { title: "This month's targets are not written", body: `${branch} had targets last month and has none for this month yet.`, time: 'This month' };
+    // TRN-TARGETS-01: a percentage or a number of trainers, and the days left. Never a bonus.
+    case 'targets.trainer_reached': {
+      const percent = `${item.percent ?? 100}%`;
+      return isArabic
+        ? { title: 'بلغت هدفك كمدرب لهذا الشهر', body: `إنجازك ${percent} من الهدف في فرع ${branch}.`, time: 'هذا الشهر' }
+        : { title: 'You reached your trainer target', body: `You are at ${percent} of this month's target at ${branch}.`, time: 'This month' };
+    }
+    case 'targets.trainer_behind':
+    case 'targets.trainers_behind': {
+      const days = item.daysLeft ?? 0;
+      const left = days <= 1
+        ? (isArabic ? 'اليوم آخر يوم' : 'Today is the last day')
+        : (isArabic ? `بقي ${days === 2 ? 'يومان' : days <= 10 ? `${days} أيام` : `${days} يوماً`}` : `${days} days left`);
+      if (item.kind === 'targets.trainer_behind') {
+        const percent = `${item.percent ?? 0}%`;
+        return isArabic
+          ? { title: 'إنجازك أقل من المتوقع لهدف الشهر', body: `بلغت ${percent} من هدفك كمدرب في فرع ${branch}.`, time: left }
+          : { title: 'You are behind your trainer target', body: `You are at ${percent} of your target at ${branch}.`, time: left };
+      }
+      return isArabic
+        ? { title: 'مدربون أقل من المتوقع لهدف الشهر', body: `عددهم في فرع ${branch}: ${item.count ?? 0}.`, time: left }
+        : { title: 'Trainers behind their target', body: `At ${branch}: ${item.count ?? 0}.`, time: left };
+    }
+    case 'targets.trainers_not_set':
+      return isArabic
+        ? { title: 'أهداف المدربين لهذا الشهر لم تُكتب', body: `كان لمدربي فرع ${branch} أهداف في الشهر السابق، وليس لهم أهداف هذا الشهر بعد.`, time: 'هذا الشهر' }
+        : { title: "This month's trainer targets are not written", body: `The trainers at ${branch} had targets last month and have none for this month yet.`, time: 'This month' };
     // REVIEWS-01: that there is a review, never its score or its words.
     case 'reviews.shared': {
       const month = monthName(item.month, isArabic);

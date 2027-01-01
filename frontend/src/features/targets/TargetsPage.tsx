@@ -27,6 +27,10 @@ import {
   COMMISSION_READERS,
   goToCommissions,
 } from "../commissions/commissionsShared";
+import {
+  TRAINER_TARGET_READERS,
+  goToTrainerTargets,
+} from "../trainerTargets/trainerTargetsShared";
 import TargetHistoryChart from "./TargetHistoryChart";
 import TargetPanel from "./TargetPanel";
 import TargetsForm from "./TargetsForm";
@@ -371,6 +375,11 @@ export default function TargetsPage({ isArabic, onOpenSettings }: Props) {
               {COMMISSION_READERS.some((code) => auth.hasPermission(code)) && (
                 <Button onClick={goToCommissions} size="sm" variant="secondary">
                   {p("العمولات", "Commissions")}
+                </Button>
+              )}
+              {TRAINER_TARGET_READERS.some((code) => auth.hasPermission(code)) && (
+                <Button onClick={goToTrainerTargets} size="sm" variant="secondary">
+                  {p("أهداف المدربين", "Trainers' targets")}
                 </Button>
               )}
               {data?.can.seeSellers && isShown(layout, "buttons", "export") && (

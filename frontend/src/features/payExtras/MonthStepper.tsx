@@ -2,7 +2,7 @@ import { Button } from "../../shared/ui/Controls";
 import { BackChevron, ForwardChevron } from "../../shared/ui/DirectionIcons";
 import { monthText, shiftMonth } from "../targets/targetsShared";
 
-// PAY-EXTRAS-01: one month back or forward, up to the month that is running.
+// PAY-EXTRAS-01: one month back or forward, up to the month that is running, or to a later one where a page has any.
 
 const MONTHS_BACK = 24;
 
@@ -12,6 +12,8 @@ type Props = {
   month: string | undefined;
   /** The running month of the branch, once it is known. */
   thisMonth: string | undefined;
+  /** The last month that can be opened; the running one when left out. */
+  last?: string;
   /** Null for the running month. */
   onChange: (month: string | null) => void;
 };
@@ -20,6 +22,7 @@ export default function MonthStepper({
   isArabic,
   month,
   thisMonth,
+  last = thisMonth,
   onChange,
 }: Props) {
   const p = (ar: string, en: string) => (isArabic ? ar : en);
@@ -50,7 +53,7 @@ export default function MonthStepper({
       <button
         aria-label={p("الشهر التالي", "Month after")}
         className="icon-button"
-        disabled={!month || !thisMonth || month >= thisMonth}
+        disabled={!month || !last || month >= last}
         onClick={() => go(1)}
         type="button"
       >

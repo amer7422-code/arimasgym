@@ -1,6 +1,6 @@
 # فهرس مواصفات الميزات (`docs/features/`)
 
-يضم هذا المجلد **93 وثيقة ميزة وتصميم** بالإضافة إلى لقطات واجهة تحت `assets/`.
+يضم هذا المجلد **94 وثيقة ميزة وتصميم** بالإضافة إلى لقطات واجهة تحت `assets/`.
 تُعرض هنا مصنّفةً حسب المجال دون نقل الملفات، حفاظاً على جميع الإشارات الداخلية في الكود وطلبات الدمج المفتوحة.
 
 > **قاعدة الواجهات الإلزامية:** قبل بناء أو تعديل أي شاشة جديدة، اقرأ [`APPLE-DESIGN-FOR-NEW-SCREENS.md`](APPLE-DESIGN-FOR-NEW-SCREENS.md) (راجع [`../../AGENTS.md`](../../AGENTS.md) §12).
@@ -63,7 +63,7 @@
 | [`SUB-REASONS-01-financial-reasons.md`](SUB-REASONS-01-financial-reasons.md) | أسباب التغييرات المالية |
 | [`SUB-REASONS-02-reasons-report.md`](SUB-REASONS-02-reasons-report.md) | تقرير الأسباب والرسوم |
 
-## 4. الخدمات والمدربون (7 ملفات)
+## 4. الخدمات والمدربون (8 ملفات)
 
 | الملف | الوصف |
 |---|---|
@@ -74,6 +74,7 @@
 | [`TRN-SESS-01-complete-trainer-session.md`](TRN-SESS-01-complete-trainer-session.md) | تسجيل جلسات المدرب المكتملة |
 | [`TRN-TEAM-01-trainers-page.md`](TRN-TEAM-01-trainers-page.md) | صفحة المدربين |
 | [`TRN-FILE-01-trainer-file.md`](TRN-FILE-01-trainer-file.md) | ملف المدرب: التخصصات والشهادات والجدول والتقرير الشهري |
+| [`TRN-TARGETS-01-trainer-targets.md`](TRN-TARGETS-01-trainer-targets.md) | أهداف المدربين الشهرية من الجلسات والتجديد، ومكافأة تدخل كشف الراتب |
 
 ## 5. المتجر، نقطة البيع (POS)، المخزون والمشتريات (5 ملفات)
 

@@ -55,7 +55,7 @@ others, and a bonus for a reached sales target.
 | `target.manage`: also the bonuses, and everybody's | Owner |
 
 - A figure of somebody else shows only to whoever may open the page it comes from: amounts need `target.read`, contacts
-  `followup.log.view`, the on-time report `followup.report.view`, leads `lead.manage`, tasks `task.read`, reviews
+  `followup.log.view` with work on leads or members, the on-time report `followup.report.view`, leads `lead.manage`, tasks `task.read`, reviews
   `hr.reviews.read` and attendance `hr.attendance.read`.
 - Settings > Finance > Customise the sales team hides each part and both buttons. One switch there is off until the owner
   turns it on: **every seller sees where each of them stands**, in percent and without amounts.

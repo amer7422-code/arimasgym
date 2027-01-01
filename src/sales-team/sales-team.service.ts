@@ -95,7 +95,7 @@ export class SalesTeamService {
       daysLeft: daysLeftIn(period.month, period.today),
       rows: team ? rows.map((row) => shown(row, sees)).sort(byTarget) : [],
       mine: mine ? shown(mine, ownSees(actor, branch.id)) : null,
-      ranking: (await this.ranks(team))
+      ranking: (await this.ranks(actor, branch.id, team))
         ? rankingOf(rows).map(({ rank, row }) => ({
             rank,
             person: row.person,
@@ -125,7 +125,7 @@ export class SalesTeamService {
     const sees = own ? ownSees(actor, branch.id) : seesOf(actor, branch.id);
     const [rows, ranks, attendance] = await Promise.all([
       this.rows(actor, branch, period, now),
-      this.ranks(team),
+      this.ranks(actor, branch.id, team),
       sees.attendance ? this.attended(branch.id, userId, period, now) : null,
     ]);
     const row = rows.find((one) => one.person.id === userId);
@@ -185,8 +185,14 @@ export class SalesTeamService {
   }
 
   /** Sellers see where each of them stands only once the settings show it to them. */
-  private async ranks(team: boolean): Promise<boolean> {
+  private async ranks(
+    actor: StaffContext,
+    branchId: string,
+    team: boolean,
+  ): Promise<boolean> {
     if (team) return true;
+    // Handing customers over alone does not make somebody a seller.
+    if (!hasPermission(actor, "target.own", branchId)) return false;
     const { columns } = await loadScreenLayout(this.prisma, "salesTeam");
     return columns.rankingForSellers === "SHOWN";
   }
@@ -455,8 +461,15 @@ const may = (
   actor: StaffContext,
   branchId: string,
   figure: keyof SalesTeamSees,
-): boolean =>
-  READERS[figure].some((code) => hasPermission(actor, code, branchId));
+): boolean => {
+  const holds = (codes: readonly Permission[]) =>
+    codes.some((code) => hasPermission(actor, code, branchId));
+  // The contact log opens only to whoever works with leads or with members.
+  return (
+    holds(READERS[figure]) &&
+    (figure !== "contacts" || holds(["lead.manage", "member.followup.manage"]))
+  );
+};
 
 const seesOf = (actor: StaffContext, branchId: string): SalesTeamSees => ({
   sales: may(actor, branchId, "sales"),

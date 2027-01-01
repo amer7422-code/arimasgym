@@ -468,6 +468,7 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
     columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
     columns: {
       ranking: { ar: 'الترتيب حسب نسبة الهدف', en: 'The ranking by share of the target' },
+      sales: { ar: 'مبلغ المبيعات', en: 'The amount sold' },
       contacts: { ar: 'مرات التواصل', en: 'Contacts' },
       onTime: { ar: 'المتابعات في موعدها', en: 'Follow-ups on time' },
       leads: { ar: 'العملاء المحتملون', en: 'Leads' },

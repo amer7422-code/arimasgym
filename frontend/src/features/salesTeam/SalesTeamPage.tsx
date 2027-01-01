@@ -156,7 +156,7 @@ export default function SalesTeamPage({ isArabic, onOpenSettings }: Props) {
     {
       key: "sales",
       header: p("المبيعات", "Sales"),
-      hidden: !sees?.sales,
+      hidden: !sees?.sales || !shows("sales"),
       cell: (row) =>
         row.sales ? (
           <bdi className="whitespace-nowrap tabular-nums">

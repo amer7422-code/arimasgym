@@ -333,6 +333,24 @@ describe("the sales team (e2e)", () => {
       "rank",
       "reached",
     ]);
+
+    // Somebody who only hands customers over is not a seller, so no ranking.
+    const { id } = await prisma.rolePermissionSetting.create({
+      data: {
+        role: "ACCOUNTANT",
+        branchId: null,
+        permission: "sales.team.handover",
+        granted: true,
+        updatedById: ids.owner ?? "",
+      },
+    });
+    expect(await team("accountant")).toMatchObject({
+      rows: [],
+      ranking: [],
+      mine: null,
+      can: { team: false, handover: true },
+    });
+    await prisma.rolePermissionSetting.delete({ where: { id } });
   });
 
   it("hands over customers to people who sell here, whole customers, and keeps the sale and its commission", async () => {

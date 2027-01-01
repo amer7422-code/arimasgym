@@ -89,7 +89,7 @@ export default function SalesCard({
   const calls = { hash: CALLS_HASH, readers: CALLS_READERS };
 
   const figures: Figure[] = [
-    ...(sales
+    ...(sales && shows("sales")
       ? [
           {
             key: "sales",

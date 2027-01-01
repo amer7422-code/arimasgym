@@ -515,6 +515,7 @@ export const SCREENS = {
     },
     columns: {
       ranking: { default: 'SHOWN' },
+      sales: { default: 'SHOWN' },
       contacts: { default: 'SHOWN' },
       onTime: { default: 'SHOWN' },
       leads: { default: 'SHOWN' },

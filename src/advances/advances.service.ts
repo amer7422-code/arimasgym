@@ -16,7 +16,7 @@ import {
 } from "../auth/staff-scope";
 import { monthDate } from "../commissions/commission-events";
 import { fromDbDate, todayIn } from "../common/dates";
-import { fmt, toMoney, ZERO } from "../common/money";
+import { fmt, toMoney } from "../common/money";
 import { pageWindow } from "../common/pagination";
 import {
   ACCOUNTS,

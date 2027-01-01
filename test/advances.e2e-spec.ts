@@ -39,11 +39,12 @@ describe("salary advances (e2e)", () => {
   let month = "";
 
   const as = (token: string) => {
-    const send = (method: "get" | "put" | "post", url: string, key = idem()) =>
-      request(app.getHttpServer())
-        [method](url)
+    const send = (method: "get" | "put" | "post", url: string, key = idem()) => {
+      const http = request(app.getHttpServer());
+      return http[method](url)
         .set("Authorization", `Bearer ${token}`)
         .set("Idempotency-Key", key);
+    };
     return {
       get: (url: string) => send("get", url),
       put: (url: string, body: object) => send("put", url).send(body),

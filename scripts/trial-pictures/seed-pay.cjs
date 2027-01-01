@@ -296,6 +296,15 @@ const at = (date, minute) =>
       });
   });
 
+  // Paid after the payroll was calculated, so it is in no payslip yet and can still be given back.
+  await part("an advance paid later", async () => {
+    const one = await record("coach2", "12000.00", "تجديد الرخصة");
+    await call(owner, "POST", `/advances/${one.id}/approve`, {});
+    await call(token.manager, "POST", `/advances/${one.id}/pay`, {
+      method: "CASH",
+    });
+  });
+
   writeFileSync(process.env.IDS_FILE, JSON.stringify(ids, null, 1));
   console.log("pay added; parts with a problem:", ids.problems.length);
   await prisma.$disconnect();

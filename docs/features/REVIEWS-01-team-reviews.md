@@ -65,5 +65,4 @@ attendance". The server enforces the fields and leaves out the hidden figures.
 - Sending a review on WhatsApp.
 
 Tests: `src/hr/reviews/reviews.rules.spec.ts`, `test/reviews.e2e-spec.ts`, `ReviewsPage.test.tsx`,
-`NotificationBell.test.tsx`. Verification pending: none of them has run yet, and nobody has looked at the screens in a
-browser.
+`NotificationBell.test.tsx`. They run in CI. Nobody has looked at the screens in a browser yet.

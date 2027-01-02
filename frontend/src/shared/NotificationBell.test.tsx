@@ -407,6 +407,16 @@ describe('notification centre linked to the app', () => {
     const journals: NotificationItem = { ...leads, key: 'accounting.journal_waiting:b1:1', kind: 'accounting.journal_waiting', count: 2 };
     expect(notificationCopy(journals, true, NOW)).toMatchObject({ title: 'قيود تنتظر الموافقة', body: 'القيود اليدوية التي تنتظر الموافقة في فرع الخرطوم: 2. لا تدخل الحسابات قبلها.' });
     expect(notificationActions(journals, true).map((a) => a.route)).toContain('#/finance/accounting');
+    // FIN-PAGES-01: which month and how many, never an amount.
+    const waits: NotificationItem = { ...leads, key: 'accounting.depreciation_due:b1:2026-12', kind: 'accounting.depreciation_due', count: 2, month: '2026-12' };
+    expect(notificationCopy(waits, true, NOW)).toMatchObject({ title: 'إهلاك الأصول ينتظر التسجيل', body: 'انتهى ديسمبر 2026 في فرع الخرطوم ولم يُسجَّل إهلاكه. الأشهر المنتظرة: 2.' });
+    expect(notificationActions(waits, true).map((a) => a.route)).toEqual(['#/finance/assets']);
+    const due: NotificationItem = { ...waits, kind: 'accounting.maintenance_due', month: undefined, count: 1 };
+    expect(notificationCopy(due, false, NOW).body).toBe('1 asset is due at الخرطوم.');
+    const reached: NotificationItem = { ...waits, kind: 'accounting.budget_reached', count: 3, outCount: 1 };
+    expect(notificationCopy(reached, true, NOW)).toMatchObject({ title: 'ميزانيات تجاوزها الصرف', body: 'الفئات في فرع الخرطوم هذا الشهر: 3، منها 1 تجاوزت ميزانيتها.' });
+    expect(notificationCopy({ ...reached, outCount: 0 }, false, NOW).title).toBe('Budgets nearly spent');
+    expect(notificationActions(reached, true).map((a) => a.route)).toEqual(['#/finance/budgets']);
     expect(notificationCopy(stock, true, NOW)).toMatchObject({ title: 'مخزون منخفض', body: '3 منتجات في فرع الخرطوم نفد أو وصل إلى حد إعادة الطلب، منها 1 نفد تماماً.' });
     expect(notificationCopy(failed, false, NOW)).toMatchObject({ title: 'WhatsApp messages not sent' });
     expect(notificationActions(followUps, true).map((a) => a.route)).toEqual(['#/club/follow-ups']);

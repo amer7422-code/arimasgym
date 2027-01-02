@@ -49,7 +49,7 @@ const TITLES_WITH_THEIR_OWN_MARK: Readonly<Record<string, number>> = {
   "features/attendance/AttendanceAnalyticsPage.tsx": 1, // the printed copy; the page itself uses PageHeader
   "features/dashboard/WelcomeHero.tsx": 2, // the greeting
   "features/hr/EmployeeFilePage.tsx": 1, // the person's circle
-  "features/invoices/InvoicesPage.tsx": 1, // the printed invoice
+  "features/invoices/InvoicePaper.tsx": 1, // the printed invoice
   "features/members/AddMemberPage.tsx": 1,
   "features/settings/SettingsPage.tsx": 1,
   "features/staff/StaffCreatePage.tsx": 1,
@@ -68,6 +68,7 @@ const NUMBERS_TYPED_AT_ONCE: Readonly<Record<string, number>> = {
 
 /** Ticks that choose several from a list, agree to a step or narrow a list. Turning something on or off is a switch. */
 const TICKS_THAT_CHOOSE: Readonly<Record<string, number>> = {
+  "features/finance/EntryPicker.tsx": 1,
   "features/hr/ShiftRotationPage.tsx": 1,
   "features/leads/LeadsPage.tsx": 1,
   "features/members/ExpiringSubscriptionsPage.tsx": 1,

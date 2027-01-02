@@ -18,6 +18,8 @@ export const ACCOUNTS = {
   // SRV-02 (owner decision 8): paid service bookings.
   SERVICE_REVENUE: '4200',
   SALARIES_EXPENSE: '5100',
+  // FIN-PAGES-01: what an asset was still worth when it was sold for less or written off.
+  ASSET_LOSS: '5320',
   CASH_OVER_SHORT: '5900',
 } as const;
 

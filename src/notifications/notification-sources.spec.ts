@@ -61,6 +61,7 @@ describe('notification sources and the Roles alert switches', () => {
       `targets.trainer_reached:${uuid}`, `targets.trainer_behind:${uuid}`, `targets.trainers_behind:${uuid}:2026-12:3`, `targets.trainers_not_set:${uuid}:2026-12`,
       `reviews.shared:${uuid}:1765980000000`, `reviews.missing:${uuid}:2026-12`, `reviews.replied:${uuid}:1765980000000`,
       `accounting.journal_waiting:${uuid}:1765980000000`,
+      `accounting.depreciation_due:${uuid}:2026-12`, `accounting.maintenance_due:${uuid}:2026-12-17`, `accounting.budget_reached:${uuid}:2026-12:3:1`,
       `advances.approved:${uuid}:1765980000000`, `advances.rejected:${uuid}:1765980000000`, `advances.paid:${uuid}:1765980000000`,
       `advances.waiting:${uuid}:1765980000000`, `advances.to_pay:${uuid}:1765980000000`,
       `overtime.decided:${uuid}:1765980000000`, `overtime.waiting:${uuid}:1765980000000`, `allowances.waiting:${uuid}:1765980000000`,

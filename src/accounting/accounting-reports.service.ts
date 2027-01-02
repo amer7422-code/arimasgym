@@ -757,6 +757,9 @@ export function entryLink(
   if (sourceType.startsWith("MANUAL_JOURNAL")) return { kind: "journals" };
   if (sourceType.startsWith("OTHER_INCOME")) return { kind: "income" };
   if (sourceType.startsWith("EXPENSE")) return { kind: "expenses" };
+  if (sourceType.startsWith("ASSET") || sourceType.startsWith("DEPRECIATION"))
+    return { kind: "assets" };
+  if (sourceType.startsWith("BANK_CHARGE")) return { kind: "bank" };
   if (sourceType.startsWith("PAYROLL")) return { kind: "payroll" };
   if (sourceType.startsWith("SALARY_ADVANCE")) return { kind: "advances" };
   if (sourceType === "CASH_OVER_SHORT") return { kind: "cash" };

@@ -367,6 +367,16 @@ select:focus-visible {
     margin: 14mm;
   }
 
+  /* FIN-PAGES-01: an invoice on the narrow paper of a receipt printer, when the branch chose it. */
+  @page receipt {
+    size: 80mm auto;
+    margin: 3mm;
+  }
+
+  html:has(#invoice-print-view[data-paper="RECEIPT"]) body {
+    page: receipt;
+  }
+
   body * {
     visibility: hidden !important;
   }

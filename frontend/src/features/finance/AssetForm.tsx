@@ -428,7 +428,7 @@ export default function AssetForm({
               />
             </>
           )}
-          <label className="grid gap-1.5 text-sm">
+          <label className="grid content-start gap-1.5 text-sm">
             <span className="font-semibold">{p("العدد", "Quantity")}</span>
             <Stepper>
               <input

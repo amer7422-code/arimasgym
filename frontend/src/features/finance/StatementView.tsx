@@ -518,10 +518,15 @@ export default function StatementView({ id, layout, isArabic, onBack }: Props) {
             done: tied,
             text: tied
               ? p("كل سطر مربوط بقيده.", "Every line is tied to its entry.")
-              : p(
-                  `أسطر لم تُربط بعد: ${figures.unmatchedLines}.`,
-                  `Lines not tied yet: ${figures.unmatchedLines}.`,
-                ),
+              : data.lines.length === 0
+                ? p(
+                    "لا أسطر لتُربط بقيودها بعد.",
+                    "There are no lines to tie yet.",
+                  )
+                : p(
+                    `أسطر لم تُربط بعد: ${figures.unmatchedLines}.`,
+                    `Lines not tied yet: ${figures.unmatchedLines}.`,
+                  ),
           },
           {
             key: "equal",

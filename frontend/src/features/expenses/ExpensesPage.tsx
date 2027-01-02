@@ -315,7 +315,7 @@ export default function ExpensesPage({
       cell: (row) => (
         <div className="space-y-1">
           <p className="font-bold tabular-nums">
-            {money(row.amount, row.currency)}
+            <bdi dir="ltr">{money(row.amount, row.currency)}</bdi>
           </p>
           <p className="text-xs text-slate-500">
             <PaymentMethodMark isArabic={isArabic} method={row.method} />
@@ -616,7 +616,7 @@ export default function ExpensesPage({
               {p("المصروفات المعتمدة", "Approved expenses")}
             </h2>
             <p className="text-lg font-black tabular-nums">
-              {money(group.amount, group.currency)}
+              <bdi dir="ltr">{money(group.amount, group.currency)}</bdi>
             </p>
           </div>
           <ul className="mt-3 space-y-3">
@@ -625,7 +625,7 @@ export default function ExpensesPage({
                 <div className="flex justify-between gap-3 text-sm">
                   <span>{categoryName(row, isArabic)}</span>
                   <span className="tabular-nums">
-                    {money(row.amount, row.currency)}
+                    <bdi dir="ltr">{money(row.amount, row.currency)}</bdi>
                   </span>
                 </div>
                 <LevelBar

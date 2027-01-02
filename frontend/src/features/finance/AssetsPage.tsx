@@ -152,7 +152,7 @@ export default function AssetsPage({ isArabic, onOpenSettings }: Props) {
               isArabic={isArabic}
               value={row.bookValue}
             />
-            {row.lifeMonths !== null && (
+            {row.lifeMonths !== null && row.state !== "DISPOSED" && (
               <LevelBar
                 kind="left"
                 max={lost.max}

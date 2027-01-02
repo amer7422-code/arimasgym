@@ -256,7 +256,7 @@ export default function AssetWindow({
                   </div>
                 ))}
               </dl>
-              {asset.lifeMonths !== null && (
+              {asset.lifeMonths !== null && !asset.disposal && (
                 <LevelBar
                   kind="left"
                   max={lost.max}

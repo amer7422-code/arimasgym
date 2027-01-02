@@ -159,13 +159,10 @@ export default function DepreciationTab({
           onClick={() => onOpenAsset(line.assetId)}
           type="button"
         >
-          {line.name}
-          <bdi
-            className="ms-2 text-xs font-normal tabular-nums text-slate-500"
-            dir="ltr"
-          >
-            {line.assetNo}
-          </bdi>
+          <span className="block">{line.name}</span>
+          <span className="block text-xs font-normal tabular-nums text-slate-500">
+            <bdi dir="ltr">{line.assetNo}</bdi>
+          </span>
         </button>
       ),
       sortValue: (line) => line.name,

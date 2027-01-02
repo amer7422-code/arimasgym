@@ -5,7 +5,7 @@
   {"name": "04-text-edit", "who": "owner", "hash": "#/calls", "steps": [["click", "النصوص الجاهزة"], ["in", "بعد زيارة التجربة", "تعديل"]]},
   {"name": "05-text-refused", "who": "owner", "hash": "#/calls", "steps": [["click", "النصوص الجاهزة"], ["click", "نص جديد"], ["click", "حفظ"]]},
   {"name": "06-steps", "who": "owner", "hash": "#/calls", "steps": [["click", "خطوات المتابعة"]]},
-  {"name": "07-steps-edit", "who": "owner", "hash": "#/calls", "steps": [["click", "خطوات المتابعة"], ["in", "استفسار جديد", "تعديل"]]},
+  {"name": "07-steps-edit", "who": "owner", "hash": "#/calls", "steps": [["click", "خطوات المتابعة"], ["in", "تبدأ وحدها", "تعديل"]]},
   {"name": "08-on-time", "who": "owner", "hash": "#/calls", "steps": [["click", "الالتزام"], ["date", "main input[type=date]", -33]]},
   {"name": "09-funnel", "who": "owner", "hash": "#/calls", "steps": [["click", "قمع المبيعات"], ["date", "main input[type=date]", -33]]},
   {"name": "10-funnel-empty", "who": "owner", "hash": "#/calls", "steps": [["click", "قمع المبيعات"], ["date", "main input[type=date]", -400]]},
@@ -15,7 +15,7 @@
   {"name": "14-lead-contact", "who": "sara", "hash": "#/leads", "steps": [["in", "رحاب عوض الكريم", "تسجيل متابعة"]]},
   {"name": "15-lead-message", "who": "sara", "hash": "#/leads", "steps": [["in", "لمياء حمد", "تسجيل متابعة"]]},
   {"name": "16-lead-contact-refused", "who": "sara", "hash": "#/leads", "steps": [["in", "رحاب عوض الكريم", "تسجيل متابعة"], ["click", "حفظ التواصل"]]},
-  {"name": "17-member-file", "who": "sara", "hash": "#/members/MEMBER", "steps": [], "scrollTo": "خطوات المتابعة"},
+  {"name": "17-member-file", "who": "sara", "hash": "#/members/MEMBER", "steps": [], "scrollTo": "متابعة جديدة"},
   {"name": "18-member-contact", "who": "sara", "hash": "#/members/MEMBER", "steps": [["click", "تسجيل التواصل"]]},
   {"name": "19-follow-up-list", "who": "sara", "hash": "#/club/follow-ups", "steps": []},
   {"name": "20-follow-ups-closed", "who": "sara", "hash": "#/club/follow-ups", "steps": [["click", "المغلقة"]]},
@@ -37,5 +37,6 @@
   {"name": "43-targets-bonus", "who": "owner", "hash": "#/targets", "steps": []},
   {"name": "44-targets-form", "who": "owner", "hash": "#/targets", "steps": [["click", "تحديد الأهداف"]]},
   {"name": "45-omar-target", "who": "omar", "hash": "#/targets", "steps": []},
-  {"name": "46-team-layout", "who": "owner", "hash": "#/sales-team", "steps": [["click", "تخصيص الصفحة"]]}
+  {"name": "46-team-layout", "who": "owner", "hash": "#/sales-team", "steps": [["click", "تخصيص الصفحة"]]},
+  {"name": "47-commission-switch", "who": "owner", "hash": "#/commissions", "steps": [["click", "نسب العمولة"]]}
 ]

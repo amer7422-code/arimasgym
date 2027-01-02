@@ -13,6 +13,13 @@ type ModalProps = {
   asksBeforeLosing?: boolean;
 };
 
+// A long form can hold its refused box above what is on the screen, so the press of save looks as if nothing happened.
+function showFirstError(form: EventTarget) {
+  requestAnimationFrame(() => {
+    if (form instanceof HTMLElement) form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  });
+}
+
 // Accessible modal: labelled dialog, contained keyboard focus, Escape close and focus restoration.
 export default function Modal({ title, closeLabel, onClose, children, wide = false, asksBeforeLosing = true }: ModalProps) {
   const panel = useRef<HTMLDivElement>(null);
@@ -35,7 +42,7 @@ export default function Modal({ title, closeLabel, onClose, children, wide = fal
           <h2 className="truncate text-lg font-extrabold text-slate-950" id={titleId}>{title}</h2>
           <button aria-label={closeLabel} className="icon-button" onClick={close} type="button"><X aria-hidden="true" className="h-5 w-5" /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-5" onSubmit={(event) => showFirstError(event.target)}>{children}</div>
       </div>
     </div>
   );

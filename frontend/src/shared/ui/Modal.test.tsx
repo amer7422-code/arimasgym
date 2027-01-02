@@ -41,6 +41,23 @@ describe('shared modal accessibility', () => {
     expect(document.activeElement).toBe(dialog.querySelectorAll('button')[1]);
   });
 
+  it('goes to the first box that needs correcting when a save is refused', async () => {
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => { run(0); return 0; });
+    act(() => root.render(
+      <Modal closeLabel="Close" onClose={vi.fn()} title="New coupon">
+        <form noValidate onSubmit={(event) => event.preventDefault()}>
+          <input id="code" />
+          <input aria-invalid id="name" />
+          <input aria-invalid id="value" />
+          <button type="submit">Save</button>
+        </form>
+      </Modal>,
+    ));
+    act(() => container.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(document.activeElement?.id).toBe('name');
+    frame.mockRestore();
+  });
+
   it('keeps Tab and Shift+Tab inside the dialog', () => {
     act(() => root.render(
       <>

@@ -16,6 +16,9 @@ export const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
 export const TIMES: TimeOfDay[] = ['MORNING', 'AFTERNOON', 'EVENING'];
 export const CHANNELS: FollowUpChannel[] = ['CALL', 'WHATSAPP', 'VISIT', 'OTHER'];
 
+/** The preferred training time in words; one this screen does not know is shown as it was written. */
+export const preferredTimeText = (value: string, ar: boolean): string => extrasText(ar).time[value] ?? value;
+
 export function extrasText(ar: boolean) {
   const pick = (a: string, e: string) => (ar ? a : e);
   return {

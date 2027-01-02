@@ -33,6 +33,7 @@ import TrainersTodayView from "./TrainersTodayView";
 import { trainerFileHash } from "./trainerFile";
 import {
   compareCsv,
+  soldLabel,
   findSessions,
   sessionsCsv,
   sourceText,
@@ -145,6 +146,8 @@ export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
   const sessions =
     shown?.view === "sessions" ? findSessions(shown.data.rows, words) : [];
   const compared = shown?.view === "compare" ? shown.data.rows : [];
+  const renewalsMarked =
+    shown?.view === "compare" && shown.data.renewalsMarked;
   const most = Math.max(1, ...compared.map((row) => row.sessions));
   const openTrainer = loadData?.trainers.find((row) => row.id === open);
   // The trainers stay known when another view is open.
@@ -345,8 +348,8 @@ export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
     },
     figure("members", p("الأعضاء", "Members")),
     figure("takenBack", p("جلسات أُلغيت", "Taken back")),
-    figure("newSubscriptions", p("اشتراكات جديدة", "New subscriptions")),
-    figure("renewals", p("تجديدات", "Renewals")),
+    figure("newSubscriptions", soldLabel(renewalsMarked, isArabic)),
+    ...(renewalsMarked ? [figure("renewals", p("تجديدات", "Renewals"))] : []),
   ];
 
   const empty = (title: string, description?: string) => (
@@ -373,7 +376,7 @@ export default function TrainersPage({ isArabic, onOpenSettings }: Props) {
     else if (shown?.view === "compare")
       downloadText(
         `trainers-${from}-${to}.csv`,
-        compareCsv(compared, isArabic),
+        compareCsv(compared, renewalsMarked, isArabic),
       );
   }
 

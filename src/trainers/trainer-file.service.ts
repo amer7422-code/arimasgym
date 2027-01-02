@@ -19,6 +19,8 @@ import {
   todayIn,
 } from "../common/dates";
 import { PrismaService } from "../prisma/prisma.service";
+import { renewalsMarked } from "../subscriptions/renew-rules";
+import { renewalShareOf } from "../trainer-targets/trainer-targets.rules";
 import { TrainerAccessService } from "./trainer-access.service";
 import type {
   SaveTrainerCertificateDto,
@@ -418,9 +420,13 @@ export class TrainerFileService {
       bookings,
       newSubscriptions: sales.filter((sale) => !sale.isRenewal).length,
       renewals: sales.filter((sale) => sale.isRenewal).length,
+      renewalsMarked: await renewalsMarked(this.prisma, sales),
       ended: ended.length,
       endedRenewed,
-      renewalRate: percent(endedRenewed, ended.length),
+      renewalRate: renewalShareOf({
+        ended: ended.length,
+        renewed: endedRenewed,
+      }),
       series: months.map((key) => ({
         month: key,
         sessions: all.filter(

@@ -82,5 +82,7 @@ export interface TrainerCompareRow {
 export interface TrainerCompareResponse {
   from: string;
   to: string;
+  // Off: no sale is marked as a renewal, so every sale counts as a new subscription.
+  renewalsMarked: boolean;
   rows: TrainerCompareRow[];
 }

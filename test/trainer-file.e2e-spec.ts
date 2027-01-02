@@ -487,6 +487,7 @@ describe("the trainer's file and schedule (e2e)", () => {
       attendanceRate: 67,
       newSubscriptions: 3,
       renewals: 0,
+      renewalsMarked: false,
       renewalRate: null,
     });
     expect(report.series).toHaveLength(6);

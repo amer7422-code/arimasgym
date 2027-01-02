@@ -32,6 +32,12 @@ export async function readRenewSettings(db: Db): Promise<RenewSettings> {
   };
 }
 
+/** Whether a count of renewals says anything: the club marks them now, or marked one of these sales then. Without this
+ *  a page shows "renewals: 0" for a trainer whose members did renew. */
+export async function renewalsMarked(db: Db, sales: readonly { isRenewal: boolean }[]): Promise<boolean> {
+  return sales.some((sale) => sale.isRenewal) || (await readRenewSettings(db)).autoTag;
+}
+
 // A subscription the member held before this sale. Cancelled ones are left out by the caller.
 export interface PastSubscription {
   planId: string;

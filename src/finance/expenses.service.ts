@@ -35,8 +35,9 @@ export const DEFAULT_EXPENSE_SETTINGS = {
   enabled: true, approvalLimit: ZERO, referenceRequired: true, payeeRequired: false, noteRequired: false, backdateDays: 31,
 } as const;
 
-// Salaries are posted by payroll, and cash over or short by closing the drawer, so no category uses their accounts.
-const RESERVED_ACCOUNTS: string[] = [ACCOUNTS.SALARIES_EXPENSE, ACCOUNTS.CASH_OVER_SHORT];
+// Salaries are posted by payroll, cash over or short by closing the drawer, and the loss on an asset by letting it go
+// (FIN-PAGES-01), so no category uses their accounts.
+const RESERVED_ACCOUNTS: string[] = [ACCOUNTS.SALARIES_EXPENSE, ACCOUNTS.ASSET_LOSS, ACCOUNTS.CASH_OVER_SHORT];
 
 const EXPENSE_INCLUDE = {
   branch: { select: { name: true } },
@@ -278,6 +279,10 @@ export class ExpensesService {
       const row = await this.lock(tx, actor, id, 'expense.reverse');
       if (row.status !== 'APPROVED' || !row.entryId) {
         throw new ConflictException(row.status === 'REVERSED' ? 'This expense was already reversed' : 'Only an approved expense can be reversed');
+      }
+      // FIN-PAGES-01: an asset took its cost out of this expense, so it is removed first.
+      if ((await tx.fixedAsset.count({ where: { expenseId: id, status: { not: 'REMOVED' } } })) > 0) {
+        throw new ConflictException('An asset was made of this expense; remove the asset first');
       }
       const reversalCashSessionId = row.method === 'CASH' ? await this.lockOpenDrawer(tx, row.branchId) : null;
       const reversalEntryId = await this.ledger.reverse(tx, row.entryId, 'EXPENSE_REVERSAL', actor.userId, `expense ${row.expenseNo} reversed`);

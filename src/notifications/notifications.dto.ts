@@ -61,6 +61,10 @@ export type NotificationKind =
   | 'reviews.replied'
   // ACC-02: manual journals that wait for approval.
   | 'accounting.journal_waiting'
+  // FIN-PAGES-01: a month without its depreciation, maintenance that is due, budgets that are nearly or fully spent.
+  | 'accounting.depreciation_due'
+  | 'accounting.maintenance_due'
+  | 'accounting.budget_reached'
   // ADV-01: salary advances, one's own and the branch's.
   | 'advances.approved'
   | 'advances.rejected'
@@ -90,6 +94,7 @@ export interface NotificationItem {
   count?: number;
   // stock.low: how many of count are out of stock (the rest are at or under their low-stock level).
   // people.documents_expiring: how many of count already ran out (the rest have 30 days or less).
+  // accounting.budget_reached: how many of count are passed (the rest are nearly spent).
   outCount?: number;
   // leads.follow_up_due: how many of count are the reader's own leads (LEADS-02); absent when none is.
   mineCount?: number;
@@ -102,6 +107,7 @@ export interface NotificationItem {
   percent?: number;
   daysLeft?: number;
   // reviews.shared and reviews.missing: the month reviewed, as YYYY-MM (REVIEWS-01). advances.*: the month of the salary.
+  // accounting.depreciation_due: the month to post, of count that wait. accounting.budget_reached: the month.
   month?: string;
   // Who or what the alert is about. Only what the screen it opens already shows to the same reader.
   memberId?: string;

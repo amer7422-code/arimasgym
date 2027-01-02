@@ -58,6 +58,11 @@ import { CashSessionsController, PaymentsController } from '../finance/finance.c
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
 import { ExpensesController } from '../finance/expenses.controller';
 import { AccountingController } from '../accounting/accounting.controller';
+import { AssetsController } from '../assets/assets.controller';
+import { FinanceSettingsController } from '../assets/finance-settings.controller';
+import { BankController } from '../bank/bank.controller';
+import { BudgetsController } from '../budgets/budgets.controller';
+import { InvoiceTemplatesController } from '../invoice-templates/invoice-templates.controller';
 import { ImportsController } from '../imports/imports.controller';
 import { OutboxWorkersController } from '../events/outbox-workers.controller';
 import { OutboxDeadLettersController } from '../events/outbox.controller';
@@ -92,6 +97,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, TrainersDeskController, TrainerFileController, MembersController, LeadsController, InviteRatingsController, MemberPointsController, PointRatesController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController, ExpensesController, AccountingController,
+  BankController, AssetsController, FinanceSettingsController, BudgetsController, InvoiceTemplatesController,
   SuppliersController, PurchasesController, StockTransfersController,
   AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, ReportListsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
@@ -488,6 +494,45 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'AccountingController.reverseIncome': { kind: 'permission', permissions: ['accounting.income.reverse'] },
   'AccountingController.closeMonth': { kind: 'permission', permissions: ['accounting.read', 'accounting.month.close'] },
   'AccountingController.reopenMonth': { kind: 'permission', permissions: ['accounting.read', 'accounting.month.reopen'] },
+  'BankController.options': { kind: 'permission', permissions: ['bank.read'] },
+  'BankController.list': { kind: 'permission', permissions: ['bank.read'] },
+  'BankController.get': { kind: 'permission', permissions: ['bank.read'] },
+  'BankController.create': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'BankController.update': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'BankController.remove': { kind: 'permission', permissions: ['bank.reconcile'] },
+  'BankController.addLines': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'BankController.removeLine': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'BankController.match': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'BankController.unmatch': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'BankController.autoMatch': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'BankController.offset': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'BankController.undoOffset': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'BankController.close': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'BankController.reopen': { kind: 'permission', permissions: ['bank.read', 'bank.reconcile'] },
+  'AssetsController.list': { kind: 'permission', permissions: ['asset.read'] },
+  'AssetsController.options': { kind: 'permission', permissions: ['asset.read'] },
+  'AssetsController.expenses': { kind: 'permission', permissions: ['asset.manage', 'expense.read'] },
+  'AssetsController.depreciation': { kind: 'permission', permissions: ['asset.read'] },
+  'AssetsController.postDepreciation': { kind: 'permission', permissions: ['asset.read', 'asset.depreciate'] },
+  'AssetsController.reverseDepreciation': { kind: 'permission', permissions: ['asset.depreciate'] },
+  'AssetsController.get': { kind: 'permission', permissions: ['asset.read'] },
+  'AssetsController.add': { kind: 'permission', permissions: ['asset.read', 'asset.manage'] },
+  'AssetsController.update': { kind: 'permission', permissions: ['asset.manage'] },
+  'AssetsController.remove': { kind: 'permission', permissions: ['asset.manage'] },
+  'AssetsController.addMaintenance': { kind: 'permission', permissions: ['asset.read', 'asset.manage'] },
+  'AssetsController.updateMaintenance': { kind: 'permission', permissions: ['asset.read', 'asset.manage'] },
+  'AssetsController.dispose': { kind: 'permission', permissions: ['asset.dispose'] },
+  'AssetsController.undoDisposal': { kind: 'permission', permissions: ['asset.dispose'] },
+  'FinanceSettingsController.get': { kind: 'permission', permissions: ['finance.settings.manage'] },
+  'FinanceSettingsController.update': { kind: 'permission', permissions: ['finance.settings.manage'] },
+  'FinanceSettingsController.categories': { kind: 'permission', permissions: ['finance.settings.manage'] },
+  'FinanceSettingsController.createCategory': { kind: 'permission', permissions: ['finance.settings.manage'] },
+  'FinanceSettingsController.updateCategory': { kind: 'permission', permissions: ['finance.settings.manage'] },
+  'BudgetsController.read': { kind: 'permission', permissions: ['budget.read'] },
+  'BudgetsController.save': { kind: 'permission', permissions: ['budget.read', 'budget.manage'] },
+  'BudgetsController.copy': { kind: 'permission', permissions: ['budget.read', 'budget.manage'] },
+  'InvoiceTemplatesController.get': { kind: 'permission', permissions: ['invoice.read'] },
+  'InvoiceTemplatesController.save': { kind: 'permission', permissions: ['invoice.template.manage'] },
   // TRN-SESS-01: the desk completes with service.booking.complete, a trainer their own with service.booking.own (in the service).
   'TrainerSessionsController.forMember': { kind: 'permission', permissions: ['member.read'] },
   'TrainerSessionsController.complete': { kind: 'staff' },

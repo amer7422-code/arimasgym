@@ -149,6 +149,8 @@ type LevelBarProps = {
   /** "left": what remains of an allowance. "used": how full something is. "compare": this row beside the largest one,
    *  which never warns. */
   kind: "left" | "used" | "compare";
+  /** As long as the card it stands in, for bars that are read one under the other. */
+  wide?: boolean;
 };
 
 export function levelTone(
@@ -164,13 +166,14 @@ export function levelTone(
 }
 
 /** A thin bar beside words that already say the numbers, so a screen reader is told nothing twice. */
-export function LevelBar({ value, max, kind }: LevelBarProps) {
+export function LevelBar({ value, max, kind, wide }: LevelBarProps) {
   if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0) return null;
   return (
     <span
       aria-hidden="true"
       className="level-bar"
       data-tone={levelTone(value, max, kind)}
+      data-wide={wide || undefined}
     >
       <span
         className="level-bar-fill"

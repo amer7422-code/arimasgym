@@ -143,8 +143,8 @@ export default function SalesCard({
             label: p("عملاء محتملون مفتوحون الآن", "Leads open now"),
             value: count(row.leads.open),
             note: p(
-              `اشترك منهم هذا الشهر ${count(row.leads.converted)}`,
-              `${count(row.leads.converted)} became members this month`,
+              `اشترك منهم في الشهر ${count(row.leads.converted)}`,
+              `${count(row.leads.converted)} became members in the month`,
             ),
             page: { hash: "#/leads", readers: ["lead.manage"] },
           },

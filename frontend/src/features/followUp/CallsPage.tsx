@@ -9,7 +9,7 @@ import { EmptyState, PageHeader, Panel } from "../../shared/ui/Primitives";
 import { PhoneCall } from "../../shared/ui/solidGlyphs";
 import { TabPanel, Tabs } from "../../shared/ui/Tabs";
 import ContactLog from "./ContactLog";
-import { SALES_TEAM_HASH } from "../salesTeam/salesTeamLinks";
+import { goToSalesTeam } from "../salesTeam/salesTeamLinks";
 import OnTimeTab from "./OnTimeTab";
 import StageFunnelTab from "./StageFunnelTab";
 import StepsTab from "./StepsTab";
@@ -22,6 +22,9 @@ import { FOLLOW_UP_WORKERS, textValues } from "./followUpShared";
 
 type Tab = "log" | "templates" | "steps" | "onTime" | "funnel";
 type Props = { isArabic: boolean; onOpenSettings?: () => void };
+const goTo = (hash: string) => {
+  window.location.hash = hash;
+};
 
 export default function CallsPage({ isArabic, onOpenSettings }: Props) {
   const p = (ar: string, en: string) => (isArabic ? ar : en);
@@ -74,19 +77,22 @@ export default function CallsPage({ isArabic, onOpenSettings }: Props) {
         actions={
           <>
             {auth.hasPermission("lead.manage") && (
-              <a className="secondary-button" href="#/leads">
+              <Button onClick={() => goTo("#/leads")} variant="secondary">
                 {p("العملاء المحتملون", "Leads")}
-              </a>
+              </Button>
             )}
             {auth.hasPermission("member.followup.manage") && (
-              <a className="secondary-button" href="#/club/follow-ups">
+              <Button
+                onClick={() => goTo("#/club/follow-ups")}
+                variant="secondary"
+              >
                 {p("متابعات الأعضاء", "Member follow-ups")}
-              </a>
+              </Button>
             )}
             {auth.hasPermission("sales.team.read") && (
-              <a className="secondary-button" href={SALES_TEAM_HASH}>
+              <Button onClick={goToSalesTeam} variant="secondary">
                 {p("فريق المبيعات", "Sales team")}
-              </a>
+              </Button>
             )}
             {onOpenSettings && (
               <Button onClick={onOpenSettings} variant="secondary">

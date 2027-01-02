@@ -290,6 +290,7 @@
 }
 /* Its words stand level with it, where the two share a line. */
 [data-accent-mode="liquid"] .items-start > input[type="checkbox"][role="switch"] + label { margin-top: 0.5625rem; }
+[data-accent-mode="liquid"] .items-start > input[type="checkbox"][role="switch"] + div { margin-top: 0.3125rem; }
 [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:checked { background: #34c759; }
 [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:checked::after { inset-inline-start: 1.375rem; }
 [data-accent-mode="liquid"] input[type="checkbox"][role="switch"]:focus-visible { outline: 3px solid rgb(30 110 244 / 0.45); outline-offset: 2px; }

@@ -271,6 +271,20 @@ describe("FOLLOW-UP-01 the calls page", () => {
     ]);
   });
 
+  it("never leaves the figures of one period under another that was refused", async () => {
+    const screen = await show(<CallsPage isArabic />);
+    await press("الالتزام");
+    expect(screen.querySelectorAll("tbody tr")).toHaveLength(1);
+    mocks.apiRequest.mockImplementation(async (path: string) => {
+      if (path.startsWith("/follow-up/on-time"))
+        throw new ApiError("The period is a year at most", 400);
+      return answer(path);
+    });
+    await fill("من تاريخ", "2020-01-01");
+    expect(screen.textContent).toContain("اختر فترة لا تزيد على سنة");
+    expect(screen.querySelectorAll("tbody tr")).toHaveLength(0);
+  });
+
   it("writes the steps, and refuses days that go back", async () => {
     await show(<CallsPage isArabic />);
     await press("خطوات المتابعة");

@@ -131,6 +131,7 @@ async function signIn(browser, size, who) {
   });
   await context.addInitScript(() => {
     localStorage.setItem("arimas.locale", "ar");
+    window.print = () => {};
   });
   const page = await context.newPage();
   page.on("pageerror", (e) => note(`PAGE ERROR ${size} ${e.message}`));
@@ -170,6 +171,7 @@ async function shoot(size) {
     for (const shot of shots.filter((s) => s.who === who)) {
       try {
         // A page opened afresh each time, so a window left open never covers the next picture.
+        await page.emulateMedia({ media: null });
         await page.evaluate(() => {
           location.hash = "#/";
           for (const key of Object.keys(sessionStorage)) if (key.includes("settings")) sessionStorage.removeItem(key);
@@ -203,6 +205,8 @@ async function shoot(size) {
           else if (kind === "date") await page.locator(a).first().fill(new Date(Date.now() + b * 86400000).toISOString().slice(0, 10));
           // A tick box of the window that is open, by the words beside it.
           else if (kind === "tick") await page.locator('[role="dialog"]').last().getByLabel(a, { exact: false }).first().check();
+          // What would come out of the printer.
+          else if (kind === "paper") await page.emulateMedia({ media: "print" });
           else if (kind === "bell") await page.locator('button[aria-expanded][aria-label*="الإشعارات"]').first().click();
           else await (kind === "in" ? press(page, b, a) : press(page, a));
           await settle(page);

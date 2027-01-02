@@ -98432,6 +98432,10 @@
             "type": "string",
             "format": "date"
           },
+          "renewalsMarked": {
+            "type": "boolean",
+            "description": "False when the club does not mark renewals: every sale then counts as new"
+          },
           "rows": {
             "type": "array",
             "items": {
@@ -98442,6 +98446,7 @@
         "required": [
           "from",
           "to",
+          "renewalsMarked",
           "rows"
         ]
       },
@@ -118593,6 +118598,7 @@
           "bookings",
           "newSubscriptions",
           "renewals",
+          "renewalsMarked",
           "ended",
           "endedRenewed",
           "renewalRate",
@@ -118663,6 +118669,10 @@
           "renewals": {
             "type": "integer",
             "minimum": 0
+          },
+          "renewalsMarked": {
+            "type": "boolean",
+            "description": "False when the club does not mark renewals: every sale then counts as new"
           },
           "ended": {
             "type": "integer",

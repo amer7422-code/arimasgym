@@ -3,6 +3,7 @@ import { LoaderCircle } from 'lucide-react';
 import { AlertCircle, CalendarDays } from '../../shared/ui/solidGlyphs';
 import { BackChevron, ForwardChevron } from '../../shared/ui/DirectionIcons';
 import { ApiError, apiRequest } from '../../api/client';
+import { formatDate } from '../../shared/formatters';
 
 type CalendarDay = {
   date: string;
@@ -69,7 +70,7 @@ export default function MemberAttendanceCalendar({ memberId, branchId, branchTim
 
   const days = data?.days ?? [];
   const periodLabel = view === 'MONTH'
-    ? new Intl.DateTimeFormat(isArabic ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${period.from}T12:00:00.000Z`))
+    ? formatDate(`${period.from}T12:00:00.000Z`, isArabic ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
     : `${period.from} — ${period.to}`;
   const leadingBlanks = view === 'MONTH' ? (new Date(`${period.from}T00:00:00.000Z`).getUTCDay() + 6) % 7 : 0;
   const weekdayLabels = Array.from({ length: 7 }, (_, index) => {

@@ -11,7 +11,7 @@ Human resources → «المدربون» (`#/hr/trainers`), for the branch chose
 | بلا مدرب | subscriptions with trainer sessions left and no trainer |
 | النقل | the ticked members move to another trainer, up to 200 at a time, with an optional reason |
 | سجل الجلسات | each trainer session taken in the period, by the door or recorded as completed, and those taken back; CSV |
-| مقارنة المدربين | sessions, different members, sessions taken back, new subscriptions and renewals per trainer; CSV |
+| مقارنة المدربين | sessions, different members, sessions taken back, new subscriptions and renewals per trainer (subscriptions sold, when the club does not mark renewals); CSV |
 
 A member's name opens their file.
 

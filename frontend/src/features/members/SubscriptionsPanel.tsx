@@ -658,8 +658,13 @@ export default function SubscriptionsPanel(props: Props) {
               <div className="mt-2 flex items-center gap-3">
                 <DaysRing isArabic={isArabic} locale={locale} subscription={subscription} />
                 <div className="min-w-0">
-                  <p className="text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
-                  <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
+                  <p className="text-xs text-slate-500">{formatDate(subscription.startDate, locale)} — {formatDate(subscription.endDate, locale)}</p>
+                  <p className="mt-1 text-xs text-slate-600 empty:hidden">
+                    {[
+                      props.canReadFinancials && subscription.price !== undefined && subscription.currency ? formatCurrency(subscription.price, subscription.currency, locale) : null,
+                      subscription.remainingSessions === null ? null : `${formatNumber(subscription.remainingSessions, locale)} ${isArabic ? 'جلسة متبقية' : 'sessions left'}`,
+                    ].filter(Boolean).join(' · ')}
+                  </p>
                   {subscription.visitDays && <p className={`mt-1 text-xs ${subscription.visitDays.left === 0 && !subscription.visitDays.countedToday ? 'font-bold text-amber-800' : 'text-slate-600'}`}>{visitDaysUsedText(subscription.visitDays, isArabic, (day) => formatDate(day, locale, { dateStyle: 'medium' }))}</p>}
                 </div>
               </div>

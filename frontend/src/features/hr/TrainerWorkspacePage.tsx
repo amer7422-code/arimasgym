@@ -6,6 +6,7 @@ import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
 import { apiRequest } from '../../api/client';
+import { formatDate } from '../../shared/formatters';
 import { useAuth } from '../../auth/AuthProvider';
 import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { goToFitness } from '../fitness/fitnessShared';
@@ -13,6 +14,7 @@ import { COMMISSIONS_HASH, COMMISSION_READERS } from '../commissions/commissions
 import TrainerTargetGlance from '../trainerTargets/TrainerTargetGlance';
 import ScheduleView from '../trainers/ScheduleView';
 import { trainerFileHash } from '../trainers/trainerFile';
+import { preferredTimeText } from '../members/EnrollmentExtras';
 import { completeTrainerSession, trainerSessionError } from '../members/trainerSessions';
 import { errorText, STATUS_LABELS } from './hrShared';
 import type { TrainerWorkspace } from './staffScreensShared';
@@ -92,7 +94,7 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
 
       <dl className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><dt className="text-sm text-slate-500">{pick('أعضائي', 'My members')}</dt><dd className="text-2xl font-black">{data.members.length}</dd></div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><dt className="text-sm text-slate-500">{pick('ينتهي اشتراكهم خلال 7 أيام', 'Ending within 7 days')}</dt><dd className="text-2xl font-black text-amber-700">{soon}</dd></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><dt className="text-sm text-slate-500">{pick('ينتهي اشتراكهم خلال 7 أيام', 'Ending within 7 days')}</dt><dd className={`text-2xl font-black ${soon > 0 ? 'text-amber-700' : ''}`}>{soon}</dd></div>
       </dl>
 
       {/* TRN-TARGETS-01: nothing until a target is written. */}
@@ -118,14 +120,14 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
         {members.map((m) => <li className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm" key={m.subscriptionId}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="person-name"><Monogram id={m.memberId} name={m.memberName} /><a className="font-bold text-indigo-700 underline" href={`#/members/${encodeURIComponent(m.memberId)}`}>{m.memberName}</a></span>
-            <StatusBadge status={m.expiringSoon ? 'UPCOMING' : null} tone={m.expiringSoon ? 'warning' : 'neutral'}><bdi dir="ltr">{m.endDate}</bdi></StatusBadge>
+            <StatusBadge status={m.expiringSoon ? 'UPCOMING' : null} tone={m.expiringSoon ? 'warning' : 'neutral'}>{pick('حتى', 'Until')} {formatDate(m.endDate, isArabic ? 'ar-EG' : 'en-GB')}</StatusBadge>
           </div>
           <p className="text-sm text-slate-500">
             #{m.memberNo} · {m.planName} · {m.branchName}
             {m.status === 'FROZEN' && pick(' · مجمّد', ' · frozen')}
             {m.remainingSessions !== null && pick(` · ${m.remainingSessions} جلسة متبقية`, ` · ${m.remainingSessions} sessions left`)}
             {m.trainerSessions !== null && pick(` · جلسات المدرب المتبقية ${m.trainerSessions}`, ` · ${m.trainerSessions} trainer sessions left`)}
-            {m.preferredTime && ` · ${m.preferredTime}`}
+            {m.preferredTime && ` · ${preferredTimeText(m.preferredTime, isArabic)}`}
           </p>
           {m.trainerNote && <p className="mt-1 text-sm">{m.trainerNote}</p>}
           <div className="flex flex-wrap gap-2 [&:not(:empty)]:mt-2">

@@ -46,6 +46,11 @@ One month of one trainer: sessions recorded and taken back, members trained, pla
 bookings, new subscriptions, renewals, how many of the subscriptions that ended were renewed, six months side by side, and
 a line for each member. It prints, and is taken as a CSV file. It holds no money.
 
+Renewals are counted apart only when the club marks them (Settings > subscriptions > renewals), or marked one of the month's
+sales before turning that off (`renewalsMarked`). Otherwise the report says "subscriptions sold" and has no renewals figure,
+so it never shows 0 renewals beside members who did renew. "Renewed after ending" looks at the subscriptions themselves and
+is the same percent as in the trainer's target, never rounded up: 2 of 3 is 66%.
+
 ## Who sees and does what
 
 | Permission | Level | Default roles |

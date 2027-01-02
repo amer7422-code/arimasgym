@@ -131,7 +131,10 @@ const money = (value) => (value / 100).toFixed(2);
       ...(note ? { note } : {}),
     };
     const opened = await call(owner, "POST", "/bank/statements", body);
-    const lines = pick(opened.outstanding).sort((a, b) =>
+    // The list also shows what was booked after the statement ends; that is for the next one.
+    const lines = pick(
+      opened.outstanding.filter((entry) => !entry.afterStatement),
+    ).sort((a, b) =>
       a.bookedOn.localeCompare(b.bookedOn),
     );
     const closing = money(
@@ -431,6 +434,7 @@ const money = (value) => (value / 100).toFixed(2);
   // ---------- Budgets ----------
 
   await part("budgets", async () => {
+    let before = new Map();
     for (const by of [-1, 0]) {
       const month = monthOf(by);
       const { rows } = await call(
@@ -458,15 +462,30 @@ const money = (value) => (value / 100).toFixed(2);
                 ? Math.max(round(used * 0.85), 50000)
                 : row.category.id === near
                   ? round(used * 1.08)
-                  : round(used * 1.6) + 400000 + i * 50000;
+                  : Math.max(
+                      round((before.get(row.category.id) ?? 0) * 1.1),
+                      round(used * 1.4),
+                      400000 + (i % 3) * 200000,
+                    );
             return { categoryId: row.category.id, amount: money(amount) };
           }),
       });
+      before = new Map(rows.map((row) => [row.category.id, cents(row.spent)]));
     }
   });
 
   // ---------- The printed invoice ----------
 
+  await part("the paper of this branch", () =>
+    call(owner, "PUT", "/invoice-templates", {
+      branchId,
+      paper: "A4",
+      taxNumber: "300-118-774",
+      footer: "شكراً لاشتراككم",
+      showPayments: true,
+      showBalance: true,
+    }),
+  );
   await part("the paper of the other branch", async () => {
     const other = await prisma.branch.findFirstOrThrow({
       where: { code: "TRB" },

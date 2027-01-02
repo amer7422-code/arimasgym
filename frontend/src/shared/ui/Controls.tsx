@@ -205,12 +205,15 @@ export function CheckboxField({ id, label, helpText, error, required, className 
           required={required}
           type="checkbox"
         />
-        <label className="text-sm font-semibold text-text-primary" htmlFor={fieldId}>
-          {label}{required && <span aria-hidden="true" className="ms-1 text-danger">*</span>}
-        </label>
+        {/* The words stand level with the box, and what explains them right under. */}
+        <div className="grid min-w-0 gap-0.5 pt-1">
+          <label className="text-sm font-semibold text-text-primary" htmlFor={fieldId}>
+            {label}{required && <span aria-hidden="true" className="ms-1 text-danger">*</span>}
+          </label>
+          {helpText && <p className="text-xs text-text-muted" id={helpId}>{helpText}</p>}
+          {error && <p className="text-xs font-medium text-danger" id={errorId}>{error}</p>}
+        </div>
       </div>
-      {helpText && <p className="ms-6 text-xs text-text-muted" id={helpId}>{helpText}</p>}
-      {error && <p className="ms-6 text-xs font-medium text-danger" id={errorId}>{error}</p>}
     </div>
   );
 }

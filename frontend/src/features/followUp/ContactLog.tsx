@@ -229,7 +229,7 @@ export default function ContactLog({ isArabic, branchId }: Props) {
         <LoadingState label={p("جارٍ تحميل السجل…", "Loading the log…")} />
       )}
       {data && data.summary.withResult > 0 && (
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex items-start gap-4">
           <ProgressRing
             centre={`${Math.round((data.summary.reached * 100) / data.summary.withResult)}%`}
             label={p(

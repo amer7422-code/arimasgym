@@ -203,7 +203,8 @@ export default function SalesTeamPage({ isArabic, onOpenSettings }: Props) {
     },
     {
       key: "leads",
-      header: p("عملاء محتملون", "Leads"),
+      // A lead keeps no record of who had it before, so this is today's figure in every month.
+      header: p("عملاء محتملون الآن", "Leads now"),
       hidden: !sees?.leads || !shows("leads"),
       cell: (row) =>
         row.leads ? (

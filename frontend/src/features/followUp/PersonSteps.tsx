@@ -141,42 +141,40 @@ export default function PersonSteps({
   return (
     <div className="space-y-3 rounded-ui-card border border-border-default bg-surface-muted p-4">
       {run ? (
-        <>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <p className="text-sm font-bold text-slate-900">
-                {run.sequence.name}
-              </p>
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
-                <span>
-                  {p(
-                    `الخطوة ${countText(run.step, true)} من ${countText(run.steps, true)}`,
-                    `Step ${run.step} of ${run.steps}`,
-                  )}
-                </span>
-                {run.channel && (
-                  <ContactChannelMark
-                    channel={run.channel}
-                    name={say(CHANNELS[run.channel], isArabic)}
-                  />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="text-sm font-bold text-slate-900">
+              {run.sequence.name}
+            </p>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+              <span>
+                {p(
+                  `الخطوة ${countText(run.step, true)} من ${countText(run.steps, true)}`,
+                  `Step ${run.step} of ${run.steps}`,
                 )}
-                {run.dueAt && <span>{momentText(run.dueAt, isArabic)}</span>}
-              </p>
-              {run.note && <p className="text-sm text-slate-600">{run.note}</p>}
-            </div>
-            {shown && (
-              <Button
-                loading={busy}
-                onClick={() => void stop(run)}
-                size="sm"
-                variant="secondary"
-              >
-                {p("إيقاف الخطوات", "Stop the steps")}
-              </Button>
-            )}
+              </span>
+              {run.channel && (
+                <ContactChannelMark
+                  channel={run.channel}
+                  name={say(CHANNELS[run.channel], isArabic)}
+                />
+              )}
+              {run.dueAt && <span>{momentText(run.dueAt, isArabic)}</span>}
+            </p>
+            <LevelBar kind="compare" max={run.steps} value={run.step - 1} />
+            {run.note && <p className="text-sm text-slate-600">{run.note}</p>}
           </div>
-          <LevelBar kind="compare" max={run.steps} value={run.step - 1} />
-        </>
+          {shown && (
+            <Button
+              loading={busy}
+              onClick={() => void stop(run)}
+              size="sm"
+              variant="secondary"
+            >
+              {p("إيقاف الخطوات", "Stop the steps")}
+            </Button>
+          )}
+        </div>
       ) : (
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-48 flex-1">

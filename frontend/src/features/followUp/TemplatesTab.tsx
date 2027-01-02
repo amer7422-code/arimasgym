@@ -127,7 +127,12 @@ export default function TemplatesTab({ isArabic, example }: Props) {
       key={template.id}
     >
       <div className="flex items-start justify-between gap-3">
-        <h3 className="font-bold text-slate-950">{template.title}</h3>
+        <div className="min-w-0">
+          <h2 className="font-bold text-slate-950">{template.title}</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            {say(SITUATIONS[template.situation], isArabic)}
+          </p>
+        </div>
         {!template.isActive && (
           <StatusBadge status="INACTIVE">{p("موقوف", "Off")}</StatusBadge>
         )}
@@ -225,20 +230,13 @@ export default function TemplatesTab({ isArabic, example }: Props) {
           title={p("لا نصوص جاهزة بعد", "No ready texts yet")}
         />
       )}
-      {SITUATION_KEYS.map((situation) => {
-        const some = templates.filter((one) => one.situation === situation);
-        if (some.length === 0) return null;
-        return (
-          <section className="flex flex-col gap-3" key={situation}>
-            <h2 className="text-base font-extrabold text-slate-900">
-              {say(SITUATIONS[situation], isArabic)}
-            </h2>
-            <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {some.map(card)}
-            </ul>
-          </section>
-        );
-      })}
+      {templates.length > 0 && (
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {SITUATION_KEYS.flatMap((situation) =>
+            templates.filter((one) => one.situation === situation).map(card),
+          )}
+        </ul>
+      )}
       {writing && (
         <TemplateForm
           example={example}

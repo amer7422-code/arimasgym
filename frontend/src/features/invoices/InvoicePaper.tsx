@@ -1,6 +1,6 @@
 import { formatCurrency, formatDate } from "../../shared/formatters";
 import { paymentMethod } from "../../shared/ui/statusSymbols";
-import { isZero } from "../accounting/accountingShared";
+import { dayText, isZero } from "../accounting/accountingShared";
 import {
   headName,
   printsArabic,
@@ -139,7 +139,7 @@ export default function InvoicePaper({ invoice, template, isArabic }: Props) {
           </p>
           <p>
             {p("تاريخ الإصدار", "Issue date")}:{" "}
-            <bdi dir="ltr">{invoice.issueDate}</bdi>
+            <bdi dir="ltr">{dayText(invoice.issueDate, arabic)}</bdi>
           </p>
         </div>
       </header>

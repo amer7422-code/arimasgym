@@ -275,10 +275,13 @@ const at = (day, minute) =>
       ],
       { status: "CLOSED", answeredAt: minutesAgo(4 * D - 60) },
     );
-    await prisma.whatsappConsent.updateMany({
-      where: { phone },
-      data: { status: "REVOKED", source: "STOP_WORD" },
-    });
+    const refused = { status: "REVOKED", source: "STOP_WORD" };
+    for (const kind of ["SERVICE", "MARKETING"])
+      await prisma.whatsappConsent.upsert({
+        where: { phone_kind: { phone, kind } },
+        update: refused,
+        create: { phone, kind, ...refused },
+      });
   });
   await part("closed, with a long history", () => {
     const lines = [];

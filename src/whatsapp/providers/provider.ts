@@ -1,4 +1,5 @@
 import type { WhatsappAccountStatus, WhatsappProvider } from '@prisma/client';
+import type { InboxKind } from '../inbox/inbox.rules';
 
 // WA-002: one interface for every way of connecting a WhatsApp number. Templates, automations, the inbox and
 // campaigns talk only to this interface, so the official Cloud API can be added beside the QR provider without
@@ -22,10 +23,19 @@ export interface StatusChange {
   reason?: string | null;
 }
 
+// WA-010: a message in a conversation with one contact. fromPhone is always the contact's number, also when the club
+// answered from the phone itself (fromMe). Of a picture or a file only its kind and its caption are passed on.
 export interface InboundText {
   accountId: string;
   fromPhone: string;
-  text: string;
+  text: string | null;
+  kind?: InboxKind;
+  /** WhatsApp's own id of the message, so that one delivered twice is kept once. */
+  id?: string | null;
+  at?: Date | null;
+  /** What the contact calls themself on WhatsApp. */
+  name?: string | null;
+  fromMe?: boolean;
 }
 
 export interface ProviderHandlers {

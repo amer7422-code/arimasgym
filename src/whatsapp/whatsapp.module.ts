@@ -4,6 +4,8 @@ import { WhatsappAccountsService } from './accounts.service';
 import { WhatsappAutomationsService } from './automations.service';
 import { WhatsappConsentService } from './consent.service';
 import { WhatsappDailySummaryService } from './daily-summary.service';
+import { WhatsappInboxController } from './inbox/inbox.controller';
+import { WhatsappInboxService } from './inbox/inbox.service';
 import { WhatsappLease } from './lease';
 import { WhatsappMessagesService } from './messages.service';
 import { MetaCloudProvider } from './providers/meta-cloud.provider';
@@ -32,6 +34,7 @@ import { WhatsappService } from './whatsapp.service';
     WhatsappMessagesController,
     WhatsappAutomationsController,
     WhatsappDailySummaryController,
+    WhatsappInboxController,
   ],
   imports: [OutboxModule],
   providers: [
@@ -42,6 +45,7 @@ import { WhatsappService } from './whatsapp.service';
     WhatsappMessagesService,
     WhatsappAutomationsService,
     WhatsappDailySummaryService,
+    WhatsappInboxService,
     WebQrProvider,
     MetaCloudProvider,
   ],

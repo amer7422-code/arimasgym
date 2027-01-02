@@ -53,6 +53,7 @@ import { FollowUpController } from '../follow-up/follow-up.controller';
 import { SalesTeamController } from '../sales-team/sales-team.controller';
 import { CommissionsController } from '../commissions/commissions.controller';
 import { ReviewsController } from '../hr/reviews/reviews.controller';
+import { PointsController } from '../hr/points/points.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -92,6 +93,7 @@ import {
   WhatsappSettingsController,
   WhatsappTemplatesController,
 } from '../whatsapp/whatsapp.controller';
+import { WhatsappInboxController } from '../whatsapp/inbox/inbox.controller';
 
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
@@ -101,7 +103,7 @@ const CONTROLLERS = [
   SuppliersController, PurchasesController, StockTransfersController,
   AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, ReportListsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
-  RolesController, WhatsappTemplatesController, WhatsappSettingsController,
+  RolesController, WhatsappTemplatesController, WhatsappSettingsController, WhatsappInboxController,
   WhatsappAccountsController,
   WhatsappConsentsController,
   WhatsappMessagesController,
@@ -128,6 +130,7 @@ const CONTROLLERS = [
   OvertimeController,
   AllowancesController,
   ReviewsController,
+  PointsController,
   MemberMergeController,
   PaymentMethodsController,
   CouponsController,
@@ -607,6 +610,12 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'WhatsappMessagesController.create': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
   'WhatsappMessagesController.release': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
   'WhatsappMessagesController.cancel': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
+  'WhatsappInboxController.list': { kind: 'permission', permissions: ['whatsapp.inbox.read'] },
+  'WhatsappInboxController.settings': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
+  'WhatsappInboxController.saveSettings': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
+  'WhatsappInboxController.thread': { kind: 'permission', permissions: ['whatsapp.inbox.read'] },
+  'WhatsappInboxController.update': { kind: 'permission', permissions: ['whatsapp.inbox.reply'] },
+  'WhatsappInboxController.reply': { kind: 'permission', permissions: ['whatsapp.inbox.reply'] },
   'WhatsappAutomationsController.list': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
   'WhatsappAutomationsController.update': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
   'EnrollmentsController.options': { kind: 'permission', permissions: ['member.write'] },
@@ -804,6 +813,13 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ReviewsController.reopen': { kind: 'permission', permissions: ['hr.reviews.write'] },
   'ReviewsController.acknowledge': { kind: 'permission', permissions: ['hr.reviews.own'] },
   'ReviewsController.remove': { kind: 'permission', permissions: ['hr.reviews.write'] },
+  // POINTS-01: an employee gets their own points, whoever holds hr.points.read everybody's; the service decides.
+  'PointsController.month': { kind: 'staff' },
+  'PointsController.history': { kind: 'staff' },
+  'PointsController.rules': { kind: 'permission', permissions: ['hr.points.rules'] },
+  'PointsController.saveRules': { kind: 'permission', permissions: ['hr.points.rules'] },
+  'PointsController.give': { kind: 'permission', permissions: ['hr.points.give'] },
+  'PointsController.cancel': { kind: 'permission', permissions: ['hr.points.give'] },
   'ServiceSalesController.sellFreezeDays': { kind: 'permission', permissions: ['service.sell'] },
   'ServiceBookingsController.availability': { kind: 'permission', permissions: ['service.booking.manage'] },
   'ServiceBookingsController.create': { kind: 'permission', permissions: ['service.booking.manage'] },
@@ -845,12 +861,14 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'trainer.schedule.manage', 'trainer.target.read', 'lead.assign',
     'followup.log.view', 'followup.report.view', 'sales.team.read', 'sales.team.handover',
     'feedback.create', 'feedback.read', 'feedback.manage', 'notify.feedback',
+    'whatsapp.inbox.read', 'whatsapp.inbox.reply', 'notify.inbox',
     'task.create', 'task.read', 'task.manage', 'notify.tasks',
     'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',
     'target.own', 'notify.targets', 'commission.own',
     'advance.own', 'advance.read', 'advance.record', 'advance.pay', 'notify.advances',
     'overtime.own', 'overtime.approve', 'allowance.record', 'notify.overtime',
     'hr.reviews.own', 'hr.reviews.read', 'hr.reviews.write', 'notify.reviews',
+    'hr.points.own', 'hr.points.read', 'hr.points.give',
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete', 'service.booking.refund',
@@ -864,22 +882,23 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'service.read', 'service.redeem', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete',
     'feedback.create', 'notify.feedback',
+    'whatsapp.inbox.read', 'whatsapp.inbox.reply', 'notify.inbox',
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
     'target.own', 'notify.targets', 'commission.own',
     'advance.own', 'notify.advances',
     'overtime.own', 'notify.overtime',
-    'hr.reviews.own', 'notify.reviews',
+    'hr.reviews.own', 'notify.reviews', 'hr.points.own',
   ],
   ACCOUNTANT: [
     'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
     'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record',
     'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage',
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
-    'hr.reviews.own', 'notify.reviews',
+    'hr.reviews.own', 'notify.reviews', 'hr.points.own',
     'advance.own', 'notify.advances',
     'overtime.own', 'notify.overtime',
   ],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'hr.points.own', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
@@ -897,7 +916,7 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
-    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime']);
+    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'hr.points.own', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
       expect(permissionsFor([role]).has('member.finance.read')).toBe(true);

@@ -11,7 +11,7 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         # Use the official Docker Hub image; the ECR Public mirror can enforce

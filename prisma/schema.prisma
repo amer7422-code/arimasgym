@@ -308,6 +308,7 @@ model Branch {
   followUpRuns                       FollowUpRun[]
   followUpSettings                   FollowUpSettings?
   whatsappAccounts                   WhatsappAccount[]
+  whatsappConversations              WhatsappConversation[]
   employmentPlacements               EmploymentPlacement[]
   staffTeams                         StaffTeam[]
   shiftTemplates                     ShiftTemplate[]
@@ -352,6 +353,7 @@ model Branch {
   allowances                         EmployeeAllowance[]
   overtimeApprovals                  OvertimeApproval[]
   staffReviews                       StaffReview[]
+  staffPointAwards                   StaffPointAward[]
   accountingSettings                 AccountingSettings?
   manualJournals                     ManualJournal[]
   otherIncomes                       OtherIncome[]
@@ -476,6 +478,7 @@ model User {
   feedbackAbout                               MemberFeedback[]                           @relation("FeedbackAbout")
   feedbackAssigned                            MemberFeedback[]                           @relation("FeedbackAssignee")
   tasksAssigned                               StaffTask[]                                @relation("TaskAssignee")
+  whatsappConversationsAssigned               WhatsappConversation[]                     @relation("WhatsappConversationAssignee")
   salesTargets                                SalesTarget[]                              @relation("TargetSeller")
   trainerTargets                              TrainerTarget[]                            @relation("TargetTrainer")
   handedOver                                  SellerHandover[]                           @relation("HandoverFrom")
@@ -517,6 +520,7 @@ model EmployeeProfile {
   swapsReceived         ShiftSwapRequest[]             @relation("SwapColleague")
   timePermits           TimePermit[]
   reviews               StaffReview[]
+  pointAwards           StaffPointAward[]
   salaryAdvances        SalaryAdvance[]
   allowances            EmployeeAllowance[]
   overtimeApprovals     OvertimeApproval[]
@@ -2964,6 +2968,10 @@ model WhatsappSettings {
   dailySummaryEnabled Boolean          @default(false) @map("daily_summary_enabled")
   dailySummaryHour    Int              @default(9) @map("daily_summary_hour")
   dailySummaryUserIds String[]         @default([]) @map("daily_summary_user_ids") @db.Uuid
+  // WA-010: whether what arrives is kept for the inbox, for how long, and when the bell rings for an answer.
+  inboxEnabled        Boolean          @default(false) @map("inbox_enabled")
+  inboxRetentionDays  Int              @default(90) @map("inbox_retention_days")
+  inboxReplyMinutes   Int              @default(60) @map("inbox_reply_minutes")
   updatedById         String?          @map("updated_by_id") @db.Uuid
   updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -3025,6 +3033,7 @@ model WhatsappAccount {
   branch         Branch?                @relation(fields: [branchId], references: [id], onDelete: SetNull)
   sessionEntries WhatsappSessionEntry[]
   messages       WhatsappMessage[]
+  conversations  WhatsappConversation[]
 
   @@index([archivedAt, status])
   @@index([branchId])
@@ -3077,6 +3086,8 @@ enum WhatsappMessageSource {
   TEST
   AUTOMATION
   SUMMARY
+  // WA-010: an answer written in the inbox.
+  REPLY
 }
 
 // WA-003: every outgoing WhatsApp message and where it stands. Sent one at a time per number, with random gaps,
@@ -3104,16 +3115,74 @@ model WhatsappMessage {
   automationKey     String?                    @unique @map("automation_key") @db.VarChar(160)
   // WA-006: a member number sent as a QR image with the body as its caption, so reception can scan it.
   memberCode        String?                    @map("member_code") @db.VarChar(32)
+  // WA-010: the conversation an answer belongs to.
+  conversationId    String?                    @map("conversation_id") @db.Uuid
   sentAt            DateTime?                  @map("sent_at") @db.Timestamptz(6)
   createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  account WhatsappAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  account      WhatsappAccount?      @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  conversation WhatsappConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
 
   @@index([status, notBefore])
   @@index([accountId, sentAt])
+  @@index([accountId, toPhone])
+  @@index([conversationId])
   @@index([createdAt])
   @@map("whatsapp_messages")
+}
+
+// WA-010: what one contact and one of the club's numbers say to each other. waiting_since is the first message that nobody
+// answered yet, and null when nothing waits. The last message is copied here so the list needs one query.
+model WhatsappConversation {
+  id            String    @id @default(uuid()) @db.Uuid
+  accountId     String    @map("account_id") @db.Uuid
+  phone         String    @db.VarChar(16) // E.164
+  contactName   String?   @map("contact_name") @db.VarChar(80)
+  branchId      String?   @map("branch_id") @db.Uuid
+  status        String    @default("OPEN") @db.VarChar(6)
+  assignedToId  String?   @map("assigned_to_id") @db.Uuid
+  lastInboundAt DateTime? @map("last_inbound_at") @db.Timestamptz(6)
+  answeredAt    DateTime? @map("answered_at") @db.Timestamptz(6)
+  waitingSince  DateTime? @map("waiting_since") @db.Timestamptz(6)
+  lastMessageAt DateTime  @map("last_message_at") @db.Timestamptz(6)
+  lastKind      String    @map("last_kind") @db.VarChar(8)
+  lastText      String?   @map("last_text") @db.VarChar(200)
+  lastFromUs    Boolean   @map("last_from_us")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account    WhatsappAccount        @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  branch     Branch?                @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  assignedTo User?                  @relation("WhatsappConversationAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  messages   WhatsappInboxMessage[]
+  replies    WhatsappMessage[]
+
+  @@unique([accountId, phone])
+  @@index([branchId, status, lastMessageAt])
+  @@index([branchId, waitingSince])
+  @@index([assignedToId])
+  @@index([lastMessageAt])
+  @@map("whatsapp_conversations")
+}
+
+// WA-010: what arrived, and what was answered from the phone itself (from_us). Never a file: only its kind and caption.
+model WhatsappInboxMessage {
+  id                String   @id @default(uuid()) @db.Uuid
+  conversationId    String   @map("conversation_id") @db.Uuid
+  fromUs            Boolean  @map("from_us")
+  kind              String   @db.VarChar(8)
+  body              String?  @db.VarChar(4096)
+  providerMessageId String   @map("provider_message_id") @db.VarChar(128)
+  at                DateTime @db.Timestamptz(6)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  conversation WhatsappConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, providerMessageId])
+  @@index([conversationId, at])
+  @@index([at])
+  @@map("whatsapp_inbox_messages")
 }
 
 enum WhatsappAutomationTrigger {
@@ -5662,4 +5731,44 @@ model ExpenseBudget {
   @@unique([branchId, month, categoryId])
   @@index([categoryId])
   @@map("expense_budgets")
+}
+
+// ---------- POINTS-01: points and badges of the staff ----------
+// What each thing is worth, from the first day of a month on. A month is counted with the last row of it or before it; no row
+// means that the points are off. Points are never money, and no total is stored.
+model StaffPointRules {
+  id          String   @id @default(uuid()) @db.Uuid
+  month       DateTime @unique @db.Date
+  isActive    Boolean  @map("is_active")
+  onTimeDay   Int      @map("on_time_day") @db.SmallInt
+  task        Int      @db.SmallInt
+  target      Int      @db.SmallInt
+  review      Int      @db.SmallInt
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("staff_point_rules")
+}
+
+// A badge that a manager gave. A partial unique index keeps a person from holding the same one twice in a month.
+model StaffPointAward {
+  id                String    @id @default(uuid()) @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  month             DateTime  @db.Date
+  badge             String    @db.VarChar(10)
+  points            Int       @db.SmallInt
+  reason            String    @db.VarChar(300)
+  givenById         String    @map("given_by_id") @db.Uuid
+  givenAt           DateTime  @default(now()) @map("given_at") @db.Timestamptz(6)
+  cancelledById     String?   @map("cancelled_by_id") @db.Uuid
+  cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz(6)
+
+  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, month])
+  @@index([employeeProfileId, month])
+  @@map("staff_point_awards")
 }

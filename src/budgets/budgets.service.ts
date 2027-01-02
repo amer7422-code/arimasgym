@@ -39,11 +39,13 @@ export class BudgetsService {
   async read(
     actor: StaffContext,
     branchId: string,
-    month: string,
+    wanted?: string,
     now = new Date(),
   ): Promise<BudgetsResponse> {
     assertBranch(actor, branchId);
     const branch = await loadBranch(this.prisma, branchId);
+    const currentMonth = monthOf(todayIn(branch.timezone, now));
+    const month = wanted ?? currentMonth;
     const previous = addMonths(month, -1);
     const year = monthsOfYear(month);
     const yearDays = {
@@ -126,7 +128,7 @@ export class BudgetsService {
       branchName: branch.name,
       currency: branch.currency,
       month,
-      currentMonth: monthOf(todayIn(branch.timezone, now)),
+      currentMonth,
       warnPercent: settings.budgetWarnPercent,
       rows: figures.map((row): BudgetRowResponse => ({
         category: {

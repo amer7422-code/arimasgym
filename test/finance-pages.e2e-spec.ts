@@ -623,6 +623,14 @@ describe("finance pages (e2e)", () => {
     const url = `/budgets?branchId=${ids.b1}&month=${thisMonth}`;
     const near = (await as(tok.accountant).get(url).expect(200)).body;
     expect(near.can).toEqual({ manage: false });
+    // Without a month: the running one.
+    expect(
+      (
+        await as(tok.accountant)
+          .get(`/budgets?branchId=${ids.b1}`)
+          .expect(200)
+      ).body.month,
+    ).toBe(thisMonth);
     expect(
       near.rows.find(
         (row: { category: { id: string } }) => row.category.id === ids.other,

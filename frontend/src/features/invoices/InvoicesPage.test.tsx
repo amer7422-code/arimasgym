@@ -32,6 +32,7 @@ vi.mock("../../shared/liveSync/useAutoRefresh", () => ({
 }));
 
 import InvoicesPage from "./InvoicesPage";
+import { plainTemplate, type InvoiceTemplate } from "./invoiceShared";
 import { resetScreenLayouts } from "../../shared/screenLayout/screenLayouts";
 
 async function flush() {
@@ -73,9 +74,17 @@ const detail = {
   creditNotes: [],
 };
 
+const look: InvoiceTemplate = {
+  ...plainTemplate({ name: "الفرع الرئيسي", code: "MAIN" }),
+  clubName: "نادي النيل",
+  taxNumber: "300-1",
+  footer: "شكراً لزيارتكم",
+};
+
 // SET-LAYOUT-04: the club hides list columns and the print button from Settings.
 describe("invoices screen layout", () => {
   let root: Root;
+  let template: InvoiceTemplate | null;
   const hidden = {
     screen: "invoices",
     fields: {},
@@ -91,6 +100,7 @@ describe("invoices screen layout", () => {
 
   beforeEach(() => {
     resetScreenLayouts();
+    template = look;
     document.body.innerHTML = '<div id="root"></div>';
     root = createRoot(document.getElementById("root")!);
     mocks.apiRequest.mockReset();
@@ -108,6 +118,10 @@ describe("invoices screen layout", () => {
         return { items: [listItem], total: 1, page: 1, pageSize: 50 };
       if (path === `/invoices/${INVOICE}`) return detail;
       if (path === "/screen-layouts") return screens;
+      if (path === `/invoice-templates?branchId=${BRANCH}`) {
+        if (!template) throw new Error("no answer");
+        return template;
+      }
       throw new Error(`Unexpected API request: ${path}`);
     });
     await act(async () => root.render(<InvoicesPage isArabic />));
@@ -164,5 +178,39 @@ describe("invoices screen layout", () => {
     expect(
       document.getElementById("invoice-print-view")?.textContent,
     ).toContain("INV-0001");
+  });
+
+  // FIN-PAGES-01: the branch chooses the look of the paper.
+  const paper = () => document.getElementById("invoice-print-view");
+
+  it("prints in the branch's own look", async () => {
+    template = { ...look, paper: "RECEIPT", showMemberPhone: false };
+    await open([]);
+    await openDetail();
+    expect(paper()?.dataset.paper).toBe("RECEIPT");
+    expect(paper()?.querySelector("h1")?.textContent).toBe("نادي النيل");
+    expect(paper()?.textContent).toContain("300-1");
+    expect(paper()?.textContent).toContain("شكراً لزيارتكم");
+    expect(paper()?.textContent).not.toContain("+249912000001");
+    expect(paper()?.textContent).toContain("150.00 SDG");
+  });
+
+  it("prints in the language the branch chose, whatever the screen is in", async () => {
+    template = { ...look, language: "EN", showBalance: true };
+    await open([]);
+    await openDetail();
+    expect(paper()?.textContent).toContain("INVOICE");
+    expect(paper()?.textContent).toContain("Left to pay40.00 SDG");
+    expect(paper()?.firstElementChild?.getAttribute("dir")).toBe("ltr");
+  });
+
+  it("still prints when the look cannot be read, and says so", async () => {
+    template = null;
+    await open([]);
+    await openDetail();
+    expect(document.body.textContent).toContain("تعذر تحميل شكل الفاتورة");
+    expect(printButton()?.hasAttribute("disabled")).toBe(false);
+    expect(paper()?.textContent).toContain("INV-0001");
+    expect(paper()?.textContent).toContain("+249912000001");
   });
 });

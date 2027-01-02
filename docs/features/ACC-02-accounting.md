@@ -79,7 +79,7 @@ Production needs a fresh Neon backup branch first, and the backup slots are full
 
 ## 7. Not built
 
-- Taxes, depreciation worked out by the app, budgets, and matching the bank's own statement.
+- Taxes. (Depreciation, budgets and matching the bank's own statement came later, in FIN-PAGES-01.)
 - Supplier debts: a purchase counts when it is paid, as an expense.
 - A closing entry at the end of the year: the balance sheet shows this year's result and the earlier years' apart.
 - Turning one currency into another.

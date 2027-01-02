@@ -12,8 +12,10 @@ import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatAmount, formatCurrency, formatDate } from '../../shared/formatters';
+import { useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
+import PrintInvoice from '../invoices/PrintInvoice';
 import { SECONDARY_BUTTON } from './ProductEditor';
 import { newIdempotencyKey, posApi, type SaleDetail, type SalePage, type SaleStatus } from './posApi';
 
@@ -30,6 +32,8 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
   const branchId = auth.branchId;
   const branch = auth.branches.find((item) => item.id === branchId);
   const canCancel = auth.hasPermission('pos.cancel');
+  // FIN-PAGES-01: the print button follows the one switch of the invoices screen.
+  const invoicesLayout = useScreenLayout('invoices');
   const requestVersion = useRef(0);
   const loadError = useRef<string | null>(null);
   const cancelKey = useRef<{ saleId: string; fingerprint: string; key: string } | null>(null);
@@ -305,6 +309,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <StatusBadge status={detail.status} tone={STATUS_BADGE[detail.status]}>{t.statusLabel(detail.status)}</StatusBadge>
               <span className="text-slate-600">{when(detail.createdAt)}</span>
+              {branchId && auth.hasPermission('invoice.read') && invoicesLayout.buttons.print !== 'HIDDEN' && <PrintInvoice branchId={branchId} invoiceId={detail.invoiceId} isArabic={isArabic} />}
             </div>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div><dt className="font-bold text-slate-500">{t.customer}</dt><dd>{detail.member ? <bdi>{detail.member.memberNo} — {detail.member.fullName}</bdi> : t.walkIn}</dd></div>

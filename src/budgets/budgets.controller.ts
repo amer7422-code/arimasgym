@@ -9,7 +9,7 @@ import {
 } from "@nestjs/common";
 import { CurrentStaff, RequirePermission } from "../auth/decorators";
 import type { StaffContext } from "../auth/staff-scope";
-import { BudgetMonthDto, CopyBudgetsDto, SaveBudgetsDto } from "./budgets.dto";
+import { CopyBudgetsDto, ReadBudgetsDto, SaveBudgetsDto } from "./budgets.dto";
 import type { BudgetsResponse } from "./budgets.response";
 import { BudgetsService } from "./budgets.service";
 
@@ -22,7 +22,7 @@ export class BudgetsController {
   @RequirePermission("budget.read", { scope: "branch" })
   read(
     @CurrentStaff() actor: StaffContext,
-    @Query() q: BudgetMonthDto,
+    @Query() q: ReadBudgetsDto,
   ): Promise<BudgetsResponse> {
     return this.budgets.read(actor, q.branchId, q.month);
   }

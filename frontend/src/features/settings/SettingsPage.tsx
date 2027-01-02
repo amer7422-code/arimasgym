@@ -14,6 +14,8 @@ import AdvanceSettingsPanel from './AdvanceSettingsPanel';
 import PayExtraSettingsPanel from './PayExtraSettingsPanel';
 import FollowUpSettingsPanel from './FollowUpSettingsPanel';
 import AccountingSettingsPanel from './AccountingSettingsPanel';
+import FinanceSettingsPanel from './FinanceSettingsPanel';
+import InvoiceTemplatePanel from './InvoiceTemplatePanel';
 import PaymentMethodsSettingsPanel from './PaymentMethodsSettingsPanel';
 import AttendanceSettingsPanel from './AttendanceSettingsPanel';
 import MemberEntrySettingsPanel from './MemberEntrySettingsPanel';
@@ -28,7 +30,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'shiftRequests' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'followUp' | 'followUpLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'trainerTargetsLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'commissionsLayout' | 'advances' | 'advancesLayout' | 'payExtras' | 'payExtrasLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'salesTeamLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'followUp' | 'followUpLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'trainerTargetsLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'commissionsLayout' | 'advances' | 'advancesLayout' | 'payExtras' | 'payExtrasLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'salesTeamLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'financeSettings' | 'invoiceTemplate' | 'bankLayout' | 'assetsLayout' | 'budgetsLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -56,6 +58,10 @@ export type SettingsAccess = {
   followUp?: boolean;
   // ACC-02: journals, other income and closing months, per branch (accounting.settings.manage).
   accounting?: boolean;
+  // FIN-PAGES-01: the least cost of an asset, when a budget warns and the kinds of assets (finance.settings.manage).
+  financeSettings?: boolean;
+  // FIN-PAGES-01: the look of the printed invoice, per branch (invoice.template.manage).
+  invoiceTemplate?: boolean;
   // SMALL-01: the ways each branch takes money from members (payment.methods.manage).
   paymentMethods?: boolean;
   // SET-ATT-01: grace minutes and the first day of the week, per branch (hr.shifts.manage).
@@ -185,7 +191,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
     },
     {
       id: 'finance', icon: 'cash',
-      ar: ['الإدارة المالية', 'طرق الدفع والمصروفات والمحاسبة وقوائم التقارير وأهداف المبيعات'], en: ['Finance', 'Payment methods, expenses, accounting, report lists and sales targets'],
+      ar: ['الإدارة المالية', 'طرق الدفع والمصروفات والمحاسبة والبنك والأصول والميزانيات والفاتورة المطبوعة وأهداف المبيعات'], en: ['Finance', 'Payment methods, expenses, accounting, bank, assets, budgets, the printed invoice and sales targets'],
       items: [
         // SMALL-01.
         { id: 'paymentMethods', view: 'paymentMethods', icon: 'paymentMethods', allowed: access.paymentMethods ?? false, ar: ['طرق الدفع', 'النقد والبطاقة والتحويل والمحفظة لكل فرع، ورقم المرجع'], en: ['Payment methods', 'Cash, card, transfer and wallet for each branch, and the reference number'] },
@@ -193,6 +199,12 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         // ACC-02.
         { id: 'accounting', view: 'accounting', icon: 'accounting', allowed: access.accounting ?? false, ar: ['المحاسبة', 'القيود اليدوية والإيرادات الأخرى وإغلاق الأشهر'], en: ['Accounting', 'Manual journals, other income and closing months'] },
         { id: 'accountingLayout', view: 'accountingLayout', icon: 'accounting', allowed: access.salesLayout, ar: ['تخصيص صفحة المحاسبة', 'التبويبات والأزرار، وما يُطلب عند تسجيل الإيراد'], en: ['Customise the accounting page', 'Tabs and buttons, and what recording income asks for'] },
+        // FIN-PAGES-01.
+        { id: 'financeSettings', view: 'financeSettings', icon: 'assets', allowed: access.financeSettings ?? false, ar: ['الأصول والميزانيات', 'أقل تكلفة للأصل وأنواع الأصول ومدة استخدامها، ومتى تنبّه الميزانية'], en: ['Assets and budgets', 'The least cost of an asset, the kinds and their years of use, and when a budget warns'] },
+        { id: 'invoiceTemplate', view: 'invoiceTemplate', icon: 'invoices', allowed: access.invoiceTemplate ?? false, ar: ['الفاتورة المطبوعة', 'الورق واللغة والاسم القانوني والرقم الضريبي، وما يظهر عليها'], en: ['Printed invoice', 'Paper, language, legal name, tax number and what it shows'] },
+        { id: 'bankLayout', view: 'bankLayout', icon: 'bank', allowed: access.salesLayout, ar: ['تخصيص مطابقة البنك', 'الأزرار والحقول وبطاقات الأرصدة'], en: ['Customise bank matching', 'Buttons, fields and the balance cards'] },
+        { id: 'assetsLayout', view: 'assetsLayout', icon: 'assets', allowed: access.salesLayout, ar: ['تخصيص صفحة الأصول', 'الأعمدة والأزرار، وما يُطلب عند إضافة أصل'], en: ['Customise the assets page', 'Columns and buttons, and what adding an asset asks for'] },
+        { id: 'budgetsLayout', view: 'budgetsLayout', icon: 'budgets', allowed: access.salesLayout, ar: ['تخصيص صفحة الميزانيات', 'الأعمدة والأزرار، وظهور الباقي في نموذج المصروف'], en: ['Customise the budgets page', 'Columns and buttons, and what is left shown in the expense form'] },
         // REP-LISTS-01: same permission as the other sales and money screens (role.manage).
         { id: 'reportListsLayout', view: 'reportListsLayout', icon: 'reports', allowed: access.salesLayout, ar: ['تخصيص قوائم التقارير', 'إظهار وإخفاء كل قائمة وزر التنزيل وهاتف العضو'], en: ['Customise the report lists', 'Show or hide each list, the download button and the member phone'] },
         // TARGETS-01.
@@ -361,6 +373,11 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'guidesLayout' && access.salesLayout && <ScreenLayoutPanel icon="guides" isArabic={isArabic} screen="guides" />}
           {view === 'accounting' && access.accounting && <AccountingSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'accountingLayout' && access.salesLayout && <ScreenLayoutPanel icon="accounting" isArabic={isArabic} screen="accounting" />}
+          {view === 'financeSettings' && access.financeSettings && <FinanceSettingsPanel canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}
+          {view === 'invoiceTemplate' && access.invoiceTemplate && <InvoiceTemplatePanel isArabic={isArabic} />}
+          {view === 'bankLayout' && access.salesLayout && <ScreenLayoutPanel icon="bank" isArabic={isArabic} screen="bank" />}
+          {view === 'assetsLayout' && access.salesLayout && <ScreenLayoutPanel icon="assets" isArabic={isArabic} screen="assets" />}
+          {view === 'budgetsLayout' && access.salesLayout && <ScreenLayoutPanel icon="budgets" isArabic={isArabic} screen="budgets" />}
           {view === 'attendance' && access.attendance && <AttendanceSettingsPanel isArabic={isArabic} onOpen={onNavigate} />}
           {view === 'staffScreens' && access.staffScreens && <StaffScreensSettingsPanel isArabic={isArabic} />}
           {view === 'liveSync' && <LiveSyncSettings isArabic={isArabic} />}

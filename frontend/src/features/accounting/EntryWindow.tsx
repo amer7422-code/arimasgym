@@ -41,6 +41,8 @@ const PAGE_PERMISSIONS: Record<EntryLink["kind"], readonly string[]> = {
   invoices: ["invoice.read"],
   journals: ["accounting.read"],
   income: ["accounting.read"],
+  assets: ["asset.read"],
+  bank: ["bank.read"],
 };
 
 export default function EntryWindow({
@@ -69,6 +71,8 @@ export default function EntryWindow({
     invoices: p("فتح الفواتير", "Open the invoices"),
     journals: p("فتح القيد اليدوي", "Open the journal"),
     income: p("فتح الإيراد", "Open the income"),
+    assets: p("فتح الأصول", "Open the assets"),
+    bank: p("فتح مطابقة البنك", "Open bank matching"),
   };
 
   function open(link: EntryLink, entry: EntryDetail) {

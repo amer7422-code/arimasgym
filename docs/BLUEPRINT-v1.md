@@ -233,14 +233,15 @@
 | Attendance | PARTIAL | `AccessDecision` يسجّل كل محاولة بنتيجتها وسببها، والمسموح منها يُحسب زيارة | **المحاولة والزيارة في جدول واحد**؛ لا انصراف؛ لا حضور حصة | P1 (الفصل قبل الحصص) |
 | Classes / Booking / PT | MISSING | — | كل شيء (F-16، F-29–F-31) | P1 |
 | Resource Scheduling | MISSING | — | المنصة فيها `resources` و`resource_holds` بمنع تعارض ذري | P1 |
-| Facilities / Equipment | MISSING | — | F-48 | P4 |
+| Facilities / Equipment | PARTIAL | الأجهزة أصولاً بمكانها وصيانتها في `/assets` (FIN-PAGES-01) | حجز المرافق والأجهزة (F-48) | P4 |
 
 ### ج. المالية والتجارة
 
 | المجال | التغطية | الدليل | الفجوة | الأولوية |
 |---|---|---|---|---|
 | Ledger | IMPLEMENTED | `ledger.service.ts` + triggers: لا تعديل، توازن مؤجّل، سطران على الأقل | — | — |
-| Accounting | PARTIAL | `/accounting` (ACC-02): دليل حسابات قابل للتعديل، قيود يدوية، قوائم مالية، إغلاق الأشهر | لا ضرائب (D-6)؛ لا إهلاك تلقائي ولا مطابقة بنكية | P2 |
+| Accounting | PARTIAL | `/accounting` (ACC-02): دليل حسابات قابل للتعديل، قيود يدوية، قوائم مالية، إغلاق الأشهر | لا ضرائب (D-6)؛ مطابقة البنك والأصول والإهلاك والميزانيات في FIN-PAGES-01 | P2 |
+| مطابقة البنك والأصول والميزانيات | IMPLEMENTED | `src/bank/` و`src/assets/` و`src/budgets/` و`src/invoice-templates/` (FIN-PAGES-01): كشف البنك مع الدفتر، الأصول وصيانتها وبيعها وإهلاكها الشهري، ميزانية لكل بند، وشكل الفاتورة المطبوعة لكل فرع | لا ربط مباشر مع البنك، ولا ميزانية للإيراد | P2 |
 | Payments | IMPLEMENTED | `Payment` بإيصال متسلسل لكل فرع، استرداد بقفل، Idempotency-Key، 4 طرق دفع تُفعَّل لكل فرع مع رقم مرجع (SMALL-01) | الربط باشتراك واحد اختياري، لا تخصيص على عدة بنود | — |
 | Invoicing / Allocation | MISSING | البيع يُرحَّل Dr 1100 / Cr 4000 (ذمة بلا مستند فاتورة) | `Invoice`، `InvoiceLine`، `CreditNote`، `PaymentAllocation`. **التصميم مكتوب** في [`FINANCIAL-ARCHITECTURE.md`](FINANCIAL-ARCHITECTURE.md) (2026-12-05) | P1 (بناء) |
 | Payment Providers | BLOCKED | — | لا مزوّد مختار (D-5) | P3 |

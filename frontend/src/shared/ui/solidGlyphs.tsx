@@ -535,6 +535,22 @@ const HEADSET_PARTS: readonly GlyphPart[] = [
 ];
 
 // SALES-TEAM-01: a winners' stand with somebody on top, for the sales team and where each of them stands.
+// FIN-PAGES-01: a bank with its columns, a treadmill for what the club owns, and a pie with one part taken out.
+const LANDMARK_PARTS: readonly GlyphPart[] = [
+  { kind: 'evenodd', d: 'M11.3 2.6a1.5 1.5 0 0 1 1.4 0l8.3 4.3c1.3.7.8 2.6-.7 2.6H3.7c-1.5 0-2-1.9-.7-2.6zM10.9 6.6a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0 -2.2 0z' },
+  { kind: 'fill', d: 'M4.6 10.9h2.2v6.2H4.6zM10.9 10.9h2.2v6.2h-2.2zM17.2 10.9h2.2v6.2h-2.2z' },
+  { kind: 'fill', d: 'M3.6 18.4h16.8a1.4 1.4 0 0 1 1.4 1.4v.4a1.2 1.2 0 0 1 -1.2 1.2H3.4a1.2 1.2 0 0 1 -1.2 -1.2v-.4a1.4 1.4 0 0 1 1.4 -1.4z' },
+];
+const TREADMILL_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M3.9 17.2h15.4a1.9 1.9 0 0 1 0 3.8H3.9a1.9 1.9 0 0 1 0-3.8z' },
+  { kind: 'line', d: 'M18.6 17.6l-2.7-11.2' },
+  { kind: 'line', d: 'M15.9 9.6h-4.6' },
+  { kind: 'round', d: 'M13.2 3.2h5.2l.6 2.8h-5.2z' },
+];
+const PIE_CHART_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M10.1 4.05A9 9 0 1 0 19.95 13.9c.05-.5-.35-.9-.85-.9H12a1 1 0 0 1-1-1V4.9c0-.5-.4-.9-.9-.85z' },
+  { kind: 'fill', d: 'M14.3 2.25c-.5-.05-.9.35-.9.85v6.5a1 1 0 0 0 1 1h6.5c.5 0 .9-.4.85-.9a8.3 8.3 0 0 0-7.45-7.45z' },
+];
 const PODIUM_PARTS: readonly GlyphPart[] = [
   { kind: 'fill', d: 'M9.5 4.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0z' },
   { kind: 'fill', d: 'M9.6 8.6h4.8a1.2 1.2 0 0 1 1.2 1.2v11.8H8.4V9.8a1.2 1.2 0 0 1 1.2 -1.2z' },
@@ -686,6 +702,9 @@ export const SolidBanknoteUp = solidGlyph('banknote-arrow-up', BANKNOTE_UP_PARTS
 export const SolidTrophy = solidGlyph('trophy', TROPHY_PARTS, ['trophy']);
 export const SolidHeadset = solidGlyph('headset', HEADSET_PARTS, ['headset']);
 export const SolidPodium = solidGlyph('podium', PODIUM_PARTS);
+export const SolidLandmark = solidGlyph('landmark', LANDMARK_PARTS, ['landmark']);
+export const SolidTreadmill = solidGlyph('treadmill', TREADMILL_PARTS);
+export const SolidPieChart = solidGlyph('pie-chart', PIE_CHART_PARTS, ['chart-pie', 'pie-chart']);
 export const SolidClockPlus = solidGlyph('clock-plus', CLOCK_PLUS_PARTS, ['clock-plus']);
 export const SolidMessageStar = solidGlyph('message-star', MESSAGE_STAR_PARTS, ['message-star']);
 export const SolidScale = solidGlyph('scale', SCALE_PARTS, ['scale']);
@@ -823,6 +842,9 @@ export const SOLID_GLYPHS = {
   trophy: SolidTrophy,
   headset: SolidHeadset,
   podium: SolidPodium,
+  landmark: SolidLandmark,
+  treadmill: SolidTreadmill,
+  'pie-chart': SolidPieChart,
   'clock-plus': SolidClockPlus,
   'message-star': SolidMessageStar,
   scale: SolidScale,
@@ -969,6 +991,9 @@ export const BanknoteUp = SolidBanknoteUp;
 export const Trophy = SolidTrophy;
 export const Headset = SolidHeadset;
 export const Podium = SolidPodium;
+export const Landmark = SolidLandmark;
+export const Treadmill = SolidTreadmill;
+export const PieChart = SolidPieChart;
 export const ClockPlus = SolidClockPlus;
 export const MessageStar = SolidMessageStar;
 export const Scale = SolidScale;

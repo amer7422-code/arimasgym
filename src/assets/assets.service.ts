@@ -871,7 +871,7 @@ export class AssetsService {
     const left = expense.amount.minus(sumCost(expense.assets));
     if (asset.cost.greaterThan(left))
       throw new BadRequestException(
-        `Only ${fmt(left)} ${branch.currency} is left of this expense`,
+        `This expense has only ${fmt(left)} ${branch.currency} left`,
       );
     // The account the expense was posted to, which the category may have left since.
     const account = expense.entry.lines.find((line) =>

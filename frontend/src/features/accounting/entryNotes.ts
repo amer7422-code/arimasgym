@@ -97,6 +97,43 @@ const NOTES: { pattern: RegExp; words: Words; method?: number }[] = [
     pattern: /^cancel: (.+)$/s,
     words: { ar: "السبب: $1", en: "Reason: $1" },
   },
+  // FIN-PAGES-01.
+  {
+    pattern: /^asset (\S+)$/,
+    words: { ar: "الأصل $1", en: "Asset $1" },
+  },
+  {
+    pattern: /^asset (\S+) sold$/,
+    words: { ar: "بيع الأصل $1", en: "Asset $1 sold" },
+  },
+  {
+    pattern: /^asset (\S+) written off$/,
+    words: { ar: "استبعاد الأصل $1", en: "Asset $1 written off" },
+  },
+  {
+    pattern: /^asset (\S+) removed$/,
+    words: { ar: "حذف الأصل $1", en: "Asset $1 removed" },
+  },
+  {
+    pattern: /^asset (\S+) back$/,
+    words: { ar: "عودة الأصل $1", en: "Asset $1 back" },
+  },
+  {
+    pattern: /^depreciation (\d{4})-(\d{2}) taken back$/,
+    words: { ar: "إلغاء إهلاك $2/$1", en: "Depreciation $2/$1 taken back" },
+  },
+  {
+    pattern: /^bank charge taken back$/,
+    words: { ar: "إلغاء رسوم بنكية", en: "Bank charge taken back" },
+  },
+  {
+    pattern: /^depreciation (\d{4})-(\d{2})$/,
+    words: { ar: "إهلاك $2/$1", en: "Depreciation $2/$1" },
+  },
+  {
+    pattern: /^bank charge (\d{4})-(\d{2})-(\d{2})$/,
+    words: { ar: "رسوم يوم $3/$2/$1", en: "Charge of $3/$2/$1" },
+  },
   // The last two are the widest: a package's name can hold any word.
   {
     pattern: /^reversal of [0-9a-f-]{36}$/,

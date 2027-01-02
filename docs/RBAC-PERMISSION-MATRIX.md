@@ -60,6 +60,16 @@
 | `accounting.month.reopen` (open the latest closed month again with a reason; ACC-02) | ✓ | — | — | — | — | — |
 | `accounting.settings.manage` (each branch's accounting rules; organization-level; ACC-02) | ✓ | — | — | — | — | — |
 | `notify.accounting` (bell card for journals waiting for approval; needs `accounting.journal.approve` too; ACC-02) | ✓ | — | — | — | — | — |
+| `bank.read` (the bank matching page of a branch: statements, what they are in the books and what is left; FIN-PAGES-01) | ✓ | — | — | — | — | — |
+| `bank.reconcile` (write a statement, tie its lines, post a bank charge, close and reopen it; FIN-PAGES-01) | ✓ | — | — | — | — | — |
+| `asset.read` (the assets of a branch with their value and depreciation; FIN-PAGES-01) | ✓ | — | — | — | — | — |
+| `asset.manage` (add, change and remove an asset, and write its maintenance; out of an expense it needs `expense.read` too; FIN-PAGES-01) | ✓ | — | — | — | — | — |
+| `asset.dispose` (sell an asset or write it off, and take that back; FIN-PAGES-01) | ✓ | — | — | — | — | — |
+| `asset.depreciate` (post a month's depreciation and take the latest one back; FIN-PAGES-01) | ✓ | — | — | — | — | — |
+| `budget.read` (the budgets of a branch beside what was spent; FIN-PAGES-01) | ✓ | — | — | — | — | — |
+| `budget.manage` (write and copy budgets; FIN-PAGES-01) | ✓ | — | — | — | — | — |
+| `finance.settings.manage` (kinds of assets, the least cost of an asset and when a budget warns; organization-level; FIN-PAGES-01) | ✓ | — | — | — | — | — |
+| `invoice.template.manage` (how each branch prints its invoices; organization-level; FIN-PAGES-01) | ✓ | — | — | — | — | — |
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
@@ -447,6 +457,16 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /accounting/income`, `POST /accounting/income/:id/reverse` | `accounting.read` and `accounting.income.record`; `accounting.income.reverse`; branch scope; Idempotency-Key; cash needs an open drawer |
 | `POST /accounting/months/close`, `reopen` | `accounting.read` with `accounting.month.close` or `accounting.month.reopen` + branch scope |
 | `GET/PUT /accounting/settings`; `POST /accounting/accounts`, `PATCH /accounting/accounts/:code` | `accounting.settings.manage`; `accounting.accounts.manage` (both organization-level) |
+| `GET /bank/options`, `GET /bank/statements`, `GET /bank/statements/:id` (FIN-PAGES-01) | `bank.read` + branch scope |
+| `POST /bank/statements`, `PATCH`, `DELETE` and every step under `/bank/statements/:id` (FIN-PAGES-01) | `bank.read` and `bank.reconcile` (`bank.reconcile` alone to remove) + the statement's own branch; Idempotency-Key to write a statement or lines, and to tie or untie a line |
+| `GET /assets`, `options`, `depreciation`, `GET /assets/:id` (FIN-PAGES-01) | `asset.read` + branch scope |
+| `GET /assets/expenses` (FIN-PAGES-01) | `asset.manage` and `expense.read` + branch scope |
+| `POST /assets`, `PATCH /assets/:id`, `remove`, `maintenance` (FIN-PAGES-01) | `asset.manage` (with `asset.read` where the answer shows more) + the asset's own branch; Idempotency-Key except to change |
+| `POST /assets/:id/dispose`, `POST /assets/:id/disposal/reverse` (FIN-PAGES-01) | `asset.dispose` + branch scope; Idempotency-Key; cash needs an open drawer |
+| `POST /assets/depreciation`, `POST /assets/depreciation/:id/reverse` (FIN-PAGES-01) | `asset.depreciate` (with `asset.read` to post) + branch scope; Idempotency-Key; the month and total that were read |
+| `GET /budgets`; `PUT /budgets`, `POST /budgets/copy` (FIN-PAGES-01) | `budget.read`; with `budget.manage`; branch scope |
+| `GET/PUT /finance-settings`, `/finance-settings/asset-categories` (FIN-PAGES-01) | `finance.settings.manage` (organization-level) |
+| `GET /invoice-templates`; `PUT /invoice-templates` (FIN-PAGES-01) | `invoice.read` + branch scope; `invoice.template.manage` (organization-level) |
 | `POST /payments`, `GET /payments`, `GET /payments/:id` | `payment.collect` |
 | `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | `payment.allocate` |
 | `POST /payments/:id/refund` | `payment.refund` |

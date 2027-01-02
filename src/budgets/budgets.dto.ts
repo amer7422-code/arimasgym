@@ -13,6 +13,14 @@ import { MONEY_PATTERN } from "../common/money";
 
 const MONTH = /^20\d{2}-(0[1-9]|1[0-2])$/;
 
+export class ReadBudgetsDto {
+  @IsUUID() branchId!: string;
+  /** Left out, the running month of the branch. */
+  @IsOptional()
+  @Matches(MONTH, { message: "month must be YYYY-MM" })
+  month?: string;
+}
+
 export class BudgetMonthDto {
   @IsUUID() branchId!: string;
   @Matches(MONTH, { message: "month must be YYYY-MM" }) month!: string;

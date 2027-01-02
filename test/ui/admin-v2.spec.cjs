@@ -1530,10 +1530,12 @@ test('React leads workspace creates enquiries, records follow-ups and converts w
   });
 
   await page.getByRole('button', { name: 'تسجيل متابعة' }).click();
-  await page.getByLabel('ملاحظة المتابعة').fill('تم التواصل وتحديد موعد زيارة');
-  await page.getByRole('button', { name: 'حفظ المتابعة' }).click();
+  const contact = page.getByRole('dialog', { name: 'تواصل مع سارة محمد' });
+  await contact.getByRole('button', { name: 'حدد موعد زيارة' }).click();
+  await contact.getByLabel('ملاحظة').fill('تم التواصل وتحديد موعد زيارة');
+  await contact.getByRole('button', { name: 'حفظ التواصل' }).click();
   await expect(page.getByRole('status')).toContainText('تم حفظ المتابعة');
-  expect(requests.find((item) => item.path === '/leads/lead-1/follow-ups').body).toEqual({ note: 'تم التواصل وتحديد موعد زيارة' });
+  expect(requests.find((item) => item.path === '/leads/lead-1/follow-ups').body).toEqual({ channel: 'CALL', result: 'VISIT_BOOKED', note: 'تم التواصل وتحديد موعد زيارة' });
 
   await page.getByRole('button', { name: 'تحويل إلى عضو' }).click();
   await expect(page.getByRole('status')).toContainText('1201');
@@ -2328,8 +2330,9 @@ test('lead conversion control is hidden when member.write is absent while lead f
   await expect(page.getByRole('button', { name: 'مفقود' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'تحويل إلى عضو' })).toHaveCount(0);
   await page.getByRole('button', { name: 'تسجيل متابعة' }).click();
-  await page.getByLabel('ملاحظة المتابعة').fill('تم التواصل');
-  await page.getByRole('button', { name: 'حفظ المتابعة' }).click();
+  const contact = page.getByRole('dialog', { name: 'تواصل مع عميل محتمل' });
+  await contact.getByLabel('ملاحظة').fill('تم التواصل');
+  await contact.getByRole('button', { name: 'حفظ التواصل' }).click();
   await expect(page.getByRole('status')).toContainText('تم حفظ المتابعة');
   expect(requests.some((item) => item.path === '/leads/lead-read/convert')).toBe(false);
 });

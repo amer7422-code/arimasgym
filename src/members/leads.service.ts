@@ -13,6 +13,9 @@ import { inviteAllowance, loadReferralSettings, newInviteCode } from './referral
 import { checkInviteRules, loadInvitePolicy, normalizeNationalId, passExpiry, type InviteRuleResult } from './invite-policy';
 import type { ConvertLeadDto, CreateLeadDto, FollowUpDto, InviteAllowanceQueryDto, InviteOverrideDecisionDto, InviteOverrideRequestDto, ListLeadsDto, UpdateLeadDto } from './members.dto';
 import { ASSIGNEE, assertLeadStaff, assigneeWhere, checkNewAssignee, withAssignee } from './lead-assign.service';
+import { assertContactFields } from '../follow-up/contact-fields';
+import { nextForLead, startForNewLead, stopRuns } from '../follow-up/follow-up-runs';
+import { reachesLead } from '../follow-up/follow-up.rules';
 import { MembersService } from './members.service';
 import type { InviteAllowanceResponse, InviteCardResponse, InviteOverrideRequestResponse, LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
 
@@ -215,6 +218,10 @@ export class LeadsService {
           branchId: lead.branchId, payload: { leadId: lead.id, memberId: lead.referredByMemberId },
         });
       }
+      // FOLLOW-UP-01: the steps of a new lead start by themselves, unless staff chose the first date.
+      if (!lead.nextFollowUpAt && (await startForNewLead(tx, this.audit, lead))) {
+        return { lead: await tx.lead.findUniqueOrThrow({ where: { id: lead.id } }) };
+      }
       return { lead };
     }
   }
@@ -344,6 +351,7 @@ export class LeadsService {
           payload: { leadId: id, branchId: lead.branchId, previousStatus: lead.status, status: updated.status, changedFieldNames },
         });
       }
+      if (updated.status === 'LOST' && lead.status !== 'LOST') await stopRuns(tx, this.audit, { leadId: id }, 'LOST', staff.userId);
       return updated;
     });
   }
@@ -353,17 +361,23 @@ export class LeadsService {
       const lead = await tx.lead.findUnique({ where: { id } });
       if (!lead || !canAccessBranch(staff, lead.branchId)) throw new NotFoundException();
       if (lead.status === 'CONVERTED' || lead.status === 'LOST') throw new ConflictException('Lead is closed');
-      const followUp = await tx.leadFollowUp.create({ data: { leadId: id, note: dto.note, createdById: staff.userId } });
+      await assertContactFields(tx, { result: dto.result, note: dto.note });
+      const now = new Date();
+      // FOLLOW-UP-01: the date this contact was due is kept with it, so that it can be told whether it was made on time.
+      const followUp = await tx.leadFollowUp.create({
+        data: { leadId: id, note: dto.note ?? '', channel: dto.channel ?? null, result: dto.result ?? null, dueAt: lead.nextFollowUpAt, createdById: staff.userId, createdAt: now },
+      });
+      const nextFollowUpAt = await nextForLead(tx, this.audit, lead, dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : null, now);
       const updated = await tx.lead.update({
         where: { id },
-        data: { status: lead.status === 'NEW' ? 'CONTACTED' : lead.status, nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : null },
+        data: { status: lead.status === 'NEW' && reachesLead(dto.result) ? 'CONTACTED' : lead.status, nextFollowUpAt },
       });
       await this.audit.record({
         action: 'LEAD_FOLLOW_UP_RECORDED',
         entity: 'lead_follow_up',
         entityId: followUp.id,
         branchId: lead.branchId,
-        data: { leadId: id, previousStatus: lead.status, status: updated.status, nextFollowUpAt: updated.nextFollowUpAt?.toISOString() ?? null },
+        data: { leadId: id, previousStatus: lead.status, status: updated.status, nextFollowUpAt: updated.nextFollowUpAt?.toISOString() ?? null, channel: followUp.channel, result: followUp.result },
       }, tx);
       await this.outbox.append(tx, {
         eventType: 'crm.lead.follow_up_recorded', aggregateType: 'lead', aggregateId: id,
@@ -394,6 +408,7 @@ export class LeadsService {
         data: { status: 'CONVERTED', convertedMemberId: created.id, nextFollowUpAt: null },
       });
       if (closed.count !== 1) throw new ConflictException('Lead is already converted');
+      await stopRuns(tx, this.audit, { leadId: id }, 'CONVERTED', staff.userId);
       await this.audit.record({ action: 'LEAD_CONVERTED', entity: 'lead', entityId: id, branchId: lead.branchId, data: { memberId: created.id } }, tx);
       await this.outbox.append(tx, {
         eventType: 'crm.lead.converted', aggregateType: 'lead', aggregateId: id,

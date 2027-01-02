@@ -15,6 +15,7 @@ import { discountFloor, fmtPercent, staffAtBranch, trainerAtBranch } from './sal
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
 import { activeRate, awardInvitePoints, awardSalePoints, expireMemberPoints, lockMemberPoints, pointsValue, readPointsSettings, returnDiscountPoints, reverseSalePoints, spendPoints } from '../members/points';
 import { grantReferralReward } from '../members/referrals';
+import { stopRuns } from '../follow-up/follow-up-runs';
 import { takeCoupon } from '../offers/coupon.store';
 import { copyServiceBalances } from '../services/balances';
 import { assignPackageTemplates } from '../fitness/package-templates';
@@ -895,6 +896,8 @@ export class SubscriptionsService {
         });
         // REF-001: the friend's first paid subscription gives the inviter their free days.
         await grantReferralReward(tx, { memberId: member.id, subscriptionId: sub.id, price }, this.audit, this.outbox);
+        // FOLLOW-UP-01: nobody is called again to subscribe once they have.
+        await stopRuns(tx, this.audit, { memberId: member.id }, 'SUBSCRIBED', staff.userId);
         // SUB-POINTS-01: the package's points, when the rewards section is on.
         await awardSalePoints(tx, {
           memberId: member.id, branchId: member.homeBranchId, subscriptionId: sub.id, planPoints: plan.points, price, today,

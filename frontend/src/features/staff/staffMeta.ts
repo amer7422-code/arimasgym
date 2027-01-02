@@ -65,6 +65,7 @@ export const HOME_PAGES: HomePage[] = [
   { key: 'tasks', name: ['مهام الفريق', 'Team tasks'], allowed: (has) => has('task.create') || has('task.read') || has('task.manage') },
   { key: 'shiftRequests', name: ['طلبات الورديات', 'Shift requests'], allowed: (has) => has('hr.requests.create') || has('hr.swaps.approve') || has('hr.permits.approve') },
   { key: 'targets', name: ['أهداف المبيعات', 'Sales targets'], allowed: (has) => has('target.own') || has('target.read') || has('target.manage') },
+  { key: 'salesTeam', name: ['فريق المبيعات', 'Sales team'], allowed: (has) => has('target.own') || has('sales.team.read') || has('sales.team.handover') },
   { key: 'reviews', name: ['تقييمات الفريق', 'Team reviews'], allowed: (has) => has('hr.reviews.own') || has('hr.reviews.read') || has('hr.reviews.write') },
   { key: 'accounting', name: ['المحاسبة', 'Accounting'], allowed: (has) => has('accounting.read') },
   // SMALL-01.
@@ -73,7 +74,10 @@ export const HOME_PAGES: HomePage[] = [
   { key: 'commissions', name: ['العمولات', 'Commissions'], allowed: (has) => has('commission.own') || has('commission.read') || has('commission.manage') },
   // ADV-01.
   { key: 'advances', name: ['السلف', 'Salary advances'], allowed: (has) => has('advance.own') || has('advance.read') },
-  // PAY-EXTRAS-01.
+  // FOLLOW-UP-01.
+  { key: 'calls', name: ['المكالمات والمتابعة', 'Calls and follow-up'], allowed: (has) => has('lead.manage') || has('member.followup.manage') || has('followup.report.view') },
+  // PAY-EXTRAS-01 and TRN-TARGETS-01.
+  { key: 'trainerTargets', name: ['أهداف المدربين', "Trainers' targets"], allowed: (has) => has('trainer.target.own') || has('trainer.target.read') || has('trainer.target.manage') },
   { key: 'payExtras', name: ['البدلات والإضافي', 'Allowances and overtime'], allowed: (has) => has('overtime.own') || has('overtime.approve') || has('allowance.record') || has('allowance.approve') },
 ];
 

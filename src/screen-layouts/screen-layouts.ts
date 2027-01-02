@@ -388,6 +388,8 @@ export const SCREENS = {
     manage: 'role.manage',
     fields: {
       counts: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      // SALES-TEAM-01: hiding it keeps the bonuses that are written.
+      bonus: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
       note: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
     },
     buttons: {
@@ -478,6 +480,85 @@ export const SCREENS = {
     buttons: {},
     columns: {
       updatedAt: { default: 'SHOWN' },
+    },
+  },
+  // TRN-TARGETS-01: the trainers' targets. Hiding a field keeps what was written in it.
+  trainerTargets: {
+    manage: 'role.manage',
+    fields: {
+      renewal: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      bonus: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      note: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      copy: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      pace: { default: 'SHOWN' },
+      ranking: { default: 'SHOWN' },
+      history: { default: 'SHOWN' },
+      withoutTarget: { default: 'SHOWN' },
+      workspace: { default: 'SHOWN' },
+      trainerFile: { default: 'SHOWN' },
+      // Off until the owner wants trainers to see where each of them stands.
+      rankingForTrainers: { default: 'HIDDEN' },
+    },
+  },
+  // SALES-TEAM-01: the sales team (#/sales-team). Display only, but for rankingForSellers, which the server keeps.
+  salesTeam: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      handover: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      ranking: { default: 'SHOWN' },
+      sales: { default: 'SHOWN' },
+      contacts: { default: 'SHOWN' },
+      onTime: { default: 'SHOWN' },
+      leads: { default: 'SHOWN' },
+      tasks: { default: 'SHOWN' },
+      review: { default: 'SHOWN' },
+      attendance: { default: 'SHOWN' },
+      history: { default: 'SHOWN' },
+      // Off until the owner wants sellers to see where each of them stands.
+      rankingForSellers: { default: 'HIDDEN' },
+    },
+  },
+  // FOLLOW-UP-01: calls and follow-up (#/calls), with the form that records a contact on the leads, in the member's file and
+  // in the follow-up list. Requiring the result or the note is checked by the server too (contact-fields.ts); the rest is
+  // display only. Hiding a result takes it off the form and keeps what was recorded with it.
+  followUp: {
+    manage: 'role.manage',
+    fields: {
+      channel: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      result: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      note: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      nextDate: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      call: { default: 'SHOWN' },
+      whatsapp: { default: 'SHOWN' },
+      readyText: { default: 'SHOWN' },
+      recordContact: { default: 'SHOWN' },
+      startSteps: { default: 'SHOWN' },
+    },
+    columns: {
+      log: { default: 'SHOWN' },
+      templates: { default: 'SHOWN' },
+      steps: { default: 'SHOWN' },
+      onTime: { default: 'SHOWN' },
+      funnel: { default: 'SHOWN' },
+      answered: { default: 'SHOWN' },
+      interested: { default: 'SHOWN' },
+      callLater: { default: 'SHOWN' },
+      visitBooked: { default: 'SHOWN' },
+      notInterested: { default: 'SHOWN' },
+      messageSent: { default: 'SHOWN' },
+      noAnswer: { default: 'SHOWN' },
+      wrongNumber: { default: 'SHOWN' },
     },
   },
   // COMM-01: commissions on collected money (#/commissions). Display only: what is earned follows the rates.

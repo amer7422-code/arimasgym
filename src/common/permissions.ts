@@ -300,6 +300,22 @@ export const PERMISSIONS = [
   'trainer.profile.manage',
   'trainer.schedule.manage',
   'trainer.schedule.own',
+  // TRN-TARGETS-01 (owner chose targets with a bonus on 2027-01-01, "ابنِ الهدف مع مكافأة"): a trainer reads their own target
+  // and bonus. The branch manager reads every trainer's without the bonuses. Writing them is the owner's until granted.
+  'trainer.target.own',
+  'trainer.target.read',
+  'trainer.target.manage',
+  // FOLLOW-UP-01 (owner picked calls and follow-up on 2027-01-01, "ابنِ المكالمات أولاً"): whoever works on leads or on
+  // members' follow-ups records contacts and reads their own. The branch manager reads everybody's and the two reports.
+  // Writing the ready texts, the steps and the rules is the owner's until granted.
+  'followup.log.view',
+  'followup.report.view',
+  'followup.template.manage',
+  'followup.settings.manage',
+  // SALES-TEAM-01 (owner picked the sales team on 2027-01-02, "ابنِ فريق المبيعات"): the branch manager reads how each
+  // seller's month goes, without amounts, and hands the customers of one over to others. One's own card needs target.own.
+  'sales.team.read',
+  'sales.team.handover',
   // COMM-01 (owner chose commissions on collected money on 2027-01-01): a seller or a trainer reads what they earned
   // themselves. Everybody's figures and the rates are the owner's until granted.
   'commission.own',
@@ -541,6 +557,15 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'trainer.profile.manage': 'BRANCH',
   'trainer.schedule.manage': 'BRANCH',
   'trainer.schedule.own': 'BRANCH',
+  'trainer.target.own': 'BRANCH',
+  'trainer.target.read': 'BRANCH',
+  'trainer.target.manage': 'BRANCH',
+  'followup.log.view': 'BRANCH',
+  'followup.report.view': 'BRANCH',
+  'followup.template.manage': 'ORG',
+  'followup.settings.manage': 'ORG',
+  'sales.team.read': 'BRANCH',
+  'sales.team.handover': 'BRANCH',
   'commission.own': 'BRANCH',
   'commission.read': 'BRANCH',
   'commission.manage': 'BRANCH',
@@ -601,6 +626,11 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'fitness.plan.read',
     'fitness.plan.manage',
     'trainer.schedule.manage',
+    'trainer.target.read',
+    'followup.log.view',
+    'followup.report.view',
+    'sales.team.read',
+    'sales.team.handover',
     'feedback.create',
     'feedback.read',
     'feedback.manage',
@@ -744,7 +774,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.reviews',
   ],
   ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 

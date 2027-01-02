@@ -381,9 +381,10 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
     description: { ar: 'يسري على كل الموظفين. من يكتب الأهداف ومن يراها كلها يُحدد من الأدوار.', en: 'Applies to all staff. Who writes the targets and who sees them all is set in Roles.' },
     fields: {
       counts: { ar: 'ما يُحسب في الهدف', en: 'What counts toward the target' },
+      bonus: { ar: 'مكافأة تحقيق الهدف (إخفاؤها يُبقي ما كُتب)', en: 'Bonus for reaching the target (hiding it keeps what is written)' },
       note: { ar: 'ملاحظة الهدف', en: 'Note on the target' },
     },
-    neverRequired: ['counts', 'note'],
+    neverRequired: ['counts', 'bonus', 'note'],
     buttons: {
       copy: { ar: 'نسخ أهداف الشهر السابق', en: 'Copy the month before' },
       export: { ar: 'تنزيل القائمة', en: 'Download the list' },
@@ -428,6 +429,89 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
     columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
     columns: {
       updatedAt: { ar: 'تاريخ آخر تعديل', en: 'The day of the last change' },
+    },
+  },
+  // TRN-TARGETS-01.
+  trainerTargets: {
+    title: { ar: 'تخصيص أهداف المدربين', en: "Customise the trainers' targets" },
+    description: { ar: 'يسري على كل الموظفين. من يكتب الأهداف ومن يرى المكافآت يُحدد من الأدوار. إخفاء خانة يُبقي ما كُتب فيها.', en: 'Applies to all staff. Who writes the targets and who sees the bonuses is set in Roles. Hiding a field keeps what was written in it.' },
+    fields: {
+      renewal: { ar: 'نسبة التجديد', en: 'Renewal percentage' },
+      bonus: { ar: 'المكافأة', en: 'Bonus' },
+      note: { ar: 'ملاحظة الهدف', en: 'Note on the target' },
+    },
+    neverRequired: ['renewal', 'bonus', 'note'],
+    buttons: {
+      copy: { ar: 'نسخ أهداف الشهر السابق', en: 'Copy the month before' },
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      pace: { ar: 'المقارنة بأيام الشهر والمطلوب كل يوم', en: 'The comparison with the days of the month' },
+      ranking: { ar: 'عمود الترتيب', en: 'The place of each trainer' },
+      history: { ar: 'آخر ستة أشهر', en: 'The last six months' },
+      withoutTarget: { ar: 'المدربون بلا هدف', en: 'Trainers without a target' },
+      workspace: { ar: 'البطاقة في مساحة المدرب', en: 'The card in the trainer workspace' },
+      trainerFile: { ar: 'البطاقة في ملف المدرب', en: "The card in the trainer's file" },
+      rankingForTrainers: { ar: 'ترتيب المدربين لكل مدرب، دون المكافآت', en: 'Every trainer sees where each of them stands, without bonuses' },
+    },
+  },
+  // SALES-TEAM-01.
+  salesTeam: {
+    title: { ar: 'تخصيص فريق المبيعات', en: 'Customise the sales team' },
+    description: { ar: 'يسري على كل الموظفين. من يرى الفريق ومن ينقل العملاء يُحدد من الأدوار.', en: 'Applies to all staff. Who sees the team and who hands over customers is set in Roles.' },
+    fields: {},
+    buttons: {
+      handover: { ar: 'نقل العملاء بين البائعين', en: 'Hand over customers between sellers' },
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      ranking: { ar: 'الترتيب حسب نسبة الهدف', en: 'The ranking by share of the target' },
+      sales: { ar: 'مبلغ المبيعات', en: 'The amount sold' },
+      contacts: { ar: 'مرات التواصل', en: 'Contacts' },
+      onTime: { ar: 'المتابعات في موعدها', en: 'Follow-ups on time' },
+      leads: { ar: 'العملاء المحتملون', en: 'Leads' },
+      tasks: { ar: 'المهام', en: 'Tasks' },
+      review: { ar: 'تقييم الشهر', en: "The month's review" },
+      attendance: { ar: 'الحضور في بطاقة الأداء', en: 'Attendance on the performance card' },
+      history: { ar: 'آخر ستة أشهر في بطاقة الأداء', en: 'The last six months on the performance card' },
+      rankingForSellers: { ar: 'الترتيب لكل بائع، بالنسبة دون المبالغ', en: 'The ranking for every seller, by percentage without amounts' },
+    },
+  },
+  // FOLLOW-UP-01.
+  followUp: {
+    title: { ar: 'تخصيص المكالمات والمتابعة', en: 'Customise calls and follow-up' },
+    description: { ar: 'يسري على كل الموظفين، في العملاء المحتملين وملف العضو وقائمة المتابعات. إخفاء نتيجة يُبقي ما سُجّل بها.', en: "Applies to all staff, on the leads, in a member's file and in the follow-up list. Hiding a result keeps what was recorded with it." },
+    fields: {
+      channel: { ar: 'طريقة التواصل', en: 'How the contact was made' },
+      result: { ar: 'النتيجة', en: 'What came of it' },
+      note: { ar: 'الملاحظة', en: 'Note' },
+      nextDate: { ar: 'الموعد القادم', en: 'Next contact' },
+    },
+    neverRequired: ['channel', 'nextDate'],
+    buttons: {
+      call: { ar: 'اتصال', en: 'Call' },
+      whatsapp: { ar: 'فتح واتساب', en: 'Open WhatsApp' },
+      readyText: { ar: 'النص الجاهز', en: 'Ready text' },
+      recordContact: { ar: 'تسجيل التواصل مع العضو', en: 'Record a contact with a member' },
+      startSteps: { ar: 'بدء الخطوات وإيقافها', en: 'Start and stop the steps' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة والنتائج', en: 'Parts of the page, and the results' },
+    columns: {
+      log: { ar: 'السجل', en: 'Log' },
+      templates: { ar: 'النصوص الجاهزة', en: 'Ready texts' },
+      steps: { ar: 'خطوات المتابعة', en: 'Follow-up steps' },
+      onTime: { ar: 'الالتزام', en: 'On time' },
+      funnel: { ar: 'قمع المبيعات', en: 'Sales funnel' },
+      answered: { ar: 'النتيجة: رد وتحدثنا', en: 'Result: answered' },
+      interested: { ar: 'النتيجة: مهتم', en: 'Result: interested' },
+      callLater: { ar: 'النتيجة: طلب التواصل لاحقاً', en: 'Result: asked for later' },
+      visitBooked: { ar: 'النتيجة: حدد موعد زيارة', en: 'Result: visit arranged' },
+      notInterested: { ar: 'النتيجة: غير مهتم', en: 'Result: not interested' },
+      messageSent: { ar: 'النتيجة: أُرسلت رسالة', en: 'Result: message sent' },
+      noAnswer: { ar: 'النتيجة: لم يرد', en: 'Result: no answer' },
+      wrongNumber: { ar: 'النتيجة: رقم خاطئ', en: 'Result: wrong number' },
     },
   },
   // COMM-01.

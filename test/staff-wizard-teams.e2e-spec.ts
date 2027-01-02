@@ -130,7 +130,7 @@ describe('staff wizard and teams (e2e)', () => {
     expect((await as(tok.manager).get('/auth/me').expect(200)).body.defaultHomePage).toBe('reports');
     await as(tok.owner).patch(`/staff/${ids.manager}`, { defaultHomePage: 'not-a-page' }).expect(400);
     const preview = await as(tok.manager).get(`/staff/role-access?role=TRAINER&branchId=${ids.b1}`).expect(200);
-    expect(preview.body.permissions).toEqual(['advance.own', 'commission.own', 'feedback.create', 'fitness.plan.own', 'hr.requests.create', 'hr.reviews.own', 'member.read', 'notify.advances', 'notify.feedback', 'notify.overtime', 'notify.reviews', 'notify.shifts', 'notify.tasks', 'overtime.own', 'service.booking.own', 'task.create', 'trainer.schedule.own']);
+    expect(preview.body.permissions).toEqual(['advance.own', 'commission.own', 'feedback.create', 'fitness.plan.own', 'hr.requests.create', 'hr.reviews.own', 'member.read', 'notify.advances', 'notify.feedback', 'notify.overtime', 'notify.reviews', 'notify.shifts', 'notify.targets', 'notify.tasks', 'overtime.own', 'service.booking.own', 'task.create', 'trainer.schedule.own', 'trainer.target.own']);
     await as(tok.manager).get(`/staff/role-access?role=TRAINER&branchId=${ids.b2}`).expect(403);
   });
 

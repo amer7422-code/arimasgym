@@ -124,7 +124,7 @@ describe('notification centre (e2e)', () => {
     // WhatsApp numbers are managed club-wide, so a branch accountant sees only the drawer of their branch.
     expect(kinds((await list(tok.accountantB).expect(200)).body.items as Item[])).toEqual(['cash.session_left_open']);
     expect((await list(tok.receptionistA).expect(200)).body.receiving).toEqual(['subscriptions', 'leads', 'cash', 'followups', 'stock', 'bookings', 'feedback', 'tasks', 'shifts', 'targets', 'reviews', 'advances', 'overtime']);
-    expect((await list(tok.trainerA).expect(200)).body).toEqual({ items: [], unreadCount: 0, truncated: false, receiving: ['feedback', 'tasks', 'shifts', 'reviews', 'advances', 'overtime'] });
+    expect((await list(tok.trainerA).expect(200)).body).toEqual({ items: [], unreadCount: 0, truncated: false, receiving: ['feedback', 'tasks', 'shifts', 'targets', 'reviews', 'advances', 'overtime'] });
     await http().get('/notifications').expect(401);
   });
 
@@ -181,7 +181,7 @@ describe('notification centre (e2e)', () => {
 
     // An exception never opens a screen: a trainer switched on for subscriptions still has none of their cards.
     await setPrefs(tok.owner, ids.trainerA as string, [{ kind: 'subscriptions', mode: 'ON' }]).expect(200);
-    expect((await list(tok.trainerA).expect(200)).body).toMatchObject({ items: [], receiving: ['feedback', 'tasks', 'shifts', 'reviews', 'advances', 'overtime'] });
+    expect((await list(tok.trainerA).expect(200)).body).toMatchObject({ items: [], receiving: ['feedback', 'tasks', 'shifts', 'targets', 'reviews', 'advances', 'overtime'] });
 
     // ROLE removes the exceptions; with the role switch back to its default the bell is as it was.
     await setPrefs(tok.managerA, ids.receptionistA as string, [{ kind: 'subscriptions', mode: 'ROLE' }, { kind: 'leads', mode: 'ROLE' }, { kind: 'whatsapp', mode: 'ROLE' }]).expect(200);

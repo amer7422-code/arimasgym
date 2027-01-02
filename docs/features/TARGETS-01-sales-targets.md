@@ -25,7 +25,8 @@ need their own yes.
 
 - With the same query as the sellers report (REP-LISTS-01), from the invoices and shop sales of the branch in the month, by
   the branch's own clock. So the two pages always agree. A cancelled shop sale is not counted.
-- Nothing is stored but the target itself, and nothing is written to the ledger. There is no commission.
+- Nothing is stored but the target itself, and nothing is written to the ledger. There is no commission. A seller's target can carry a bonus
+  since SALES-TEAM-01, which payroll pays.
 - A target is in the branch's currency. Sales in another currency are shown apart and never added.
 - 100% is shown only once the target is reached: percentages are rounded down.
 - An even pace compares with the days that are over, so nobody is behind on the first day of a month.
@@ -44,10 +45,10 @@ need their own yes.
 
 | Permission | Default roles |
 |---|---|
-| `target.own`: one's own target | Owner, branch manager, receptionist |
+| `target.own`: one's own target, with its bonus | Owner, branch manager, receptionist |
 | `target.read`: the branch's and everybody's | Owner |
-| `target.manage`: write them | Owner |
-| `notify.targets`: the bell's cards | Owner, branch manager, receptionist |
+| `target.manage`: write them, with their bonuses | Owner |
+| `notify.targets`: the bell's cards | Owner, branch manager, receptionist; the trainer too since TRN-TARGETS-01 |
 
 - Whoever also has `report.view`, such as a branch manager, sees the branch's target, because the reports show them its
   sales already. The names and figures of the sellers stay with `target.read`, as in the sellers report.
@@ -64,7 +65,7 @@ need their own yes.
 
 ## Not built
 
-- A commission on reaching the target. Commissions on collected money were built later: COMM-01.
+- Built later: commissions on collected money (COMM-01), and a bonus for reaching the target (SALES-TEAM-01).
 - Targets by day or by week, for a team, or in numbers of subscriptions instead of money.
 - One target for a seller over several branches: each branch has its own.
 

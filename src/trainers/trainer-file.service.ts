@@ -19,10 +19,7 @@ import {
   todayIn,
 } from "../common/dates";
 import { PrismaService } from "../prisma/prisma.service";
-import {
-  TrainerAccessService,
-  type TrainerBranch,
-} from "./trainer-access.service";
+import { TrainerAccessService } from "./trainer-access.service";
 import type {
   SaveTrainerCertificateDto,
   SaveTrainerProfileDto,
@@ -32,8 +29,8 @@ import type {
   TrainerFileResponse,
   TrainerReportResponse,
 } from "./trainer-file.response";
+import { endedSubscriptions, trainerSessions } from "./trainer-figures";
 import {
-  branchClock,
   certificateState,
   isMonth,
   monthRange,
@@ -44,8 +41,6 @@ import {
 // TRN-FILE-01: one trainer's file: what the club writes about them, their certificates, their members of today and the
 // report of one month. The report holds no money: what a trainer earns is payroll's and the commissions page's.
 
-const COMPLETED = "TRAINING_COMPLETED";
-const REVERSAL = "REVERSAL";
 const SERIES_MONTHS = 6;
 const MAX_CERTIFICATES = 40;
 
@@ -327,55 +322,6 @@ export class TrainerFileService {
 
   // ---------- the month ----------
 
-  /** Every trainer session of this trainer at the branch: recorded under their name, or taken by the door for their member. */
-  private async sessionsOf(
-    branch: TrainerBranch,
-    trainerId: string,
-    from: string,
-    before: string,
-  ) {
-    const rows = await this.prisma.trainerSessionConsumption.findMany({
-      where: {
-        branchId: branch.id,
-        createdAt: {
-          gte: localMidnightUtc(from, branch.timezone),
-          lt: localMidnightUtc(before, branch.timezone),
-        },
-        OR: [
-          { sourceType: COMPLETED, sourceReference: trainerId },
-          {
-            sourceType: { notIn: [COMPLETED, REVERSAL] },
-            sourceReference: trainerId,
-          },
-          // Taken by the door before the trainer was written on it.
-          {
-            sourceType: { notIn: [COMPLETED, REVERSAL] },
-            sourceReference: null,
-            subscription: { trainerId },
-          },
-        ],
-      },
-      select: {
-        id: true,
-        createdAt: true,
-        subscription: {
-          select: {
-            member: { select: { id: true, memberNo: true, fullName: true } },
-          },
-        },
-      },
-    });
-    const undone = await this.access.takenBack(
-      this.prisma,
-      rows.map((row) => row.id),
-    );
-    return rows.map((row) => ({
-      member: row.subscription.member,
-      date: branchClock(row.createdAt, branch.timezone).date,
-      takenBack: undone.has(row.id),
-    }));
-  }
-
   async report(
     staff: StaffContext,
     branchId: string,
@@ -396,7 +342,13 @@ export class TrainerFileService {
     // A subscription has ended once its last day has passed.
     const endedBefore = next < today ? next : today;
     const [all, appointments, bookings, sales, ended] = await Promise.all([
-      this.sessionsOf(branch, trainerId, `${months[0]}-01`, next),
+      trainerSessions(
+        this.prisma,
+        branch,
+        [trainerId],
+        `${months[0]}-01`,
+        next,
+      ),
       this.prisma.trainerAppointment.findMany({
         where: { branchId, trainerId, startsAt: within },
         select: {
@@ -421,32 +373,9 @@ export class TrainerFileService {
         },
         select: { isRenewal: true },
       }),
-      this.prisma.subscription.findMany({
-        where: {
-          member: { homeBranchId: branchId },
-          trainerId,
-          status: { not: "CANCELLED" },
-          endDate: { gte: toDbDate(first), lt: toDbDate(endedBefore) },
-        },
-        select: { id: true, memberId: true, endDate: true },
-      }),
+      endedSubscriptions(this.prisma, branchId, [trainerId], first, endedBefore),
     ]);
-    const later = ended.length
-      ? await this.prisma.subscription.findMany({
-          where: {
-            memberId: { in: ended.map((sub) => sub.memberId) },
-            status: { not: "CANCELLED" },
-            endDate: { gt: toDbDate(first) },
-          },
-          select: { memberId: true, endDate: true },
-        })
-      : [];
-    const endedRenewed = ended.filter((sub) =>
-      later.some(
-        (other) =>
-          other.memberId === sub.memberId && other.endDate > sub.endDate,
-      ),
-    ).length;
+    const endedRenewed = ended.filter((sub) => sub.renewed).length;
 
     const people = new Map<string, TrainerReportResponse["rows"][number]>();
     const rowOf = (member: TrainerReportResponse["rows"][number]["member"]) => {

@@ -5,6 +5,7 @@ import { MONEY_PATTERN } from '../common/money';
 import { PaginationDto } from '../common/pagination';
 import { EMAIL_PATTERN } from '../enrollment/add-member-layout';
 import { PHOTO_MAX_LENGTH, PHOTO_PATTERN } from '../enrollment/eligibility';
+import { CONTACT_CHANNELS, CONTACT_RESULTS, type ContactChannel, type ContactResult } from '../follow-up/follow-up.rules';
 
 const EMAIL_OR_EMPTY = /^(\s*|[^\s@]+@[^\s@]+\.[^\s@]+)$/;
 
@@ -117,7 +118,10 @@ export class UpdateLeadDto {
 }
 
 export class FollowUpDto {
-  @IsString() @Length(1, 2000) note!: string;
+  // FOLLOW-UP-01: how the contact was made and what came of it. The note can be left out once a result is given.
+  @IsOptional() @IsIn(CONTACT_CHANNELS) channel?: ContactChannel;
+  @IsOptional() @IsIn(CONTACT_RESULTS) result?: ContactResult;
+  @ValidateIf((dto: FollowUpDto) => dto.note !== undefined || !dto.result) @IsString() @Length(1, 2000) note?: string;
   @IsOptional() @IsDateString() nextFollowUpAt?: string;
 }
 

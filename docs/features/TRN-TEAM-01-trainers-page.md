@@ -43,7 +43,8 @@ A member's name opens their file.
 
 ## Not built
 
-- Specialities and certificates in a trainer's file, targets and commissions: they need new tables.
+- Specialities and certificates in a trainer's file, targets and commissions needed new tables. Built later: TRN-FILE-01,
+  TRN-TARGETS-01 and COMM-01.
 - A calendar of one trainer's sessions: a session is recorded when it is done, and bookings have their own page.
 
 Tests: `src/subscriptions/trainers-desk.spec.ts`, `test/trainers-desk.e2e-spec.ts`, `TrainersPage.test.tsx`. Verification

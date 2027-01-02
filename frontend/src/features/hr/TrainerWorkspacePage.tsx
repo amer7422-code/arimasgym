@@ -10,6 +10,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { isShown, useScreenLayout } from '../../shared/screenLayout/screenLayouts';
 import { goToFitness } from '../fitness/fitnessShared';
 import { COMMISSIONS_HASH, COMMISSION_READERS } from '../commissions/commissionsShared';
+import TrainerTargetGlance from '../trainerTargets/TrainerTargetGlance';
 import ScheduleView from '../trainers/ScheduleView';
 import { trainerFileHash } from '../trainers/trainerFile';
 import { completeTrainerSession, trainerSessionError } from '../members/trainerSessions';
@@ -93,6 +94,9 @@ export default function TrainerWorkspacePage({ isArabic }: Props) {
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><dt className="text-sm text-slate-500">{pick('أعضائي', 'My members')}</dt><dd className="text-2xl font-black">{data.members.length}</dd></div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><dt className="text-sm text-slate-500">{pick('ينتهي اشتراكهم خلال 7 أيام', 'Ending within 7 days')}</dt><dd className="text-2xl font-black text-amber-700">{soon}</dd></div>
       </dl>
+
+      {/* TRN-TARGETS-01: nothing until a target is written. */}
+      <TrainerTargetGlance isArabic={isArabic} />
 
       {showSchedule && auth.branchId && auth.user && (
         <section aria-label={pick('جدولي', 'My schedule')} className="space-y-3">

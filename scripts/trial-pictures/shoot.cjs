@@ -201,6 +201,8 @@ async function shoot(size) {
           else if (kind === "fill") await page.locator(`[name="${a}"]`).last().fill(b);
           // The first date field of the page, so many days from today.
           else if (kind === "date") await page.locator(a).first().fill(new Date(Date.now() + b * 86400000).toISOString().slice(0, 10));
+          // A tick box of the window that is open, by the words beside it.
+          else if (kind === "tick") await page.locator('[role="dialog"]').last().getByLabel(a, { exact: false }).first().check();
           else if (kind === "bell") await page.locator('button[aria-expanded][aria-label*="الإشعارات"]').first().click();
           else await (kind === "in" ? press(page, b, a) : press(page, a));
           await settle(page);

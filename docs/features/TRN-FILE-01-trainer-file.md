@@ -71,4 +71,5 @@ Additive; no existing row changes, and it can be rolled back by dropping the thr
 - Marking a session done on a later day records it with that later day's date.
 - A session that was recorded is taken back with its own reason (`service.reverse`), not from the schedule.
 - Commissions were built later: COMM-01.
-- Not built: targets for trainers, reminders by WhatsApp, and booking a session from the members' app.
+- Not built: reminders by WhatsApp, and booking a session from the members' app. Targets for trainers were built later:
+  TRN-TARGETS-01.

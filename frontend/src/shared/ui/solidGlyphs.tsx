@@ -516,6 +516,32 @@ const BANKNOTE_UP_PARTS: readonly GlyphPart[] = [
   { kind: 'fill', d: 'M12 1.6l4.6 4.7h-2.9v3.5h-3.4V6.3H7.4z' },
 ];
 
+// TRN-TARGETS-01: a cup with two handles on a foot, for a trainer who reaches the month's target.
+const TROPHY_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M8.2 2.4h7.6a1.4 1.4 0 0 1 1.4 1.4v5.9a5.2 5.2 0 0 1 -10.4 0V3.8a1.4 1.4 0 0 1 1.4 -1.4z' },
+  { kind: 'fill', d: 'M7 4.2H3.9a1.5 1.5 0 0 0 -1.5 1.5c0 3.2 2 5.4 5.2 5.6L7 9.3C5.4 9 4.5 7.9 4.4 6.2H7z' },
+  { kind: 'fill', d: 'M17 4.2h3.1a1.5 1.5 0 0 1 1.5 1.5c0 3.2 -2 5.4 -5.2 5.6L17 9.3c1.6 -.3 2.5 -1.4 2.6 -3.1H17z' },
+  { kind: 'fill', d: 'M10.8 14.2h2.4v3.6h-2.4z' },
+  { kind: 'fill', d: 'M8.3 17.2h7.4a1.5 1.5 0 0 1 1.5 1.5v1.4a1.5 1.5 0 0 1 -1.5 1.5H8.3a1.5 1.5 0 0 1 -1.5 -1.5v-1.4a1.5 1.5 0 0 1 1.5 -1.5z' },
+];
+
+// FOLLOW-UP-01: a headset with its microphone, for the calls and the follow-up that comes after them.
+const HEADSET_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M12 2.2a8.9 8.9 0 0 0 -8.9 8.9v2.4h2.4v-2.4a6.5 6.5 0 0 1 13 0v2.4h2.4v-2.4A8.9 8.9 0 0 0 12 2.2z' },
+  { kind: 'fill', d: 'M4.5 12h1.8a1.7 1.7 0 0 1 1.7 1.7v3.6A1.7 1.7 0 0 1 6.3 19H4.5a2.1 2.1 0 0 1 -2.1 -2.1v-2.8A2.1 2.1 0 0 1 4.5 12z' },
+  { kind: 'fill', d: 'M17.7 12h1.8a2.1 2.1 0 0 1 2.1 2.1v2.8a2.1 2.1 0 0 1 -2.1 2.1h-1.8a1.7 1.7 0 0 1 -1.7 -1.7v-3.6a1.7 1.7 0 0 1 1.7 -1.7z' },
+  { kind: 'fill', d: 'M18.4 18.4h2.2a4 4 0 0 1 -3.9 3.2H14v-2h2.7a1.9 1.9 0 0 0 1.7 -1.2z' },
+  { kind: 'fill', d: 'M11.2 19h2.4a1.6 1.6 0 0 1 0 3.2h-2.4a1.6 1.6 0 0 1 0 -3.2z' },
+];
+
+// SALES-TEAM-01: a winners' stand with somebody on top, for the sales team and where each of them stands.
+const PODIUM_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M9.5 4.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0z' },
+  { kind: 'fill', d: 'M9.6 8.6h4.8a1.2 1.2 0 0 1 1.2 1.2v11.8H8.4V9.8a1.2 1.2 0 0 1 1.2 -1.2z' },
+  { kind: 'fill', d: 'M3.2 13h3.6v8.6H3.2A1.2 1.2 0 0 1 2 20.4v-6.2A1.2 1.2 0 0 1 3.2 13z' },
+  { kind: 'fill', d: 'M17.2 15.4h3.6a1.2 1.2 0 0 1 1.2 1.2v3.8a1.2 1.2 0 0 1 -1.2 1.2h-3.6z' },
+];
+
 // PAY-EXTRAS-01: a clock with a plus beside it, for time and pay added to the usual.
 const CLOCK_PLUS_PARTS: readonly GlyphPart[] = [
   { kind: 'evenodd', d: 'M18.05 12.4A8.4 8.4 0 1 0 12.4 18.05A5.6 5.6 0 0 1 18.05 12.4zM9.05 5.2h1.9v4.1h3.3v1.9h-5.2z' },
@@ -657,6 +683,9 @@ export const SolidHandshake = solidGlyph('handshake', HANDSHAKE_PARTS, ['handsha
 export const SolidTarget = solidGlyph('target', TARGET_PARTS, ['target']);
 export const SolidHandCoin = solidGlyph('hand-coins', HAND_COIN_PARTS, ['hand-coins']);
 export const SolidBanknoteUp = solidGlyph('banknote-arrow-up', BANKNOTE_UP_PARTS, ['banknote-arrow-up']);
+export const SolidTrophy = solidGlyph('trophy', TROPHY_PARTS, ['trophy']);
+export const SolidHeadset = solidGlyph('headset', HEADSET_PARTS, ['headset']);
+export const SolidPodium = solidGlyph('podium', PODIUM_PARTS);
 export const SolidClockPlus = solidGlyph('clock-plus', CLOCK_PLUS_PARTS, ['clock-plus']);
 export const SolidMessageStar = solidGlyph('message-star', MESSAGE_STAR_PARTS, ['message-star']);
 export const SolidScale = solidGlyph('scale', SCALE_PARTS, ['scale']);
@@ -791,6 +820,9 @@ export const SOLID_GLYPHS = {
   target: SolidTarget,
   'hand-coins': SolidHandCoin,
   'banknote-arrow-up': SolidBanknoteUp,
+  trophy: SolidTrophy,
+  headset: SolidHeadset,
+  podium: SolidPodium,
   'clock-plus': SolidClockPlus,
   'message-star': SolidMessageStar,
   scale: SolidScale,
@@ -934,6 +966,9 @@ export const Handshake = SolidHandshake;
 export const Target = SolidTarget;
 export const HandCoin = SolidHandCoin;
 export const BanknoteUp = SolidBanknoteUp;
+export const Trophy = SolidTrophy;
+export const Headset = SolidHeadset;
+export const Podium = SolidPodium;
 export const ClockPlus = SolidClockPlus;
 export const MessageStar = SolidMessageStar;
 export const Scale = SolidScale;

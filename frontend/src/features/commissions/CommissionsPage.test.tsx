@@ -285,6 +285,9 @@ describe("COMM-01 commissions page", () => {
     await write("subscriptions-branch", "120");
     await press("حفظ النسب");
     expect(text()).toContain("رقم من 0 إلى 100.");
+    expect(document.activeElement?.getAttribute("name")).toBe(
+      "subscriptions-branch",
+    );
     expect(sent()).toEqual([]);
 
     await write("subscriptions-branch", "١٢٫٥");

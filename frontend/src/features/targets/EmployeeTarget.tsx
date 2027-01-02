@@ -4,6 +4,7 @@ import {
   useScreenLayout,
 } from "../../shared/screenLayout/screenLayouts";
 import { Button } from "../../shared/ui/Controls";
+import { goToSalesTeam } from "../salesTeam/salesTeamLinks";
 import TargetHistoryChart from "./TargetHistoryChart";
 import { goToTargets } from "./targetsShared";
 
@@ -31,9 +32,16 @@ export default function EmployeeTarget({
         <h2 className="font-bold">
           {p("المبيعات والأهداف في هذا الفرع", "Sales and targets at this branch")}
         </h2>
-        <Button onClick={goToTargets} size="sm" variant="secondary">
-          {p("أهداف المبيعات", "Sales targets")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {hasPermission("sales.team.read") && (
+            <Button onClick={goToSalesTeam} size="sm" variant="secondary">
+              {p("فريق المبيعات", "Sales team")}
+            </Button>
+          )}
+          <Button onClick={goToTargets} size="sm" variant="secondary">
+            {p("أهداف المبيعات", "Sales targets")}
+          </Button>
+        </div>
       </div>
       <TargetHistoryChart
         branchId={branchId}

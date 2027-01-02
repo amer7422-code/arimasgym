@@ -67,6 +67,10 @@
 | `member.export` (the members list as a file; SMALL-01) | ✓ | — | — | — | — | — |
 | `lead.manage` | ✓ | ✓ | ✓ | — | — | — |
 | `lead.assign` (give a lead to another staff member; LEADS-02) | ✓ | ✓ | — | — | — | — |
+| `followup.log.view` (everybody's contacts with leads and members at the branch; one's own need only `lead.manage` or `member.followup.manage`; FOLLOW-UP-01) | ✓ | ✓ | — | — | — | — |
+| `followup.report.view` (everybody's on-time figures, and the sales funnel; FOLLOW-UP-01) | ✓ | ✓ | — | — | — | — |
+| `followup.template.manage` (write the ready texts; organization; FOLLOW-UP-01) | ✓ | — | — | — | — | — |
+| `followup.settings.manage` (write the steps of follow-up and a branch's days of grace and goal; organization; FOLLOW-UP-01) | ✓ | — | — | — | — | — |
 | `lead.invite.override` (SUB-INVITES-01: record an invitation past the guest or staff limits, with a reason) | ✓ | — | — | — | — | — |
 | `plan.manage` | ✓ | — | — | — | — | — |
 | `coupon.manage` (write the club's coupons and see their uses; organization level; SMALL-01) | ✓ | — | — | — | — | — |
@@ -173,7 +177,12 @@
 | `guide.manage` (write the how-to library; organization level; SMALL-01) | ✓ | — | — | — | — | — |
 | `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
-| `target.manage` (write, change, copy and take off sales targets, and read them all; TARGETS-01) | ✓ | — | — | — | — | — |
+| `target.manage` (write, change, copy and take off sales targets and their bonuses, never a bonus of one's own, and read them all; TARGETS-01, SALES-TEAM-01) | ✓ | — | — | — | — | — |
+| `sales.team.read` (every seller's month at the branch, the target in percent; amounts and each other figure need the permission of their own page; SALES-TEAM-01) | ✓ | ✓ | — | — | — | — |
+| `sales.team.handover` (give a seller's customers, leads and follow-ups at the branch to others; SALES-TEAM-01) | ✓ | ✓ | — | — | — | — |
+| `trainer.target.own` (one's own monthly target as a trainer, what was done of it and its bonus; TRN-TARGETS-01) | ✓ | — | — | — | ✓ | — |
+| `trainer.target.read` (every trainer's target at the branch and where each stands, without the bonuses; TRN-TARGETS-01) | ✓ | ✓ | — | — | — | — |
+| `trainer.target.manage` (write, change, copy and take off trainers' targets and bonuses, never one's own, and read them all; TRN-TARGETS-01) | ✓ | — | — | — | — | — |
 | `commission.own` (what one earned oneself on collected money and on sessions, with one's rates; COMM-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `commission.read` (everybody's commissions at the branch; COMM-01) | ✓ | — | — | — | — | — |
 | `commission.manage` (the commission rates of a branch and of one person, never one's own, and reading everybody's; COMM-01) | ✓ | — | — | — | — | — |
@@ -196,7 +205,7 @@
 | `notify.feedback` (receive new and late complaints and suggestions with `feedback.read`, and one's own cases with `feedback.create`; CARE-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `notify.tasks` (receive one's own tasks with `task.create`, and the branch's overdue ones with `task.read`; TASKS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.shifts` (receive what a colleague asks and the answers with `hr.requests.create`, the swaps waiting with `hr.swaps.approve`, and the permits waiting with `hr.permits.approve`; SHIFT-SWAP-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01; the same for trainers' targets with `trainer.target.own`, `trainer.target.read` and `trainer.target.manage`; TRN-TARGETS-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `notify.advances` (the answer to one's own advance with `advance.own`, the ones waiting for approval with `advance.approve`, and the ones to pay with `advance.pay`; ADV-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.overtime` (decisions on one's own overtime with `overtime.own`, the days waiting with `overtime.approve`, and the allowances waiting with `allowance.approve`; PAY-EXTRAS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.reviews` (one's own review to read with `hr.reviews.own`; last month's missing reviews and the replies with `hr.reviews.write`; REVIEWS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
@@ -303,7 +312,11 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /hr/time-permits/:id/cancel` (SHIFT-SWAP-01) | Own waiting permit: staff authentication. An approved one of somebody else: `hr.permits.approve` |
 | `GET /targets` (TARGETS-01) | Staff authentication, branch in scope, and one of `target.own`, `target.read`, `target.manage`; in the service one's own row, the branch's with `target.read`, `target.manage` or `report.view` (or the setting that opens it to every seller), everybody's with `target.read` or `target.manage` |
 | `GET /targets/history` (TARGETS-01) | The same; another seller's months only with `target.read` or `target.manage` |
-| `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead |
+| `PUT /targets`, `POST /targets/copy` (TARGETS-01) | `target.manage`, branch in scope; this month or up to 12 months ahead; never a target of one's own that carries a bonus (SALES-TEAM-01) |
+| `GET /sales-team`, `GET /sales-team/card` (SALES-TEAM-01) | Staff authentication, branch in scope, and one of `target.own`, `sales.team.read`, `sales.team.handover`; in the service one's own, everybody's only with `sales.team.read`, and each figure of somebody else only with the permission of its own page |
+| `GET /sales-team/handover`, `POST /sales-team/handover`, `GET /sales-team/handovers` (SALES-TEAM-01) | `sales.team.handover`, branch in scope; to people who sell there and work on what they take |
+| `GET /trainer-targets`, `GET /trainer-targets/history` (TRN-TARGETS-01) | Staff authentication, branch in scope, and one of `trainer.target.own`, `trainer.target.read`, `trainer.target.manage`; in the service one's own, everybody's with `trainer.target.read` or `trainer.target.manage`, and bonuses of others only with `trainer.target.manage` |
+| `PUT /trainer-targets`, `POST /trainer-targets/copy` (TRN-TARGETS-01) | `trainer.target.manage`, branch in scope; this month or up to 12 months ahead, never one's own |
 | `GET /commissions`, `GET /commissions/detail` (COMM-01) | Staff authentication, branch in scope, and one of `commission.own`, `commission.read`, `commission.manage`; in the service one's own, everybody's only with `commission.read` or `commission.manage` |
 | `GET /advances/me`, `POST /advances/me` (ADV-01) | `advance.own`; always the caller's own, at the branch that pays them |
 | `GET /advances`, `GET /advances/options` (ADV-01) | `advance.read`, branch in scope |
@@ -411,6 +424,13 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /pos/sales/:id/cancel` | `pos.cancel` + branch scope; Idempotency-Key. Point-of-sale payments are refused by the manual refund, allocation and allocation-reversal routes |
 | All `/leads/*` operations except conversion | `lead.manage` |
 | `POST /leads/assign`, and `assignedToId` on `POST /leads` and `/leads/import` (LEADS-02) | `lead.manage`; giving a lead to anyone but oneself, or changing a colleague's, also needs `lead.assign` at the branch (checked in the service) |
+| `GET /follow-up/contacts`, `GET /follow-up/on-time` (FOLLOW-UP-01) | Staff authentication, branch in scope, and `lead.manage` for leads or `member.followup.manage` for members; in the service one's own, everybody's only with `followup.log.view` and `followup.report.view` |
+| `GET /follow-up/funnel` (FOLLOW-UP-01) | `followup.report.view`, branch in scope |
+| `GET /follow-up/templates`, `GET /follow-up/sequences`, `GET /follow-up/settings` (FOLLOW-UP-01) | Staff authentication and one of `lead.manage`, `member.followup.manage`, or the permission that writes them; what is switched off only for whoever writes it |
+| `POST`, `PUT`, `DELETE /follow-up/templates`, `POST /follow-up/templates/starters` (FOLLOW-UP-01) | `followup.template.manage` |
+| `POST`, `PUT`, `DELETE /follow-up/sequences`, `PUT /follow-up/settings` (FOLLOW-UP-01) | `followup.settings.manage` |
+| `GET`, `POST /follow-up/runs`, `POST /follow-up/runs/:id/stop` (FOLLOW-UP-01) | `lead.manage` for a lead, `member.followup.manage` for a member, at the person's branch (checked in the service) |
+| `POST /members/:memberId/contacts` (FOLLOW-UP-01) | `member.followup.manage` at the member's home branch |
 | `POST /leads/:id/convert` | `lead.manage` and `member.write` |
 | All `/cash-sessions/*` operations | `cash.session` |
 | `GET /expenses`, `GET /expenses/options`, `GET /expenses/categories` | `expense.read` + branch scope |

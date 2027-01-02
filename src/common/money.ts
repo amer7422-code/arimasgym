@@ -9,6 +9,8 @@ export function toMoney(value: string): Prisma.Decimal {
   return new Prisma.Decimal(value);
 }
 
+export const sameMoney = (a: Prisma.Decimal | null, b: Prisma.Decimal | null): boolean => (a && b ? a.equals(b) : a === b);
+
 export function fmt(value: Prisma.Decimal | null | undefined): string {
   return (value ?? ZERO).toFixed(2);
 }

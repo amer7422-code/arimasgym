@@ -64,6 +64,8 @@ export const ALERT_SECTIONS: Readonly<Record<KnownNotificationKind, string>> = {
   "reviews.shared": "reviews",
   "reviews.missing": "reviews",
   "reviews.replied": "reviews",
+  "points.given": "staffPoints",
+  "points.month": "staffPoints",
   "advances.approved": "advances",
   "advances.rejected": "advances",
   "advances.paid": "advances",

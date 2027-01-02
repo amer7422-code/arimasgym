@@ -375,6 +375,24 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       myRecords: { ar: 'البطاقة في صفحة «حضوري»', en: 'The card in "My attendance"' },
     },
   },
+  // POINTS-01.
+  staffPoints: {
+    title: { ar: 'تخصيص النقاط والشارات', en: 'Customise points and badges' },
+    description: { ar: 'يسري على كل الموظفين. من يرى نقاط الفريق ومن يمنح الشارات يُحدد من الأدوار. تشغيل النقاط وقيمة كل بند من زر «قواعد النقاط» في الصفحة.', en: 'Applies to all staff. Who sees the points of the team and who gives badges is set in Roles. Starting the points and what each thing is worth are under "Point rules" on the page.' },
+    fields: {},
+    buttons: {
+      give: { ar: 'منح شارة', en: 'Give a badge' },
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة وأماكن الظهور', en: 'Parts of the page and where points show' },
+    columns: {
+      badges: { ar: 'الشارات', en: 'The badges' },
+      history: { ar: 'آخر ستة أشهر', en: 'The last six months' },
+      employeeFile: { ar: 'البطاقة في ملف الموظف', en: 'The card in the employee file' },
+      myRecords: { ar: 'البطاقة في صفحة «حضوري»', en: 'The card in "My attendance"' },
+      rankForStaff: { ar: 'الترتيب لكل موظف، بالمجموع والشارات فقط', en: 'The ranking for everybody on the staff, by total and badges only' },
+    },
+  },
   // TARGETS-01.
   targets: {
     title: { ar: 'تخصيص أهداف المبيعات', en: 'Customise sales targets' },

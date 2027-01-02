@@ -26,7 +26,7 @@ const NAVIGATION_SECTIONS = [
   'subscriptionSettings', 'products', 'categories', 'pos', 'orders', 'inventory', 'whatsappTemplates', 'whatsappAccounts', 'whatsappMessages',
   'whatsappSettings', 'cash', 'invoices', 'expenses', 'reports', 'staffUsers', 'staffCreate', 'staffAttendance', 'shiftPlanner', 'shiftTemplates',
   'shiftRotation', 'staffLeaves', 'payroll', 'people', 'fitness', 'staffReports', 'trainerWorkspace', 'myAttendance', 'audit', 'administration', 'roles',
-  'policies', 'services', 'serviceBookings', 'suggestions', 'tasks', 'shiftRequests', 'targets', 'reviews', 'accounting', 'bank', 'assets', 'budgets', 'commissions', 'advances', 'payExtras', 'trainerTargets', 'calls', 'salesTeam',
+  'policies', 'services', 'serviceBookings', 'suggestions', 'tasks', 'shiftRequests', 'targets', 'reviews', 'accounting', 'bank', 'assets', 'budgets', 'commissions', 'advances', 'payExtras', 'trainerTargets', 'calls', 'salesTeam', 'staffPoints',
   'offers', 'duplicates', 'guides',
 ];
 

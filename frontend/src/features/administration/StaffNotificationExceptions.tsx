@@ -31,7 +31,7 @@ export const KIND_LABELS: Record<KnownReceiveKind, { ar: string; en: string }> =
   tasks: { ar: 'مهام الفريق', en: 'Team tasks' },
   shifts: { ar: 'تبديل الورديات والأذونات', en: 'Shift swaps and permits' },
   targets: { ar: 'أهداف المبيعات والمدربين', en: "Sales and trainers' targets" },
-  reviews: { ar: 'تقييمات الفريق', en: 'Team reviews' },
+  reviews: { ar: 'تقييمات الفريق والشارات', en: 'Team reviews and badges' },
   // ACC-02 journals, and since FIN-PAGES-01 depreciation, maintenance and budgets.
   accounting: { ar: 'المحاسبة والأصول والميزانيات', en: 'Accounting, assets and budgets' },
   advances: { ar: 'سلف الموظفين', en: 'Salary advances' },

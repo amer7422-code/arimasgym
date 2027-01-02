@@ -67,6 +67,8 @@ export const HOME_PAGES: HomePage[] = [
   { key: 'targets', name: ['أهداف المبيعات', 'Sales targets'], allowed: (has) => has('target.own') || has('target.read') || has('target.manage') },
   { key: 'salesTeam', name: ['فريق المبيعات', 'Sales team'], allowed: (has) => has('target.own') || has('sales.team.read') || has('sales.team.handover') },
   { key: 'reviews', name: ['تقييمات الفريق', 'Team reviews'], allowed: (has) => has('hr.reviews.own') || has('hr.reviews.read') || has('hr.reviews.write') },
+  // POINTS-01.
+  { key: 'staffPoints', name: ['النقاط والشارات', 'Points and badges'], allowed: (has) => has('hr.points.own') || has('hr.points.read') },
   { key: 'accounting', name: ['المحاسبة', 'Accounting'], allowed: (has) => has('accounting.read') },
   // FIN-PAGES-01.
   { key: 'bank', name: ['مطابقة البنك', 'Bank matching'], allowed: (has) => has('bank.read') },

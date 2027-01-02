@@ -57453,6 +57453,487 @@
         }
       }
     },
+    "/hr/points": {
+      "get": {
+        "operationId": "get_hr_points",
+        "summary": "POINTS-01: a month of points and badges: one's own, or everybody's with hr.points.read",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "description": "Left out, the running month of the branch; at most 24 months back",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsMonthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/points/one": {
+      "get": {
+        "operationId": "get_hr_points_one",
+        "summary": "POINTS-01: one person month by month; the caller when nobody is named",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeProfileId",
+            "in": "query",
+            "required": false,
+            "description": "Somebody else needs hr.points.read",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "description": "6 when left out, the running one included",
+            "schema": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 12
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/points/rules": {
+      "get": {
+        "operationId": "get_hr_points_rules",
+        "summary": "POINTS-01: what each thing is worth, one list for the club",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.points.rules"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointRulesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_hr_points_rules",
+        "summary": "POINTS-01: start, stop or change the points from the first of this month",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.points.rules"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointRulesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePointRulesDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/points/awards": {
+      "post": {
+        "operationId": "post_hr_points_awards",
+        "summary": "POINTS-01: give somebody a badge with a few points and the reason, never oneself",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.points.give"
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsMonthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The points are off, or they have this badge this month",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveAwardDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/points/awards/{id}/cancel": {
+      "post": {
+        "operationId": "post_hr_points_awards_id_cancel",
+        "summary": "POINTS-01: take a badge back in the month it was given",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.points.give"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsMonthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The month is over, or the badge was taken back already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/accounting/overview": {
       "get": {
         "operationId": "get_accounting_overview",
@@ -72182,7 +72663,8 @@
               "trainerTargets",
               "commissions",
               "advances",
-              "payExtras"
+              "payExtras",
+              "staffPoints"
             ]
           },
           "photo": {
@@ -72294,6 +72776,7 @@
               "commissions",
               "advances",
               "payExtras",
+              "staffPoints",
               null,
               "offers"
             ]
@@ -88167,6 +88650,8 @@
               "reviews.shared",
               "reviews.missing",
               "reviews.replied",
+              "points.given",
+              "points.month",
               "accounting.journal_waiting",
               "advances.approved",
               "advances.rejected",
@@ -108035,6 +108520,623 @@
                 "type": "boolean"
               }
             }
+          }
+        }
+      },
+      "PointValues": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "onTimeDay",
+          "task",
+          "target",
+          "review"
+        ],
+        "properties": {
+          "onTimeDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "task": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "review": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          }
+        },
+        "description": "What each thing is worth; zero switches it off"
+      },
+      "PointAward": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "badge",
+          "points",
+          "reason",
+          "givenAt",
+          "givenBy",
+          "canCancel"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "badge": {
+            "type": "string",
+            "enum": [
+              "TEAMWORK",
+              "CARE",
+              "INITIATIVE",
+              "THANKS"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "reason": {
+            "type": "string"
+          },
+          "givenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "givenBy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "canCancel": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PointsRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "work",
+          "parts",
+          "given",
+          "total",
+          "badges",
+          "awards",
+          "employee",
+          "rank",
+          "own"
+        ],
+        "properties": {
+          "work": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "onTimeDays",
+              "attended",
+              "tasks",
+              "missedTasks",
+              "targets",
+              "reviewed"
+            ],
+            "properties": {
+              "onTimeDays": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Planned days attended without being late"
+              },
+              "attended": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tasks": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "From somebody else, finished by their day"
+              },
+              "missedTasks": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "targets": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Sales and trainer targets that are reached"
+              },
+              "reviewed": {
+                "type": "boolean",
+                "description": "A review of the month is shared; its average is never sent"
+              }
+            },
+            "description": "What the points are counted from"
+          },
+          "parts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "onTimeDay",
+              "task",
+              "target",
+              "review"
+            ],
+            "properties": {
+              "onTimeDay": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "task": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "target": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "review": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "given": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The points of the badges that a manager gave"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "badges": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PUNCTUAL",
+                "TASKS",
+                "TARGET",
+                "REVIEW",
+                "TEAMWORK",
+                "CARE",
+                "INITIATIVE",
+                "THANKS"
+              ]
+            },
+            "description": "The first four are decided once the month is over"
+          },
+          "awards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointAward"
+            }
+          },
+          "employee": {
+            "$ref": "#/components/schemas/PlanEmployee"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "own": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PointsMonthResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "branchName",
+          "month",
+          "today",
+          "over",
+          "values",
+          "mine",
+          "people",
+          "places",
+          "can"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "over": {
+            "type": "boolean",
+            "description": "The month is over, so its badges are decided"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointValues"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while the points were off in this month"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointsRow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointsRow"
+            },
+            "description": "Empty without hr.points.read"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rank",
+                "employeeProfileId",
+                "fullName",
+                "total",
+                "badges"
+              ],
+              "properties": {
+                "rank": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "employeeProfileId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "fullName": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "badges": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "PUNCTUAL",
+                      "TASKS",
+                      "TARGET",
+                      "REVIEW",
+                      "TEAMWORK",
+                      "CARE",
+                      "INITIATIVE",
+                      "THANKS"
+                    ]
+                  }
+                }
+              }
+            },
+            "description": "For the staff, only while the screen's settings show them the ranking"
+          },
+          "can": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "seeAll",
+              "give",
+              "rules"
+            ],
+            "properties": {
+              "seeAll": {
+                "type": "boolean"
+              },
+              "give": {
+                "type": "boolean"
+              },
+              "rules": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "PointsHistoryResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "employeeProfileId",
+          "fullName",
+          "months"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "work",
+                "parts",
+                "given",
+                "total",
+                "badges",
+                "awards",
+                "month",
+                "active"
+              ],
+              "properties": {
+                "work": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "onTimeDays",
+                    "attended",
+                    "tasks",
+                    "missedTasks",
+                    "targets",
+                    "reviewed"
+                  ],
+                  "properties": {
+                    "onTimeDays": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Planned days attended without being late"
+                    },
+                    "attended": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "tasks": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "From somebody else, finished by their day"
+                    },
+                    "missedTasks": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "targets": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Sales and trainer targets that are reached"
+                    },
+                    "reviewed": {
+                      "type": "boolean",
+                      "description": "A review of the month is shared; its average is never sent"
+                    }
+                  },
+                  "description": "What the points are counted from"
+                },
+                "parts": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "onTimeDay",
+                    "task",
+                    "target",
+                    "review"
+                  ],
+                  "properties": {
+                    "onTimeDay": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "task": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "target": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "review": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "given": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The points of the badges that a manager gave"
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "badges": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "PUNCTUAL",
+                      "TASKS",
+                      "TARGET",
+                      "REVIEW",
+                      "TEAMWORK",
+                      "CARE",
+                      "INITIATIVE",
+                      "THANKS"
+                    ]
+                  },
+                  "description": "The first four are decided once the month is over"
+                },
+                "awards": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PointAward"
+                  }
+                },
+                "month": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                "active": {
+                  "type": "boolean",
+                  "description": "The points were on in this month"
+                }
+              }
+            }
+          }
+        }
+      },
+      "PointRulesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "isActive",
+          "values",
+          "thisMonth"
+        ],
+        "properties": {
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "Null before they were ever saved"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "values": {
+            "$ref": "#/components/schemas/PointValues"
+          },
+          "thisMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "The month that saving now starts from"
+          }
+        }
+      },
+      "SavePointRulesDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "isActive",
+          "onTimeDay",
+          "task",
+          "target",
+          "review"
+        ],
+        "properties": {
+          "isActive": {
+            "type": "boolean"
+          },
+          "onTimeDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "task": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "review": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          }
+        }
+      },
+      "GiveAwardDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "employeeProfileId",
+          "badge",
+          "points",
+          "reason"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "badge": {
+            "type": "string",
+            "enum": [
+              "TEAMWORK",
+              "CARE",
+              "INITIATIVE",
+              "THANKS"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3
           }
         }
       },

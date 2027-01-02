@@ -15,6 +15,7 @@ import MyAdvances from '../advances/MyAdvances';
 import MyPayExtras from '../payExtras/MyPayExtras';
 import MyRecordsSection from '../people/MyRecordsSection';
 import MyReviews from '../reviews/MyReviews';
+import PointsCard from '../staffPoints/PointsCard';
 import MyRequestsCard from '../shiftRequests/MyRequestsCard';
 import PermitMarks from '../shiftRequests/PermitMarks';
 import { addDaysIso, durationText, errorText, isoDay, LEAVE_STATUS_LABELS, query, STATUS_LABELS, weekdayName, weekdayOfIso, type LeaveRequest, type MyAttendance, type MyLeaves, type StaffCode } from './hrShared';
@@ -175,6 +176,8 @@ export default function MyAttendancePage({ isArabic }: Props) {
       <MyRecordsSection isArabic={isArabic} />
 
       <MyReviews compact isArabic={isArabic} />
+
+      <PointsCard isArabic={isArabic} />
 
       <MyAdvances compact isArabic={isArabic} />
 

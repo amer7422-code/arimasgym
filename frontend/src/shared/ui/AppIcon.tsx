@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { LayoutPanelTop, PanelsTopLeft, RefreshCw, Repeat, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
-import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, Timer, TimerOff, TrendingUp, Boxes, ClipboardList, Award, Briefcase, HeartPulse, CheckCircle2, Target, HandCoin, BanknoteUp, Trophy, Headset, Podium, ClockPlus, MessageStar, Scale, BadgePercent, Copy, PlayCircle, Landmark, Treadmill, PieChart } from './solidGlyphs';
+import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck, Banknote, Building2, CalendarCheck, CalendarDays, CreditCard, Gift, LayoutDashboard, Package, CircleDollarSign, ReceiptText, ShieldCheck, Smartphone, UserPlus, Users, Wallet, CalendarClock, CalendarPlus, FileText, IdCard, LayoutGrid, MessageSquareText, QrCode, Tags, UserCheck, UserRoundCheck, BadgeCheck, CalendarRange, ConciergeBell, Dumbbell, FileUp, FolderTree, Hourglass, Library, Palette, PlugZap, PlusCircle, ScrollText, Settings, Shapes, ShoppingCart, UserRoundPlus, Activity, Handshake, Snowflake, Timer, TimerOff, TrendingUp, Boxes, ClipboardList, Award, Briefcase, HeartPulse, CheckCircle2, Target, HandCoin, BanknoteUp, Trophy, Headset, Podium, Medal, ClockPlus, MessageStar, Scale, BadgePercent, Copy, PlayCircle, Landmark, Treadmill, PieChart } from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the
@@ -77,6 +77,8 @@ const ENTRIES = {
   shiftRequests: { icon: Timer, tone: '#bd5833' },
   // REVIEWS-01: monthly reviews of the team.
   reviews: { icon: MessageStar, tone: '#9160b9' },
+  // POINTS-01: points and badges of the staff.
+  staffPoints: { icon: Medal, tone: '#bb5174' },
   payroll: { icon: Banknote, tone: '#398f43' },
   // COMM-01: commissions on collected money.
   commissions: { icon: HandCoin, tone: '#9e7115' },

@@ -59,6 +59,9 @@ export type NotificationKind =
   | 'reviews.shared'
   | 'reviews.missing'
   | 'reviews.replied'
+  // POINTS-01: a badge the reader was given (count: its points), and the month before is complete.
+  | 'points.given'
+  | 'points.month'
   // ACC-02: manual journals that wait for approval.
   | 'accounting.journal_waiting'
   // FIN-PAGES-01: a month without its depreciation, maintenance that is due, budgets that are nearly or fully spent.

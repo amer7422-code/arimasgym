@@ -275,6 +275,12 @@ export const PERMISSIONS = [
   'hr.reviews.write',
   'hr.reviews.criteria',
   'notify.reviews',
+  // POINTS-01 (owner picked points and badges on 2027-01-02): everybody on the staff reads their own; a manager reads the
+  // branch's and gives a badge, never to themself. What each thing is worth is one list for the club, so the owner's.
+  'hr.points.own',
+  'hr.points.read',
+  'hr.points.give',
+  'hr.points.rules',
   // ACC-02 (owner asked for the section on 2027-01-01): the books of each branch. Everything here is the owner's until
   // granted. Two things belong to the whole club: the list of accounts and the settings.
   'accounting.read',
@@ -551,6 +557,10 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'hr.reviews.write': 'BRANCH',
   'hr.reviews.criteria': 'ORG',
   'notify.reviews': 'BRANCH',
+  'hr.points.own': 'BRANCH',
+  'hr.points.read': 'BRANCH',
+  'hr.points.give': 'BRANCH',
+  'hr.points.rules': 'ORG',
   'accounting.read': 'BRANCH',
   'accounting.accounts.manage': 'ORG',
   'accounting.journal.create': 'BRANCH',
@@ -682,6 +692,9 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'hr.reviews.read',
     'hr.reviews.write',
     'notify.reviews',
+    'hr.points.own',
+    'hr.points.read',
+    'hr.points.give',
     'lead.assign',
     'member.read',
     'member.contact.read',
@@ -795,9 +808,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.targets',
     'hr.reviews.own',
     'notify.reviews',
+    'hr.points.own',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record', 'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'hr.points.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'hr.points.own', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 

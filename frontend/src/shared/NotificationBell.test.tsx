@@ -391,6 +391,11 @@ describe('notification centre linked to the app', () => {
     expect(notificationCopy({ ...review, kind: 'reviews.missing', count: 3 }, false, NOW).body).toBe('Employees at الخرطوم without a shared review for November 2026: 3.');
     expect(notificationCopy({ ...review, kind: 'reviews.replied', count: 2 }, true, NOW).body).toBe('عدد من كتبوا رداً على تقييمهم في فرع الخرطوم: 2.');
     expect(notificationActions(review, true).map((a) => a.route)).toEqual(['#/hr/reviews']);
+    // POINTS-01: that there is a badge, never which.
+    const badge: NotificationItem = { ...leads, key: 'points.given:a1', kind: 'points.given', count: 5, month: '2026-12' };
+    expect(notificationCopy(badge, true, NOW)).toMatchObject({ title: 'مُنحت شارة جديدة', body: 'الشارة وسببها في صفحة نقاطك لشهر ديسمبر 2026 في فرع الخرطوم.' });
+    expect(notificationCopy({ ...badge, kind: 'points.month' }, false, NOW).body).toBe('Your points and badges for December 2026 at الخرطوم are ready.');
+    expect(notificationActions(badge, true).map((a) => a.route)).toEqual(['#/hr/points']);
     // ADV-01: whose salary it comes from, never how much.
     const advance: NotificationItem = { ...leads, key: 'advances.paid:s1:1', kind: 'advances.paid', count: undefined, month: '2026-11' };
     expect(notificationCopy(advance, true, NOW)).toMatchObject({ title: 'صُرفت سلفتك', body: 'تُخصم من راتب نوفمبر 2026 في فرع الخرطوم.' });

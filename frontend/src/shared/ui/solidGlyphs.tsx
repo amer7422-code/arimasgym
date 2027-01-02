@@ -534,6 +534,13 @@ const HEADSET_PARTS: readonly GlyphPart[] = [
   { kind: 'fill', d: 'M11.2 19h2.4a1.6 1.6 0 0 1 0 3.2h-2.4a1.6 1.6 0 0 1 0 -3.2z' },
 ];
 
+// POINTS-01: a medal on its ribbon, with a star cut out of it.
+const MEDAL_PARTS: readonly GlyphPart[] = [
+  { kind: 'fill', d: 'M5.6 2.2h4.5l2.7 5.6h-4.5z' },
+  { kind: 'fill', d: 'M18.4 2.2h-4.5l-1.1 2.3l2.2 3.3h.7z' },
+  { kind: 'evenodd', d: 'M5.6 15.5a6.4 6.4 0 1 0 12.8 0a6.4 6.4 0 1 0 -12.8 0zM12 11.2L13.09 14.1L16.18 14.24L13.76 16.17L14.59 19.16L12 17.45L9.41 19.16L10.24 16.17L7.82 14.24L10.91 14.1z' },
+];
+
 // SALES-TEAM-01: a winners' stand with somebody on top, for the sales team and where each of them stands.
 // FIN-PAGES-01: a bank with its columns, a treadmill for what the club owns, and a pie with one part taken out.
 const LANDMARK_PARTS: readonly GlyphPart[] = [
@@ -702,6 +709,7 @@ export const SolidBanknoteUp = solidGlyph('banknote-arrow-up', BANKNOTE_UP_PARTS
 export const SolidTrophy = solidGlyph('trophy', TROPHY_PARTS, ['trophy']);
 export const SolidHeadset = solidGlyph('headset', HEADSET_PARTS, ['headset']);
 export const SolidPodium = solidGlyph('podium', PODIUM_PARTS);
+export const SolidMedal = solidGlyph('medal', MEDAL_PARTS, ['medal']);
 export const SolidLandmark = solidGlyph('landmark', LANDMARK_PARTS, ['landmark']);
 export const SolidTreadmill = solidGlyph('treadmill', TREADMILL_PARTS);
 export const SolidPieChart = solidGlyph('pie-chart', PIE_CHART_PARTS, ['chart-pie', 'pie-chart']);
@@ -842,6 +850,7 @@ export const SOLID_GLYPHS = {
   trophy: SolidTrophy,
   headset: SolidHeadset,
   podium: SolidPodium,
+  medal: SolidMedal,
   landmark: SolidLandmark,
   treadmill: SolidTreadmill,
   'pie-chart': SolidPieChart,
@@ -991,6 +1000,7 @@ export const BanknoteUp = SolidBanknoteUp;
 export const Trophy = SolidTrophy;
 export const Headset = SolidHeadset;
 export const Podium = SolidPodium;
+export const Medal = SolidMedal;
 export const Landmark = SolidLandmark;
 export const Treadmill = SolidTreadmill;
 export const PieChart = SolidPieChart;

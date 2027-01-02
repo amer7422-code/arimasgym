@@ -352,6 +352,7 @@ model Branch {
   allowances                         EmployeeAllowance[]
   overtimeApprovals                  OvertimeApproval[]
   staffReviews                       StaffReview[]
+  staffPointAwards                   StaffPointAward[]
   accountingSettings                 AccountingSettings?
   manualJournals                     ManualJournal[]
   otherIncomes                       OtherIncome[]
@@ -517,6 +518,7 @@ model EmployeeProfile {
   swapsReceived         ShiftSwapRequest[]             @relation("SwapColleague")
   timePermits           TimePermit[]
   reviews               StaffReview[]
+  pointAwards           StaffPointAward[]
   salaryAdvances        SalaryAdvance[]
   allowances            EmployeeAllowance[]
   overtimeApprovals     OvertimeApproval[]
@@ -5662,4 +5664,44 @@ model ExpenseBudget {
   @@unique([branchId, month, categoryId])
   @@index([categoryId])
   @@map("expense_budgets")
+}
+
+// ---------- POINTS-01: points and badges of the staff ----------
+// What each thing is worth, from the first day of a month on. A month is counted with the last row of it or before it; no row
+// means that the points are off. Points are never money, and no total is stored.
+model StaffPointRules {
+  id          String   @id @default(uuid()) @db.Uuid
+  month       DateTime @unique @db.Date
+  isActive    Boolean  @map("is_active")
+  onTimeDay   Int      @map("on_time_day") @db.SmallInt
+  task        Int      @db.SmallInt
+  target      Int      @db.SmallInt
+  review      Int      @db.SmallInt
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("staff_point_rules")
+}
+
+// A badge that a manager gave. A partial unique index keeps a person from holding the same one twice in a month.
+model StaffPointAward {
+  id                String    @id @default(uuid()) @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  month             DateTime  @db.Date
+  badge             String    @db.VarChar(10)
+  points            Int       @db.SmallInt
+  reason            String    @db.VarChar(300)
+  givenById         String    @map("given_by_id") @db.Uuid
+  givenAt           DateTime  @default(now()) @map("given_at") @db.Timestamptz(6)
+  cancelledById     String?   @map("cancelled_by_id") @db.Uuid
+  cancelledAt       DateTime? @map("cancelled_at") @db.Timestamptz(6)
+
+  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, month])
+  @@index([employeeProfileId, month])
+  @@map("staff_point_awards")
 }

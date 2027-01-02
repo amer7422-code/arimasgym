@@ -96,6 +96,7 @@
 | [`FIN-PAGES-01-finance-pages.md`](FIN-PAGES-01-finance-pages.md) | مطابقة البنك، والأصول وإهلاكها، والميزانيات، والفاتورة المطبوعة |
 | [`REP-BR-01-report-totals.md`](REP-BR-01-report-totals.md) | رقم إيراد موحّد وإجماليات كل الفروع |
 | [`REP-LISTS-01-report-lists.md`](REP-LISTS-01-report-lists.md) | القوائم التفصيلية خلف التقارير |
+| [`POINTS-01-staff-points.md`](POINTS-01-staff-points.md) | نقاط أداء الموظفين وشاراتهم: تُحسب من الحضور والمهام والأهداف والتقييمات، بلا أثر على الراتب |
 | [`SALES-TEAM-01-sales-team.md`](SALES-TEAM-01-sales-team.md) | فريق المبيعات: شهر كل بائع، بطاقة الأداء، الترتيب، نقل العملاء بين البائعين، ومكافأة تحقيق الهدف |
 
 ## 7. الموارد البشرية والموظفون (12 ملفاً)

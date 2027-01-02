@@ -431,6 +431,24 @@ export const SCREENS = {
       myRecords: { default: 'SHOWN' },
     },
   },
+  // POINTS-01: points and badges of the staff (#/hr/points). PointsService sends the places of the others to the staff only
+  // while rankForStaff is shown; the rest is display only.
+  staffPoints: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      give: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      badges: { default: 'SHOWN' },
+      history: { default: 'SHOWN' },
+      employeeFile: { default: 'SHOWN' },
+      myRecords: { default: 'SHOWN' },
+      // Off until the owner wants the staff to see where each of them stands.
+      rankForStaff: { default: 'HIDDEN' },
+    },
+  },
   // ACC-02: accounting (#/finance/accounting). OtherIncomeService enforces the two fields of the income form when they are
   // REQUIRED. The rest is display only: a hidden tab is never a permission.
   accounting: {

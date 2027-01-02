@@ -184,6 +184,10 @@
 | `hr.reviews.read` (the branch's shared reviews, with the note for the management; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
 | `hr.reviews.write` (write, share and take back the reviews of a branch, never one's own; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
 | `hr.reviews.criteria` (the items every review scores, for the whole club; organization level; REVIEWS-01) | ✓ | — | — | — | — | — |
+| `hr.points.own` (one's own points and badges; POINTS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `hr.points.read` (everybody's points at the branch, the points of their reviews included; POINTS-01) | ✓ | ✓ | — | — | — | — |
+| `hr.points.give` (give a badge with a few points and take it back in the same month, never one's own; needs `hr.points.read` on the page; POINTS-01) | ✓ | ✓ | — | — | — | — |
+| `hr.points.rules` (start and stop the points and what each thing is worth, for the whole club; organization level; POINTS-01) | ✓ | — | — | — | — | — |
 | `guide.manage` (write the how-to library; organization level; SMALL-01) | ✓ | — | — | — | — | — |
 | `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
@@ -218,7 +222,7 @@
 | `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01; the same for trainers' targets with `trainer.target.own`, `trainer.target.read` and `trainer.target.manage`; TRN-TARGETS-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `notify.advances` (the answer to one's own advance with `advance.own`, the ones waiting for approval with `advance.approve`, and the ones to pay with `advance.pay`; ADV-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.overtime` (decisions on one's own overtime with `overtime.own`, the days waiting with `overtime.approve`, and the allowances waiting with `allowance.approve`; PAY-EXTRAS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| `notify.reviews` (one's own review to read with `hr.reviews.own`; last month's missing reviews and the replies with `hr.reviews.write`; REVIEWS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `notify.reviews` (one's own review to read with `hr.reviews.own`; last month's missing reviews and the replies with `hr.reviews.write`; one's own new badge and the month that is complete with `hr.points.own`; REVIEWS-01, POINTS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
@@ -350,6 +354,9 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `PUT /hr/reviews`, `POST /hr/reviews/:id/reopen`, `DELETE /hr/reviews/:id` (REVIEWS-01) | `hr.reviews.write`, branch in scope, never one's own; this month or the 12 before it; taken back only until it is read; only a draft is deleted |
 | `GET /hr/reviews/criteria` (REVIEWS-01) | Staff authentication |
 | `PUT /hr/reviews/criteria` (REVIEWS-01) | `hr.reviews.criteria` at organization level |
+| `GET /hr/points`, `GET /hr/points/one` (POINTS-01) | Staff authentication, branch in scope, and `hr.points.own` or `hr.points.read`; everybody's only with `hr.points.read`, and the ranking without it only while the screen's settings show it |
+| `GET /hr/points/rules`, `PUT /hr/points/rules` (POINTS-01) | `hr.points.rules` at organization level |
+| `POST /hr/points/awards`, `POST /hr/points/awards/:id/cancel` (POINTS-01) | `hr.points.give`, branch in scope, never for oneself; this month only |
 | `GET /members/duplicates`, `POST /members/duplicates/dismiss`, `GET /members/merge-preview`, `POST /members/merge` (SMALL-01) | `member.merge`, both members in scope |
 | `GET /members/subscription-overlaps` (SMALL-01) | `member.read`, members in scope |
 | `GET /members/export` (SMALL-01) | `member.export`, members in scope; the e-mail only with `member.contact.read`, the balance only with `member.finance.read`; each export is in the activity log |

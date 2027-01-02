@@ -53,6 +53,7 @@ import { FollowUpController } from '../follow-up/follow-up.controller';
 import { SalesTeamController } from '../sales-team/sales-team.controller';
 import { CommissionsController } from '../commissions/commissions.controller';
 import { ReviewsController } from '../hr/reviews/reviews.controller';
+import { PointsController } from '../hr/points/points.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -128,6 +129,7 @@ const CONTROLLERS = [
   OvertimeController,
   AllowancesController,
   ReviewsController,
+  PointsController,
   MemberMergeController,
   PaymentMethodsController,
   CouponsController,
@@ -804,6 +806,13 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ReviewsController.reopen': { kind: 'permission', permissions: ['hr.reviews.write'] },
   'ReviewsController.acknowledge': { kind: 'permission', permissions: ['hr.reviews.own'] },
   'ReviewsController.remove': { kind: 'permission', permissions: ['hr.reviews.write'] },
+  // POINTS-01: an employee gets their own points, whoever holds hr.points.read everybody's; the service decides.
+  'PointsController.month': { kind: 'staff' },
+  'PointsController.history': { kind: 'staff' },
+  'PointsController.rules': { kind: 'permission', permissions: ['hr.points.rules'] },
+  'PointsController.saveRules': { kind: 'permission', permissions: ['hr.points.rules'] },
+  'PointsController.give': { kind: 'permission', permissions: ['hr.points.give'] },
+  'PointsController.cancel': { kind: 'permission', permissions: ['hr.points.give'] },
   'ServiceSalesController.sellFreezeDays': { kind: 'permission', permissions: ['service.sell'] },
   'ServiceBookingsController.availability': { kind: 'permission', permissions: ['service.booking.manage'] },
   'ServiceBookingsController.create': { kind: 'permission', permissions: ['service.booking.manage'] },
@@ -851,6 +860,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'advance.own', 'advance.read', 'advance.record', 'advance.pay', 'notify.advances',
     'overtime.own', 'overtime.approve', 'allowance.record', 'notify.overtime',
     'hr.reviews.own', 'hr.reviews.read', 'hr.reviews.write', 'notify.reviews',
+    'hr.points.own', 'hr.points.read', 'hr.points.give',
     'notify.bookings',
     'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete', 'service.booking.refund',
@@ -868,18 +878,18 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'target.own', 'notify.targets', 'commission.own',
     'advance.own', 'notify.advances',
     'overtime.own', 'notify.overtime',
-    'hr.reviews.own', 'notify.reviews',
+    'hr.reviews.own', 'notify.reviews', 'hr.points.own',
   ],
   ACCOUNTANT: [
     'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
     'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock', 'expense.read', 'expense.record',
     'stock.cost.read', 'purchase.read', 'purchase.record', 'supplier.manage',
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
-    'hr.reviews.own', 'notify.reviews',
+    'hr.reviews.own', 'notify.reviews', 'hr.points.own',
     'advance.own', 'notify.advances',
     'overtime.own', 'notify.overtime',
   ],
-  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
+  TRAINER: ['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'hr.points.own', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
@@ -897,7 +907,7 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
-    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime']);
+    expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own', 'fitness.plan.own', 'feedback.create', 'notify.feedback', 'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts', 'hr.reviews.own', 'notify.reviews', 'hr.points.own', 'trainer.schedule.own', 'trainer.target.own', 'notify.targets', 'commission.own', 'advance.own', 'notify.advances', 'overtime.own', 'notify.overtime']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
       expect(permissionsFor([role]).has('member.finance.read')).toBe(true);

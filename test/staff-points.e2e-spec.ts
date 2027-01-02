@@ -197,7 +197,9 @@ describe("staff points (e2e)", () => {
       });
     await task(ids.managerUser, "ترتيب الأجهزة");
     await task(ids.coachUser, "مهمة كتبها لنفسه");
-    const criterion = await prisma.staffReviewCriterion.findFirstOrThrow();
+    const criterion = await prisma.staffReviewCriterion.create({
+      data: { nameAr: "التعاون" },
+    });
     const review = await prisma.staffReview.create({
       data: {
         branchId: ids.a,

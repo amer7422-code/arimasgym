@@ -67,7 +67,7 @@ describe("notification centre settings (e2e)", () => {
     ).body;
     expect(settings.endedLookbackDays).toBe(3);
     expect(settings.whatsappFailedHours).toBe(24);
-    expect(settings.kinds.length).toBe(21);
+    expect(settings.kinds.length).toBe(22);
     expect(settings.kinds.every((k: { enabled: boolean }) => k.enabled)).toBe(
       true,
     );

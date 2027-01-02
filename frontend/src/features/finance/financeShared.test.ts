@@ -192,6 +192,15 @@ describe("assets", () => {
       "رسوم يوم 05/01/2027",
     );
     expect(memoText("bank charge taken back", true)).toBe("إلغاء رسوم بنكية");
+    expect(memoText("salary advance 2027-01 TRX-4401", true)).toBe(
+      "سلفة 01/2027، المرجع TRX-4401",
+    );
+    expect(memoText("salary advance 2027-01", false)).toBe(
+      "Advance of 01/2027",
+    );
+    expect(memoText("salary advance 2027-01 given back", true)).toBe(
+      "رد سلفة 01/2027",
+    );
   });
 });
 

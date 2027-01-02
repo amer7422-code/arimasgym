@@ -139,7 +139,7 @@ export default function InvoicePaper({ invoice, template, isArabic }: Props) {
           </p>
           <p>
             {p("تاريخ الإصدار", "Issue date")}:{" "}
-            <bdi dir="ltr">{dayText(invoice.issueDate, arabic)}</bdi>
+            <bdi>{dayText(invoice.issueDate, arabic)}</bdi>
           </p>
         </div>
       </header>
@@ -233,7 +233,9 @@ export default function InvoicePaper({ invoice, template, isArabic }: Props) {
                   <bdi dir="ltr">{item.receiptNo}</bdi> ·{" "}
                   {paymentMethod(item.method, arabic).name} ·{" "}
                   {formatDate(item.paidAt, arabic ? "ar-EG" : "en-GB", {
-                    dateStyle: "short",
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "numeric",
                   })}
                 </span>
                 {amount(item.amount)}

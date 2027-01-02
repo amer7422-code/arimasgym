@@ -1,4 +1,4 @@
-MEASURE computer 17-from-phone {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 117x36","button \"المسندة إليّ0\" 133x36","button \"المفتوحة8\" 119x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":1178}
+MEASURE computer 17-from-phone {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 105x36","button \"لي0\" 62x36","button \"مفتوحة\" 72x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":1178}
 MEASURE phone 17-from-phone {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1101}
 MEASURE computer 18-inbox-off {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":900}
 MEASURE phone 18-inbox-off {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":844}
@@ -28,39 +28,39 @@ MEASURE computer 35-give {"sideways":0,"tables":[],"out":[],"small":["button \"�
 MEASURE phone 35-give {"sideways":0,"tables":[],"out":[],"small":["button \"الترتيب\" 58x16","button \"الموظف\" 61x16","button \"المجموع\" 61x16","button \"أيام في الموعد\" 52x32","button \"مهام في موعدها\" 56x32","button \"أهداف محققة\" 52x32","button \"تقييم الشهر\" 49x32","button \"الشارات\" 61x16"],"smallCount":8,"tallest":2490}
 MEASURE computer 36-give-refused {"sideways":0,"tables":[],"out":[],"small":["button \"نقاط الفريق\" 112x36","button \"نقاطي\" 72x36","button \"الشارات\" 83x36","button \"الترتيب\" 58x16","button \"الموظف\" 61x16","button \"المجموع\" 61x16","button \"أيام في الموعد\" 92x16","button \"مهام في موعدها\" 103x16"],"smallCount":11,"tallest":900}
 MEASURE phone 36-give-refused {"sideways":0,"tables":[],"out":[],"small":["button \"الترتيب\" 58x16","button \"الموظف\" 61x16","button \"المجموع\" 61x16","button \"أيام في الموعد\" 52x32","button \"مهام في موعدها\" 56x32","button \"أهداف محققة\" 52x32","button \"تقييم الشهر\" 49x32","button \"الشارات\" 61x16"],"smallCount":8,"tallest":2490}
-MEASURE computer 01-inbox {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 124x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 114x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":900}
+MEASURE computer 01-inbox {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 112x36","button \"لي2\" 62x36","button \"مفتوحة\" 67x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":900}
 MEASURE phone 01-inbox {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":959}
-MEASURE computer 02-member {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 124x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 114x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":1246}
+MEASURE computer 02-member {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 112x36","button \"لي2\" 62x36","button \"مفتوحة\" 67x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":1246}
 MEASURE phone 02-member {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1414}
-MEASURE computer 03-answer {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 124x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 114x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":1246}
+MEASURE computer 03-answer {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 112x36","button \"لي2\" 62x36","button \"مفتوحة\" 67x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":1246}
 MEASURE phone 03-answer {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1414}
-MEASURE computer 04-lead {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 124x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 114x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":950}
+MEASURE computer 04-lead {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 112x36","button \"لي2\" 62x36","button \"مفتوحة\" 67x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":950}
 MEASURE phone 04-lead {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1138}
-MEASURE computer 05-unknown {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 124x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 114x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":900}
+MEASURE computer 05-unknown {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 112x36","button \"لي2\" 62x36","button \"مفتوحة\" 67x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":900}
 MEASURE phone 05-unknown {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1074}
-MEASURE computer 06-add-lead {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 124x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 114x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":900}
+MEASURE computer 06-add-lead {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 112x36","button \"لي2\" 62x36","button \"مفتوحة\" 67x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":900}
 MEASURE phone 06-add-lead {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1074}
-MEASURE computer 07-mine {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 117x36","button \"المسندة إليّ2\" 142x36","button \"المفتوحة8\" 114x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":900}
+MEASURE computer 07-mine {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 105x36","button \"لي2\" 63x36","button \"مفتوحة\" 67x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":900}
 MEASURE phone 07-mine {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":844}
-MEASURE computer 08-open {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 117x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 119x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":1239}
+MEASURE computer 08-open {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 105x36","button \"لي2\" 62x36","button \"مفتوحة\" 72x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":1239}
 MEASURE phone 08-open {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1343}
-MEASURE computer 09-not-connected {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 117x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 119x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":1239}
+MEASURE computer 09-not-connected {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 105x36","button \"لي2\" 62x36","button \"مفتوحة\" 72x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":1239}
 MEASURE phone 09-not-connected {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1192}
-MEASURE computer 10-failed {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 117x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 119x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":1239}
+MEASURE computer 10-failed {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 105x36","button \"لي2\" 62x36","button \"مفتوحة\" 72x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":1239}
 MEASURE phone 10-failed {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1258}
-MEASURE computer 11-over-a-day {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 117x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 119x36","button \"المغلقة\" 78x36"],"smallCount":4,"tallest":1239}
+MEASURE computer 11-over-a-day {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 105x36","button \"لي2\" 62x36","button \"مفتوحة\" 72x36","button \"مغلقة\" 57x36"],"smallCount":4,"tallest":1239}
 MEASURE phone 11-over-a-day {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1076}
-MEASURE computer 12-closed {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 117x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 114x36","button \"المغلقة\" 83x36"],"smallCount":4,"tallest":900}
+MEASURE computer 12-closed {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 105x36","button \"لي2\" 62x36","button \"مفتوحة\" 67x36","button \"مغلقة\" 61x36"],"smallCount":4,"tallest":900}
 MEASURE phone 12-closed {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":844}
-MEASURE computer 13-long {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 117x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 114x36","button \"المغلقة\" 83x36"],"smallCount":4,"tallest":4214}
+MEASURE computer 13-long {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 105x36","button \"لي2\" 62x36","button \"مفتوحة\" 67x36","button \"مغلقة\" 61x36"],"smallCount":4,"tallest":4214}
 MEASURE phone 13-long {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":4290}
-MEASURE computer 14-stopped {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 117x36","button \"المسندة إليّ2\" 133x36","button \"المفتوحة8\" 114x36","button \"المغلقة\" 83x36"],"smallCount":4,"tallest":950}
+MEASURE computer 14-stopped {"sideways":0,"tables":[],"out":[],"small":["button \"تنتظر الرد4\" 105x36","button \"لي2\" 62x36","button \"مفتوحة\" 67x36","button \"مغلقة\" 61x36"],"smallCount":4,"tallest":900}
+MEASURE phone 14-stopped {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":950}
 MEASURE computer 15-search {"sideways":0,"tables":[],"out":[],"small":["button \"مسح البحث\" 22x22"],"smallCount":1,"tallest":900}
-MEASURE phone 14-stopped {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1138}
-MEASURE computer 16-nothing {"sideways":0,"tables":[],"out":[],"small":["button \"مسح البحث\" 22x22"],"smallCount":1,"tallest":900}
 MEASURE phone 15-search {"sideways":0,"tables":[],"out":[],"small":["button \"مسح البحث\" 22x22"],"smallCount":1,"tallest":844}
-MEASURE computer 21-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح صندوق الرسائل\" 112x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":2762}
+MEASURE computer 16-nothing {"sideways":0,"tables":[],"out":[],"small":["button \"مسح البحث\" 22x22"],"smallCount":1,"tallest":900}
 MEASURE phone 16-nothing {"sideways":0,"tables":[],"out":[],"small":["button \"مسح البحث\" 22x22"],"smallCount":1,"tallest":844}
+MEASURE computer 21-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح صندوق الرسائل\" 112x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"تعليم الظاهر كمقروء\" 125x24"],"smallCount":7,"tallest":2762}
 MEASURE phone 21-bell {"sideways":0,"tables":[],"out":[],"small":["button \"فتح صندوق الرسائل\" 112x32","button \"فتح العملاء المحتملين\" 121x32","button \"فتح متابعات الأعضاء\" 114x32","button \"فتح الشكاوى والمقترحات\" 139x32","button \"فتح مهام الفريق\" 88x32","button \"فتح مهام الفريق\" 88x32","button \"الكل14\" 102x36","button \"الاشتراكات والتجديد2\" 188x36"],"smallCount":17,"tallest":4466}
 MEASURE computer 39-mine-before {"sideways":0,"tables":[],"out":[],"small":["button \"نقاطي\" 75x36","button \"الترتيب\" 80x36","button \"الشارات\" 83x36"],"smallCount":3,"tallest":1218}
 MEASURE computer 40-mine-now {"sideways":0,"tables":[],"out":[],"small":["button \"نقاطي\" 75x36","button \"الترتيب\" 80x36","button \"الشارات\" 83x36"],"smallCount":3,"tallest":1242}
@@ -68,7 +68,7 @@ MEASURE phone 39-mine-before {"sideways":0,"tables":[],"out":[],"small":[],"smal
 MEASURE phone 40-mine-now {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1370}
 MEASURE computer 41-ranking {"sideways":0,"tables":[],"out":[],"small":["button \"نقاطي\" 72x36","button \"الترتيب\" 85x36","button \"الشارات\" 83x36"],"smallCount":3,"tallest":900}
 MEASURE computer 42-my-attendance {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":4021}
-MEASURE phone 41-ranking {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1003}
+MEASURE phone 41-ranking {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1051}
 MEASURE phone 42-my-attendance {"sideways":0,"tables":["356<704"],"out":[],"small":[],"smallCount":0,"tallest":4355}
 MEASURE computer 45-coach-mine {"sideways":0,"tables":[],"out":[],"small":["button \"نقاطي\" 75x36","button \"الترتيب\" 80x36","button \"الشارات\" 83x36"],"smallCount":3,"tallest":1218}
 MEASURE phone 45-coach-mine {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":1380}

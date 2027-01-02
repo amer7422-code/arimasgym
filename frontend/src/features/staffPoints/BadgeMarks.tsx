@@ -20,7 +20,13 @@ export default function BadgeMarks({
           className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold"
           key={badge}
         >
-          <AppIcon className="h-4 w-4" name={BADGES[badge].icon} />
+          {/* The tile brings each badge's own colour, as in the list of badges; the mark is its white ground here. */}
+          <AppIcon
+            className="grid size-4 shrink-0 place-items-center bg-transparent! shadow-none!"
+            iconClassName="size-4"
+            name={BADGES[badge].icon}
+            variant="tile"
+          />
           {badgeName(badge, isArabic)}
         </li>
       ))}

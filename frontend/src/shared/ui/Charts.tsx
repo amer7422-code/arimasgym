@@ -44,6 +44,8 @@ type BarSeriesProps = {
   outOf?: number;
   /** The bar read out before one is picked: the highest, or the newest that has a number. */
   opensOn?: "highest" | "newest";
+  /** A bar to open on instead, such as the month of the screen around the chart, when it has a number. */
+  opensOnKey?: string;
   locale: string;
   isArabic: boolean;
 };
@@ -60,6 +62,7 @@ export function BarSeries({
   hiddenText = "—",
   outOf,
   opensOn = "highest",
+  opensOnKey,
   locale,
   isArabic,
 }: BarSeriesProps) {
@@ -72,7 +75,10 @@ export function BarSeries({
       ? bars.reduce((last, bar, at) => (bar.value === null ? last : at), 0)
       : bars.findIndex((bar) => bar.value === highest);
   const found = bars.findIndex((bar) => bar.key === pickedKey);
-  const index = found >= 0 ? found : peak;
+  const asked = bars.findIndex(
+    (bar) => bar.key === opensOnKey && bar.value !== null,
+  );
+  const index = found >= 0 ? found : asked >= 0 ? asked : peak;
   const shown = bars[index];
   if (!shown) return null;
   const top = outOf ?? scaleTop(highest);

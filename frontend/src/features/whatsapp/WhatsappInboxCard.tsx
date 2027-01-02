@@ -138,7 +138,7 @@ export function WhatsappInboxCard({ isArabic }: { isArabic: boolean }) {
     >
       <div className="flex items-start gap-3">
         <AppIcon
-          className="grid h-10 w-10 shrink-0 place-items-center"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl"
           iconClassName="h-5 w-5"
           name="whatsappInbox"
           variant="tile"

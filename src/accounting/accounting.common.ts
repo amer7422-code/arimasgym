@@ -11,6 +11,7 @@ import {
   isDateString,
   localMidnightUtc,
   toDbDate,
+  todayIn,
 } from "../common/dates";
 import type { PrismaService } from "../prisma/prisma.service";
 import type { AccountingPerson, AccountName } from "./accounting.response";
@@ -131,11 +132,11 @@ export async function peopleNames(
   return (id) => ({ id, name: names.get(id) ?? null });
 }
 
-// The number of a journal or of other income: <branch code>-<prefix>-000001, one series per branch.
+// The number of a journal, of other income or of an asset (FIN-PAGES-01): <branch code>-<prefix>-000001, one series per branch.
 export async function nextDocumentNo(
   tx: Tx,
   branch: BranchFacts,
-  kind: "journal" | "income",
+  kind: "journal" | "income" | "asset",
   prefix: string,
 ): Promise<string> {
   const rows = await tx.$queryRaw<{ n: number }[]>`
@@ -210,6 +211,38 @@ export async function isDayClosed(
       },
     })) > 0
   );
+}
+
+// An entry that belongs to a past day counts on that day, and today once that day's month is closed.
+export async function countedAt(
+  db: Db,
+  branch: Pick<BranchFacts, "id" | "timezone">,
+  day: string,
+  now: Date,
+): Promise<Date> {
+  const today = todayIn(branch.timezone, now);
+  if (day >= today || (await isDayClosed(db, branch.id, day))) return now;
+  return postedAtFor(day, today, branch.timezone, now);
+}
+
+// Taking an entry back counts on the same moment as the entry, and today once its month is closed.
+export async function takenBackAt(
+  db: Db,
+  branch: Pick<BranchFacts, "id" | "timezone">,
+  entryId: string,
+  now: Date,
+): Promise<Date> {
+  const entry = await db.journalEntry.findUniqueOrThrow({
+    where: { id: entryId },
+    select: { postedAt: true },
+  });
+  return (await isDayClosed(
+    db,
+    branch.id,
+    todayIn(branch.timezone, entry.postedAt),
+  ))
+    ? now
+    : entry.postedAt;
 }
 
 // ---------- Reading the journal ----------

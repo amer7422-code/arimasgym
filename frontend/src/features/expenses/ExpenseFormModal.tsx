@@ -10,6 +10,7 @@ import {
 import Modal from "../../shared/ui/Modal";
 import { InlineAlert, LoadingState } from "../../shared/ui/Primitives";
 import { paymentMethod } from "../../shared/ui/statusSymbols";
+import BudgetHint from "../finance/BudgetHint";
 import { newIdempotencyKey, query } from "../hr/hrShared";
 import {
   EXPENSE_AMOUNT,
@@ -295,6 +296,15 @@ export default function ExpenseFormModal({
               value={draft.note}
             />
 
+            {draft.categoryId && (
+              <BudgetHint
+                amount={amountOk ? draft.amount.trim() : null}
+                branchId={branchId}
+                categoryId={draft.categoryId}
+                isArabic={isArabic}
+                spentOn={draft.spentOn}
+              />
+            )}
             {noDrawer ? (
               <InlineAlert
                 action={

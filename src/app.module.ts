@@ -49,6 +49,10 @@ import { ReviewsModule } from './hr/reviews/reviews.module';
 import { PayrollModule } from './hr/payroll.module';
 import { ExpensesModule } from './finance/expenses.module';
 import { AccountingModule } from './accounting/accounting.module';
+import { AssetsModule } from './assets/assets.module';
+import { BankModule } from './bank/bank.module';
+import { BudgetsModule } from './budgets/budgets.module';
+import { InvoiceTemplatesModule } from './invoice-templates/invoice-templates.module';
 import { OffersModule } from './offers/offers.module';
 import { GuidesModule } from './guides/guides.module';
 import { PurchasingModule } from './purchasing/purchasing.module';
@@ -109,6 +113,10 @@ import { ServicesModule } from './services/services.module';
     PayExtrasModule,
     ReviewsModule,
     AccountingModule,
+    BankModule,
+    AssetsModule,
+    BudgetsModule,
+    InvoiceTemplatesModule,
     OffersModule,
     GuidesModule,
   ],

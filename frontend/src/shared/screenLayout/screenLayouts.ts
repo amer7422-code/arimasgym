@@ -122,7 +122,7 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
   },
   invoices: {
     title: { ar: 'تخصيص شاشة الفواتير', en: 'Customise the invoices screen' },
-    description: { ar: 'رقم الفاتورة والمجموع وزر التفاصيل تظهر دائماً. الفاتورة المطبوعة لا تتغير.', en: 'Invoice number, total and the detail button always show. The printed invoice does not change.' },
+    description: { ar: 'رقم الفاتورة والمجموع وزر التفاصيل تظهر دائماً. شكل الورقة في إعدادات «الفاتورة المطبوعة».', en: 'Invoice number, total and the detail button always show. The look of the paper is in the printed invoice settings.' },
     fields: {},
     buttons: {
       print: { ar: 'زر الطباعة', en: 'Print button' },
@@ -556,6 +556,66 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       statementsTab: { ar: 'القوائم المالية', en: 'Statements' },
       incomeTab: { ar: 'إيرادات أخرى', en: 'Other income' },
       monthsTab: { ar: 'إغلاق الأشهر', en: 'Closing months' },
+    },
+  },
+  // FIN-PAGES-01.
+  bank: {
+    title: { ar: 'تخصيص مطابقة البنك', en: 'Customise bank matching' },
+    description: { ar: 'يسري على كل الموظفين، ولكل خطوة صلاحيتها أيضاً. اليوم والمبلغ يظهران دائماً.', en: 'Applies to all staff, and each step keeps its own permission. The day and the amount always show.' },
+    fields: {
+      description: { ar: 'بيان سطر الكشف', en: 'Description of a statement line' },
+      reference: { ar: 'مرجع سطر الكشف', en: 'Reference of a statement line' },
+      note: { ar: 'ملاحظة الكشف', en: 'Note on the statement' },
+    },
+    buttons: {
+      autoMatch: { ar: 'المطابقة التلقائية', en: 'Match automatically' },
+      importLines: { ar: 'إضافة الأسطر من ملف', en: 'Add lines from a file' },
+      bankCharge: { ar: 'تسجيل رسوم البنك', en: 'Record a bank charge' },
+      offset: { ar: 'قيود تلغي بعضها', en: 'Entries that cancel out' },
+      export: { ar: 'تنزيل الكشف', en: 'Download the statement' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      balances: { ar: 'رصيد كل حساب', en: 'The balance of each account' },
+    },
+  },
+  assets: {
+    title: { ar: 'تخصيص صفحة الأصول', en: 'Customise the assets page' },
+    description: { ar: 'يسري على كل الموظفين، ولكل خطوة صلاحيتها أيضاً. أقل تكلفة وأنواع الأصول في إعدادات «الأصول والميزانيات».', en: 'Applies to all staff, and each step keeps its own permission. The least cost and the kinds are in the assets and budgets settings.' },
+    fields: {
+      serialNo: { ar: 'الرقم التسلسلي', en: 'Serial number' },
+      location: { ar: 'المكان', en: 'Place' },
+      supplier: { ar: 'المورد', en: 'Supplier' },
+      note: { ar: 'الملاحظة', en: 'Note' },
+    },
+    buttons: {
+      maintenance: { ar: 'سجل الصيانة', en: 'Maintenance' },
+      export: { ar: 'تنزيل القائمة', en: 'Download the list' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      totals: { ar: 'مجموع التكلفة والقيمة', en: 'Cost and value in total' },
+      location: { ar: 'عمود المكان', en: 'Place column' },
+      cost: { ar: 'عمود التكلفة', en: 'Cost column' },
+      bookValue: { ar: 'عمود القيمة الآن', en: 'Value now column' },
+      monthly: { ar: 'عمود الإهلاك الشهري', en: 'Monthly depreciation column' },
+      depreciationTab: { ar: 'تبويب الإهلاك', en: 'Depreciation tab' },
+    },
+  },
+  budgets: {
+    title: { ar: 'تخصيص صفحة الميزانيات', en: 'Customise the budgets page' },
+    description: { ar: 'يسري على كل الموظفين، ولكل خطوة صلاحيتها أيضاً. نسبة التنبيه في إعدادات «الأصول والميزانيات».', en: 'Applies to all staff, and each step keeps its own permission. When a budget warns is in the assets and budgets settings.' },
+    fields: {},
+    buttons: {
+      copy: { ar: 'نسخ الميزانية إلى أشهر أخرى', en: 'Copy a budget to other months' },
+      export: { ar: 'تنزيل الشهر', en: 'Download the month' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      waiting: { ar: 'المصروفات المنتظرة', en: 'Expenses that wait' },
+      previous: { ar: 'مصروف الشهر السابق', en: 'The month before' },
+      year: { ar: 'أشهر السنة', en: 'The months of the year' },
+      expenseForm: { ar: 'الباقي من الميزانية في نموذج المصروف', en: 'What is left, in the expense form' },
     },
   },
   shiftRequests: {

@@ -1,6 +1,7 @@
 import { ApiError } from "../../api/client";
 import { formatDate } from "../../shared/formatters";
 import type { StatusBadgeProps } from "../../shared/ui/Controls";
+import { FINANCE_REFUSALS } from "../finance/financeRefusals";
 import { csvText } from "../hr/staffScreensShared";
 import { cents, fromCents, localeOf, say } from "../targets/targetsShared";
 import { memoText } from "./entryNotes";
@@ -82,7 +83,9 @@ export type EntryLink =
   | { kind: "cash" }
   | { kind: "invoices" }
   | { kind: "journals" }
-  | { kind: "income" };
+  | { kind: "income" }
+  | { kind: "assets" }
+  | { kind: "bank" };
 export type Entry = {
   id: string;
   branchId: string;
@@ -396,6 +399,24 @@ const SOURCES: Record<string, Label> = {
   SUBSCRIPTION_CANCEL_FEE: {
     ar: "رسوم إلغاء اشتراك",
     en: "Cancellation fee",
+  },
+  // FIN-PAGES-01.
+  ASSET_ADDED: { ar: "أصل دخل الدفاتر", en: "Asset added" },
+  ASSET_REMOVED: { ar: "حذف أصل", en: "Asset removed" },
+  ASSET_DISPOSAL: { ar: "بيع أصل أو استبعاده", en: "Asset sold or written off" },
+  ASSET_DISPOSAL_REVERSAL: {
+    ar: "إلغاء بيع أصل أو استبعاده",
+    en: "Sale or write-off taken back",
+  },
+  DEPRECIATION: { ar: "إهلاك شهر", en: "Depreciation of a month" },
+  DEPRECIATION_REVERSAL: {
+    ar: "إلغاء إهلاك شهر",
+    en: "Depreciation taken back",
+  },
+  BANK_CHARGE: { ar: "رسوم بنكية", en: "Bank charge" },
+  BANK_CHARGE_REVERSAL: {
+    ar: "إلغاء رسوم بنكية",
+    en: "Bank charge taken back",
   },
   MANUAL_JOURNAL: { ar: "قيد يدوي", en: "Manual journal" },
   MANUAL_JOURNAL_REVERSAL: {
@@ -906,7 +927,9 @@ export function accountingError(
   fallback: string,
 ): string {
   if (!(reason instanceof ApiError || reason instanceof Error)) return fallback;
-  const known = REFUSALS.find(([start]) => reason.message.startsWith(start));
+  const known = [...FINANCE_REFUSALS, ...REFUSALS].find(([start]) =>
+    reason.message.startsWith(start),
+  );
   return known && isArabic ? known[1] : reason.message;
 }
 
@@ -925,6 +948,11 @@ export function entryRoute(link: EntryLink): string | null {
       return "#/finance/cash";
     case "invoices":
       return "#/finance/invoices";
+    // FIN-PAGES-01.
+    case "assets":
+      return "#/finance/assets";
+    case "bank":
+      return "#/finance/bank";
     case "journals":
     case "income":
       return null;

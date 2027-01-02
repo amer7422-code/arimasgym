@@ -355,6 +355,12 @@ model Branch {
   accountingSettings                 AccountingSettings?
   manualJournals                     ManualJournal[]
   otherIncomes                       OtherIncome[]
+  invoiceTemplate                    InvoiceTemplate?
+  financeSettings                    FinanceSettings?
+  bankStatements                     BankStatement[]
+  fixedAssets                        FixedAsset[]
+  depreciationRuns                   DepreciationRun[]
+  expenseBudgets                     ExpenseBudget[]
   shiftSwapRequests                  ShiftSwapRequest[]
   timePermits                        TimePermit[]
   paymentMethodSettings              PaymentMethodSetting[]
@@ -2114,6 +2120,7 @@ model LedgerAccount {
   expenseCategories ExpenseCategory[]
   manualJournalLines ManualJournalLine[]
   otherIncomes      OtherIncome[]
+  bankStatements    BankStatement[]
 
   @@index([parentCode, sortOrder])
   @@index([type, isActive])
@@ -2149,6 +2156,13 @@ model JournalEntry {
   otherIncomeReversal   OtherIncome?   @relation("OtherIncomeReversalEntry")
   salaryAdvance         SalaryAdvance? @relation("SalaryAdvanceEntry")
   salaryAdvanceReturn   SalaryAdvance? @relation("SalaryAdvanceReturnEntry")
+  bankCharge            BankStatementLine?
+  assetAdded            FixedAsset?      @relation("AssetEntry")
+  assetRemoved          FixedAsset?      @relation("AssetRemovalEntry")
+  assetDisposal         AssetDisposal?   @relation("AssetDisposalEntry")
+  assetDisposalReversal AssetDisposal?   @relation("AssetDisposalReversalEntry")
+  depreciation          DepreciationRun? @relation("DepreciationEntry")
+  depreciationReversal  DepreciationRun? @relation("DepreciationReversalEntry")
 
   @@index([branchId, postedAt])
   @@index([sourceType, sourceId])
@@ -2166,6 +2180,7 @@ model JournalLine {
   entry   JournalEntry  @relation(fields: [entryId], references: [id], onDelete: Restrict)
   account LedgerAccount @relation(fields: [accountCode], references: [code], onDelete: Restrict)
   member  Member?       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  bankMatch BankMatch?
 
   @@index([entryId])
   @@index([accountCode, memberId])
@@ -2196,6 +2211,8 @@ model CashSession {
   otherIncomeReversals OtherIncome[] @relation("OtherIncomeReversalDrawer")
   salaryAdvances        SalaryAdvance[] @relation("SalaryAdvanceDrawer")
   salaryAdvanceReturns  SalaryAdvance[] @relation("SalaryAdvanceReturnDrawer")
+  assetSales            AssetDisposal[] @relation("AssetSaleDrawer")
+  assetSaleReversals    AssetDisposal[] @relation("AssetSaleReversalDrawer")
 
   @@unique([branchId, openMarker])
   @@map("cash_sessions")
@@ -3931,6 +3948,7 @@ model ExpenseCategory {
 
   account  LedgerAccount @relation(fields: [accountCode], references: [code], onDelete: Restrict)
   expenses Expense[]
+  budgets  ExpenseBudget[]
 
   @@index([isActive, sortOrder])
   @@map("expense_categories")
@@ -3992,6 +4010,9 @@ model Expense {
   entry               JournalEntry?   @relation("ExpenseEntry", fields: [entryId], references: [id], onDelete: Restrict)
   reversalCashSession CashSession?    @relation("ExpenseReversalDrawer", fields: [reversalCashSessionId], references: [id], onDelete: Restrict)
   reversalEntry       JournalEntry?   @relation("ExpenseReversalEntry", fields: [reversalEntryId], references: [id], onDelete: Restrict)
+  // FIN-PAGES-01: what this expense bought for the club to keep, and the maintenance it paid for.
+  assets              FixedAsset[]
+  maintenance         AssetMaintenance[]
 
   @@unique([branchId, expenseNo])
   @@index([branchId, spentOn])
@@ -4014,6 +4035,7 @@ model Supplier {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   purchases Purchase[]
+  assets    FixedAsset[]
 
   @@index([isActive, name])
   @@map("suppliers")
@@ -5347,4 +5369,297 @@ model SellerHandoverSubscription {
   @@id([handoverId, subscriptionId])
   @@index([subscriptionId])
   @@map("seller_handover_subscriptions")
+}
+
+// FIN-PAGES-01: how a branch prints its invoices. No row: A4 with the club's name and logo. An issued invoice never changes.
+model InvoiceTemplate {
+  branchId        String   @id @map("branch_id") @db.Uuid
+  // A4 | RECEIPT
+  paper           String   @default("A4") @db.VarChar(8)
+  // SCREEN (the language of whoever prints) | AR | EN
+  language        String   @default("SCREEN") @db.VarChar(6)
+  legalName       String?  @map("legal_name") @db.VarChar(120)
+  taxNumber       String?  @map("tax_number") @db.VarChar(40)
+  registrationNo  String?  @map("registration_no") @db.VarChar(40)
+  footer          String?  @db.VarChar(500)
+  showLogo        Boolean  @default(true) @map("show_logo")
+  showAddress     Boolean  @default(true) @map("show_address")
+  showPhone       Boolean  @default(true) @map("show_phone")
+  showMemberPhone Boolean  @default(true) @map("show_member_phone")
+  showDiscount    Boolean  @default(true) @map("show_discount")
+  showPayments    Boolean  @default(false) @map("show_payments")
+  showBalance     Boolean  @default(false) @map("show_balance")
+  updatedById     String?  @map("updated_by_id") @db.Uuid
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@map("invoice_templates")
+}
+
+// FIN-PAGES-01: a branch's rules for its assets and budgets. No row: every cost may be an asset, and a budget is called nearly
+// spent at 80 percent.
+model FinanceSettings {
+  branchId          String   @id @map("branch_id") @db.Uuid
+  assetMinCost      Decimal  @default(0) @map("asset_min_cost") @db.Decimal(12, 2)
+  budgetWarnPercent Int      @default(80) @map("budget_warn_percent") @db.SmallInt
+  updatedById       String?  @map("updated_by_id") @db.Uuid
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@map("finance_settings")
+}
+
+// FIN-PAGES-01: what the bank, the card company or the wallet says about one account over some days.
+model BankStatement {
+  id             String    @id @default(uuid()) @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  accountCode    String    @map("account_code")
+  startsOn       DateTime  @map("starts_on") @db.Date
+  endsOn         DateTime  @map("ends_on") @db.Date
+  currency       String    @db.Char(3)
+  openingBalance Decimal   @map("opening_balance") @db.Decimal(14, 2)
+  closingBalance Decimal   @map("closing_balance") @db.Decimal(14, 2)
+  note           String?   @db.VarChar(500)
+  // OPEN | CLOSED
+  status         String    @default("OPEN") @db.VarChar(6)
+  createdById    String    @map("created_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedById     String?   @map("closed_by_id") @db.Uuid
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(6)
+  closeNote      String?   @map("close_note") @db.VarChar(500)
+  difference     Decimal?  @db.Decimal(14, 2)
+
+  branch  Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  account LedgerAccount       @relation(fields: [accountCode], references: [code], onDelete: Restrict)
+  lines   BankStatementLine[]
+  matches BankMatch[]
+
+  @@unique([branchId, accountCode, endsOn])
+  @@map("bank_statements")
+}
+
+model BankStatementLine {
+  id            String   @id @default(uuid()) @db.Uuid
+  statementId   String   @map("statement_id") @db.Uuid
+  lineNo        Int      @map("line_no")
+  bookedOn      DateTime @map("booked_on") @db.Date
+  description   String?  @db.VarChar(200)
+  reference     String?  @db.VarChar(80)
+  // Above zero came in, below zero went out.
+  amount        Decimal  @db.Decimal(14, 2)
+  // The bank charge that was posted from this line.
+  chargeEntryId String?  @unique @map("charge_entry_id") @db.Uuid
+
+  statement   BankStatement @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  chargeEntry JournalEntry? @relation(fields: [chargeEntryId], references: [id], onDelete: Restrict)
+  matches     BankMatch[]
+
+  @@unique([statementId, lineNo])
+  @@map("bank_statement_lines")
+}
+
+// A line of the books is settled once: by a line of a statement, or by other lines of the books that cancel it out (groupId).
+model BankMatch {
+  journalLineId String   @id @map("journal_line_id") @db.Uuid
+  statementId   String   @map("statement_id") @db.Uuid
+  lineId        String?  @map("line_id") @db.Uuid
+  groupId       String?  @map("group_id") @db.Uuid
+  matchedById   String   @map("matched_by_id") @db.Uuid
+  matchedAt     DateTime @default(now()) @map("matched_at") @db.Timestamptz(6)
+
+  journalLine JournalLine        @relation(fields: [journalLineId], references: [id], onDelete: Restrict)
+  statement   BankStatement      @relation(fields: [statementId], references: [id], onDelete: Restrict)
+  line        BankStatementLine? @relation(fields: [lineId], references: [id], onDelete: Restrict)
+
+  @@index([statementId])
+  @@index([lineId])
+  @@map("bank_matches")
+}
+
+model AssetCategory {
+  id         String   @id @default(uuid()) @db.Uuid
+  nameAr     String   @map("name_ar") @db.VarChar(80)
+  nameEn     String?  @map("name_en") @db.VarChar(80)
+  // How long such a thing is used. Written by the club with its accountant; null until then.
+  lifeMonths Int?     @map("life_months") @db.SmallInt
+  isActive   Boolean  @default(true) @map("is_active")
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assets FixedAsset[]
+
+  @@map("asset_categories")
+}
+
+// FIN-PAGES-01: something the club owns and uses for longer than a year.
+model FixedAsset {
+  id                  String    @id @default(uuid()) @db.Uuid
+  branchId            String    @map("branch_id") @db.Uuid
+  assetNo             String    @map("asset_no") @db.VarChar(60)
+  name                String    @db.VarChar(120)
+  categoryId          String    @map("category_id") @db.Uuid
+  quantity            Int       @default(1) @db.SmallInt
+  serialNo            String?   @map("serial_no") @db.VarChar(80)
+  location            String?   @db.VarChar(120)
+  supplierId          String?   @map("supplier_id") @db.Uuid
+  // EXPENSE (its cost comes out of a recorded expense) | OWNED (the club had it before its books) | IN_BOOKS (a journal holds it)
+  source              String    @db.VarChar(8)
+  expenseId           String?   @map("expense_id") @db.Uuid
+  currency            String    @db.Char(3)
+  cost                Decimal   @db.Decimal(12, 2)
+  residual            Decimal   @default(0) @db.Decimal(12, 2)
+  // What it had already lost when it was written here.
+  openingDepreciation Decimal   @default(0) @map("opening_depreciation") @db.Decimal(12, 2)
+  acquiredOn          DateTime  @map("acquired_on") @db.Date
+  inUseFrom           DateTime  @map("in_use_from") @db.Date
+  depreciatesFrom     DateTime  @map("depreciates_from") @db.Date
+  lifeMonths          Int?      @map("life_months") @db.SmallInt
+  note                String?   @db.VarChar(500)
+  // ACTIVE | DISPOSED | REMOVED
+  status              String    @default("ACTIVE") @db.VarChar(8)
+  entryId             String?   @unique @map("entry_id") @db.Uuid
+  createdById         String    @map("created_by_id") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  removedById         String?   @map("removed_by_id") @db.Uuid
+  removedAt           DateTime? @map("removed_at") @db.Timestamptz(6)
+  removalReason       String?   @map("removal_reason") @db.VarChar(500)
+  removalEntryId      String?   @unique @map("removal_entry_id") @db.Uuid
+
+  branch       Branch             @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  category     AssetCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  supplier     Supplier?          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  expense      Expense?           @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  entry        JournalEntry?      @relation("AssetEntry", fields: [entryId], references: [id], onDelete: Restrict)
+  removalEntry JournalEntry?      @relation("AssetRemovalEntry", fields: [removalEntryId], references: [id], onDelete: Restrict)
+  maintenance  AssetMaintenance[]
+  disposals    AssetDisposal[]
+  depreciation DepreciationLine[]
+
+  @@unique([branchId, assetNo])
+  @@index([branchId, status])
+  @@index([categoryId])
+  @@index([expenseId])
+  @@index([supplierId])
+  @@map("fixed_assets")
+}
+
+model AssetMaintenance {
+  id          String    @id @default(uuid()) @db.Uuid
+  assetId     String    @map("asset_id") @db.Uuid
+  startsOn    DateTime  @map("starts_on") @db.Date
+  // Null while it is still being repaired.
+  endedOn     DateTime? @map("ended_on") @db.Date
+  nextOn      DateTime? @map("next_on") @db.Date
+  note        String    @db.VarChar(500)
+  expenseId   String?   @map("expense_id") @db.Uuid
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  asset   FixedAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  expense Expense?   @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+
+  @@index([assetId, startsOn])
+  @@index([expenseId])
+  @@map("asset_maintenance")
+}
+
+model AssetDisposal {
+  id                    String         @id @default(uuid()) @db.Uuid
+  assetId               String         @map("asset_id") @db.Uuid
+  // SOLD | SCRAPPED
+  kind                  String         @db.VarChar(8)
+  disposedOn            DateTime       @map("disposed_on") @db.Date
+  amount                Decimal        @default(0) @db.Decimal(12, 2)
+  method                PaymentMethod?
+  payer                 String?        @db.VarChar(120)
+  reference             String?        @db.VarChar(80)
+  reason                String         @db.VarChar(500)
+  // What it had lost until then, and the profit (above zero) or the loss (below) of letting it go.
+  accumulated           Decimal        @db.Decimal(12, 2)
+  gain                  Decimal        @db.Decimal(12, 2)
+  // POSTED | REVERSED
+  status                String         @default("POSTED") @db.VarChar(8)
+  cashSessionId         String?        @map("cash_session_id") @db.Uuid
+  entryId               String         @unique @map("entry_id") @db.Uuid
+  recordedById          String         @map("recorded_by_id") @db.Uuid
+  recordedAt            DateTime       @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  reversedById          String?        @map("reversed_by_id") @db.Uuid
+  reversedAt            DateTime?      @map("reversed_at") @db.Timestamptz(6)
+  reversalReason        String?        @map("reversal_reason") @db.VarChar(500)
+  reversalCashSessionId String?        @map("reversal_cash_session_id") @db.Uuid
+  reversalEntryId       String?        @unique @map("reversal_entry_id") @db.Uuid
+
+  asset               FixedAsset    @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  cashSession         CashSession?  @relation("AssetSaleDrawer", fields: [cashSessionId], references: [id], onDelete: Restrict)
+  entry               JournalEntry  @relation("AssetDisposalEntry", fields: [entryId], references: [id], onDelete: Restrict)
+  reversalCashSession CashSession?  @relation("AssetSaleReversalDrawer", fields: [reversalCashSessionId], references: [id], onDelete: Restrict)
+  reversalEntry       JournalEntry? @relation("AssetDisposalReversalEntry", fields: [reversalEntryId], references: [id], onDelete: Restrict)
+
+  @@index([assetId])
+  @@index([cashSessionId])
+  @@index([reversalCashSessionId])
+  @@map("asset_disposals")
+}
+
+// One month's depreciation of a branch, posted by a person who read it first. Taken back, it can be posted again.
+model DepreciationRun {
+  id              String    @id @default(uuid()) @db.Uuid
+  branchId        String    @map("branch_id") @db.Uuid
+  month           DateTime  @db.Date
+  currency        String    @db.Char(3)
+  total           Decimal   @db.Decimal(14, 2)
+  // POSTED | REVERSED
+  status          String    @default("POSTED") @db.VarChar(8)
+  entryId         String    @unique @map("entry_id") @db.Uuid
+  postedById      String    @map("posted_by_id") @db.Uuid
+  postedAt        DateTime  @default(now()) @map("posted_at") @db.Timestamptz(6)
+  reversedById    String?   @map("reversed_by_id") @db.Uuid
+  reversedAt      DateTime? @map("reversed_at") @db.Timestamptz(6)
+  reversalReason  String?   @map("reversal_reason") @db.VarChar(500)
+  reversalEntryId String?   @unique @map("reversal_entry_id") @db.Uuid
+
+  branch        Branch             @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  entry         JournalEntry       @relation("DepreciationEntry", fields: [entryId], references: [id], onDelete: Restrict)
+  reversalEntry JournalEntry?      @relation("DepreciationReversalEntry", fields: [reversalEntryId], references: [id], onDelete: Restrict)
+  lines         DepreciationLine[]
+
+  @@index([branchId, month])
+  @@map("depreciation_runs")
+}
+
+model DepreciationLine {
+  runId   String  @map("run_id") @db.Uuid
+  assetId String  @map("asset_id") @db.Uuid
+  amount  Decimal @db.Decimal(12, 2)
+
+  run   DepreciationRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  asset FixedAsset      @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@id([runId, assetId])
+  @@index([assetId])
+  @@map("depreciation_lines")
+}
+
+// FIN-PAGES-01: what a branch means to spend on one expense category in one month. It warns and stops nothing.
+model ExpenseBudget {
+  id          String   @id @default(uuid()) @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  month       DateTime @db.Date
+  categoryId  String   @map("category_id") @db.Uuid
+  amount      Decimal  @db.Decimal(12, 2)
+  currency    String   @db.Char(3)
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch   Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, month, categoryId])
+  @@index([categoryId])
+  @@map("expense_budgets")
 }

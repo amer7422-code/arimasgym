@@ -455,6 +455,63 @@ export const SCREENS = {
       monthsTab: { default: 'SHOWN' },
     },
   },
+  // FIN-PAGES-01: matching the bank (#/finance/bank). Display only.
+  bank: {
+    manage: 'role.manage',
+    fields: {
+      description: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      reference: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+      note: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+    },
+    buttons: {
+      autoMatch: { default: 'SHOWN' },
+      importLines: { default: 'SHOWN' },
+      bankCharge: { default: 'SHOWN' },
+      offset: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      balances: { default: 'SHOWN' },
+    },
+  },
+  // FIN-PAGES-01: assets and depreciation (#/finance/assets). AssetsService enforces the fields when they are REQUIRED; the rest
+  // is display only.
+  assets: {
+    manage: 'role.manage',
+    fields: {
+      serialNo: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      location: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      supplier: { modes: FIELD_MODES, default: 'OPTIONAL' },
+      note: { modes: FIELD_MODES, default: 'OPTIONAL' },
+    },
+    buttons: {
+      maintenance: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      totals: { default: 'SHOWN' },
+      location: { default: 'SHOWN' },
+      cost: { default: 'SHOWN' },
+      bookValue: { default: 'SHOWN' },
+      monthly: { default: 'SHOWN' },
+      depreciationTab: { default: 'SHOWN' },
+    },
+  },
+  // FIN-PAGES-01: budgets (#/finance/budgets). Display only; expenseForm is what is left of the budget in the expense form.
+  budgets: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      copy: { default: 'SHOWN' },
+      export: { default: 'SHOWN' },
+    },
+    columns: {
+      waiting: { default: 'SHOWN' },
+      previous: { default: 'SHOWN' },
+      year: { default: 'SHOWN' },
+      expenseForm: { default: 'SHOWN' },
+    },
+  },
   // SMALL-01: coupons and offers (#/plans/offers). Display only: couponInSale hides the code field of the two sale forms.
   offers: {
     manage: 'role.manage',

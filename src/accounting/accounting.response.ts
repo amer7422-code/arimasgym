@@ -116,7 +116,9 @@ export type EntryLink =
   | { kind: "cash" }
   | { kind: "invoices" }
   | { kind: "journals" }
-  | { kind: "income" };
+  | { kind: "income" }
+  | { kind: "assets" }
+  | { kind: "bank" };
 
 export interface EntryResponse {
   id: string;

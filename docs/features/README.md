@@ -87,12 +87,13 @@
 | [`APP-007-pos-update-phase-a.md`](APP-007-pos-update-phase-a.md) | تحديث POS (القائمة والطلبات المعلّقة — مع صور في `assets/APP-007-pos-update-phase-a/`) |
 | [`INV-01-inventory-purchases-transfers.md`](INV-01-inventory-purchases-transfers.md) | سعر التكلفة، الموردون، المشتريات، والتحويلات بين الفروع |
 
-## 6. المالية والتقارير (4 ملفات)
+## 6. المالية والتقارير (6 ملفات)
 
 | الملف | الوصف |
 |---|---|
 | [`EXP-01-expenses.md`](EXP-01-expenses.md) | المصروفات وحد الاعتماد لكل فرع |
 | [`ACC-02-accounting.md`](ACC-02-accounting.md) | المحاسبة: القيود والحسابات والقوائم المالية وإغلاق الأشهر |
+| [`FIN-PAGES-01-finance-pages.md`](FIN-PAGES-01-finance-pages.md) | مطابقة البنك، والأصول وإهلاكها، والميزانيات، والفاتورة المطبوعة |
 | [`REP-BR-01-report-totals.md`](REP-BR-01-report-totals.md) | رقم إيراد موحّد وإجماليات كل الفروع |
 | [`REP-LISTS-01-report-lists.md`](REP-LISTS-01-report-lists.md) | القوائم التفصيلية خلف التقارير |
 | [`SALES-TEAM-01-sales-team.md`](SALES-TEAM-01-sales-team.md) | فريق المبيعات: شهر كل بائع، بطاقة الأداء، الترتيب، نقل العملاء بين البائعين، ومكافأة تحقيق الهدف |

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target, MessageStar, Scale, BanknoteUp, ClockPlus } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target, MessageStar, Scale, BanknoteUp, ClockPlus, Treadmill, PieChart } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { formatDate } from './formatters';
 import { runOptimistic } from './liveSync/optimistic';
@@ -26,6 +26,9 @@ export type KnownNotificationKind =
   | 'cash.session_left_open'
   | 'expenses.approval_pending'
   | 'accounting.journal_waiting'
+  | 'accounting.depreciation_due'
+  | 'accounting.maintenance_due'
+  | 'accounting.budget_reached'
   | 'whatsapp.account_disconnected'
   | 'attendance.late_today'
   | 'attendance.correction_pending'
@@ -97,7 +100,8 @@ export type NotificationItem = {
   percent?: number;
   daysLeft?: number;
   // reviews.shared and reviews.missing: the month that was reviewed, as 2026-12 (REVIEWS-01). advances.approved,
-  // rejected and paid: the month whose salary the advance is taken from (ADV-01).
+  // rejected and paid: the month whose salary the advance is taken from (ADV-01). accounting.depreciation_due: the
+  // first month that waits; accounting.budget_reached: the running month, where outCount is how many passed (FIN-PAGES-01).
   month?: string;
   memberId?: string;
   memberName?: string;
@@ -171,6 +175,9 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'cash.session_left_open': Wallet,
   'expenses.approval_pending': Receipt,
   'accounting.journal_waiting': Scale,
+  'accounting.depreciation_due': Treadmill,
+  'accounting.maintenance_due': Treadmill,
+  'accounting.budget_reached': PieChart,
   'whatsapp.account_disconnected': WifiOff,
   'attendance.late_today': Clock3,
   'attendance.correction_pending': ClipboardList,
@@ -267,6 +274,12 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
         { id: 'accounting', label: isArabic ? 'فتح المحاسبة' : 'Open accounting', route: '#/finance/accounting', icon: Scale },
         { id: 'approvals', label: isArabic ? 'مركز الموافقات' : 'Approvals center', route: '#/system/approvals', icon: ClipboardList },
       ];
+    // FIN-PAGES-01.
+    case 'accounting.depreciation_due':
+    case 'accounting.maintenance_due':
+      return [{ id: 'assets', label: isArabic ? 'فتح الأصول' : 'Open assets', route: '#/finance/assets', icon: Treadmill }];
+    case 'accounting.budget_reached':
+      return [{ id: 'budgets', label: isArabic ? 'فتح الميزانيات' : 'Open budgets', route: '#/finance/budgets', icon: PieChart }];
     case 'whatsapp.account_disconnected':
       return [{ id: 'whatsapp', label: isArabic ? 'فتح حسابات واتساب' : 'Open WhatsApp numbers', route: '#/marketing/whatsapp/accounts', icon: MessageSquareText }];
     case 'attendance.late_today':
@@ -517,6 +530,26 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'قيود تنتظر الموافقة', body: `القيود اليدوية التي تنتظر الموافقة في فرع ${branch}: ${n}. لا تدخل الحسابات قبلها.`, time: `أحدثها ${newest}` }
         : { title: 'Journals waiting for approval', body: `${n} manual ${n === 1 ? 'journal is' : 'journals are'} waiting at ${branch}. Nothing enters the accounts until then.`, time: `Newest ${newest}` };
+    }
+    // FIN-PAGES-01: which month and how many, never an amount.
+    case 'accounting.depreciation_due': {
+      const month = monthName(item.month, isArabic);
+      return isArabic
+        ? { title: 'إهلاك الأصول ينتظر التسجيل', body: `انتهى ${month} في فرع ${branch} ولم يُسجَّل إهلاكه. الأشهر المنتظرة: ${item.count ?? 1}.`, time: 'عن شهر انتهى' }
+        : { title: 'Depreciation waits to be posted', body: `${month} is over at ${branch} and its depreciation is not posted. Months waiting: ${item.count ?? 1}.`, time: 'For a month that ended' };
+    }
+    case 'accounting.maintenance_due': {
+      const n = item.count ?? 0;
+      return isArabic
+        ? { title: 'أصول حان موعد صيانتها', body: `عددها في فرع ${branch}: ${n}.`, time: 'اليوم أو قبله' }
+        : { title: 'Assets due for maintenance', body: `${n} ${n === 1 ? 'asset is' : 'assets are'} due at ${branch}.`, time: 'Today or before' };
+    }
+    case 'accounting.budget_reached': {
+      const n = item.count ?? 0;
+      const passed = item.outCount ?? 0;
+      return isArabic
+        ? { title: passed > 0 ? 'ميزانيات تجاوزها الصرف' : 'ميزانيات قاربت الانتهاء', body: `الفئات في فرع ${branch} هذا الشهر: ${n}${passed > 0 ? `، منها ${passed} تجاوزت ميزانيتها` : ''}.`, time: 'هذا الشهر' }
+        : { title: passed > 0 ? 'Budgets that were passed' : 'Budgets nearly spent', body: `Categories at ${branch} this month: ${n}${passed > 0 ? `, ${passed} over budget` : ''}.`, time: 'This month' };
     }
     case 'payroll.review_pending': {
       const when = relativeTime(item.at, now, isArabic);

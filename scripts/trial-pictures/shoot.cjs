@@ -172,6 +172,7 @@ async function shoot(size) {
       try {
         // A page opened afresh each time, so a window left open never covers the next picture.
         await page.emulateMedia({ media: null });
+        await page.unrouteAll({ behavior: "ignoreErrors" });
         await page.evaluate(() => {
           location.hash = "#/";
           for (const key of Object.keys(sessionStorage)) if (key.includes("settings")) sessionStorage.removeItem(key);
@@ -206,6 +207,18 @@ async function shoot(size) {
           // A tick box of the window that is open, by the words beside it.
           else if (kind === "tick") await page.locator('[role="dialog"]').last().getByLabel(a, { exact: false }).first().check();
           // What would come out of the printer.
+          // What the server would say in another state, such as a feature that is off, without changing it for the others.
+          else if (kind === "answer")
+            await page.route(
+              (url) => url.href.includes(a),
+              async (route) => {
+                const response = await route.fetch();
+                await route.fulfill({ response, json: { ...(await response.json()), ...b } });
+              },
+            );
+          else if (kind === "go") await page.evaluate((h) => { location.hash = h; }, a);
+          // A ready text by its name.
+          else if (kind === "ready") await page.locator("main select").filter({ has: page.locator("option", { hasText: a }) }).last().selectOption({ label: a });
           else if (kind === "paper") await page.emulateMedia({ media: "print" });
           else if (kind === "bell") await page.locator('button[aria-expanded][aria-label*="الإشعارات"]').first().click();
           else await (kind === "in" ? press(page, b, a) : press(page, a));

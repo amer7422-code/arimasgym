@@ -209,7 +209,9 @@ const budgets: Budgets = {
 let root: Root | null = null;
 let answers: Record<string, unknown>;
 
-const text = () => document.body.textContent ?? "";
+// Money carries invisible marks that keep its digits in order; they say nothing here.
+const text = () =>
+  (document.body.textContent ?? "").replace(/[\u2066-\u2069]/g, "");
 const button = (words: string) =>
   [...document.querySelectorAll("button")].find(
     (one) => one.textContent?.trim() === words,

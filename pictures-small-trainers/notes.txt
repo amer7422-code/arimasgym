@@ -53,11 +53,9 @@ MEASURE phone 53-months {"sideways":0,"tables":[],"out":[],"small":["button \"ا
 MEASURE computer 57-no-targets {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":900}
 MEASURE phone 57-no-targets {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":844}
 MEASURE computer 60-trainers-layout {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":2290}
-STEP FAILED computer 61-offers-layout: no button "السياسات والباقات"
-MEASURE computer 61-offers-layout {"sideways":0,"tables":[],"out":[],"small":["button \"تلقائي\" 75x36","button \"فاتح\" 59x36","button \"داكن\" 62x36"],"smallCount":3,"tallest":2861}
 MEASURE phone 60-trainers-layout {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":2294}
-STEP FAILED phone 61-offers-layout: no button "السياسات والباقات"
-MEASURE phone 61-offers-layout {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":918}
+MEASURE computer 61-offers-layout {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":900}
+MEASURE phone 61-offers-layout {"sideways":0,"tables":[],"out":[],"small":[],"smallCount":0,"tallest":994}
 MEASURE computer 30-trainers {"sideways":0,"tables":[],"out":[],"small":["button \"الأعضاء والعبء\" 140x36","button \"اليوم\" 61x36","button \"الجدول\" 77x36","button \"سجل الجلسات\" 128x36","button \"الفائتة\" 71x36","button \"أوقات الازدحام\" 123x36","button \"مقارنة المدربين\" 128x36","button \"المدرب\" 56x16"],"smallCount":12,"tallest":900}
 MEASURE phone 30-trainers {"sideways":0,"tables":[],"out":[],"small":["button \"المدرب\" 56x16","button \"الاشتراكات السارية\" 75x32","button \"جلسات متبقية\" 58x32"],"smallCount":3,"tallest":1744}
 MEASURE computer 31-today {"sideways":0,"tables":[],"out":[],"small":["button \"الأعضاء والعبء\" 131x36","button \"اليوم\" 65x36","button \"الجدول\" 77x36","button \"سجل الجلسات\" 128x36","button \"الفائتة\" 71x36","button \"أوقات الازدحام\" 123x36","button \"مقارنة المدربين\" 128x36"],"smallCount":7,"tallest":1131}
@@ -74,9 +72,9 @@ MEASURE computer 36-hours {"sideways":0,"tables":[],"out":[],"small":["button \"
 MEASURE phone 36-hours {"sideways":0,"tables":["316<594"],"out":[],"small":[],"smallCount":0,"tallest":1199}
 MEASURE computer 37-sessions {"sideways":0,"tables":[],"out":[],"small":["button \"الأعضاء والعبء\" 131x36","button \"اليوم\" 61x36","button \"الجدول\" 77x36","button \"سجل الجلسات\" 137x36","button \"الفائتة\" 71x36","button \"أوقات الازدحام\" 123x36","button \"مقارنة المدربين\" 128x36","button \"التاريخ\" 52x16"],"smallCount":13,"tallest":1772}
 MEASURE phone 37-sessions {"sideways":0,"tables":[],"out":[],"small":["button \"التاريخ\" 52x16","button \"المدرب\" 56x16","button \"العضو\" 50x16","button \"الباقة\" 46x16","button \"كيف سُجّلت\" 55x32","button \"الحالة\" 47x16"],"smallCount":6,"tallest":6415}
-MEASURE computer 38-compare {"sideways":0,"tables":[],"out":[],"small":["button \"الأعضاء والعبء\" 131x36","button \"اليوم\" 61x36","button \"الجدول\" 77x36","button \"سجل الجلسات\" 128x36","button \"الفائتة\" 71x36","button \"أوقات الازدحام\" 123x36","button \"مقارنة المدربين\" 138x36","button \"المدرب\" 56x16"],"smallCount":13,"tallest":900}
+MEASURE computer 38-compare {"sideways":0,"tables":[],"out":[],"small":["button \"الأعضاء والعبء\" 131x36","button \"اليوم\" 61x36","button \"الجدول\" 77x36","button \"سجل الجلسات\" 128x36","button \"الفائتة\" 71x36","button \"أوقات الازدحام\" 123x36","button \"مقارنة المدربين\" 138x36","button \"المدرب\" 56x16"],"smallCount":12,"tallest":900}
 MEASURE computer 48-member-sessions {"sideways":0,"tables":[],"out":[],"small":["button \"فاطمة الزين\" 65x20","button \"بابكر حسن\" 58x20","button \"سلمى عبد الرحيم\" 94x20","button \"مي الطاهر\" 56x20","button \"رؤى محمد\" 58x20","button \"عماد الدين صالح\" 92x20","button \"زهير آدم\" 44x20","button \"نور الهادي\" 55x20"],"smallCount":59,"tallest":4755}
-MEASURE phone 38-compare {"sideways":0,"tables":[],"out":[],"small":["button \"المدرب\" 56x16","button \"الجلسات\" 65x16","button \"الأعضاء\" 57x16","button \"جلسات أُلغيت\" 58x32","button \"اشتراكات جديدة\" 68x32","button \"تجديدات\" 64x16"],"smallCount":6,"tallest":1526}
+MEASURE phone 38-compare {"sideways":0,"tables":[],"out":[],"small":["button \"المدرب\" 56x16","button \"الجلسات\" 65x16","button \"الأعضاء\" 57x16","button \"جلسات أُلغيت\" 58x32","button \"اشتراكات بيعت\" 68x32"],"smallCount":5,"tallest":1433}
 MEASURE computer 54-targets-manager {"sideways":0,"tables":[],"out":[],"small":["button \"الترتيب\" 58x16","button \"المدرب\" 56x16","button \"الجلسات\" 65x16","button \"التجديد\" 56x16","button \"الإنجاز\" 49x16"],"smallCount":5,"tallest":900}
 MEASURE phone 48-member-sessions {"sideways":0,"tables":["314<480"],"out":[],"small":["button \"تفاصيل\" 37x16","button \"كشف الحساب\" 95x24","button \"السابق\" 34x34","button \"التالي\" 34x34"],"smallCount":4,"tallest":5703}
 MEASURE phone 54-targets-manager {"sideways":0,"tables":[],"out":[],"small":["button \"الترتيب\" 58x16","button \"المدرب\" 56x16","button \"الجلسات\" 65x16","button \"التجديد\" 56x16","button \"الإنجاز\" 49x16"],"smallCount":5,"tallest":1816}

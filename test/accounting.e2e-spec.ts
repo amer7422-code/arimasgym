@@ -695,9 +695,13 @@ describe("accounting (e2e)", () => {
       where: { code: "1000" },
       data: { nameAr: before.nameAr },
     });
-    // What a branch owns still stands in this one.
+    // FIN-PAGES-01: assets are posted to this one, so it stays on too.
     await as(tok.owner)
       .patch("/accounting/accounts/1500", { isActive: false })
+      .expect(400);
+    // What the owner paid in still stands in this one.
+    await as(tok.owner)
+      .patch("/accounting/accounts/3100", { isActive: false })
       .expect(409);
 
     const list = (

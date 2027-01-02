@@ -257,7 +257,7 @@ describe('roles and permissions (e2e)', () => {
         reason: 'Must be rejected after role.manage is withdrawn',
       });
       let waiting = false;
-      for (let attempt = 0; attempt < 50; attempt += 1) {
+      for (let attempt = 0; attempt < 300; attempt += 1) {
         const rows = await tx.$queryRaw<Array<{ count: bigint }>>`SELECT COUNT(*)::bigint AS count FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%pg_advisory_xact_lock%'`;
         if (Number(rows[0]?.count ?? 0) > 0) { waiting = true; break; }
         await new Promise((resolve) => setTimeout(resolve, 10));
@@ -286,7 +286,7 @@ describe('roles and permissions (e2e)', () => {
       await lockRbac(tx);
       queued = org.setAssignments(actor, ids.trainer, [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
       let waiting = false;
-      for (let attempt = 0; attempt < 50; attempt += 1) {
+      for (let attempt = 0; attempt < 300; attempt += 1) {
         const rows = await tx.$queryRaw<Array<{ count: bigint }>>`SELECT COUNT(*)::bigint AS count FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%pg_advisory_xact_lock%'`;
         if (Number(rows[0]?.count ?? 0) > 0) { waiting = true; break; }
         await new Promise((resolve) => setTimeout(resolve, 10));

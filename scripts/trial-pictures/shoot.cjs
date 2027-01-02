@@ -185,6 +185,11 @@ async function shoot(size) {
           },
           shot.hash
             .replace("PTMEMBER", ids.members[7])
+            .replace("KEPTFILE", ids.keptFile)
+            .replace("CLOSEDFILE", ids.closedFile)
+            .replace("TRAINER1", ids.trainer1)
+            .replace("TRAINER3", ids.trainer3)
+            .replace("TRAINEE", ids.trainee)
             .replace("MEMBER", ids.members[0])
             .replace("OMARFILE", ids.omarProfile)
             .replace("EMPLOYEE", ids.saraProfile),
@@ -220,6 +225,16 @@ async function shoot(size) {
           // A ready text by its name.
           else if (kind === "ready") await page.locator("main select").filter({ has: page.locator("option", { hasText: a }) }).last().selectOption({ label: a });
           else if (kind === "paper") await page.emulateMedia({ media: "print" });
+          // The package of the sale form, by its name.
+          else if (kind === "choosePlan") {
+            const list = page.locator("main select").filter({ has: page.locator("option", { hasText: a }) }).first();
+            await list.selectOption(await list.locator("option", { hasText: a }).first().getAttribute("value"));
+          }
+          // The month field of the page, so many months from this one.
+          else if (kind === "month") {
+            const now = new Date();
+            await page.locator('main input[type="month"]').first().fill(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + a, 1)).toISOString().slice(0, 7));
+          }
           else if (kind === "bell") await page.locator('button[aria-expanded][aria-label*="الإشعارات"]').first().click();
           else await (kind === "in" ? press(page, b, a) : press(page, a));
           await settle(page);

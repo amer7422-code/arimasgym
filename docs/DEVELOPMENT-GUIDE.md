@@ -92,8 +92,8 @@ npm run start:dev
 | `CORS_ORIGINS` | لا | أصول مفصولة بفاصلة بصيغة `https://host` بدون مسار أو شرطة مائلة أخيرة (يتقدم على `FRONTEND_DOMAIN`) |
 | `FRONTEND_DOMAIN` | لا | اسم قديم للتوافق مع v1 عند غياب `CORS_ORIGINS` |
 | `WHATSAPP_CLOUD_ACCESS_TOKEN` | لا | يتحقق النظام فقط من وجوده (لا يُخزَّن ولا يُسجَّل) |
-| `WHATSAPP_WEB_ENABLED` | لا | `false` افتراضياً؛ عند `true` يُلزم توفير `WHATSAPP_SESSION_KEY` |
-| `WHATSAPP_SESSION_KEY` | مشروط | 32 بايت عشوائي بصيغة base64 (44 حرفاً) — فقده أو تغييره يفك ربط كل الأرقام |
+| `WHATSAPP_WEB_ENABLED` | لا | `false` افتراضياً؛ عند `true` يعمل ربط الأرقام |
+| `WHATSAPP_SESSION_KEY` | لا | 32 بايت عشوائي بصيغة base64 (44 حرفاً). عند تركه فارغاً يُشتق المفتاح من `JWT_ACCESS_SECRET` — تغيير المفتاح المستخدم يفك ربط كل الأرقام |
 
 ---
 

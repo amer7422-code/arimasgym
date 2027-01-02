@@ -49,8 +49,8 @@ export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props)
       ? 'هذا الربط يعمل بطريقة واتساب ويب غير الرسمية، وقد يحظر واتساب الرقم. أرسل للموافقين فقط، وابدأ بحد يومي منخفض.'
       : 'This link uses the unofficial WhatsApp Web method, and WhatsApp may ban the number. Message only people who agreed, and start with a low daily limit.',
     unavailable: isArabic
-      ? 'الربط غير مفعّل على الخادم. يفعّله المسؤول بضبط WHATSAPP_WEB_ENABLED=true ومفتاح WHATSAPP_SESSION_KEY في إعدادات Render.'
-      : 'Linking is switched off on the server. An administrator sets WHATSAPP_WEB_ENABLED=true and WHATSAPP_SESSION_KEY in the Render settings.',
+      ? 'الربط غير مفعّل على الخادم. يفعّله المسؤول بضبط WHATSAPP_WEB_ENABLED=true في إعدادات Render.'
+      : 'Linking is switched off on the server. An administrator sets WHATSAPP_WEB_ENABLED=true in the Render settings.',
     total: isArabic ? 'الإجمالي' : 'Total',
     connected: isArabic ? 'متصل' : 'Connected',
     disconnected: isArabic ? 'منقطع' : 'Disconnected',

@@ -45,7 +45,7 @@
 | `JWT_ACCESS_SECRET` | سر عشوائي قوي `32` حرفاً على الأقل (مولَّد في Render) |
 | `CORS_ORIGINS` | `https://www.arimasgym.com,https://arimasgym.com` |
 | `OTP_SENDER` | **`disabled`** إلزامياً (الكود يرفض الإقلاع في الإنتاج بغير ذلك) |
-| `WHATSAPP_WEB_ENABLED` / `WHATSAPP_SESSION_KEY` | اختياريان؛ المفتاح 32 بايت عشوائياً بصيغة base64 (44 حرفاً)، وأي صيغة أخرى توقف النشر؛ تغيير أو فقدان `WHATSAPP_SESSION_KEY` يفك ربط جميع الأرقام |
+| `WHATSAPP_WEB_ENABLED` / `WHATSAPP_SESSION_KEY` | اختياريان؛ المفتاح 32 بايت عشوائياً بصيغة base64 (44 حرفاً)، وأي صيغة أخرى توقف النشر؛ عند تركه فارغاً يُشتق من `JWT_ACCESS_SECRET`؛ تغيير المفتاح المستخدم يفك ربط جميع الأرقام |
 
 ---
 

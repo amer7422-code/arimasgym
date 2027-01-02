@@ -82589,7 +82589,7 @@
         "properties": {
           "linkingAvailable": {
             "type": "boolean",
-            "description": "False unless WHATSAPP_WEB_ENABLED=true and WHATSAPP_SESSION_KEY are set on the server"
+            "description": "False unless WHATSAPP_WEB_ENABLED=true is set on the server"
           },
           "linkingUnavailableReason": {
             "type": [

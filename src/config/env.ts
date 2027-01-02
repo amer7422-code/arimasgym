@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+
 export interface AppEnv {
   nodeEnv: 'development' | 'test' | 'production';
   port: number;
@@ -75,8 +77,9 @@ export function parseEnv(source: Record<string, string | undefined>): EnvResult 
   const whatsappCloudTokenConfigured = (source.WHATSAPP_CLOUD_ACCESS_TOKEN ?? '').trim().length > 0;
 
   // WA-002: linking numbers by QR scan or pairing code (WhatsApp Web protocol). Off unless WHATSAPP_WEB_ENABLED=true.
-  // The linked device's keys are encrypted at rest with WHATSAPP_SESSION_KEY: 32 random bytes, base64. Neither value
-  // is echoed back in an error.
+  // The linked device's keys are encrypted at rest with WHATSAPP_SESSION_KEY: 32 random bytes, base64. Without it, a key
+  // of their own is derived from JWT_ACCESS_SECRET, so turning WhatsApp on needs no second secret. Neither value is echoed
+  // back in an error.
   const rawWebEnabled = (source.WHATSAPP_WEB_ENABLED ?? 'false').trim().toLowerCase();
   if (rawWebEnabled !== 'true' && rawWebEnabled !== 'false') errors.push('WHATSAPP_WEB_ENABLED must be true or false');
   const whatsappWebEnabled = rawWebEnabled === 'true';
@@ -86,8 +89,8 @@ export function parseEnv(source: Record<string, string | undefined>): EnvResult 
     const decoded = /^[A-Za-z0-9+/]+={0,2}$/.test(rawSessionKey) ? Buffer.from(rawSessionKey, 'base64') : Buffer.alloc(0);
     if (decoded.length === 32) whatsappSessionKey = decoded;
     else errors.push('WHATSAPP_SESSION_KEY must be 32 random bytes in base64 (44 characters)');
-  } else if (whatsappWebEnabled) {
-    errors.push('WHATSAPP_SESSION_KEY is required when WHATSAPP_WEB_ENABLED is true');
+  } else if (whatsappWebEnabled && jwtAccessSecret.length >= MIN_SECRET_LENGTH) {
+    whatsappSessionKey = createHmac('sha256', jwtAccessSecret).update('arimas-whatsapp-session-v1').digest();
   }
 
   if (errors.length > 0 || !nodeEnv || port === null || accessTokenTtlSeconds === null || refreshTokenTtlDays === null) {

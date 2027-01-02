@@ -155,6 +155,8 @@
 | `whatsapp.account.manage` (WA-002: add, link by QR or pairing code, unlink and archive WhatsApp numbers; manual test message to a consenting number; organization-level) | ✓ | — | — | — | — | — |
 | `whatsapp.consent.manage` (WA-002: record or withdraw a contact's service and marketing consent; organization-level; WA-005: no screen, a member's own number counts as consenting unless a stop word revoked it) | ✓ | — | — | — | — | — |
 | `whatsapp.message.manage` (WA-003: queue a message to a consenting number, read the message log, release held messages or cancel them; organization-level) | ✓ | — | — | — | — | — |
+| `whatsapp.inbox.read` (what the branch's members and leads write on WhatsApp, and the answers; a contact whose branch is not known yet is seen by everybody who holds it; WA-010) | ✓ | ✓ | ✓ | — | — | — |
+| `whatsapp.inbox.reply` (answer a conversation, close it, give it to somebody, or move it to a branch where one answers; WA-010) | ✓ | ✓ | ✓ | — | — | — |
 | `settings.view` (open the settings screen from the sidebar; each item inside keeps its own permission; owner decision 2026-12-16) | ✓ | ✓ | — | — | — | — |
 | `branding.manage` (change the club name, logo, colours and the colour style every staff member sees; organization-level; owner decision 2026-12-16) | ✓ | — | — | — | — | — |
 | `service.read` (services, categories, prices and a member's included-service balances; SRV-01) | ✓ | ✓ | ✓ | — | — | — |
@@ -184,6 +186,10 @@
 | `hr.reviews.read` (the branch's shared reviews, with the note for the management; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
 | `hr.reviews.write` (write, share and take back the reviews of a branch, never one's own; REVIEWS-01) | ✓ | ✓ | — | — | — | — |
 | `hr.reviews.criteria` (the items every review scores, for the whole club; organization level; REVIEWS-01) | ✓ | — | — | — | — | — |
+| `hr.points.own` (one's own points and badges; POINTS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `hr.points.read` (everybody's points at the branch, the points of their reviews included; POINTS-01) | ✓ | ✓ | — | — | — | — |
+| `hr.points.give` (give a badge with a few points and take it back in the same month, never one's own; needs `hr.points.read` on the page; POINTS-01) | ✓ | ✓ | — | — | — | — |
+| `hr.points.rules` (start and stop the points and what each thing is worth, for the whole club; organization level; POINTS-01) | ✓ | — | — | — | — | — |
 | `guide.manage` (write the how-to library; organization level; SMALL-01) | ✓ | — | — | — | — | — |
 | `target.own` (one's own monthly sales target and what was sold of it, with the branch's for whoever also has `report.view`; TARGETS-01) | ✓ | ✓ | ✓ | — | — | — |
 | `target.read` (the branch's sales target and every seller's; TARGETS-01) | ✓ | — | — | — | — | — |
@@ -218,10 +224,11 @@
 | `notify.targets` (one's own target reached or behind with `target.own`, the branch's with `target.read`, and a month without targets with `target.manage`; TARGETS-01; the same for trainers' targets with `trainer.target.own`, `trainer.target.read` and `trainer.target.manage`; TRN-TARGETS-01) | ✓ | ✓ | ✓ | — | ✓ | — |
 | `notify.advances` (the answer to one's own advance with `advance.own`, the ones waiting for approval with `advance.approve`, and the ones to pay with `advance.pay`; ADV-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.overtime` (decisions on one's own overtime with `overtime.own`, the days waiting with `overtime.approve`, and the allowances waiting with `allowance.approve`; PAY-EXTRAS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| `notify.reviews` (one's own review to read with `hr.reviews.own`; last month's missing reviews and the replies with `hr.reviews.write`; REVIEWS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `notify.reviews` (one's own review to read with `hr.reviews.own`; last month's missing reviews and the replies with `hr.reviews.write`; one's own new badge and the month that is complete with `hr.points.own`; REVIEWS-01, POINTS-01) | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
+| `notify.inbox` (WhatsApp messages that waited longer for an answer than the settings allow; also needs `whatsapp.inbox.read`; WA-010) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.followups` (receive member follow-ups due today or overdue; also needs `member.followup.manage`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.stock` (receive low or out-of-stock alerts; also needs `stock.read`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.bookings` (receive app bookings waiting for confirmation and today's bookings not yet marked; also needs `service.booking.read`; SRV-03) | ✓ | ✓ | ✓ | — | — | — |
@@ -350,6 +357,12 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `PUT /hr/reviews`, `POST /hr/reviews/:id/reopen`, `DELETE /hr/reviews/:id` (REVIEWS-01) | `hr.reviews.write`, branch in scope, never one's own; this month or the 12 before it; taken back only until it is read; only a draft is deleted |
 | `GET /hr/reviews/criteria` (REVIEWS-01) | Staff authentication |
 | `PUT /hr/reviews/criteria` (REVIEWS-01) | `hr.reviews.criteria` at organization level |
+| `GET /hr/points`, `GET /hr/points/one` (POINTS-01) | Staff authentication, branch in scope, and `hr.points.own` or `hr.points.read`; everybody's only with `hr.points.read`, and the ranking without it only while the screen's settings show it |
+| `GET /hr/points/rules`, `PUT /hr/points/rules` (POINTS-01) | `hr.points.rules` at organization level |
+| `GET /whatsapp/inbox`, `GET /whatsapp/inbox/:id` (WA-010) | `whatsapp.inbox.read`, branch in scope; a conversation of another branch is not found |
+| `PATCH /whatsapp/inbox/:id`, `POST /whatsapp/inbox/:id/messages` (WA-010) | `whatsapp.inbox.reply` at the conversation's branch |
+| `GET /whatsapp/inbox/settings`, `PUT /whatsapp/inbox/settings` (WA-010) | `whatsapp.settings.manage` at organization level |
+| `POST /hr/points/awards`, `POST /hr/points/awards/:id/cancel` (POINTS-01) | `hr.points.give`, branch in scope, never for oneself; this month only |
 | `GET /members/duplicates`, `POST /members/duplicates/dismiss`, `GET /members/merge-preview`, `POST /members/merge` (SMALL-01) | `member.merge`, both members in scope |
 | `GET /members/subscription-overlaps` (SMALL-01) | `member.read`, members in scope |
 | `GET /members/export` (SMALL-01) | `member.export`, members in scope; the e-mail only with `member.contact.read`, the balance only with `member.finance.read`; each export is in the activity log |

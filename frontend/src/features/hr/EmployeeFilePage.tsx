@@ -19,6 +19,7 @@ import { FileDocuments, FileTraining, FileWarnings } from '../people/EmployeeFil
 import PermitMarks from '../shiftRequests/PermitMarks';
 import EmployeeTarget from '../targets/EmployeeTarget';
 import EmployeeReviews from '../reviews/EmployeeReviews';
+import PointsCard from '../staffPoints/PointsCard';
 
 // HR-SCREENS-06: one page per employee. The overview, then each tab the club shows (Settings > staff screens) and the
 // reader may read in the employee's branches; the server decides both, so a tab missing here is missing there too.
@@ -130,6 +131,8 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
         {tab === 'overview' && <EmployeeTarget isArabic={isArabic} userId={e.userId} />}
         {/* REVIEWS-01: their monthly reviews. */}
         {tab === 'overview' && <EmployeeReviews employeeProfileId={e.id} isArabic={isArabic} />}
+        {/* POINTS-01: their points and badges. */}
+        {tab === 'overview' && <PointsCard employeeProfileId={e.id} isArabic={isArabic} />}
 
         {tab === 'employment' && file.employment.data && <EmploymentTab
           busy={busy} canManage={file.can.manageEmployment} employeeId={e.id} isArabic={isArabic} onAct={act}

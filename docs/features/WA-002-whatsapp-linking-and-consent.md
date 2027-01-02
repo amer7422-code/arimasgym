@@ -37,13 +37,12 @@ service and marketing consent, and stop words from NOT-001 still apply.
 
 ## Switching it on (production)
 
-Off unless both are set on the Render service:
+Off unless `WHATSAPP_WEB_ENABLED=true` is set on the Render service.
 
-- `WHATSAPP_WEB_ENABLED=true`
-- `WHATSAPP_SESSION_KEY` = 32 random bytes in base64 (`openssl rand -base64 32`). Keep it secret and keep it;
-  losing it unlinks every number.
-
-The server refuses to start with `WHATSAPP_WEB_ENABLED=true` and no key.
+`WHATSAPP_SESSION_KEY` is optional: 32 random bytes in base64 (`openssl rand -base64 32`). When it is empty, the key is
+derived from `JWT_ACCESS_SECRET` with a label of its own, as the staff attendance code's key is, so there is no second
+secret to make or keep (2027-01-02). Changing whichever of the two is in use unlinks every number. A key in any other form
+stops the start, before the migrations.
 
 ## Not in this phase
 

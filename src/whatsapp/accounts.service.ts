@@ -25,6 +25,7 @@ import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsappConsentService } from './consent.service';
+import { WhatsappInboxService } from './inbox/inbox.service';
 import { WhatsappLease } from './lease';
 import { CLAIM_MS, sendRules } from './messages.service';
 import { MetaCloudProvider } from './providers/meta-cloud.provider';
@@ -86,6 +87,7 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     private readonly audit: AuditService,
     private readonly consent: WhatsappConsentService,
     private readonly lease: WhatsappLease,
+    private readonly inbox: WhatsappInboxService,
     webQr: WebQrProvider,
     metaCloud: MetaCloudProvider,
     @Inject(APP_ENV) private readonly env: AppEnv,
@@ -419,10 +421,13 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
   }
 
   async onInbound(message: InboundText): Promise<void> {
-    const settings = await this.prisma.whatsappSettings.findUnique({ where: { id: 1 }, select: { stopKeywords: true } });
-    if (isStopMessage(message.text, settings?.stopKeywords ?? DEFAULT_STOP_KEYWORDS)) {
-      await this.consent.withdrawAllFromStopWord(message.fromPhone);
+    if (!message.fromMe && message.text !== null) {
+      const settings = await this.prisma.whatsappSettings.findUnique({ where: { id: 1 }, select: { stopKeywords: true } });
+      if (isStopMessage(message.text, settings?.stopKeywords ?? DEFAULT_STOP_KEYWORDS)) {
+        await this.consent.withdrawAllFromStopWord(message.fromPhone);
+      }
     }
+    await this.inbox.receive(message);
   }
 
   // ---------- internals ----------

@@ -46,6 +46,7 @@ import { AdvancesModule } from './advances/advances.module';
 import { PayExtrasModule } from './pay-extras/pay-extras.module';
 import { CommissionsModule } from './commissions/commissions.module';
 import { ReviewsModule } from './hr/reviews/reviews.module';
+import { PointsModule } from './hr/points/points.module';
 import { PayrollModule } from './hr/payroll.module';
 import { ExpensesModule } from './finance/expenses.module';
 import { AccountingModule } from './accounting/accounting.module';
@@ -112,6 +113,7 @@ import { ServicesModule } from './services/services.module';
     AdvancesModule,
     PayExtrasModule,
     ReviewsModule,
+    PointsModule,
     AccountingModule,
     BankModule,
     AssetsModule,

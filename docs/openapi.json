@@ -20037,6 +20037,545 @@
         "x-branch-scope": "Organization-wide. WA-003: the send queue; messages leave from the automatic-send number only."
       }
     },
+    "/whatsapp/inbox": {
+      "get": {
+        "operationId": "get_whatsapp_inbox",
+        "summary": "WA-010: the conversations of a branch, with those whose branch is not known yet",
+        "tags": [
+          "WhatsApp"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.inbox.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "description": "Left out: the ones that wait for an answer, the longest wait first",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "waiting",
+                "mine",
+                "open",
+                "closed"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "description": "A name, a phone number or a member number, in every view",
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "minLength": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "30 on each",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/whatsapp/inbox/settings": {
+      "get": {
+        "operationId": "get_whatsapp_inbox_settings",
+        "summary": "WA-010: whether the inbox is on, how long it keeps messages and when the bell rings",
+        "tags": [
+          "WhatsApp"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.settings.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_whatsapp_inbox_settings",
+        "summary": "WA-010: turn the inbox on or off and change its two limits",
+        "tags": [
+          "WhatsApp"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.settings.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInboxSettingsDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/whatsapp/inbox/{id}": {
+      "get": {
+        "operationId": "get_whatsapp_inbox_id",
+        "summary": "WA-010: one conversation with its last messages",
+        "tags": [
+          "WhatsApp"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.inbox.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "description": "Only what is older than this moment",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxThreadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patch_whatsapp_inbox_id",
+        "summary": "WA-010: close or open it, give it to somebody, or move it to a branch",
+        "tags": [
+          "WhatsApp"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.inbox.reply"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxThreadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The contact is a member or a lead, whose branch it follows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateConversationDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/whatsapp/inbox/{id}/messages": {
+      "post": {
+        "operationId": "post_whatsapp_inbox_id_messages",
+        "summary": "WA-010: answer through the send queue, from the number they wrote to",
+        "tags": [
+          "WhatsApp"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.inbox.reply"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxThreadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The club's number was removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "They stopped the messages (STOPPED), or never agreed and wrote more than 24 hours ago (NO_CONSENT)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InboxReplyDto"
+              }
+            }
+          }
+        }
+      }
+    },
     "/whatsapp/messages/release": {
       "post": {
         "operationId": "post_whatsapp_messages_release",
@@ -57453,6 +57992,487 @@
         }
       }
     },
+    "/hr/points": {
+      "get": {
+        "operationId": "get_hr_points",
+        "summary": "POINTS-01: a month of points and badges: one's own, or everybody's with hr.points.read",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "description": "Left out, the running month of the branch; at most 24 months back",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsMonthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/points/one": {
+      "get": {
+        "operationId": "get_hr_points_one",
+        "summary": "POINTS-01: one person month by month; the caller when nobody is named",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "employeeProfileId",
+            "in": "query",
+            "required": false,
+            "description": "Somebody else needs hr.points.read",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "description": "6 when left out, the running one included",
+            "schema": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 12
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/points/rules": {
+      "get": {
+        "operationId": "get_hr_points_rules",
+        "summary": "POINTS-01: what each thing is worth, one list for the club",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.points.rules"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointRulesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_hr_points_rules",
+        "summary": "POINTS-01: start, stop or change the points from the first of this month",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.points.rules"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointRulesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePointRulesDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/points/awards": {
+      "post": {
+        "operationId": "post_hr_points_awards",
+        "summary": "POINTS-01: give somebody a badge with a few points and the reason, never oneself",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.points.give"
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsMonthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The points are off, or they have this badge this month",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GiveAwardDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/points/awards/{id}/cancel": {
+      "post": {
+        "operationId": "post_hr_points_awards_id_cancel",
+        "summary": "POINTS-01: take a badge back in the month it was given",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.points.give"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsMonthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The month is over, or the badge was taken back already",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/accounting/overview": {
       "get": {
         "operationId": "get_accounting_overview",
@@ -72182,7 +73202,9 @@
               "trainerTargets",
               "commissions",
               "advances",
-              "payExtras"
+              "payExtras",
+              "staffPoints",
+              "whatsappInbox"
             ]
           },
           "photo": {
@@ -72294,6 +73316,8 @@
               "commissions",
               "advances",
               "payExtras",
+              "staffPoints",
+              "whatsappInbox",
               null,
               "offers"
             ]
@@ -82589,7 +83613,7 @@
         "properties": {
           "linkingAvailable": {
             "type": "boolean",
-            "description": "False unless WHATSAPP_WEB_ENABLED=true and WHATSAPP_SESSION_KEY are set on the server"
+            "description": "False unless WHATSAPP_WEB_ENABLED=true is set on the server"
           },
           "linkingUnavailableReason": {
             "type": [
@@ -82985,7 +84009,8 @@
               "MANUAL",
               "TEST",
               "AUTOMATION",
-              "SUMMARY"
+              "SUMMARY",
+              "REPLY"
             ]
           },
           "templateId": {
@@ -83088,6 +84113,583 @@
             "items": {
               "$ref": "#/components/schemas/WhatsappMessageResponse"
             }
+          }
+        }
+      },
+      "InboxPerson": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "InboxConversation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "phone",
+          "name",
+          "member",
+          "lead",
+          "account",
+          "branchId",
+          "status",
+          "assignedTo",
+          "waitingSince",
+          "late",
+          "lastMessage"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string",
+            "description": "E.164"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The member's or the lead's, else what the contact calls themself on WhatsApp"
+          },
+          "member": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "fullName",
+                  "memberNo"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "fullName": {
+                    "type": "string"
+                  },
+                  "memberNo": {
+                    "type": "integer"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lead": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "fullName",
+                  "status"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "fullName": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "NEW",
+                      "CONTACTED",
+                      "TRIAL",
+                      "CONVERTED",
+                      "LOST"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "account": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "label": {
+                "type": "string"
+              }
+            },
+            "description": "The club's number they wrote to"
+          },
+          "branchId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Null while nobody knows their branch; everybody who reads the inbox sees it then"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSED"
+            ]
+          },
+          "assignedTo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InboxPerson"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waitingSince": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The first message that nobody answered yet"
+          },
+          "late": {
+            "type": "boolean",
+            "description": "Waiting longer than the club's settings allow"
+          },
+          "lastMessage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at",
+              "fromUs",
+              "kind",
+              "text"
+            ],
+            "properties": {
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "fromUs": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "TEXT",
+                  "IMAGE",
+                  "VIDEO",
+                  "AUDIO",
+                  "DOCUMENT",
+                  "STICKER",
+                  "LOCATION",
+                  "CONTACT",
+                  "OTHER"
+                ]
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "InboxMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "at",
+          "fromUs",
+          "kind",
+          "text",
+          "sent"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fromUs": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TEXT",
+              "IMAGE",
+              "VIDEO",
+              "AUDIO",
+              "DOCUMENT",
+              "STICKER",
+              "LOCATION",
+              "CONTACT",
+              "OTHER"
+            ],
+            "description": "Of a picture or a file only its kind and its caption are kept"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sent": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "reason",
+                  "source",
+                  "by"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "QUEUED",
+                      "HELD",
+                      "SENDING",
+                      "SENT",
+                      "FAILED",
+                      "CANCELLED"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "MANUAL",
+                      "TEST",
+                      "AUTOMATION",
+                      "SUMMARY",
+                      "REPLY"
+                    ]
+                  },
+                  "by": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/InboxPerson"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of what the app sent; null for what was written on a phone"
+          }
+        }
+      },
+      "InboxListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "counts",
+          "items",
+          "page",
+          "hasMore"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "While it is off nothing new is kept"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "waiting",
+              "mine",
+              "open"
+            ],
+            "properties": {
+              "waiting": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "mine": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "open": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxConversation"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "InboxThreadResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "conversation",
+          "messages",
+          "hasMore",
+          "retentionDays",
+          "sending",
+          "can",
+          "staff",
+          "texts"
+        ],
+        "properties": {
+          "conversation": {
+            "$ref": "#/components/schemas/InboxConversation"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxMessage"
+            },
+            "description": "At most 50, the oldest first"
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "There are older ones"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 365
+          },
+          "sending": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "connected",
+              "sentToday",
+              "dailyLimit",
+              "block"
+            ],
+            "properties": {
+              "connected": {
+                "type": "boolean"
+              },
+              "sentToday": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dailyLimit": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "block": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "STOPPED",
+                  "NO_CONSENT",
+                  null
+                ],
+                "description": "Why nobody can answer them now"
+              }
+            }
+          },
+          "can": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reply",
+              "move"
+            ],
+            "properties": {
+              "reply": {
+                "type": "boolean"
+              },
+              "move": {
+                "type": "boolean"
+              }
+            }
+          },
+          "staff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxPerson"
+            },
+            "description": "Who can be given the conversation"
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "text"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "General templates with this contact's name already in them"
+          }
+        }
+      },
+      "InboxSettingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "retentionDays",
+          "replyMinutes",
+          "conversations"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 365
+          },
+          "replyMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
+          },
+          "conversations": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "InboxReplyDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1
+          }
+        }
+      },
+      "UpdateConversationDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "CLOSED"
+            ]
+          },
+          "assignedToId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Null gives it back to the whole team"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Only while the contact is neither a member nor a lead, and to a branch where the caller answers"
+          }
+        }
+      },
+      "UpdateInboxSettingsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "retentionDays",
+          "replyMinutes"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 365
+          },
+          "replyMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440
           }
         }
       },
@@ -88132,6 +89734,7 @@
               "attendance.late_today",
               "attendance.correction_pending",
               "whatsapp.messages_failed",
+              "inbox.waiting",
               "members.follow_up_due",
               "stock.low",
               "leaves.request_pending",
@@ -88167,6 +89770,8 @@
               "reviews.shared",
               "reviews.missing",
               "reviews.replied",
+              "points.given",
+              "points.month",
               "accounting.journal_waiting",
               "advances.approved",
               "advances.rejected",
@@ -88241,7 +89846,7 @@
           "mineCount": {
             "type": "integer",
             "minimum": 1,
-            "description": "leads.follow_up_due: how many of count are the reader's own leads (LEADS-02); absent when none is"
+            "description": "leads.follow_up_due and inbox.waiting: how many of count are the reader's own (LEADS-02, WA-010); absent when none is"
           },
           "urgentCount": {
             "type": "integer",
@@ -88319,7 +89924,8 @@
                 "reviews",
                 "accounting",
                 "advances",
-                "overtime"
+                "overtime",
+                "inbox"
               ]
             },
             "description": "Alert kinds the reader receives somewhere; empty means no bell."
@@ -88552,7 +90158,8 @@
               "reviews",
               "accounting",
               "advances",
-              "overtime"
+              "overtime",
+              "inbox"
             ]
           },
           "mode": {
@@ -88617,7 +90224,8 @@
               "reviews",
               "accounting",
               "advances",
-              "overtime"
+              "overtime",
+              "inbox"
             ]
           },
           "mode": {
@@ -88693,7 +90301,8 @@
                     "reviews",
                     "accounting",
                     "advances",
-                    "overtime"
+                    "overtime",
+                    "inbox"
                   ]
                 },
                 "enabled": {
@@ -88748,7 +90357,8 @@
                 "reviews",
                 "accounting",
                 "advances",
-                "overtime"
+                "overtime",
+                "inbox"
               ]
             }
           },
@@ -108035,6 +109645,623 @@
                 "type": "boolean"
               }
             }
+          }
+        }
+      },
+      "PointValues": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "onTimeDay",
+          "task",
+          "target",
+          "review"
+        ],
+        "properties": {
+          "onTimeDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "task": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "review": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          }
+        },
+        "description": "What each thing is worth; zero switches it off"
+      },
+      "PointAward": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "badge",
+          "points",
+          "reason",
+          "givenAt",
+          "givenBy",
+          "canCancel"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "badge": {
+            "type": "string",
+            "enum": [
+              "TEAMWORK",
+              "CARE",
+              "INITIATIVE",
+              "THANKS"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "reason": {
+            "type": "string"
+          },
+          "givenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "givenBy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "canCancel": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PointsRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "work",
+          "parts",
+          "given",
+          "total",
+          "badges",
+          "awards",
+          "employee",
+          "rank",
+          "own"
+        ],
+        "properties": {
+          "work": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "onTimeDays",
+              "attended",
+              "tasks",
+              "missedTasks",
+              "targets",
+              "reviewed"
+            ],
+            "properties": {
+              "onTimeDays": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Planned days attended without being late"
+              },
+              "attended": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tasks": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "From somebody else, finished by their day"
+              },
+              "missedTasks": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "targets": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Sales and trainer targets that are reached"
+              },
+              "reviewed": {
+                "type": "boolean",
+                "description": "A review of the month is shared; its average is never sent"
+              }
+            },
+            "description": "What the points are counted from"
+          },
+          "parts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "onTimeDay",
+              "task",
+              "target",
+              "review"
+            ],
+            "properties": {
+              "onTimeDay": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "task": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "target": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "review": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "given": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The points of the badges that a manager gave"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "badges": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "PUNCTUAL",
+                "TASKS",
+                "TARGET",
+                "REVIEW",
+                "TEAMWORK",
+                "CARE",
+                "INITIATIVE",
+                "THANKS"
+              ]
+            },
+            "description": "The first four are decided once the month is over"
+          },
+          "awards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointAward"
+            }
+          },
+          "employee": {
+            "$ref": "#/components/schemas/PlanEmployee"
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "own": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PointsMonthResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "branchName",
+          "month",
+          "today",
+          "over",
+          "values",
+          "mine",
+          "people",
+          "places",
+          "can"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "over": {
+            "type": "boolean",
+            "description": "The month is over, so its badges are decided"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointValues"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while the points were off in this month"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointsRow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointsRow"
+            },
+            "description": "Empty without hr.points.read"
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "rank",
+                "employeeProfileId",
+                "fullName",
+                "total",
+                "badges"
+              ],
+              "properties": {
+                "rank": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "employeeProfileId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "fullName": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "badges": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "PUNCTUAL",
+                      "TASKS",
+                      "TARGET",
+                      "REVIEW",
+                      "TEAMWORK",
+                      "CARE",
+                      "INITIATIVE",
+                      "THANKS"
+                    ]
+                  }
+                }
+              }
+            },
+            "description": "For the staff, only while the screen's settings show them the ranking"
+          },
+          "can": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "seeAll",
+              "give",
+              "rules"
+            ],
+            "properties": {
+              "seeAll": {
+                "type": "boolean"
+              },
+              "give": {
+                "type": "boolean"
+              },
+              "rules": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "PointsHistoryResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "employeeProfileId",
+          "fullName",
+          "months"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "work",
+                "parts",
+                "given",
+                "total",
+                "badges",
+                "awards",
+                "month",
+                "active"
+              ],
+              "properties": {
+                "work": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "onTimeDays",
+                    "attended",
+                    "tasks",
+                    "missedTasks",
+                    "targets",
+                    "reviewed"
+                  ],
+                  "properties": {
+                    "onTimeDays": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Planned days attended without being late"
+                    },
+                    "attended": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "tasks": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "From somebody else, finished by their day"
+                    },
+                    "missedTasks": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "targets": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Sales and trainer targets that are reached"
+                    },
+                    "reviewed": {
+                      "type": "boolean",
+                      "description": "A review of the month is shared; its average is never sent"
+                    }
+                  },
+                  "description": "What the points are counted from"
+                },
+                "parts": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "onTimeDay",
+                    "task",
+                    "target",
+                    "review"
+                  ],
+                  "properties": {
+                    "onTimeDay": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "task": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "target": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "review": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "given": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The points of the badges that a manager gave"
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "badges": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "PUNCTUAL",
+                      "TASKS",
+                      "TARGET",
+                      "REVIEW",
+                      "TEAMWORK",
+                      "CARE",
+                      "INITIATIVE",
+                      "THANKS"
+                    ]
+                  },
+                  "description": "The first four are decided once the month is over"
+                },
+                "awards": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PointAward"
+                  }
+                },
+                "month": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                },
+                "active": {
+                  "type": "boolean",
+                  "description": "The points were on in this month"
+                }
+              }
+            }
+          }
+        }
+      },
+      "PointRulesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "isActive",
+          "values",
+          "thisMonth"
+        ],
+        "properties": {
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "Null before they were ever saved"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "values": {
+            "$ref": "#/components/schemas/PointValues"
+          },
+          "thisMonth": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+            "description": "The month that saving now starts from"
+          }
+        }
+      },
+      "SavePointRulesDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "isActive",
+          "onTimeDay",
+          "task",
+          "target",
+          "review"
+        ],
+        "properties": {
+          "isActive": {
+            "type": "boolean"
+          },
+          "onTimeDay": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "task": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "review": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          }
+        }
+      },
+      "GiveAwardDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "employeeProfileId",
+          "badge",
+          "points",
+          "reason"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "badge": {
+            "type": "string",
+            "enum": [
+              "TEAMWORK",
+              "CARE",
+              "INITIATIVE",
+              "THANKS"
+            ]
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 3
           }
         }
       },

@@ -7,10 +7,12 @@ import { cashLeftOpenSource } from './cash';
 import { contractsSource } from './contracts';
 import { expensesPendingSource } from './expenses';
 import { assignedFeedbackSource, branchFeedbackSource } from './feedback';
+import { inboxWaitingSource } from './inbox';
 import { leaveRequestsSource } from './leaves';
 import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
 import { allowancesWaitingSource, overtimeDecidedSource, overtimeWaitingSource } from './pay-extras';
 import { payrollSource } from './payroll';
+import { ownPointsSource } from './points';
 import { newApplicantsSource, staffDocumentsSource, staffTrainingSource } from './people';
 import { ownShiftRequestsSource, permitsWaitingSource, swapsWaitingSource } from './shift-requests';
 import { lowStockSource } from './stock';
@@ -41,6 +43,7 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   budgetReachedSource,
   whatsappDisconnectedSource,
   whatsappFailedSource,
+  inboxWaitingSource,
   leadFollowUpsSource,
   memberFollowUpsSource,
   assignedFeedbackSource,
@@ -55,6 +58,7 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   trainerTargetsNotSetSource,
   ownReviewSource,
   branchReviewsSource,
+  ownPointsSource,
   subscriptionsSource,
   transferFirstPendingSource,
   transferPendingSource,

@@ -59,15 +59,16 @@ describe('notification sources and the Roles alert switches', () => {
       `shifts.asked:${uuid}:1765980000000`, `shifts.answered:${uuid}:1765980000000`, `shifts.swap_waiting:${uuid}:1765980000000`, `shifts.permit_waiting:${uuid}:1765980000000`,
       `targets.reached:${uuid}`, `targets.behind:${uuid}`, `targets.branch_reached:${uuid}`, `targets.branch_behind:${uuid}`, `targets.not_set:${uuid}:2026-12`,
       `targets.trainer_reached:${uuid}`, `targets.trainer_behind:${uuid}`, `targets.trainers_behind:${uuid}:2026-12:3`, `targets.trainers_not_set:${uuid}:2026-12`,
-      `reviews.shared:${uuid}:1765980000000`, `reviews.missing:${uuid}:2026-12`, `reviews.replied:${uuid}:1765980000000`,
+      `reviews.shared:${uuid}:1765980000000`, `reviews.missing:${uuid}:2026-12`, `reviews.replied:${uuid}:1765980000000`, `points.given:${uuid}`, `points.month:${uuid}:2026-12`,
       `accounting.journal_waiting:${uuid}:1765980000000`,
       `accounting.depreciation_due:${uuid}:2026-12`, `accounting.maintenance_due:${uuid}:2026-12-17`, `accounting.budget_reached:${uuid}:2026-12:3:1`,
       `advances.approved:${uuid}:1765980000000`, `advances.rejected:${uuid}:1765980000000`, `advances.paid:${uuid}:1765980000000`,
       `advances.waiting:${uuid}:1765980000000`, `advances.to_pay:${uuid}:1765980000000`,
       `overtime.decided:${uuid}:1765980000000`, `overtime.waiting:${uuid}:1765980000000`, `allowances.waiting:${uuid}:1765980000000`,
+      `inbox.waiting:${uuid}:1765980000000`, 'inbox.waiting:none:1765980000000',
       `tasks.assigned:${uuid}:1765980000000`, `tasks.due:${uuid}:2026-12-17`, `tasks.overdue:${uuid}:2026-12-17`,
     ]) expect(re.test(key)).toBe(true);
-    for (const key of ['stock.low', `stock.low:${uuid}`, `members.follow_up_due:${uuid}:2026-12-17' OR 1=1`, 'whatsapp.messages_failed:abc']) {
+    for (const key of ['stock.low', `stock.low:${uuid}`, `members.follow_up_due:${uuid}:2026-12-17' OR 1=1`, 'whatsapp.messages_failed:abc', 'inbox.waiting:some:1765980000000']) {
       expect(re.test(key)).toBe(false);
     }
   });

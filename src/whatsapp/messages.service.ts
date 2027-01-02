@@ -26,6 +26,7 @@ import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsappConsentService } from './consent.service';
+import { ANSWER_HOURS, answerBlock } from './inbox/inbox.rules';
 import { WhatsappLease } from './lease';
 import { inviteCodePng, memberCodePng } from './member-code';
 import { INVITE_CODE_PATTERN } from '../members/referrals';
@@ -79,7 +80,7 @@ function toResponse(row: MessageWithAccount): WhatsappMessageResponse {
 }
 
 // Where a new or released message goes: the automatic-send number, or held with the reason it cannot go yet.
-function placement(account: WhatsappAccount | null): { accountId: string | null; status: WhatsappMessageStatus; reason: string | null } {
+export function placement(account: WhatsappAccount | null): { accountId: string | null; status: WhatsappMessageStatus; reason: string | null } {
   if (!account) return { accountId: null, status: WhatsappMessageStatus.HELD, reason: 'NO_AUTO_SEND_ACCOUNT' };
   if (account.status !== WhatsappAccountStatus.CONNECTED) return { accountId: account.id, status: WhatsappMessageStatus.HELD, reason: 'ACCOUNT_DISCONNECTED' };
   return { accountId: account.id, status: WhatsappMessageStatus.QUEUED, reason: null };
@@ -255,19 +256,26 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
   async release(staff: StaffContext, dto: ReleaseWhatsappMessagesDto): Promise<WhatsappReleaseResponse> {
     const account = await this.autoSendAccount();
     const place = placement(account);
-    const where: Prisma.WhatsappMessageWhereInput = { ...RELEASABLE_WHERE, ...(dto.ids ? { id: { in: dto.ids } } : {}) };
+    const chosen: Prisma.WhatsappMessageWhereInput = { ...RELEASABLE_WHERE, ...(dto.ids ? { id: { in: dto.ids } } : {}) };
+    const sendNow = { status: WhatsappMessageStatus.QUEUED, reason: null, attempts: 0, notBefore: new Date() };
+    // WA-010: an answer stays on the number the contact wrote to, whichever number sends the automatic messages.
+    const answers: Prisma.WhatsappMessageWhereInput = { source: WhatsappMessageSource.REPLY };
+    const linked: Prisma.WhatsappMessageWhereInput = { account: { is: { status: WhatsappAccountStatus.CONNECTED, archivedAt: null } } };
     return this.prisma.$transaction(async (tx) => {
-      const result = await tx.whatsappMessage.updateMany({
-        where,
-        data: {
-          accountId: place.accountId,
-          status: place.status,
-          reason: place.reason,
-          ...(place.status === WhatsappMessageStatus.QUEUED ? { attempts: 0, notBefore: new Date() } : {}),
-        },
+      const queuedAnswers = await tx.whatsappMessage.updateMany({ where: { AND: [chosen, answers, linked] }, data: sendNow });
+      const heldAnswers = await tx.whatsappMessage.updateMany({
+        where: { AND: [chosen, answers] },
+        data: { status: WhatsappMessageStatus.HELD, reason: 'ACCOUNT_DISCONNECTED' },
       });
-      const response =
-        place.status === WhatsappMessageStatus.QUEUED ? { queued: result.count, stillHeld: 0 } : { queued: 0, stillHeld: result.count };
+      const others = await tx.whatsappMessage.updateMany({
+        where: { AND: [chosen, { NOT: answers }] },
+        data: { accountId: place.accountId, ...(place.status === WhatsappMessageStatus.QUEUED ? sendNow : { status: place.status, reason: place.reason }) },
+      });
+      const goes = place.status === WhatsappMessageStatus.QUEUED;
+      const response = {
+        queued: queuedAnswers.count + (goes ? others.count : 0),
+        stillHeld: heldAnswers.count + (goes ? 0 : others.count),
+      };
       await this.record(tx, staff, 'WHATSAPP_MESSAGES_RELEASED', null, { ...response, reason: place.reason, selected: dto.ids?.length ?? null });
       return response;
     });
@@ -300,8 +308,10 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     try {
       await this.markInterrupted(now);
       await this.holdForMissingAccount();
+      await this.queueWaitingAnswers(now);
       const rules = await sendRules(this.prisma);
-      if (isQuietHour(now, rules)) return 0;
+      // WA-010: in quiet hours only an answer that somebody wrote by hand goes out.
+      const answersOnly = isQuietHour(now, rules);
       const accounts = await this.prisma.whatsappAccount.findMany({ where: { archivedAt: null, status: WhatsappAccountStatus.CONNECTED } });
       const dayStart = startOfLocalDay(now, rules.timezone);
       let sent = 0;
@@ -314,7 +324,7 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
           where: { accountId: account.id, status: WhatsappMessageStatus.SENT, sentAt: { gte: dayStart } },
         });
         if (sentToday >= account.dailyLimit) continue;
-        const messageId = await this.claimNext(account.id, now);
+        const messageId = await this.claimNext(account.id, now, answersOnly);
         if (!messageId) continue;
         if (await this.sendOne(messageId, account, rules, now)) sent += 1;
       }
@@ -345,7 +355,22 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     });
   }
 
-  private async claimNext(accountId: string, now: Date): Promise<string | null> {
+  // WA-010: an answer written while its number was not linked goes out by itself once the number is back, for as long as
+  // somebody still waits for it. After that it stays held, and staff decide.
+  private async queueWaitingAnswers(now: Date): Promise<void> {
+    await this.prisma.whatsappMessage.updateMany({
+      where: {
+        status: WhatsappMessageStatus.HELD,
+        source: WhatsappMessageSource.REPLY,
+        createdAt: { gt: new Date(now.getTime() - ANSWER_HOURS * 3_600_000) },
+        account: { is: { status: WhatsappAccountStatus.CONNECTED, archivedAt: null } },
+      },
+      data: { status: WhatsappMessageStatus.QUEUED, reason: null },
+    });
+  }
+
+  // An answer to somebody who is waiting goes before everything else.
+  private async claimNext(accountId: string, now: Date, answersOnly: boolean): Promise<string | null> {
     const claimedUntil = new Date(now.getTime() + CLAIM_MS);
     const rows = await this.prisma.$queryRaw<{ id: string }[]>`
       UPDATE "whatsapp_messages"
@@ -353,7 +378,8 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
       WHERE "id" = (
         SELECT "id" FROM "whatsapp_messages"
         WHERE "account_id" = ${accountId}::uuid AND "status" = 'QUEUED' AND "not_before" <= ${now}
-        ORDER BY "not_before", "created_at"
+          AND ("source" = 'REPLY' OR NOT ${answersOnly}::boolean)
+        ORDER BY ("source" = 'REPLY') DESC, "not_before", "created_at"
         FOR UPDATE SKIP LOCKED
         LIMIT 1
       )
@@ -362,13 +388,18 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
   }
 
   private async sendOne(messageId: string, account: WhatsappAccount, rules: SendRules, now: Date): Promise<boolean> {
-    const message = await this.prisma.whatsappMessage.findUniqueOrThrow({ where: { id: messageId } });
+    const message = await this.prisma.whatsappMessage.findUniqueOrThrow({
+      where: { id: messageId },
+      include: { conversation: { select: { lastInboundAt: true } } },
+    });
     const released = { claimedBy: null, claimedUntil: null };
     const consent = await this.consent.hasConsent(message.toPhone, message.consentKind);
     // WA-007: a daily summary goes to staff the owner chose; it needs no recorded consent, but a stop word sent
     // from that number (a REVOKED row) still stops it.
     const summaryAllowed = message.source === WhatsappMessageSource.SUMMARY && !consent.consentId;
-    if (!consent.granted && !summaryAllowed) {
+    // WA-010: somebody who wrote to the club can be answered for a day without a recorded consent; a stop word wins.
+    const answerAllowed = message.source === WhatsappMessageSource.REPLY && answerBlock(consent, message.conversation?.lastInboundAt ?? null, now) === null;
+    if (!consent.granted && !summaryAllowed && !answerAllowed) {
       await this.prisma.whatsappMessage.update({
         where: { id: messageId },
         data: { ...released, status: WhatsappMessageStatus.CANCELLED, reason: consent.consentId ? 'CONSENT_WITHDRAWN' : 'NO_CONSENT' },

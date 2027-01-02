@@ -4,6 +4,7 @@ import type { WASocket } from 'baileys';
 import { APP_ENV } from '../../config/env.module';
 import type { AppEnv } from '../../config/env';
 import { PrismaService } from '../../prisma/prisma.service';
+import { contentOf, momentOf } from '../inbox/inbox.rules';
 import { e164ToJid, jidToE164 } from '../phone';
 import { clearStoredSession, hasStoredSession, SessionKeyMismatchError, usePrismaAuthState } from './prisma-auth-state';
 import {
@@ -20,7 +21,7 @@ import {
 // WA-002: links a phone by QR scan or pairing code through the WhatsApp Web protocol (Baileys, MIT).
 // Unofficial: WhatsApp's terms forbid it and the number can be banned. The owner chose it on 2026-12-15 knowing
 // this; the official provider (MetaCloudProvider) plugs into the same interface later.
-// Off unless WHATSAPP_WEB_ENABLED=true and WHATSAPP_SESSION_KEY is set. Baileys is an ES module, so it is
+// Off unless WHATSAPP_WEB_ENABLED=true. Baileys is an ES module, so it is
 // loaded with a dynamic import the first time a number connects, never in tests or when switched off.
 
 type BaileysModule = typeof import('baileys');
@@ -51,13 +52,6 @@ interface Connection {
 function closeCode(error: unknown): number | null {
   const output = (error as { output?: { statusCode?: unknown } } | undefined)?.output;
   return typeof output?.statusCode === 'number' ? output.statusCode : null;
-}
-
-function textOf(message: unknown): string | null {
-  const content = message as { conversation?: unknown; extendedTextMessage?: { text?: unknown } } | null | undefined;
-  if (typeof content?.conversation === 'string') return content.conversation;
-  if (typeof content?.extendedTextMessage?.text === 'string') return content.extendedTextMessage.text;
-  return null;
 }
 
 // The logger shape Baileys expects (its ILogger, which the package does not export from its entry point).
@@ -219,6 +213,8 @@ export class WebQrProvider implements WhatsappChannelProvider, OnApplicationShut
       markOnlineOnConnect: false,
       syncFullHistory: false,
       shouldSyncHistoryMessage: () => false,
+      // WA-010: what this app sends is in whatsapp_messages already, so Baileys does not hand it back as an event.
+      emitOwnEvents: false,
       getMessage: async () => undefined,
     });
     connection.socket = socket;
@@ -234,14 +230,24 @@ export class WebQrProvider implements WhatsappChannelProvider, OnApplicationShut
       });
     });
 
-    socket.ev.on('messages.upsert', ({ messages, type }) => {
-      if (type !== 'notify') return;
+    // WA-010: what arrived while the server was off or asleep comes as 'append', not as 'notify'. Both are read, or a
+    // stop word sent in that time would be missed.
+    socket.ev.on('messages.upsert', ({ messages }) => {
       for (const message of messages) {
-        if (message.key.fromMe) continue;
         const fromPhone = jidToE164(message.key.remoteJid) ?? jidToE164(message.key.remoteJidAlt);
-        const text = textOf(message.message);
-        if (!fromPhone || text === null) continue;
-        this.handlers?.onInbound({ accountId, fromPhone, text }).catch((error: Error) => this.logger.error(`inbound handling failed: ${error.message}`));
+        const content = contentOf(message.message);
+        if (!fromPhone || !content) continue;
+        this.handlers
+          ?.onInbound({
+            accountId,
+            fromPhone,
+            ...content,
+            id: message.key.id ?? null,
+            at: momentOf(message.messageTimestamp),
+            name: message.pushName ?? null,
+            fromMe: message.key.fromMe ?? false,
+          })
+          .catch((error: Error) => this.logger.error(`inbound handling failed: ${error.message}`));
       }
     });
   }

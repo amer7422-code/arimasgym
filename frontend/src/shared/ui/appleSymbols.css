@@ -66,6 +66,7 @@
 
 /* The level beside "3 of 10 left": it fills from the side the language starts at. */
 .level-bar { display: block; overflow: hidden; width: 100%; max-width: 12rem; height: 0.375rem; margin-block-start: 0.375rem; border-radius: 999px; --level: #008932; background: color-mix(in srgb, var(--level) 18%, transparent); }
+.level-bar[data-wide] { max-width: none; }
 .level-bar[data-tone="warning"] { --level: #c55300; }
 .level-bar[data-tone="danger"] { --level: #d9142b; }
 .level-bar[data-tone="info"] { --level: #1e6ef4; }

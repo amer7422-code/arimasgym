@@ -128,7 +128,12 @@ export default function StageFunnelTab({ isArabic, branchId }: Props) {
                     </span>
                   </span>
                 </div>
-                <LevelBar kind="compare" max={data.total} value={step.value} />
+                <LevelBar
+                  kind="compare"
+                  max={data.total}
+                  value={step.value}
+                  wide
+                />
                 {step.note && (
                   <p className="text-xs text-slate-500">
                     {p(

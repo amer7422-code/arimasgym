@@ -38,6 +38,8 @@ export function useLoaded<T>(
         // A quiet reload that fails leaves what is on the screen.
         if (quiet) throw reason;
         if (mine !== asked.current) return;
+        // What was asked for before, such as another period, is not the answer to this.
+        setData(null);
         setError(errorOf(reason, isArabic, fallback));
       }
     },

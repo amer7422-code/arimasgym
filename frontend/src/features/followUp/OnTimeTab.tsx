@@ -148,10 +148,10 @@ export default function OnTimeTab({ isArabic, branchId }: Props) {
                 </p>
                 {goal !== null && (
                   <p className="mt-1 text-sm text-slate-500">
-                    {p(
-                      `المطلوب في هذا الفرع ${countText(goal, true)}%`,
-                      `The goal at this branch is ${goal}%`,
-                    )}
+                    {p("المطلوب في هذا الفرع", "The goal at this branch is")}{" "}
+                    <bdi className="tabular-nums" dir="ltr">
+                      {countText(goal, isArabic)}%
+                    </bdi>
                   </p>
                 )}
               </div>

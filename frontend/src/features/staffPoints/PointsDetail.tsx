@@ -19,6 +19,8 @@ import {
 type Props = {
   branchId: string;
   row: PointsRow;
+  /** The month these points are of, 2026-12: the chart opens on it. */
+  month: string;
   values: PointValues;
   over: boolean;
   showsBadges: boolean;
@@ -30,6 +32,7 @@ type Props = {
 export default function PointsDetail({
   branchId,
   row,
+  month,
   values,
   over,
   showsBadges,
@@ -122,7 +125,11 @@ export default function PointsDetail({
         </section>
       )}
       {showsHistory && (
-        <PointsHistoryChart history={history} isArabic={isArabic} />
+        <PointsHistoryChart
+          history={history}
+          isArabic={isArabic}
+          month={month}
+        />
       )}
     </div>
   );

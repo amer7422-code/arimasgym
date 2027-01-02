@@ -230,6 +230,8 @@ export function workText(
   isArabic: boolean,
 ): string {
   const { work } = row;
+  if (source === "onTimeDay" && work.attended === 0)
+    return isArabic ? "لا أيام حضور" : "No days attended";
   if (source === "onTimeDay")
     return isArabic
       ? `${countText(work.onTimeDays, true)} من ${countText(work.attended, true)}`

@@ -222,6 +222,7 @@ export default function StaffPointsPage({ isArabic, onOpenSettings }: Props) {
       <PointsDetail
         branchId={branchId}
         isArabic={isArabic}
+        month={data.month}
         onCancel={(award) => void cancel(award)}
         over={data.over}
         row={row}
@@ -480,8 +481,11 @@ function Places({
                 {mine && (isArabic ? " (أنت)" : " (you)")}
               </span>
             </span>
+            {/* On a phone the badges take a line of their own, so a name is never cut to make room for them. */}
             {showsBadges && one.badges.length > 0 && (
-              <BadgeMarks badges={one.badges} isArabic={isArabic} />
+              <div className="order-last basis-full ps-9 sm:order-none sm:basis-auto sm:ps-0">
+                <BadgeMarks badges={one.badges} isArabic={isArabic} />
+              </div>
             )}
             <span className="shrink-0 tabular-nums">
               {pointsText(one.total, isArabic)}
@@ -529,7 +533,7 @@ function BadgeWall({
               key={badge}
             >
               <AppIcon
-                className="grid h-11 w-11 shrink-0 place-items-center"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl"
                 iconClassName="h-6 w-6"
                 name={BADGES[badge].icon}
                 variant="tile"

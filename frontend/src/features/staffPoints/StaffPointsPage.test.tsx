@@ -52,6 +52,7 @@ import {
   pointsCsv,
   pointsError,
   pointsText,
+  workText,
   type PointsHistory,
   type PointsOfMonth,
   type PointsRow,
@@ -203,6 +204,14 @@ describe("POINTS-01 words", () => {
     expect(pointsError(refusal, false, "x")).toBe(refusal.message);
   });
 
+  it("says that nobody came yet instead of 0 of 0", () => {
+    const quiet = { ...sara.work, onTimeDays: 0, attended: 0 };
+    expect(workText({ ...sara, work: quiet }, "onTimeDay", true)).toBe(
+      "لا أيام حضور",
+    );
+    expect(workText(sara, "onTimeDay", false)).toBe("18 of 20");
+  });
+
   it("writes one line for each employee in the file", () => {
     const lines = pointsCsv(team, false).trim().split(/\r?\n/);
     expect(lines).toHaveLength(3);
@@ -317,6 +326,30 @@ describe("POINTS-01 page", () => {
     await click("الترتيب");
     expect(host.textContent).toContain("سارة (أنت)");
     expect(host.textContent).not.toContain("منح شارة");
+  });
+
+  it("opens the months before on the month that is shown", async () => {
+    mocks.apiRequest.mockImplementation(async (path: string) =>
+      path.startsWith("/hr/points/one")
+        ? history
+        : path.includes("month=2026-12")
+          ? { ...team, month: "2026-12", over: true }
+          : team,
+    );
+    const read = () =>
+      document.querySelector('[role="slider"]')?.getAttribute("aria-valuetext");
+    await draw(<StaffPointsPage isArabic />);
+    await click("نقاطي");
+    expect(read()).toContain("103");
+    await act(async () => {
+      host
+        .querySelector<HTMLButtonElement>('button[aria-label="الشهر السابق"]')
+        ?.click();
+      await Promise.resolve();
+    });
+    await settle();
+    await settle();
+    expect(read()).toContain("90");
   });
 
   it("leaves out the badges when the settings hide them", async () => {

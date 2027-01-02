@@ -338,19 +338,21 @@ export default function InboxThread({
       {error && <InlineAlert message={error} />}
       {data.can.reply &&
         (sending.block ? (
-          <InlineAlert
-            message={
-              sending.block === "STOPPED"
-                ? p(
-                    "أوقف صاحب الرقم رسائل النادي، فلا يمكن الرد عليه.",
-                    "This contact stopped the club's messages, so nobody can answer.",
-                  )
-                : p(
-                    "مضى أكثر من 24 ساعة على آخر رسالة منه ولم يسجّل موافقته. يمكن الرد عندما يكتب من جديد.",
-                    "They last wrote more than 24 hours ago and never agreed to messages. You can answer once they write again.",
-                  )
-            }
-          />
+          // Nothing went wrong: it is why there is no answer box here.
+          <p
+            className="rounded-xl bg-slate-100 p-4 text-sm text-slate-700"
+            role="status"
+          >
+            {sending.block === "STOPPED"
+              ? p(
+                  "أوقف صاحب الرقم رسائل النادي، فلا يمكن الرد عليه.",
+                  "This contact stopped the club's messages, so nobody can answer.",
+                )
+              : p(
+                  "مضى أكثر من 24 ساعة على آخر رسالة منه ولم يسجّل موافقته. يمكن الرد عندما يكتب من جديد.",
+                  "They last wrote more than 24 hours ago and never agreed to messages. You can answer once they write again.",
+                )}
+          </p>
         ) : (
           <form className="flex flex-col gap-3" onSubmit={(e) => void send(e)}>
             {data.texts.length > 0 && isShown(layout, "buttons", "texts") && (

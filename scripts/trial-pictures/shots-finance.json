@@ -1,7 +1,7 @@
 [
   {"name": "01-bank", "who": "owner", "hash": "#/finance/bank", "steps": []},
   {"name": "02-statement-open", "who": "owner", "hash": "#/finance/bank", "steps": [["click", "إكمال المطابقة"]]},
-  {"name": "03-statement-entries", "who": "owner", "hash": "#/finance/bank", "steps": [["click", "إكمال المطابقة"]], "scrollTo": "قيود لم تظهر في الكشف"},
+  {"name": "03-statement-entries", "who": "owner", "hash": "#/finance/bank", "steps": [["click", "إكمال المطابقة"]], "scrollTo": "في الدفاتر وليس في الكشف"},
   {"name": "04-match-charge", "who": "owner", "hash": "#/finance/bank", "steps": [["click", "إكمال المطابقة"], ["in", "FT-88120", "ربط"]]},
   {"name": "05-charge-only", "who": "owner", "hash": "#/finance/bank", "steps": [["click", "إكمال المطابقة"], ["in", "رسوم إدارة الحساب", "ربط"]]},
   {"name": "06-offset", "who": "owner", "hash": "#/finance/bank", "steps": [["click", "إكمال المطابقة"], ["click", "قيود يلغي بعضها بعضاً"]]},

@@ -153,7 +153,9 @@ const money = (value) => (value / 100).toFixed(2);
   const finish = async (statement) => {
     let now_ = await tie(statement);
     for (const line of now_.lines.filter((one) => !one.matched)) {
-      const entry = now_.outstanding.find((one) => one.amount === line.amount);
+      const entry = now_.outstanding.find(
+        (one) => one.amount === line.amount && !one.afterStatement,
+      );
       if (!entry) continue;
       now_ = await call(
         owner,

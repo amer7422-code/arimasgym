@@ -20,7 +20,7 @@ import {
 // WA-002: links a phone by QR scan or pairing code through the WhatsApp Web protocol (Baileys, MIT).
 // Unofficial: WhatsApp's terms forbid it and the number can be banned. The owner chose it on 2026-12-15 knowing
 // this; the official provider (MetaCloudProvider) plugs into the same interface later.
-// Off unless WHATSAPP_WEB_ENABLED=true and WHATSAPP_SESSION_KEY is set. Baileys is an ES module, so it is
+// Off unless WHATSAPP_WEB_ENABLED=true. Baileys is an ES module, so it is
 // loaded with a dynamic import the first time a number connects, never in tests or when switched off.
 
 type BaileysModule = typeof import('baileys');

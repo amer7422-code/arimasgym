@@ -30,7 +30,7 @@ describe('parseEnv', () => {
     expect(parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_CLOUD_ACCESS_TOKEN: '   ' })).toMatchObject({ ok: true, env: { whatsappCloudTokenConfigured: false } });
   });
 
-  it('keeps QR linking off by default and needs a 32-byte session key to switch it on', () => {
+  it('keeps QR linking off by default and seals its sessions with the given 32-byte key', () => {
     const key = Buffer.alloc(32, 7).toString('base64');
     const on = parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_WEB_ENABLED: 'true', WHATSAPP_SESSION_KEY: key });
     expect(on.ok).toBe(true);
@@ -38,12 +38,26 @@ describe('parseEnv', () => {
       expect(on.env.whatsappWebEnabled).toBe(true);
       expect(on.env.whatsappSessionKey?.equals(Buffer.alloc(32, 7))).toBe(true);
     }
-    const missing = parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_WEB_ENABLED: 'true' });
-    expect(missing).toEqual({ ok: false, errors: ['WHATSAPP_SESSION_KEY is required when WHATSAPP_WEB_ENABLED is true'] });
     const short = parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_SESSION_KEY: 'c2hvcnQta2V5' });
     expect(short.ok).toBe(false);
     expect(JSON.stringify(short)).not.toContain('c2hvcnQta2V5');
     expect(parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_WEB_ENABLED: 'yes' }).ok).toBe(false);
+  });
+
+  it('derives the WhatsApp session key from the sign-in secret when none is given', () => {
+    const keyOf = (secret: string) => {
+      const result = parseEnv({ JWT_ACCESS_SECRET: secret, WHATSAPP_WEB_ENABLED: 'true', WHATSAPP_SESSION_KEY: '' });
+      return result.ok ? result.env.whatsappSessionKey : null;
+    };
+    const key = keyOf(SECRET);
+    expect(key).toHaveLength(32);
+    // The same after a restart, another for another secret, and never the secret itself.
+    expect(keyOf(SECRET)).toEqual(key);
+    expect(keyOf(`${SECRET}-other`)).not.toEqual(key);
+    expect(key?.equals(Buffer.from(SECRET).subarray(0, 32))).toBe(false);
+    // Off: no key is made. A missing sign-in secret is still the only fault named.
+    expect(parseEnv({ JWT_ACCESS_SECRET: SECRET })).toMatchObject({ ok: true, env: { whatsappSessionKey: null } });
+    expect(parseEnv({ WHATSAPP_WEB_ENABLED: 'true' })).toMatchObject({ ok: false, errors: [expect.stringContaining('JWT_ACCESS_SECRET')] });
   });
 
   it('accepts a full production config', () => {

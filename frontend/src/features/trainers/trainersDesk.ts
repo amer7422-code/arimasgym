@@ -61,7 +61,20 @@ export type CompareRow = {
   newSubscriptions: number;
   renewals: number;
 };
-export type CompareAnswer = { rows: CompareRow[] };
+export type CompareAnswer = {
+  /** Off: the club does not mark renewals, so they are not shown apart. */
+  renewalsMarked: boolean;
+  rows: CompareRow[];
+};
+/** What the count of sales is called: all of them, or only the new ones. */
+export const soldLabel = (renewalsMarked: boolean, isArabic: boolean) =>
+  renewalsMarked
+    ? isArabic
+      ? "اشتراكات جديدة"
+      : "New subscriptions"
+    : isArabic
+      ? "اشتراكات بيعت"
+      : "Subscriptions sold";
 
 /** One move carries at most this many; the server refuses more. */
 export const MOVE_LIMIT = 200;
@@ -139,6 +152,7 @@ export function sessionsCsv(
 
 export function compareCsv(
   rows: readonly CompareRow[],
+  renewalsMarked: boolean,
   isArabic: boolean,
 ): string {
   const p = (ar: string, en: string) => (isArabic ? ar : en);
@@ -148,8 +162,8 @@ export function compareCsv(
       p("الجلسات", "Sessions"),
       p("الأعضاء", "Members"),
       p("جلسات أُلغيت", "Taken back"),
-      p("اشتراكات جديدة", "New subscriptions"),
-      p("تجديدات", "Renewals"),
+      soldLabel(renewalsMarked, isArabic),
+      ...(renewalsMarked ? [p("تجديدات", "Renewals")] : []),
     ],
     rows.map((row) => [
       row.trainerName ?? "",
@@ -157,7 +171,7 @@ export function compareCsv(
       row.members,
       row.takenBack,
       row.newSubscriptions,
-      row.renewals,
+      ...(renewalsMarked ? [row.renewals] : []),
     ]),
   );
 }

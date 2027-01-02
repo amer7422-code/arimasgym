@@ -81,11 +81,12 @@ export type FilterBarProps = {
   className?: string;
 };
 
-// Box that holds a screen's search field and filters, with one button that puts them all back.
+// Box that holds a screen's search field and filters, with one button that puts them all back. The first one takes the
+// room that is left, unless it is a date: a date box keeps its own width beside the other one.
 export function FilterBar({ label, children, activeCount = 0, onReset, resetLabel, className = '' }: FilterBarProps) {
   return (
     <section aria-label={label} className={`rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ${className}`} role="search">
-      <div className="grid gap-3 md:flex md:flex-wrap md:items-end md:[&>*]:min-w-40 md:[&>*:first-child]:flex-1">{children}</div>
+      <div className="grid gap-3 md:flex md:flex-wrap md:items-end md:[&>*]:min-w-40 md:[&>*:first-child:not(:has(>input[type=date]))]:flex-1">{children}</div>
       {onReset && resetLabel && activeCount > 0 && (
         <div className="mt-3 flex justify-end">
           <button className="text-sm font-bold text-violet-700 hover:underline" onClick={onReset} type="button">{resetLabel} ({activeCount})</button>

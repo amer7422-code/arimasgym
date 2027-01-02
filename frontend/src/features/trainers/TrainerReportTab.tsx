@@ -18,6 +18,7 @@ import { downloadText } from "../hr/attendanceCsv";
 import { isoDay, query } from "../hr/hrShared";
 import TrainerTargetsInFile from "../trainerTargets/TrainerTargetsInFile";
 import { reportCsv, type TrainerReport } from "./trainerFile";
+import { soldLabel } from "./trainersDesk";
 import { useTrainerPart } from "./useTrainerPart";
 
 // TRN-FILE-01: one trainer's month: sessions, how many planned ones took place, members, new subscriptions and
@@ -85,10 +86,12 @@ export default function TrainerReportTab({
             ),
           },
           {
-            label: p("اشتراكات جديدة", "New subscriptions"),
+            label: soldLabel(data.renewalsMarked, isArabic),
             value: data.newSubscriptions,
           },
-          { label: p("تجديدات", "Renewals"), value: data.renewals },
+          ...(data.renewalsMarked
+            ? [{ label: p("تجديدات", "Renewals"), value: data.renewals }]
+            : []),
           {
             label: p("مواعيد ملغاة", "Cancelled"),
             value: data.cancelled,

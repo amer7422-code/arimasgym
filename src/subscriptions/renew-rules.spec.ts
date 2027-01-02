@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { daysSinceLastEnd, isRenewalSale, isReturningMember, returningPriceFor, type PastSubscription } from './renew-rules';
+import { daysSinceLastEnd, isRenewalSale, isReturningMember, renewalsMarked, returningPriceFor, type PastSubscription } from './renew-rules';
 
 // SUB-RENEW-01: Subscription settings → 6. Renewals and returning customers.
 describe('renewals and returning customers', () => {
@@ -16,6 +16,13 @@ describe('renewals and returning customers', () => {
     expect(isRenewalSale({ autoTag: true }, { id: 'plan-b', typeId: null }, past)).toBe(true);
     expect(isRenewalSale({ autoTag: true }, { id: 'plan-d', typeId: null }, past)).toBe(false);
     expect(isRenewalSale({ autoTag: true }, { id: 'plan-a', typeId: gymType }, [])).toBe(false);
+  });
+
+  it('says that renewals are marked while tagging is on, or when one of the sales was marked before it was turned off', async () => {
+    const db = (renewAutoTag: boolean) => ({ subscriptionSettings: { findUnique: async () => ({ renewAutoTag }) } }) as never;
+    expect(await renewalsMarked(db(false), [{ isRenewal: false }])).toBe(false);
+    expect(await renewalsMarked(db(false), [{ isRenewal: false }, { isRenewal: true }])).toBe(true);
+    expect(await renewalsMarked(db(true), [])).toBe(true);
   });
 
   it('counts the days since the last subscription ended, and none while one still runs', () => {

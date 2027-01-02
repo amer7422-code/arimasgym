@@ -16,6 +16,7 @@ import {
   todayIn,
 } from "../common/dates";
 import { PrismaService } from "../prisma/prisma.service";
+import { renewalsMarked } from "./renew-rules";
 import { trainerAtBranch, trainersAtBranch } from "./sale-rules";
 import type { MoveTrainerMembersDto } from "./trainers-desk.dto";
 import type {
@@ -521,6 +522,7 @@ export class TrainersDeskService {
     return {
       from,
       to,
+      renewalsMarked: await renewalsMarked(this.prisma, sales),
       rows: compareTrainers(compared, sales, (id) => names.get(id) ?? null),
     };
   }

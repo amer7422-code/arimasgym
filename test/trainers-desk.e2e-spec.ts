@@ -252,6 +252,7 @@ describe("the trainers of a branch (e2e)", () => {
     const compared = (
       await as(tok.manager).get(`/trainers/compare?${period}`).expect(200)
     ).body;
+    expect(compared.renewalsMarked).toBe(false);
     expect(compared.rows[0]).toMatchObject({
       trainerId: ids.huda,
       sessions: 1,

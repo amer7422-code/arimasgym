@@ -552,10 +552,13 @@ export default function SubscriptionsPanel(props: Props) {
                   {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} — {formatCurrency(plan.priceAtBranch!.price, plan.priceAtBranch!.currency, locale)}</option>)}
                 </select>
               </label>
-              <label className="block space-y-1.5">
-                <span className="text-sm font-semibold">{words.startDate}</span>
-                <input className="form-control" disabled={busy || saleNeedsRefresh} max={startMax} min={startMin} onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
-              </label>
+              <div className="space-y-1.5">
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-semibold">{words.startDate}</span>
+                  <input className="form-control" disabled={busy || saleNeedsRefresh} max={startMax} min={startMin} onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
+                </label>
+                <p className="text-xs text-slate-500">{words.automaticDate}</p>
+              </div>
               {offersFirstVisit && startOffer && (
                 <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">
                   <input checked={startsOnFirstVisit} className="mt-1" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} name="startOnFirstVisit" onChange={(event) => setFirstVisitChoice(event.target.checked)} type="checkbox" />
@@ -611,7 +614,6 @@ export default function SubscriptionsPanel(props: Props) {
                 />
               )}
               {props.canOverrideRules && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.overrideReason}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} maxLength={500} onChange={(event) => setOverrideReason(event.target.value)} value={overrideReason} /></label>}
-              <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
               {pendingSale && (
                 <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">
                   <p>{pendingDiffers ? words.pendingChanged : words.pendingSale}</p>
@@ -658,8 +660,13 @@ export default function SubscriptionsPanel(props: Props) {
               <div className="mt-2 flex items-center gap-3">
                 <DaysRing isArabic={isArabic} locale={locale} subscription={subscription} />
                 <div className="min-w-0">
-                  <p className="text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
-                  <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
+                  <p className="text-xs text-slate-500">{formatDate(subscription.startDate, locale)} — {formatDate(subscription.endDate, locale)}</p>
+                  <p className="mt-1 text-xs text-slate-600 empty:hidden">
+                    {[
+                      props.canReadFinancials && subscription.price !== undefined && subscription.currency ? formatCurrency(subscription.price, subscription.currency, locale) : null,
+                      subscription.remainingSessions === null ? null : `${formatNumber(subscription.remainingSessions, locale)} ${isArabic ? 'جلسة متبقية' : 'sessions left'}`,
+                    ].filter(Boolean).join(' · ')}
+                  </p>
                   {subscription.visitDays && <p className={`mt-1 text-xs ${subscription.visitDays.left === 0 && !subscription.visitDays.countedToday ? 'font-bold text-amber-800' : 'text-slate-600'}`}>{visitDaysUsedText(subscription.visitDays, isArabic, (day) => formatDate(day, locale, { dateStyle: 'medium' }))}</p>}
                 </div>
               </div>

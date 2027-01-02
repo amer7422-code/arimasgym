@@ -759,7 +759,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
               {detail.mergedInto && (
                 <div className="space-y-1 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" data-testid="member-merged-into" role="status">
                   <p>{text.mergedFile}</p>
-                  <p className="font-bold">{text.merged} <a className="underline underline-offset-4" href={`#/members/${encodeURIComponent(detail.mergedInto.id)}`}>{detail.mergedInto.fullName} (#{formatNumber(detail.mergedInto.memberNo, locale)})</a>{detail.mergedAt && <> · {formatDate(detail.mergedAt, locale)}</>}</p>
+                  <p className="font-bold">{text.merged} <a className="underline underline-offset-4" href={`#/members/${encodeURIComponent(detail.mergedInto.id)}`}>{detail.mergedInto.fullName} (<bdi dir="ltr">#{formatNumber(detail.mergedInto.memberNo, locale)}</bdi>)</a>{detail.mergedAt && <> · {formatDate(detail.mergedAt, locale)}</>}</p>
                   {detail.mergeReason && <p>{detail.mergeReason}</p>}
                 </div>
               )}
@@ -767,7 +767,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                 <div className="rounded-2xl bg-slate-50 p-3 text-sm" data-testid="member-merged-from">
                   <p className="text-xs text-slate-500">{text.mergedFrom}</p>
                   <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-                    {mergedFrom.map((file) => <li key={file.id}><a className="font-semibold underline underline-offset-4" href={`#/members/${encodeURIComponent(file.id)}`}>{file.fullName} (#{formatNumber(file.memberNo, locale)})</a></li>)}
+                    {mergedFrom.map((file) => <li key={file.id}><a className="font-semibold underline underline-offset-4" href={`#/members/${encodeURIComponent(file.id)}`}>{file.fullName} (<bdi dir="ltr">#{formatNumber(file.memberNo, locale)}</bdi>)</a></li>)}
                   </ul>
                 </div>
               )}
@@ -863,7 +863,7 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                             <tbody className="divide-y divide-slate-100">
                               {statement.map((line, index) => (
                                 <tr key={`${line.sourceId ?? line.sourceType}-${index}`}>
-                                  <td className="whitespace-nowrap p-2">{formatDate(line.postedAt, locale, { dateStyle: 'short' })}</td>
+                                  <td className="whitespace-nowrap p-2">{formatDate(line.postedAt, locale)}</td>
                                   <td className="p-2">{line.memo || line.sourceType}</td>
                                   <td className="p-2 tabular-nums">{formatCurrency(line.charge, line.currency, locale)}</td>
                                   <td className="p-2 tabular-nums">{formatCurrency(line.credit, line.currency, locale)}</td>

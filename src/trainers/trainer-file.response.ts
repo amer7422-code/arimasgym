@@ -158,8 +158,11 @@ export interface TrainerReportResponse {
   bookings: number;
   newSubscriptions: number;
   renewals: number;
+  // Off: no sale is marked as a renewal, so every sale counts as a new subscription.
+  renewalsMarked: boolean;
   ended: number;
   endedRenewed: number;
+  // The same percent as the trainer's target: 2 of 3 is 66.
   renewalRate: number | null;
   series: { month: string; sessions: number }[];
   rows: {

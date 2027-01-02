@@ -42,6 +42,9 @@ Plain HTML inside the app is styled for light, dark, more contrast, less motion 
 | a search | `SearchField` | `shared/ui/SearchField.tsx` |
 | a new alert | its page in `ALERT_SECTIONS`, so the red count finds it | `shared/sectionAlerts.ts` |
 
+`Modal` takes the person to the first box that needs correcting when a save is refused, as long as the box carries its
+`error` (`aria-invalid`). In a `FilterBar` the first filter takes the free room unless it is a date.
+
 ## What stops a screen without them
 
 - `shared/ui/appleScreens.test.ts`: a page with no title or section icon, a whole number with no buttons, a setting that

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   askConfirm: vi.fn(),
   downloadText: vi.fn(),
   hidden: { list: "" },
+  marked: { on: false },
 }));
 
 vi.mock("../../api/client", () => ({
@@ -80,6 +81,16 @@ const session = {
   reversed: true,
 };
 
+const compared = {
+  trainerId: "t1",
+  trainerName: "سامي",
+  sessions: 9,
+  takenBack: 1,
+  members: 3,
+  newSubscriptions: 4,
+  renewals: 2,
+};
+
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 
@@ -106,7 +117,8 @@ beforeEach(() => {
       };
     if (path.startsWith("/trainers/sessions"))
       return { rows: [session], count: 1, truncated: false };
-    if (path.startsWith("/trainers/compare")) return { rows: [] };
+    if (path.startsWith("/trainers/compare"))
+      return { renewalsMarked: mocks.marked.on, rows: [compared] };
     return { moved: 1, skipped: 0 };
   });
 });
@@ -162,6 +174,25 @@ describe("TRN-TEAM-01: the trainers page", () => {
       },
     ]);
     expect(view.textContent).toContain("نُقل 1 اشتراك إلى هدى");
+  });
+
+  it("shows renewals apart only when the club marks them", async () => {
+    mocks.marked.on = false;
+    const view = await mount();
+    await act(async () => button("مقارنة المدربين").click());
+    expect(view.textContent).toContain("اشتراكات بيعت");
+    expect(view.textContent).not.toContain("تجديدات");
+    await act(async () => button("تنزيل").click());
+    expect(mocks.downloadText.mock.calls.at(-1)?.[1]).not.toContain("تجديدات");
+    act(() => root?.unmount());
+    container?.remove();
+
+    mocks.marked.on = true;
+    const again = await mount();
+    await act(async () => button("مقارنة المدربين").click());
+    expect(again.textContent).toContain("اشتراكات جديدة");
+    expect(again.textContent).toContain("تجديدات");
+    mocks.marked.on = false;
   });
 
   it("asks again before a trainer goes past the limit, and stops on a no", async () => {

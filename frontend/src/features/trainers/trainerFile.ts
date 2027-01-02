@@ -1,7 +1,7 @@
 import { ApiError, apiRequest } from "../../api/client";
 import { askConfirm } from "../../shared/ui/ConfirmDialog";
 import { csvText } from "../hr/staffScreensShared";
-import type { DeskMember } from "./trainersDesk";
+import { soldLabel, type DeskMember } from "./trainersDesk";
 
 // TRN-FILE-01: the shapes of the trainer's file, schedule and report, the words of a refusal, and the one way to mark a
 // planned session done.
@@ -132,6 +132,8 @@ export type TrainerReport = {
   bookings: number;
   newSubscriptions: number;
   renewals: number;
+  /** Off: the club does not mark renewals, so they are not shown apart. */
+  renewalsMarked: boolean;
   ended: number;
   endedRenewed: number;
   renewalRate: number | null;
@@ -384,8 +386,10 @@ export function reportCsv(report: TrainerReport, isArabic: boolean): string {
     [p("مواعيد ملغاة", "Planned sessions cancelled"), report.cancelled],
     [p("نسبة الالتزام", "Attendance"), rate(report.attendanceRate)],
     [p("حجوزات خدمات تمت", "Service bookings done"), report.bookings],
-    [p("اشتراكات جديدة", "New subscriptions"), report.newSubscriptions],
-    [p("تجديدات", "Renewals"), report.renewals],
+    [soldLabel(report.renewalsMarked, isArabic), report.newSubscriptions],
+    ...(report.renewalsMarked
+      ? ([[p("تجديدات", "Renewals"), report.renewals]] as [string, number][])
+      : []),
     [p("اشتراكات انتهت", "Subscriptions ended"), report.ended],
     [p("جدّد منها", "Of them renewed"), report.endedRenewed],
   ];

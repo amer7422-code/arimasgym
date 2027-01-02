@@ -240,7 +240,7 @@ async function shoot(size) {
           await settle(page);
         }
         if (shot.scrollTo) {
-          await page.getByText(shot.scrollTo).last().scrollIntoViewIfNeeded();
+          await page.getByText(shot.scrollTo).last().evaluate((el) => el.scrollIntoView({ block: 'center' }));
           await page.waitForTimeout(300);
         } else {
           await page.evaluate(() => {

@@ -175,8 +175,8 @@ export default function StatementView({ id, layout, isArabic, onBack }: Props) {
       const sure = await askConfirm({
         title: p("إغلاق الكشف؟", "Close the statement?"),
         message: p(
-          "البنك والدفاتر متطابقان. يمكن فتحه من جديد ما دام آخر كشف للحساب.",
-          "The bank and the books agree. It can be opened again while it is the account's last one.",
+          "لا فرق بلا تفسير بين البنك والدفاتر. يمكن فتحه من جديد ما دام آخر كشف للحساب.",
+          "No gap between the bank and the books is left unexplained. It can be opened again while it is the account's last one.",
         ),
         confirmLabel: p("إغلاق الكشف", "Close it"),
       });
@@ -518,16 +518,26 @@ export default function StatementView({ id, layout, isArabic, onBack }: Props) {
             done: tied,
             text: tied
               ? p("كل سطر مربوط بقيده.", "Every line is tied to its entry.")
-              : p(
-                  `أسطر لم تُربط بعد: ${figures.unmatchedLines}.`,
-                  `Lines not tied yet: ${figures.unmatchedLines}.`,
-                ),
+              : data.lines.length === 0
+                ? p(
+                    "لا أسطر لتُربط بقيودها بعد.",
+                    "There are no lines to tie yet.",
+                  )
+                : p(
+                    `أسطر لم تُربط بعد: ${figures.unmatchedLines}.`,
+                    `Lines not tied yet: ${figures.unmatchedLines}.`,
+                  ),
           },
           {
             key: "equal",
             done: equal,
             text: equal
-              ? p("البنك والدفاتر متطابقان.", "The bank and the books agree.")
+              ? Number(data.closingBalance) === Number(figures.bookBalance)
+                ? p("البنك والدفاتر متطابقان.", "The bank and the books agree.")
+                : p(
+                    "ما لم يُربط هنا يفسر الفرق بين البنك والدفاتر.",
+                    "What is not tied here explains the gap between the bank and the books.",
+                  )
               : isOut(figures.difference)
                 ? p(
                     `في الدفاتر أكثر مما في البنك بمقدار ${money(withoutSign(figures.difference), data.currency, isArabic)}.`,

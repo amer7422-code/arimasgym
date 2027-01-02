@@ -273,7 +273,7 @@ export default function InvoiceTemplatePanel({ isArabic }: Props) {
       )}
 
       {draft && (
-        <div className="grid gap-6 xl:grid-cols-2">
+        <div className="space-y-6">
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <SelectField
@@ -379,16 +379,18 @@ export default function InvoiceTemplatePanel({ isArabic }: Props) {
               )}
             </p>
             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4">
-              <InvoicePaper
-                invoice={example(
-                  draft.language === "SCREEN"
-                    ? isArabic
-                    : draft.language === "AR",
-                  currency,
-                )}
-                isArabic={isArabic}
-                template={draft}
-              />
+              <div className={draft.paper === "A4" ? "min-w-[34rem]" : ""}>
+                <InvoicePaper
+                  invoice={example(
+                    draft.language === "SCREEN"
+                      ? isArabic
+                      : draft.language === "AR",
+                    currency,
+                  )}
+                  isArabic={isArabic}
+                  template={draft}
+                />
+              </div>
             </div>
           </div>
         </div>

@@ -59,6 +59,25 @@ const NOTES: { pattern: RegExp; words: Words; method?: number }[] = [
     pattern: /^salary payment (.+)$/,
     words: { ar: "صرف راتب، المرجع $1", en: "Salary paid, reference $1" },
   },
+  // ADV-01: paid, with or without the bank's number, and given back.
+  {
+    pattern: /^salary advance (\d{4})-(\d{2}) given back$/,
+    words: {
+      ar: "رد سلفة $2/$1",
+      en: "Advance of $2/$1 given back",
+    },
+  },
+  {
+    pattern: /^salary advance (\d{4})-(\d{2})$/,
+    words: { ar: "سلفة $2/$1", en: "Advance of $2/$1" },
+  },
+  {
+    pattern: /^salary advance (\d{4})-(\d{2}) (.+)$/,
+    words: {
+      ar: "سلفة $2/$1، المرجع $3",
+      en: "Advance of $2/$1, reference $3",
+    },
+  },
   {
     pattern: /^opening balance from import$/,
     words: {

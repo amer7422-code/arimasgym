@@ -108,6 +108,25 @@ describe("charts (APPLE-06)", () => {
     ).toEqual(["5", "2.5", "0"]);
   });
 
+  it("opens on the bar it is asked for, unless that one has no number", () => {
+    const asked = (key: string | undefined) => (
+      <BarSeries
+        bars={days}
+        isArabic={false}
+        key={key ?? "none"}
+        locale="en-GB"
+        name="Visits"
+        opensOnKey={key}
+        summary="Visits"
+        valueText={(value) => `${value} visits`}
+      />
+    );
+    show(asked(days[0]?.key));
+    expect(slider().getAttribute("aria-valuetext")).toBe("Sunday: 12 visits");
+    show(asked(days.find((day) => day.value === null)?.key));
+    expect(slider().getAttribute("aria-valuetext")).toBe("Monday: 35 visits");
+  });
+
   it("follows the arrow keys in the direction of the language", () => {
     show(chart(false));
     press("ArrowRight");

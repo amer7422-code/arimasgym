@@ -34,9 +34,12 @@ export function usePointsHistory(
 export default function PointsHistoryChart({
   history,
   isArabic,
+  month,
 }: {
   history: PointsHistory | null;
   isArabic: boolean;
+  /** The month on the screen around it; without one, or when it is older, the newest is read out first. */
+  month?: string;
 }) {
   const counted = history?.months.filter((one) => one.active) ?? [];
   if (!history || counted.length < 2) return null;
@@ -56,6 +59,7 @@ export default function PointsHistoryChart({
       locale={localeOf(isArabic)}
       name={isArabic ? "النقاط شهراً بشهر" : "Points month by month"}
       opensOn="newest"
+      opensOnKey={month}
       summary={
         isArabic
           ? `الأعلى في ${monthText(best.month, true)}: ${pointsText(best.total, true)}.`

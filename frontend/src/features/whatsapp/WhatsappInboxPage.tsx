@@ -75,11 +75,11 @@ export default function WhatsappInboxPage({ isArabic, onOpenSettings }: Props) {
     },
     {
       id: "mine",
-      label: p("المسندة إليّ", "Given to me"),
+      label: p("لي", "Mine"),
       count: data?.counts.mine,
     },
-    { id: "open", label: p("المفتوحة", "Open"), count: data?.counts.open },
-    { id: "closed", label: p("المغلقة", "Closed") },
+    { id: "open", label: p("مفتوحة", "Open") },
+    { id: "closed", label: p("مغلقة", "Closed") },
   ];
 
   const nothing = search
@@ -189,7 +189,7 @@ export default function WhatsappInboxPage({ isArabic, onOpenSettings }: Props) {
             />
           )}
           {(data.enabled || data.items.length > 0 || openId !== null) && (
-            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
               <Panel
                 className={`flex flex-col gap-4 ${openId ? "hidden lg:flex" : ""}`}
               >
@@ -204,6 +204,8 @@ export default function WhatsappInboxPage({ isArabic, onOpenSettings }: Props) {
                 />
                 {!search && (
                   <Tabs
+                    // Four views side by side in a narrow column, so each one takes less room around its words.
+                    className="[&>button]:px-2.5!"
                     idBase="inbox"
                     items={tabs}
                     label={p("المحادثات", "Conversations")}
@@ -305,6 +307,13 @@ function Row({
   onOpen: () => void;
 }) {
   const p = (ar: string, en: string) => (isArabic ? ar : en);
+  const about = [
+    one.assignedTo?.name,
+    showsNumber ? one.account.label : null,
+    showsBranch && one.branchId === null
+      ? p("فرعه غير معروف", "Branch not known")
+      : null,
+  ].filter((words): words is string => Boolean(words));
   return (
     <button
       aria-current={open ? "true" : undefined}
@@ -333,11 +342,7 @@ function Row({
               {p("تأخر الرد", "Answer is late")}
             </StatusBadge>
           )}
-          {one.assignedTo && <span>{one.assignedTo.name}</span>}
-          {showsNumber && <span>{one.account.label}</span>}
-          {showsBranch && one.branchId === null && (
-            <span>{p("فرعه غير معروف", "Branch not known")}</span>
-          )}
+          {about.length > 0 && <span>{about.join(" · ")}</span>}
         </span>
       </span>
     </button>

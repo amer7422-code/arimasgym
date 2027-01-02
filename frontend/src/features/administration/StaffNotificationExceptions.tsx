@@ -6,7 +6,7 @@ import { ApiError, apiRequest } from '../../api/client';
 // NOTIF-RBAC-01: one employee's exceptions to the Roles group "الإشعارات والتنبيهات". Each alert kind follows the
 // role, or is switched on or off for this employee only. Switching on never shows an alert from a screen the
 // employee cannot open; the server enforces that, this panel only says so.
-export type KnownReceiveKind = 'subscriptions' | 'leads' | 'cash' | 'whatsapp' | 'attendance' | 'leaves' | 'followups' | 'stock' | 'payroll' | 'contracts' | 'bookings' | 'expenses' | 'people' | 'feedback' | 'tasks' | 'shifts' | 'targets' | 'reviews' | 'accounting' | 'advances' | 'overtime';
+export type KnownReceiveKind = 'subscriptions' | 'leads' | 'cash' | 'whatsapp' | 'attendance' | 'leaves' | 'followups' | 'stock' | 'payroll' | 'contracts' | 'bookings' | 'expenses' | 'people' | 'feedback' | 'tasks' | 'shifts' | 'targets' | 'reviews' | 'accounting' | 'advances' | 'overtime' | 'inbox';
 // NOTIF-HUB-01: a kind added on the server after this screen shows under the name the server sends.
 export type ReceiveKind = KnownReceiveKind | (string & {});
 export type PreferenceMode = 'ROLE' | 'ON' | 'OFF';
@@ -36,6 +36,7 @@ export const KIND_LABELS: Record<KnownReceiveKind, { ar: string; en: string }> =
   accounting: { ar: 'المحاسبة والأصول والميزانيات', en: 'Accounting, assets and budgets' },
   advances: { ar: 'سلف الموظفين', en: 'Salary advances' },
   overtime: { ar: 'البدلات والعمل الإضافي', en: 'Allowances and overtime' },
+  inbox: { ar: 'صندوق رسائل واتساب', en: 'WhatsApp inbox' },
 };
 
 export function kindName(item: NotificationPreference, isArabic: boolean): string {

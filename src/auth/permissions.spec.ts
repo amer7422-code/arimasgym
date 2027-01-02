@@ -93,6 +93,7 @@ import {
   WhatsappSettingsController,
   WhatsappTemplatesController,
 } from '../whatsapp/whatsapp.controller';
+import { WhatsappInboxController } from '../whatsapp/inbox/inbox.controller';
 
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
@@ -102,7 +103,7 @@ const CONTROLLERS = [
   SuppliersController, PurchasesController, StockTransfersController,
   AttendanceController, TrainerSessionsController, EntrySettingsController, ReportsController, ReasonsReportController, ReportListsController, DashboardCardsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController, ApprovalsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
-  RolesController, WhatsappTemplatesController, WhatsappSettingsController,
+  RolesController, WhatsappTemplatesController, WhatsappSettingsController, WhatsappInboxController,
   WhatsappAccountsController,
   WhatsappConsentsController,
   WhatsappMessagesController,
@@ -609,6 +610,12 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'WhatsappMessagesController.create': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
   'WhatsappMessagesController.release': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
   'WhatsappMessagesController.cancel': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
+  'WhatsappInboxController.list': { kind: 'permission', permissions: ['whatsapp.inbox.read'] },
+  'WhatsappInboxController.settings': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
+  'WhatsappInboxController.saveSettings': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
+  'WhatsappInboxController.thread': { kind: 'permission', permissions: ['whatsapp.inbox.read'] },
+  'WhatsappInboxController.update': { kind: 'permission', permissions: ['whatsapp.inbox.reply'] },
+  'WhatsappInboxController.reply': { kind: 'permission', permissions: ['whatsapp.inbox.reply'] },
   'WhatsappAutomationsController.list': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
   'WhatsappAutomationsController.update': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
   'EnrollmentsController.options': { kind: 'permission', permissions: ['member.write'] },
@@ -854,6 +861,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'fitness.library.manage', 'fitness.plan.read', 'fitness.plan.manage', 'trainer.schedule.manage', 'trainer.target.read', 'lead.assign',
     'followup.log.view', 'followup.report.view', 'sales.team.read', 'sales.team.handover',
     'feedback.create', 'feedback.read', 'feedback.manage', 'notify.feedback',
+    'whatsapp.inbox.read', 'whatsapp.inbox.reply', 'notify.inbox',
     'task.create', 'task.read', 'task.manage', 'notify.tasks',
     'hr.requests.create', 'hr.swaps.approve', 'hr.permits.approve', 'notify.shifts',
     'target.own', 'notify.targets', 'commission.own',
@@ -874,6 +882,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'service.read', 'service.redeem', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete',
     'feedback.create', 'notify.feedback',
+    'whatsapp.inbox.read', 'whatsapp.inbox.reply', 'notify.inbox',
     'task.create', 'notify.tasks', 'hr.requests.create', 'notify.shifts',
     'target.own', 'notify.targets', 'commission.own',
     'advance.own', 'notify.advances',

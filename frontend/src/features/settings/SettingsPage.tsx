@@ -30,7 +30,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates' | 'shiftTemplates' | 'staffLeaves' | 'shiftRequests' | 'subscriptionSettings';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'followUp' | 'followUpLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'trainerTargetsLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'staffPointsLayout' | 'commissionsLayout' | 'advances' | 'advancesLayout' | 'payExtras' | 'payExtrasLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'salesTeamLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'financeSettings' | 'invoiceTemplate' | 'bankLayout' | 'assetsLayout' | 'budgetsLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'dashboardLayout' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'leadsLayout' | 'followUp' | 'followUpLayout' | 'membersLayout' | 'staffLayout' | 'trainersLayout' | 'trainerTargetsLayout' | 'peopleLayout' | 'fitnessLayout' | 'feedbackLayout' | 'tasksLayout' | 'shiftRequestsLayout' | 'reviewsLayout' | 'staffPointsLayout' | 'commissionsLayout' | 'advances' | 'advancesLayout' | 'payExtras' | 'payExtrasLayout' | 'receptionLayout' | 'memberEntry' | 'posLayout' | 'inventoryLayout' | 'invoicesLayout' | 'reportListsLayout' | 'targetsLayout' | 'salesTeamLayout' | 'paymentMethods' | 'offersLayout' | 'guidesLayout' | 'notificationCenter' | 'whatsappInboxLayout' | 'payroll' | 'expenses' | 'accounting' | 'accountingLayout' | 'financeSettings' | 'invoiceTemplate' | 'bankLayout' | 'assetsLayout' | 'budgetsLayout' | 'attendance' | 'staffScreens' | 'services' | 'liveSync';
 // UI-ICONS-01: icons are names from the central registry, so a setting shares the icon and colour of its page.
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: AppIconName; items: SettingsItem[] };
@@ -227,6 +227,8 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
       ar: ['التواصل والإشعارات', 'واتساب والرسائل الآلية'], en: ['Messages and notices', 'WhatsApp and automatic messages'],
       items: [
         { id: 'whatsappSettings', link: 'whatsappSettings', icon: 'whatsappSettings', allowed: access.whatsappSettings, ar: ['إعدادات واتساب', 'الأرقام والتوقيت والقواعد'], en: ['WhatsApp settings', 'Numbers, timing and rules'] },
+        // WA-010: the inbox is turned on in the WhatsApp settings.
+        { id: 'whatsappInboxLayout', view: 'whatsappInboxLayout', icon: 'whatsappInbox', allowed: access.salesLayout, ar: ['تخصيص صندوق رسائل واتساب', 'الأزرار والأجزاء الظاهرة في المحادثات'], en: ['Customise the WhatsApp inbox', 'The buttons and parts that show in the conversations'] },
         { id: 'notificationCenter', view: 'notificationCenter', icon: 'notifications', allowed: access.notificationCenter, ar: ['مركز التنبيهات', 'إيقاف أنواع التنبيهات للنادي كله ومدد ظهورها'], en: ['Notification centre', 'Turn alert kinds off for the whole club and how long they show'] },
         { id: 'whatsappTemplates', link: 'whatsappTemplates', icon: 'whatsappTemplates', allowed: access.whatsappTemplates, ar: ['قوالب واتساب', 'نصوص الرسائل'], en: ['WhatsApp templates', 'Message texts'] },
       ],
@@ -365,6 +367,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'invoicesLayout' && access.salesLayout && <ScreenLayoutPanel icon="invoices" isArabic={isArabic} screen="invoices" />}
           {view === 'reportListsLayout' && access.salesLayout && <ScreenLayoutPanel icon="reports" isArabic={isArabic} screen="reportLists" />}
           {view === 'targetsLayout' && access.salesLayout && <ScreenLayoutPanel icon="targets" isArabic={isArabic} screen="targets" />}
+          {view === 'whatsappInboxLayout' && access.salesLayout && <ScreenLayoutPanel icon="whatsappInbox" isArabic={isArabic} screen="whatsappInbox" />}
           {view === 'staffPointsLayout' && access.salesLayout && <ScreenLayoutPanel icon="staffPoints" isArabic={isArabic} screen="staffPoints" />}
           {view === 'salesTeamLayout' && access.salesLayout && <ScreenLayoutPanel icon="salesTeam" isArabic={isArabic} screen="salesTeam" />}
           {view === 'memberEntry' && access.memberEntry && <MemberEntrySettingsPanel canOpenPolicies={access.policies} canOpenRoles={access.roles} isArabic={isArabic} onOpen={onNavigate} />}

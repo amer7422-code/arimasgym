@@ -155,6 +155,8 @@
 | `whatsapp.account.manage` (WA-002: add, link by QR or pairing code, unlink and archive WhatsApp numbers; manual test message to a consenting number; organization-level) | ✓ | — | — | — | — | — |
 | `whatsapp.consent.manage` (WA-002: record or withdraw a contact's service and marketing consent; organization-level; WA-005: no screen, a member's own number counts as consenting unless a stop word revoked it) | ✓ | — | — | — | — | — |
 | `whatsapp.message.manage` (WA-003: queue a message to a consenting number, read the message log, release held messages or cancel them; organization-level) | ✓ | — | — | — | — | — |
+| `whatsapp.inbox.read` (what the branch's members and leads write on WhatsApp, and the answers; a contact whose branch is not known yet is seen by everybody who holds it; WA-010) | ✓ | ✓ | ✓ | — | — | — |
+| `whatsapp.inbox.reply` (answer a conversation, close it, give it to somebody, or move it to a branch where one answers; WA-010) | ✓ | ✓ | ✓ | — | — | — |
 | `settings.view` (open the settings screen from the sidebar; each item inside keeps its own permission; owner decision 2026-12-16) | ✓ | ✓ | — | — | — | — |
 | `branding.manage` (change the club name, logo, colours and the colour style every staff member sees; organization-level; owner decision 2026-12-16) | ✓ | — | — | — | — | — |
 | `service.read` (services, categories, prices and a member's included-service balances; SRV-01) | ✓ | ✓ | ✓ | — | — | — |
@@ -226,6 +228,7 @@
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
+| `notify.inbox` (WhatsApp messages that waited longer for an answer than the settings allow; also needs `whatsapp.inbox.read`; WA-010) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.followups` (receive member follow-ups due today or overdue; also needs `member.followup.manage`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.stock` (receive low or out-of-stock alerts; also needs `stock.read`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.bookings` (receive app bookings waiting for confirmation and today's bookings not yet marked; also needs `service.booking.read`; SRV-03) | ✓ | ✓ | ✓ | — | — | — |
@@ -356,6 +359,9 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `PUT /hr/reviews/criteria` (REVIEWS-01) | `hr.reviews.criteria` at organization level |
 | `GET /hr/points`, `GET /hr/points/one` (POINTS-01) | Staff authentication, branch in scope, and `hr.points.own` or `hr.points.read`; everybody's only with `hr.points.read`, and the ranking without it only while the screen's settings show it |
 | `GET /hr/points/rules`, `PUT /hr/points/rules` (POINTS-01) | `hr.points.rules` at organization level |
+| `GET /whatsapp/inbox`, `GET /whatsapp/inbox/:id` (WA-010) | `whatsapp.inbox.read`, branch in scope; a conversation of another branch is not found |
+| `PATCH /whatsapp/inbox/:id`, `POST /whatsapp/inbox/:id/messages` (WA-010) | `whatsapp.inbox.reply` at the conversation's branch |
+| `GET /whatsapp/inbox/settings`, `PUT /whatsapp/inbox/settings` (WA-010) | `whatsapp.settings.manage` at organization level |
 | `POST /hr/points/awards`, `POST /hr/points/awards/:id/cancel` (POINTS-01) | `hr.points.give`, branch in scope, never for oneself; this month only |
 | `GET /members/duplicates`, `POST /members/duplicates/dismiss`, `GET /members/merge-preview`, `POST /members/merge` (SMALL-01) | `member.merge`, both members in scope |
 | `GET /members/subscription-overlaps` (SMALL-01) | `member.read`, members in scope |

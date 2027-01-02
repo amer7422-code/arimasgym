@@ -136,6 +136,7 @@
 | [`WA-007-whatsapp-daily-summary.md`](WA-007-whatsapp-daily-summary.md) | الملخص اليومي للنادي عبر WhatsApp |
 | [`WA-008-whatsapp-branch-numbers.md`](WA-008-whatsapp-branch-numbers.md) | رقم WhatsApp لكل فرع |
 | [`WA-009-whatsapp-review-fixes.md`](WA-009-whatsapp-review-fixes.md) | إصلاحات مراجعة وحدة WhatsApp |
+| [`WA-010-whatsapp-inbox.md`](WA-010-whatsapp-inbox.md) | صندوق الرسائل الواردة: محادثات كل فرع والرد عليها من التطبيق |
 
 ## 9. الأمن والصلاحيات (ملفان)
 

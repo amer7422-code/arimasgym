@@ -449,6 +449,23 @@ export const SCREENS = {
       rankForStaff: { default: 'HIDDEN' },
     },
   },
+  // WA-010: the WhatsApp inbox (#/marketing/whatsapp/inbox). Display only: a hidden button is never a permission.
+  whatsappInbox: {
+    manage: 'role.manage',
+    fields: {},
+    buttons: {
+      texts: { default: 'SHOWN' },
+      assign: { default: 'SHOWN' },
+      close: { default: 'SHOWN' },
+      addLead: { default: 'SHOWN' },
+    },
+    columns: {
+      branch: { default: 'SHOWN' },
+      number: { default: 'SHOWN' },
+      automatic: { default: 'SHOWN' },
+      memberFile: { default: 'SHOWN' },
+    },
+  },
   // ACC-02: accounting (#/finance/accounting). OtherIncomeService enforces the two fields of the income form when they are
   // REQUIRED. The rest is display only: a hidden tab is never a permission.
   accounting: {

@@ -396,6 +396,11 @@ describe('notification centre linked to the app', () => {
     expect(notificationCopy(badge, true, NOW)).toMatchObject({ title: 'مُنحت شارة جديدة', body: 'الشارة وسببها في صفحة نقاطك لشهر ديسمبر 2026 في فرع الخرطوم.' });
     expect(notificationCopy({ ...badge, kind: 'points.month' }, false, NOW).body).toBe('Your points and badges for December 2026 at الخرطوم are ready.');
     expect(notificationActions(badge, true).map((a) => a.route)).toEqual(['#/hr/points']);
+    // WA-010: how many wait, never who they are.
+    const inbox: NotificationItem = { ...leads, key: 'inbox.waiting:b1:1', kind: 'inbox.waiting', count: 3, mineCount: 1 };
+    expect(notificationCopy(inbox, true, NOW)).toMatchObject({ title: 'رسائل واتساب تنتظر الرد', body: 'عدد المحادثات التي طال انتظارها في فرع الخرطوم: 3، منها 1 مسندة إليك.' });
+    expect(notificationCopy({ ...inbox, branchId: null, branchName: null, mineCount: undefined }, false, NOW).body).toBe('Conversations waiting too long from contacts whose branch is not known yet: 3.');
+    expect(notificationActions(inbox, true).map((a) => a.route)).toEqual(['#/marketing/whatsapp/inbox']);
     // ADV-01: whose salary it comes from, never how much.
     const advance: NotificationItem = { ...leads, key: 'advances.paid:s1:1', kind: 'advances.paid', count: undefined, month: '2026-11' };
     expect(notificationCopy(advance, true, NOW)).toMatchObject({ title: 'صُرفت سلفتك', body: 'تُخصم من راتب نوفمبر 2026 في فرع الخرطوم.' });

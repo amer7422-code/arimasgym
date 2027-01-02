@@ -198,7 +198,7 @@ export type WhatsappMessage = {
   accountLabel: string | null;
   toPhone: string;
   consentKind: ConsentKind;
-  source: 'MANUAL' | 'TEST' | 'AUTOMATION' | 'SUMMARY';
+  source: 'MANUAL' | 'TEST' | 'AUTOMATION' | 'SUMMARY' | 'REPLY';
   templateId: string | null;
   body: string;
   status: MessageStatus;

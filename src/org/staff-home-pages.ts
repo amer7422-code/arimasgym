@@ -31,6 +31,7 @@ export const STAFF_HOME_PAGES = [
   'calls',
   'salesTeam',
   'staffPoints',
+  'whatsappInbox',
 ] as const;
 
 export type StaffHomePage = (typeof STAFF_HOME_PAGES)[number];

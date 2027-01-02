@@ -7,6 +7,7 @@ import { cashLeftOpenSource } from './cash';
 import { contractsSource } from './contracts';
 import { expensesPendingSource } from './expenses';
 import { assignedFeedbackSource, branchFeedbackSource } from './feedback';
+import { inboxWaitingSource } from './inbox';
 import { leaveRequestsSource } from './leaves';
 import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
 import { allowancesWaitingSource, overtimeDecidedSource, overtimeWaitingSource } from './pay-extras';
@@ -42,6 +43,7 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   budgetReachedSource,
   whatsappDisconnectedSource,
   whatsappFailedSource,
+  inboxWaitingSource,
   leadFollowUpsSource,
   memberFollowUpsSource,
   assignedFeedbackSource,

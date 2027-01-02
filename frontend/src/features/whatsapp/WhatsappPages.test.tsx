@@ -104,6 +104,7 @@ describe('WhatsApp pages (WA-001)', () => {
       if (path === '/whatsapp/settings') return settings;
       if (path === '/whatsapp/automations') return [];
       if (path === '/whatsapp/daily-summary') return dailySummary;
+      if (path === '/whatsapp/inbox/settings') return { enabled: false, retentionDays: 90, replyMinutes: 60, conversations: 0 };
       if (path === '/whatsapp/templates') return { items: [], total: 0 };
       throw new Error(`Unexpected API request: ${path}`);
     });
@@ -167,6 +168,7 @@ describe('WhatsApp pages (WA-001)', () => {
       }
       if (path === '/whatsapp/automations') return [];
       if (path === '/whatsapp/daily-summary') return dailySummary;
+      if (path === '/whatsapp/inbox/settings') return { enabled: false, retentionDays: 90, replyMinutes: 60, conversations: 0 };
       if (path === '/whatsapp/templates') return { items: [], total: 0 };
       throw new Error(`Unexpected API request: ${path}`);
     });

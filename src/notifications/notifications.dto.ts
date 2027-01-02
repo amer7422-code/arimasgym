@@ -19,6 +19,8 @@ export type NotificationKind =
   | 'attendance.late_today'
   | 'attendance.correction_pending'
   | 'whatsapp.messages_failed'
+  // WA-010: WhatsApp messages that waited too long for an answer. Without a branch: the contact's is not known yet.
+  | 'inbox.waiting'
   | 'members.follow_up_due'
   | 'stock.low'
   | 'stock.transfer_incoming'
@@ -99,7 +101,7 @@ export interface NotificationItem {
   // people.documents_expiring: how many of count already ran out (the rest have 30 days or less).
   // accounting.budget_reached: how many of count are passed (the rest are nearly spent).
   outCount?: number;
-  // leads.follow_up_due: how many of count are the reader's own leads (LEADS-02); absent when none is.
+  // leads.follow_up_due and inbox.waiting: how many of count are the reader's own (LEADS-02, WA-010); absent when none is.
   mineCount?: number;
   // feedback.*, tasks.assigned and tasks.overdue: how many of count are urgent (CARE-01, TASKS-01); absent when none is.
   urgentCount?: number;

@@ -40,6 +40,7 @@ const AttendanceAnalyticsPage = lazyScreen(() => import('./features/attendance/A
 const WhatsappTemplatesPage = lazyScreen(() => import('./features/whatsapp/WhatsappTemplatesPage'));
 const WhatsappSettingsPage = lazyScreen(() => import('./features/whatsapp/WhatsappSettingsPage'));
 const WhatsappAccountsPage = lazyScreen(() => import('./features/whatsapp/WhatsappAccountsPage'));
+const WhatsappInboxPage = lazyScreen(() => import('./features/whatsapp/WhatsappInboxPage'));
 const WhatsappMessagesPage = lazyScreen(() => import('./features/whatsapp/WhatsappMessagesPage'));
 const WhatsappAutomationsPage = lazyScreen(() => import('./features/whatsapp/WhatsappAutomationsPage'));
 const ShiftTemplatesPage = lazyScreen(() => import('./features/hr/ShiftTemplatesPage'));
@@ -115,11 +116,12 @@ import { ALLOWANCES_HASH, PAY_EXTRAS_HASH, PAY_EXTRA_READERS } from './features/
 import { TRAINER_TARGETS_HASH, TRAINER_TARGET_READERS } from './features/trainerTargets/trainerTargetsShared';
 import { CALLS_HASH, CALLS_READERS } from './features/followUp/followUpShared';
 import { SALES_TEAM_HASH, SALES_TEAM_READERS } from './features/salesTeam/salesTeamLinks';
+import { INBOX_HASH, INBOX_READER } from './features/whatsapp/inboxLinks';
 import { STAFF_POINTS_HASH, STAFF_POINTS_READERS } from './features/staffPoints/staffPointsLinks';
 import { APP_NAME, windowTitle } from './shared/windowTitle';
 import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
-type DashboardSection = 'home' | 'staffPoints' | 'salesTeam' | 'calls' | 'trainerTargets' | 'payExtras' | 'advances' | 'commissions' | 'offers' | 'duplicates' | 'guides' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'accounting' | 'bank' | 'assets' | 'budgets' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'targets' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'shiftRequests' | 'reviews' | 'payroll' | 'people' | 'fitness' | 'feedback' | 'tasks' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerFile' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
+type DashboardSection = 'home' | 'whatsappInbox' | 'staffPoints' | 'salesTeam' | 'calls' | 'trainerTargets' | 'payExtras' | 'advances' | 'commissions' | 'offers' | 'duplicates' | 'guides' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'expenses' | 'accounting' | 'bank' | 'assets' | 'budgets' | 'invoices' | 'audit' | 'reports' | 'reportLists' | 'targets' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'inventory' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'shiftRequests' | 'reviews' | 'payroll' | 'people' | 'fitness' | 'feedback' | 'tasks' | 'employeeFile' | 'staffReports' | 'trainers' | 'trainerFile' | 'trainerWorkspace' | 'services' | 'serviceBookings' | 'attendanceAnalytics' | 'approvals';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 // UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
@@ -183,6 +185,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   orders: '#/store/orders',
   // INV-01.
   inventory: '#/store/inventory',
+  // WA-010.
+  whatsappInbox: INBOX_HASH,
   whatsappTemplates: '#/marketing/whatsapp/templates',
   whatsappSettings: '#/marketing/whatsapp/settings',
   whatsappAccounts: '#/marketing/whatsapp/accounts',
@@ -676,6 +680,7 @@ function DashboardShell() {
   const canOpenOrders = auth.hasPermission('order.read');
   // INV-01: each part of the inventory page has its own permission; one of them is enough to open it.
   const canOpenInventory = auth.hasPermission('stock.read') || auth.hasPermission('purchase.read') || auth.hasPermission('stock.transfer');
+  const canOpenWhatsappInbox = auth.hasPermission(INBOX_READER);
   const canOpenWhatsappTemplates = auth.hasPermission('whatsapp.template.manage');
   const canOpenWhatsappSettings = auth.hasPermission('whatsapp.settings.manage');
   const canOpenWhatsappAccounts = auth.hasPermission('whatsapp.account.manage');
@@ -717,6 +722,7 @@ function DashboardShell() {
   const showingPos = activeSection === 'pos' && canOpenPos;
   const showingOrders = activeSection === 'orders' && canOpenOrders;
   const showingInventory = activeSection === 'inventory' && canOpenInventory;
+  const showingWhatsappInbox = activeSection === 'whatsappInbox' && canOpenWhatsappInbox;
   const showingWhatsappTemplates = activeSection === 'whatsappTemplates' && canOpenWhatsappTemplates;
   const showingWhatsappSettings = activeSection === 'whatsappSettings' && canOpenWhatsappSettings;
   const showingWhatsappAccounts = activeSection === 'whatsappAccounts' && canOpenWhatsappAccounts;
@@ -790,6 +796,7 @@ function DashboardShell() {
       id: 'marketing',
       label: isArabic ? 'التسويق' : 'Marketing',
       items: [
+        { id: 'whatsappInbox', label: isArabic ? 'صندوق رسائل واتساب' : 'WhatsApp inbox', icon: 'whatsappInbox', allowed: canOpenWhatsappInbox },
         { id: 'whatsappTemplates', label: isArabic ? 'قوالب واتساب' : 'WhatsApp templates', icon: 'whatsappTemplates', allowed: canOpenWhatsappTemplates },
         { id: 'whatsappAccounts', label: isArabic ? 'حسابات واتساب' : 'WhatsApp numbers', icon: 'whatsappAccounts', allowed: canOpenWhatsappAccounts },
         { id: 'whatsappMessages', label: isArabic ? 'رسائل واتساب' : 'WhatsApp messages', icon: 'whatsappMessages', allowed: canOpenWhatsappMessages },
@@ -996,6 +1003,7 @@ function DashboardShell() {
         pos: canOpenPos,
         orders: canOpenOrders,
         inventory: canOpenInventory,
+        whatsappInbox: canOpenWhatsappInbox,
         whatsappTemplates: canOpenWhatsappTemplates,
         whatsappSettings: canOpenWhatsappSettings,
         whatsappAccounts: canOpenWhatsappAccounts,
@@ -1046,7 +1054,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenStaffPoints, canOpenSalesTeam, canOpenCalls, canOpenTrainerTargets, canOpenPayExtras, canOpenAdvances, canOpenCommissions, canOpenOffers, canOpenDuplicates, canOpenGuides, canOpenTargets, canOpenReviews, canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenAccounting, canOpenBank, canOpenAssets, canOpenBudgets, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenPeople, canOpenFitness, canOpenFeedback, canOpenTasks, canOpenShiftRequests, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerFile, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
+  }, [canOpenWhatsappInbox, canOpenStaffPoints, canOpenSalesTeam, canOpenCalls, canOpenTrainerTargets, canOpenPayExtras, canOpenAdvances, canOpenCommissions, canOpenOffers, canOpenDuplicates, canOpenGuides, canOpenTargets, canOpenReviews, canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenExpenses, canOpenAccounting, canOpenBank, canOpenAssets, canOpenBudgets, canOpenInvoices, canOpenAudit, canOpenReports, canOpenAttendanceAnalytics, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenInventory, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenPeople, canOpenFitness, canOpenFeedback, canOpenTasks, canOpenShiftRequests, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainers, canOpenTrainerFile, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
 
   // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
   // when their role may open it. A link to any other screen is left alone.
@@ -1078,6 +1086,7 @@ function DashboardShell() {
       calls: canOpenCalls,
       reviews: canOpenReviews,
       staffPoints: canOpenStaffPoints,
+      whatsappInbox: canOpenWhatsappInbox,
       accounting: canOpenAccounting,
       bank: canOpenBank,
       assets: canOpenAssets,
@@ -1089,7 +1098,7 @@ function DashboardShell() {
     const hash = window.location.hash;
     if (hash && hash !== DASHBOARD_SECTION_HASHES.home) return;
     window.location.hash = DASHBOARD_SECTION_HASHES[section];
-  }, [auth.user, canOpenStaffPoints, canOpenSalesTeam, canOpenCalls, canOpenTrainerTargets, canOpenPayExtras, canOpenAdvances, canOpenCommissions, canOpenReception, canOpenMembers, canOpenMemberCreate, canOpenSubscriptions, canOpenFollowUps, canOpenExpiring, canOpenLeads, canOpenCash, canOpenInvoices, canOpenPos, canOpenReports, canOpenUsers, canOpenTasks, canOpenShiftRequests, canOpenTargets, canOpenReviews, canOpenAccounting, canOpenBank, canOpenAssets, canOpenBudgets, canOpenOffers]);
+  }, [auth.user, canOpenWhatsappInbox, canOpenStaffPoints, canOpenSalesTeam, canOpenCalls, canOpenTrainerTargets, canOpenPayExtras, canOpenAdvances, canOpenCommissions, canOpenReception, canOpenMembers, canOpenMemberCreate, canOpenSubscriptions, canOpenFollowUps, canOpenExpiring, canOpenLeads, canOpenCash, canOpenInvoices, canOpenPos, canOpenReports, canOpenUsers, canOpenTasks, canOpenShiftRequests, canOpenTargets, canOpenReviews, canOpenAccounting, canOpenBank, canOpenAssets, canOpenBudgets, canOpenOffers]);
 
   function toggleSidebarPin() {
     const next = !sidebarPinned;
@@ -1227,6 +1236,12 @@ function DashboardShell() {
     navigate('administration');
   }
 
+  // WA-010: the same, for the WhatsApp inbox.
+  function openWhatsappInboxSettings() {
+    rememberSettingsView('communications', 'whatsappInboxLayout');
+    navigate('administration');
+  }
+
   // POINTS-01: the same, for the points and badges.
   function openStaffPointsSettings() {
     rememberSettingsView('staff', 'staffPointsLayout');
@@ -1320,6 +1335,7 @@ function DashboardShell() {
       products: 'store',
       categories: 'store',
       inventory: 'store',
+      whatsappInbox: 'marketing',
       whatsappTemplates: 'marketing',
       whatsappSettings: 'marketing',
       whatsappAccounts: 'marketing',
@@ -1658,6 +1674,10 @@ function DashboardShell() {
                 isArabic={isArabic}
                 onOpenSettings={auth.hasPermission('role.manage') && canOpenAdministration ? openInventorySettings : undefined}
               />
+            </Suspense>
+          ) : showingWhatsappInbox ? (
+            <Suspense fallback={<PageSkeleton />}>
+              <WhatsappInboxPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenSettings={auth.hasPermission('role.manage') && canOpenAdministration ? openWhatsappInboxSettings : undefined} />
             </Suspense>
           ) : showingWhatsappTemplates ? (
             <Suspense fallback={<PageSkeleton />}><WhatsappTemplatesPage isArabic={isArabic} /></Suspense>

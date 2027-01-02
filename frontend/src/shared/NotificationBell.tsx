@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, CheckCheck, ChevronLeft, ChevronRight, RefreshCw, type LucideIcon } from 'lucide-react';
-import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target, MessageStar, Medal, Scale, BanknoteUp, ClockPlus, Treadmill, PieChart } from './ui/solidGlyphs';
+import { Banknote, CalendarCheck, CalendarDays, Package, UserRound, Users, Wallet, Bell, CalendarClock, Clock3, LayoutGrid, MessageSquareText, ClipboardList, Store, UserRoundCheck, Crown, PhoneCall, ScrollText, MessageSquareWarning, Inbox, Timer, TimerOff, WifiOff, Search, Snowflake, Handshake, Receipt, Boxes, Briefcase, IdCard, Award, Lightbulb, Hourglass, CheckCircle2, Target, MessageStar, Medal, Scale, BanknoteUp, ClockPlus, Treadmill, PieChart } from './ui/solidGlyphs';
 import { apiRequest } from '../api/client';
 import { formatDate } from './formatters';
 import { runOptimistic } from './liveSync/optimistic';
@@ -33,6 +33,7 @@ export type KnownNotificationKind =
   | 'attendance.late_today'
   | 'attendance.correction_pending'
   | 'whatsapp.messages_failed'
+  | 'inbox.waiting'
   | 'members.follow_up_due'
   | 'stock.low'
   | 'stock.transfer_incoming'
@@ -157,7 +158,7 @@ function matchesNotificationFilter(item: NotificationItem, filter: Filter): bool
     case 'members': return item.kind.startsWith('members.') || item.kind.startsWith('leads.') || item.kind.startsWith('feedback.');
     case 'finance': return item.kind.startsWith('cash.') || item.kind.startsWith('expenses.') || item.kind.startsWith('accounting.') || item.kind.startsWith('payroll.') || (item.kind.startsWith('targets.') && !item.kind.startsWith('targets.trainer'));
     case 'hr': return item.kind.startsWith('attendance.') || item.kind.startsWith('leaves.') || item.kind.startsWith('contracts.') || item.kind.startsWith('tasks.') || item.kind.startsWith('shifts.') || item.kind.startsWith('reviews.') || item.kind.startsWith('points.') || item.kind.startsWith('advances.') || item.kind.startsWith('overtime.') || item.kind.startsWith('allowances.') || item.kind.startsWith('targets.trainer');
-    case 'messages': return item.kind.startsWith('whatsapp.');
+    case 'messages': return item.kind.startsWith('whatsapp.') || item.kind.startsWith('inbox.');
     case 'services': return item.kind.startsWith('bookings.');
     case 'store': return item.kind.startsWith('stock.');
   }
@@ -189,6 +190,7 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'payroll.payment_pending': Banknote,
   'contracts.approval_pending': ScrollText,
   'whatsapp.messages_failed': MessageSquareWarning,
+  'inbox.waiting': Inbox,
   'members.follow_up_due': PhoneCall,
   'stock.low': Package,
   'stock.transfer_incoming': Boxes,
@@ -301,6 +303,9 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
         : [];
     case 'whatsapp.messages_failed':
       return [{ id: 'messages', label: isArabic ? 'فتح رسائل واتساب' : 'Open WhatsApp messages', route: '#/marketing/whatsapp/messages', icon: MessageSquareText }];
+    // WA-010.
+    case 'inbox.waiting':
+      return [{ id: 'inbox', label: isArabic ? 'فتح صندوق الرسائل' : 'Open the inbox', route: '#/marketing/whatsapp/inbox', icon: Inbox }];
     case 'members.follow_up_due':
       return [{ id: 'followUps', label: isArabic ? 'فتح متابعات الأعضاء' : 'Open member follow-ups', route: '#/club/follow-ups', icon: PhoneCall }];
     case 'bookings.waiting_confirmation':
@@ -590,6 +595,18 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'رسائل واتساب لم تُرسل', body: `${n === 1 ? 'رسالة واتساب واحدة فشل' : `${n} رسائل واتساب فشل`} إرسالها خلال آخر يوم. افتح رسائل واتساب لمعرفة السبب وإعادة الإرسال.`, time: `أحدثها ${newest}` }
         : { title: 'WhatsApp messages not sent', body: `${n === 1 ? 'One WhatsApp message' : `${n} WhatsApp messages`} failed to send in the last day. Open WhatsApp messages to see why and send again.`, time: `Newest ${newest}` };
+    }
+    // WA-010: how many wait, never who they are or what they wrote.
+    case 'inbox.waiting': {
+      const n = item.count ?? 0;
+      const mine = item.mineCount ?? 0;
+      const when = relativeTime(item.at, now, isArabic);
+      const where = item.branchName
+        ? (isArabic ? ` في فرع ${branch}` : ` at ${branch}`)
+        : (isArabic ? ' من أرقام لا يُعرف فرعها بعد' : ' from contacts whose branch is not known yet');
+      return isArabic
+        ? { title: 'رسائل واتساب تنتظر الرد', body: `عدد المحادثات التي طال انتظارها${where}: ${n}${mine > 0 ? `، منها ${mine} مسندة إليك` : ''}.`, time: `أحدثها ${when}` }
+        : { title: 'WhatsApp messages waiting for an answer', body: `Conversations waiting too long${where}: ${n}${mine > 0 ? `, ${mine} of them given to you` : ''}.`, time: `Latest ${when}` };
     }
     case 'members.follow_up_due': {
       const n = item.count ?? 0;

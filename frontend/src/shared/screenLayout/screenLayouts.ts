@@ -375,6 +375,25 @@ export const SCREEN_CATALOG: Record<string, ScreenCatalogEntry> = {
       myRecords: { ar: 'البطاقة في صفحة «حضوري»', en: 'The card in "My attendance"' },
     },
   },
+  // WA-010.
+  whatsappInbox: {
+    title: { ar: 'تخصيص صندوق رسائل واتساب', en: 'Customise the WhatsApp inbox' },
+    description: { ar: 'يسري على كل الموظفين. من يقرأ المحادثات ومن يرد عليها يُحدد من الأدوار. تشغيل الصندوق ومدة حفظ الرسائل من إعدادات واتساب.', en: 'Applies to all staff. Who reads the conversations and who answers is set in Roles. Turning the inbox on and how long messages are kept are in the WhatsApp settings.' },
+    fields: {},
+    buttons: {
+      texts: { ar: 'النصوص الجاهزة', en: 'Ready texts' },
+      assign: { ar: 'إسناد المحادثة إلى موظف', en: 'Giving a conversation to somebody' },
+      close: { ar: 'إغلاق المحادثة وفتحها', en: 'Closing and opening a conversation' },
+      addLead: { ar: 'إضافة عميل محتمل', en: 'Add as a lead' },
+    },
+    columnsTitle: { ar: 'أجزاء الصفحة', en: 'Parts of the page' },
+    columns: {
+      branch: { ar: 'الفرع ونقل المحادثة إليه', en: 'The branch, and moving a conversation to it' },
+      number: { ar: 'رقم النادي الذي وصلت إليه', en: "The club's number it came to" },
+      automatic: { ar: 'الرسائل التلقائية داخل المحادثة', en: 'Automatic messages inside the conversation' },
+      memberFile: { ar: 'رابط ملف العضو', en: 'The link to the member file' },
+    },
+  },
   // POINTS-01.
   staffPoints: {
     title: { ar: 'تخصيص النقاط والشارات', en: 'Customise points and badges' },
